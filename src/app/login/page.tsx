@@ -1,154 +1,410 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, Suspense } from 'react';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
-import { Eye, EyeOff, Lock, Mail, ArrowRight, ShieldCheck } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import {
+    Eye,
+    EyeOff,
+    Lock,
+    User,
+    ArrowRight,
+    AlertCircle,
+    Info,
+    Loader2,
+    X,
+} from 'lucide-react';
+import { useSidebar, UserRole } from '@/components/SidebarContext';
+import { authService } from '@/services/authService';
+import { ApiValidationError } from '@/services/apiClient';
+import { getCurrentSemesterLabel } from '@/utils/dateHelpers';
 
-export default function LoginPage() {
+function LoginFormContent() {
     const router = useRouter();
+    const searchParams = useSearchParams();
+    const { setUserRole } = useSidebar();
+
+    const [username, setUsername] = useState('');
+    const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
-    const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
+    const [rememberMe, setRememberMe] = useState(true);
+    const [dismissedSessionExpired, setDismissedSessionExpired] = useState(false);
+    const [customErrorMessage, setCustomErrorMessage] = useState<string | null>(null);
+    const [infoMessage, setInfoMessage] = useState<string | null>(null);
+    const [fieldErrors, setFieldErrors] = useState<{ username?: string | null; password?: string | null }>({});
 
-    const handleLogin = (e: React.FormEvent) => {
+    const redirectParam = searchParams.get('redirect');
+    const safeRedirect =
+        redirectParam && redirectParam.startsWith('/') && !redirectParam.startsWith('//') && !redirectParam.startsWith('/login')
+            ? redirectParam
+            : '/';
+
+    const isSessionExpired = searchParams.get('error') === 'session_expired' && !dismissedSessionExpired;
+    const errorMessage = customErrorMessage ?? (isSessionExpired ? 'Sesi Anda telah habis, silakan login kembali' : null);
+
+    const setErrorMessage = (msg: string | null) => {
+        if (msg === null) {
+            setDismissedSessionExpired(true);
+        }
+        setCustomErrorMessage(msg);
+    };
+
+    const currentYear = new Date().getFullYear();
+    const academicYearLabel = getCurrentSemesterLabel().replace(/^Semester\s+(Ganjil|Genap)\s+/i, 'T.A. ');
+
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        const u = username.trim();
+        const p = password;
+
+        setInfoMessage(null);
+        setErrorMessage(null);
+        setFieldErrors({});
+
+        // AF1.1 (Form Kosong)
+        if (!u || !p) {
+            setFieldErrors({
+                username: !u ? 'Username wajib diisi' : null,
+                password: !p ? 'Kata sandi wajib diisi' : null,
+            });
+            setErrorMessage('Username dan Password wajib diisi');
+            return;
+        }
+
         setIsLoading(true);
 
-        // Simulate API call
-        setTimeout(() => {
+        try {
+            const res = await authService.login({
+                username: u,
+                password: p,
+                remember: rememberMe,
+            });
+
+            if (res.user?.role) {
+                setUserRole(res.user.role as UserRole);
+            }
+
+            router.push(safeRedirect);
+        } catch (err) {
+            if (err instanceof ApiValidationError) {
+                setErrorMessage(err.message || 'Kredensial tidak valid');
+                if (err.errors) {
+                    setFieldErrors({
+                        username: err.errors.username?.[0] || null,
+                        password: err.errors.password?.[0] || null,
+                    });
+                }
+            } else {
+                setErrorMessage(err instanceof Error ? err.message : 'Gagal masuk. Periksa koneksi atau kredensial Anda.');
+            }
+        } finally {
             setIsLoading(false);
-            router.push('/');
-        }, 1500);
+        }
     };
 
     return (
-        <div className="flex min-h-screen bg-white">
-            {/* Left Side - Brand & Hero (Hidden on Mobile) */}
-            <div className="hidden lg:flex lg:w-1/2 relative bg-neutral-900 overflow-hidden">
-                <div className="absolute inset-0 bg-gradient-to-br from-brand-red to-brand-dark opacity-90 z-10" />
-                <Image
-                    src="https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&q=80&w=2000"
-                    alt="SMK Telkom Building"
-                    fill
-                    className="object-cover"
-                    priority
-                />
+        <div className="flex min-h-[100dvh] lg:h-screen w-full lg:overflow-hidden bg-white">
+            {/* LEFT: School Hero & Visual Branding Banner (Desktop) */}
+            <div className="relative hidden lg:flex lg:w-[60%] xl:w-[62%] 2xl:w-[64%] flex-col justify-between p-10 bg-neutral-950 text-white overflow-hidden select-none">
+                <div className="absolute inset-0 z-0 overflow-hidden">
+                    <Image
+                        src="/image.png"
+                        alt="Gedung Kampus SMK Telkom Sidoarjo"
+                        fill
+                        priority
+                        sizes="(min-width: 1536px) 64vw, (min-width: 1280px) 62vw, (min-width: 1024px) 60vw, 100vw"
+                        className="object-cover object-center scale-[1.16] -translate-y-[7%]"
+                    />
+                    {/* Top soft vignette behind school identity */}
+                    <div className="absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-black/60 via-black/20 to-transparent" />
+                    {/* Bottom multi-stop editorial scrim keeping campus facade clear & bright */}
+                    <div className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-black via-black/80 via-45% to-transparent" />
+                    {/* Subtle Telkom crimson brand accent */}
+                    <div className="absolute inset-0 bg-gradient-to-tr from-brand-red/30 via-transparent to-transparent" />
+                </div>
 
-                <div className="relative z-20 flex flex-col justify-between h-full p-12 text-white">
-                    <div>
-                        <div className="h-16 w-16 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center border border-white/20 mb-6 shadow-xl">
-                            <Image src="/logo-telkom.png" alt="Logo" width={40} height={40} className="object-contain" />
-                        </div>
-                        <h1 className="text-4xl font-bold mb-4 leading-tight">
-                            Digital Talent Program <br />
-                            <span className="text-neutral-800">Management System</span>
-                        </h1>
-                        <p className="text-red-100/80 text-lg max-w-md">
-                            Platform terintegrasi untuk monitoring perkembangan talenta digital SMK Telkom Sidoarjo.
-                        </p>
+                {/* Top: Logo & Identity */}
+                <div className="relative z-10 flex items-center gap-3.5">
+                    <div className="relative h-11 w-11 shrink-0">
+                        <Image
+                            src="/logo-telkom.png"
+                            alt="Logo SMK Telkom Sidoarjo"
+                            fill
+                            priority
+                            sizes="44px"
+                            className="object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.55)]"
+                        />
                     </div>
-
-                    <div className="space-y-4">
-                        <div className="flex items-center gap-4 p-4 bg-white/5 rounded-xl border border-white/10 backdrop-blur-sm">
-                            <div className="p-2 bg-brand-purple/20 rounded-lg">
-                                <ShieldCheck className="h-6 w-6 text-brand-accent" />
-                            </div>
-                            <div>
-                                <h3 className="font-bold text-sm">Secure & Integrated</h3>
-                                <p className="text-xs text-white/60">Single Sign-On with IGracias Account</p>
-                            </div>
-                        </div>
-                        <p className="text-xs text-white/40">
-                            &copy; 2026 SMK Telkom Sidoarjo. All rights reserved.
+                    <div>
+                        <h2 className="text-base font-bold tracking-tight text-white leading-tight [text-shadow:0_1px_6px_rgba(0,0,0,0.45)]">
+                            SMK Telkom Sidoarjo
+                        </h2>
+                        <p className="text-xs text-neutral-100 font-medium [text-shadow:0_1px_6px_rgba(0,0,0,0.45)]">
+                            Digital Talent Program (DTP)
                         </p>
                     </div>
                 </div>
-            </div>
 
-            {/* Right Side - Login Form */}
-            <div className="flex-1 flex flex-col justify-center px-4 sm:px-12 lg:px-24 xl:px-32">
-                <div className="max-w-md w-full mx-auto">
-                    <div className="mb-10 text-center lg:text-left">
-                        <div className="inline-flex lg:hidden h-16 w-16 bg-brand-red/5 rounded-2xl items-center justify-center mb-6">
-                            <Image src="/logo-telkom.png" alt="Logo" width={40} height={40} className="object-contain" />
-                        </div>
-                        <h2 className="text-3xl font-bold text-neutral-900 mb-2">Selamat Datang! 👋</h2>
-                        <p className="text-neutral-500">Silakan login menggunakan akun IGracias Anda.</p>
+                {/* Bottom Editorial Hero Copy (No Card, Scrim-Backed) */}
+                <div className="relative z-10 mt-auto mb-7 max-w-2xl space-y-3.5">
+                    <div className="flex items-center gap-3">
+                        <span className="text-xs font-bold uppercase tracking-[0.14em] text-red-300">
+                            Portal Resmi DTP &amp; Kurikulum Industri
+                        </span>
                     </div>
 
-                    <form onSubmit={handleLogin} className="space-y-5">
-                        <div className="space-y-1.5">
-                            <label className="text-xs font-bold text-neutral-700 ml-1">Email / NIK / NIS</label>
-                            <div className="relative">
-                                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-neutral-400" />
-                                <input
-                                    required
-                                    type="text"
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                    placeholder="user@smktelkom-sda.sch.id"
-                                    className="w-full h-12 rounded-xl border border-neutral-200 bg-neutral-50 pl-10 pr-4 text-sm outline-none focus:border-brand-red focus:ring-1 focus:ring-brand-red transition-all"
-                                />
-                            </div>
-                        </div>
+                    <h1 className="text-3xl xl:text-[36px] 2xl:text-[40px] font-extrabold tracking-tight text-white leading-[1.14] [text-shadow:0_2px_16px_rgba(0,0,0,0.35)]">
+                        Integrasi Pembelajaran &amp; Kolaborasi Industri Berstandar Internasional
+                    </h1>
 
-                        <div className="space-y-1.5">
-                            <label className="text-xs font-bold text-neutral-700 ml-1">Password</label>
-                            <div className="relative">
-                                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-neutral-400" />
-                                <input
-                                    required
-                                    type={showPassword ? "text" : "password"}
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    placeholder="••••••••"
-                                    className="w-full h-12 rounded-xl border border-neutral-200 bg-neutral-50 pl-10 pr-12 text-sm outline-none focus:border-brand-red focus:ring-1 focus:ring-brand-red transition-all"
-                                />
+                    <p className="text-sm xl:text-[15px] text-neutral-200 leading-relaxed max-w-xl">
+                        Sistem manajemen presensi, silabus mingguan, asesmen jurnal, dan portofolio prestasi talenta muda digital SMK Telkom Sidoarjo.
+                    </p>
+                </div>
+
+                {/* Bottom: Institutional Footer */}
+                <div className="relative z-10 pt-4 border-t border-white/20 flex items-center justify-between text-xs text-neutral-300">
+                    <p className="text-xs">iGracias &copy; SMK Telkom Sidoarjo</p>
+                    <span suppressHydrationWarning className="text-xs text-neutral-300 font-medium">
+                        {academicYearLabel}
+                    </span>
+                </div>
+            </div>
+
+            {/* RIGHT: Spacious, Balanced Login Form */}
+            <div className="flex-1 flex flex-col justify-between px-6 sm:px-10 lg:px-7 xl:px-10 py-5 sm:py-8 lg:overflow-y-auto bg-white">
+                <div />
+
+                {/* Main Card Content */}
+                <div className="w-full max-w-[420px] mx-auto my-auto py-2 sm:py-6">
+                    {/* Brand Logo & Title */}
+                    <div className="mb-6 sm:mb-8">
+                        <div className="relative h-10 sm:h-12 w-44 sm:w-52 mb-4 sm:mb-5">
+                            <Image
+                                src="/logo-dtp.png"
+                                alt="SMK Telkom Sidoarjo"
+                                fill
+                                priority
+                                className="object-contain object-left"
+                            />
+                        </div>
+                        <h1 className="text-2xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
+                            Masuk ke Akun
+                        </h1>
+                        <p className="text-xs sm:text-sm text-neutral-500 mt-1.5 leading-relaxed">
+                            Gunakan kredensial akun iGracias atau akun DTP Anda.
+                        </p>
+                    </div>
+
+                    {/* Error Alert Box */}
+                    {errorMessage && (
+                        <div
+                            role="alert"
+                            className="mb-6 p-4 rounded-xl border border-red-200 bg-red-50/80 text-sm text-red-900 animate-in fade-in duration-150"
+                        >
+                            <div className="flex items-start gap-3">
+                                <AlertCircle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
+                                <div className="flex-1">
+                                    <p className="font-semibold text-xs sm:text-sm leading-snug">{errorMessage}</p>
+                                </div>
                                 <button
                                     type="button"
-                                    onClick={() => setShowPassword(!showPassword)}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-neutral-400 hover:text-neutral-600 rounded-md"
+                                    onClick={() => setErrorMessage(null)}
+                                    className="text-red-400 hover:text-red-700 shrink-0 p-0.5 cursor-pointer"
+                                    aria-label="Tutup pesan error"
                                 >
-                                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                    <X className="h-4 w-4" />
                                 </button>
                             </div>
                         </div>
+                    )}
 
-                        <div className="flex items-center justify-between">
-                            <label className="flex items-center gap-2 cursor-pointer">
-                                <input type="checkbox" className="w-4 h-4 rounded border-neutral-300 text-brand-red focus:ring-brand-red" />
-                                <span className="text-xs text-neutral-600 font-medium">Ingat Saya</span>
+                    {/* Info Banner (non-error helper messages such as Forgot Password) */}
+                    {infoMessage && (
+                        <div
+                            role="status"
+                            className="mb-6 p-4 rounded-xl border border-blue-200 bg-blue-50/80 text-sm text-blue-900 animate-in fade-in duration-150"
+                        >
+                            <div className="flex items-start gap-3">
+                                <Info className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
+                                <div className="flex-1">
+                                    <p className="font-medium text-xs sm:text-sm leading-snug">{infoMessage}</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setInfoMessage(null)}
+                                    className="text-blue-400 hover:text-blue-700 shrink-0 p-0.5 cursor-pointer"
+                                    aria-label="Tutup pesan informasi"
+                                >
+                                    <X className="h-4 w-4" />
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Login Form */}
+                    <form onSubmit={handleSubmit} noValidate className="space-y-5">
+                        {/* Username Input */}
+                        <div className="space-y-2">
+                            <label
+                                htmlFor="username"
+                                className="block text-sm font-semibold text-neutral-700"
+                            >
+                                Username
                             </label>
-                            <a href="#" className="text-xs font-bold text-brand-red hover:text-brand-dark hover:underline">
-                                Lupa Password?
-                            </a>
+                            <div className="relative">
+                                <User
+                                    className={`absolute left-4 top-1/2 -translate-y-1/2 h-[18px] w-[18px] pointer-events-none transition-colors ${
+                                        fieldErrors.username ? 'text-red-500' : 'text-neutral-400'
+                                    }`}
+                                />
+                                <input
+                                    id="username"
+                                    name="username"
+                                    type="text"
+                                    autoComplete="username"
+                                    disabled={isLoading}
+                                    aria-invalid={Boolean(fieldErrors.username)}
+                                    aria-describedby={fieldErrors.username ? 'username-error' : undefined}
+                                    placeholder="Masukkan username DTP Anda"
+                                    value={username}
+                                    onChange={(e) => {
+                                        setUsername(e.target.value);
+                                        if (customErrorMessage) setCustomErrorMessage(null);
+                                        if (infoMessage) setInfoMessage(null);
+                                        if (fieldErrors.username) {
+                                            setFieldErrors((prev) => ({ ...prev, username: null }));
+                                        }
+                                    }}
+                                    className={`w-full h-12 rounded-xl border pl-11 pr-4 text-sm sm:text-[15px] text-neutral-900 outline-none transition-all placeholder:text-neutral-400 disabled:bg-neutral-50 disabled:text-neutral-500 ${
+                                        fieldErrors.username
+                                            ? 'border-red-400 bg-red-50/20 focus:border-red-600 focus:ring-1 focus:ring-red-600'
+                                            : 'border-neutral-300 bg-white focus:border-red-600 focus:ring-1 focus:ring-red-600'
+                                    }`}
+                                />
+                            </div>
+                            {fieldErrors.username && (
+                                <p id="username-error" className="text-xs text-red-600 font-medium pt-0.5">
+                                    {fieldErrors.username}
+                                </p>
+                            )}
                         </div>
 
+                        {/* Password Input */}
+                        <div className="space-y-2">
+                            <label
+                                htmlFor="password"
+                                className="block text-sm font-semibold text-neutral-700"
+                            >
+                                Kata Sandi
+                            </label>
+                            <div className="relative">
+                                <Lock
+                                    className={`absolute left-4 top-1/2 -translate-y-1/2 h-[18px] w-[18px] pointer-events-none transition-colors ${
+                                        fieldErrors.password ? 'text-red-500' : 'text-neutral-400'
+                                    }`}
+                                />
+                                <input
+                                    id="password"
+                                    name="password"
+                                    type={showPassword ? 'text' : 'password'}
+                                    autoComplete="current-password"
+                                    disabled={isLoading}
+                                    aria-invalid={Boolean(fieldErrors.password)}
+                                    aria-describedby={fieldErrors.password ? 'password-error' : undefined}
+                                    placeholder="Masukkan kata sandi Anda"
+                                    value={password}
+                                    onChange={(e) => {
+                                        setPassword(e.target.value);
+                                        if (customErrorMessage) setCustomErrorMessage(null);
+                                        if (infoMessage) setInfoMessage(null);
+                                        if (fieldErrors.password) {
+                                            setFieldErrors((prev) => ({ ...prev, password: null }));
+                                        }
+                                    }}
+                                    className={`w-full h-12 rounded-xl border pl-11 pr-11 text-sm sm:text-[15px] text-neutral-900 outline-none transition-all placeholder:text-neutral-400 disabled:bg-neutral-50 disabled:text-neutral-500 ${
+                                        fieldErrors.password
+                                            ? 'border-red-400 bg-red-50/20 focus:border-red-600 focus:ring-1 focus:ring-red-600'
+                                            : 'border-neutral-300 bg-white focus:border-red-600 focus:ring-1 focus:ring-red-600'
+                                    }`}
+                                />
+                                <button
+                                    type="button"
+                                    disabled={isLoading}
+                                    onClick={() => setShowPassword(!showPassword)}
+                                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 cursor-pointer disabled:opacity-50"
+                                    aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                                >
+                                    {showPassword ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
+                                </button>
+                            </div>
+                            {fieldErrors.password && (
+                                <p id="password-error" className="text-xs text-red-600 font-medium pt-0.5">
+                                    {fieldErrors.password}
+                                </p>
+                            )}
+                        </div>
+
+                        {/* Remember me & forgot password */}
+                        <div className="flex items-center justify-between pt-1 text-sm">
+                            <label className="flex items-center gap-2 cursor-pointer text-neutral-600 select-none">
+                                <input
+                                    type="checkbox"
+                                    disabled={isLoading}
+                                    checked={rememberMe}
+                                    onChange={(e) => setRememberMe(e.target.checked)}
+                                    className="w-4 h-4 rounded border-neutral-300 text-red-600 focus:ring-red-500 cursor-pointer"
+                                />
+                                <span>Ingat saya</span>
+                            </label>
+                            <button
+                                type="button"
+                                disabled={isLoading}
+                                onClick={() => {
+                                    setErrorMessage(null);
+                                    setInfoMessage('Silakan hubungi Administrator DTP SMK Telkom Sidoarjo untuk mereset kata sandi Anda.');
+                                }}
+                                className="text-red-600 hover:underline cursor-pointer font-medium disabled:opacity-50"
+                            >
+                                Lupa sandi?
+                            </button>
+                        </div>
+
+                        {/* Submit Button */}
                         <button
                             type="submit"
                             disabled={isLoading}
-                            className="w-full h-12 bg-brand-red text-white font-bold rounded-xl hover:bg-brand-dark transition-all shadow-lg shadow-brand-red/20 flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+                            className="w-full h-12 mt-3 bg-brand-red hover:bg-brand-dark active:bg-red-800 text-white font-semibold rounded-xl text-sm sm:text-[15px] transition-all flex items-center justify-center gap-2 shadow-xs disabled:opacity-60 cursor-pointer"
                         >
                             {isLoading ? (
-                                <span className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full" />
+                                <>
+                                    <Loader2 className="h-[18px] w-[18px] animate-spin" />
+                                    <span>Memproses...</span>
+                                </>
                             ) : (
                                 <>
-                                    Masuk ke Dashboard
-                                    <ArrowRight className="h-5 w-5" />
+                                    <span>Masuk ke Akun</span>
+                                    <ArrowRight className="h-[18px] w-[18px]" />
                                 </>
                             )}
                         </button>
                     </form>
+                </div>
 
-                    <div className="mt-8 pt-8 border-t border-neutral-100 text-center">
-                        <p className="text-xs text-neutral-500">
-                            Belum punya akun? <a href="#" className="font-bold text-brand-red hover:underline">Hubungi Admin DTP</a>
-                        </p>
-                    </div>
+                {/* Minimal Footer */}
+                <div suppressHydrationWarning className="text-center text-xs text-neutral-400 py-2">
+                    &copy; {currentYear} SMK Telkom Sidoarjo &bull; All Rights Reserved
                 </div>
             </div>
         </div>
+    );
+}
+
+export default function LoginPage() {
+    return (
+        <Suspense fallback={<div className="min-h-screen w-full bg-white" />}>
+            <LoginFormContent />
+        </Suspense>
     );
 }

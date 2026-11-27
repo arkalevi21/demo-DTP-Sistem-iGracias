@@ -1,194 +1,313 @@
 'use client';
 
-import { useState } from 'react';
-import { BookOpen, Calendar, Filter, Search, ChevronDown, Users, CheckCircle2, FileText, ArrowLeft } from 'lucide-react';
-import clsx from 'clsx';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
-
-const SUBJECTS = ['Semua', 'Fiber Optic', 'Web Development', 'UI/UX Design', 'Videography', 'Digital Marketing'];
-const SESSION_TYPES = ['Semua', 'Attendance', 'Review'];
-
-const JOURNAL_ENTRIES = [
-    {
-        id: 1, date: '2025-10-15', subject: 'Fiber Optic', topic: 'Splicing Lanjutan',
-        sessionType: 'attendance' as const, mentor: 'Pak Adi', mentorAvatar: 'Adi+Nugroho',
-        attendanceCount: 24, totalStudents: 25, notes: 'Praktek penyambungan FO core berhasil. 1 siswa izin sakit.',
-        category: 'green' as const
-    },
-    {
-        id: 2, date: '2025-10-14', subject: 'Web Development', topic: 'React State Management',
-        sessionType: 'review' as const, mentor: 'Bu Rina', mentorAvatar: 'Rina+Wati',
-        reviewScore: 78, reviewCategory: 'yellow' as const,
-        notes: 'Beberapa siswa masih kesulitan dengan useEffect. Perlu review ulang.',
-        category: 'yellow' as const
-    },
-    {
-        id: 3, date: '2025-10-12', subject: 'Fiber Optic', topic: 'K3 Safety Drill',
-        sessionType: 'attendance' as const, mentor: 'Pak Adi', mentorAvatar: 'Adi+Nugroho',
-        attendanceCount: 25, totalStudents: 25, notes: 'Semua siswa hadir. Safety drill berjalan lancar.',
-        category: 'green' as const
-    },
-    {
-        id: 4, date: '2025-10-10', subject: 'UI/UX Design', topic: 'Usability Testing',
-        sessionType: 'review' as const, mentor: 'Bu Susi', mentorAvatar: 'Susi+Susanti',
-        reviewScore: 85, reviewCategory: 'green' as const,
-        notes: 'Hasil usability testing prototype siswa sangat baik.',
-        category: 'green' as const
-    },
-    {
-        id: 5, date: '2025-10-08', subject: 'Digital Marketing', topic: 'Google Analytics',
-        sessionType: 'attendance' as const, mentor: 'Pak Bagus', mentorAvatar: 'Bagus+Santoso',
-        attendanceCount: 22, totalStudents: 25, notes: '3 siswa tidak hadir tanpa keterangan.',
-        category: 'red' as const
-    },
-    {
-        id: 6, date: '2025-10-05', subject: 'Web Development', topic: 'API Integration',
-        sessionType: 'attendance' as const, mentor: 'Bu Rina', mentorAvatar: 'Rina+Wati',
-        attendanceCount: 24, totalStudents: 25, notes: 'Berhasil integrasikan REST API ke project.',
-        category: 'green' as const
-    },
-    {
-        id: 7, date: '2025-10-03', subject: 'Fiber Optic', topic: 'Terminasi ODC',
-        sessionType: 'review' as const, mentor: 'Pak David', mentorAvatar: 'David+Beck',
-        reviewScore: 60, reviewCategory: 'red' as const,
-        notes: 'Sebagian besar siswa belum memenuhi standar terminasi. Perlu sesi tambahan.',
-        category: 'red' as const
-    },
-    {
-        id: 8, date: '2025-10-01', subject: 'Videography', topic: 'Color Grading',
-        sessionType: 'attendance' as const, mentor: 'Pak Bagus', mentorAvatar: 'Bagus+Santoso',
-        attendanceCount: 25, totalStudents: 25, notes: 'Materi color grading DaVinci Resolve.',
-        category: 'green' as const
-    },
-];
-
-const categoryStyles = {
-    green: { badge: 'bg-emerald-100 text-emerald-700', dot: 'bg-emerald-500', label: 'Baik' },
-    yellow: { badge: 'bg-amber-100 text-amber-700', dot: 'bg-amber-400', label: 'Perbaikan' },
-    red: { badge: 'bg-red-100 text-red-700', dot: 'bg-red-500', label: 'Kritis' },
-};
+import {
+    BookOpen,
+    Search,
+    Users,
+    CheckCircle2,
+    Loader2,
+    Clock,
+    ChevronRight,
+} from 'lucide-react';
+import clsx from 'clsx';
+import { journalService } from '@/services/journalService';
+import { authStorage } from '@/services/apiClient';
+import { useSidebar } from '@/components/SidebarContext';
+import { JournalEntry, AppUserDTO } from '@/types';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 export default function JurnalHistoryPage() {
+    const { userRole } = useSidebar();
     const [searchQuery, setSearchQuery] = useState('');
-    const [selectedSubject, setSelectedSubject] = useState('Semua');
-    const [selectedType, setSelectedType] = useState('Semua');
-    const [expandedId, setExpandedId] = useState<number | null>(null);
+    const [selectedType] = useState('Semua');
+    const [entries, setEntries] = useState<JournalEntry[]>([]);
+    const [currentUser, setCurrentUser] = useState<AppUserDTO | null>(null);
+    const [isLoading, setIsLoading] = useState(true);
 
-    const filteredEntries = JOURNAL_ENTRIES.filter(entry => {
-        const matchesSearch = entry.topic.toLowerCase().includes(searchQuery.toLowerCase()) || entry.mentor.toLowerCase().includes(searchQuery.toLowerCase());
-        const matchesSubject = selectedSubject === 'Semua' || entry.subject === selectedSubject;
-        const matchesType = selectedType === 'Semua' || entry.sessionType === selectedType.toLowerCase();
-        return matchesSearch && matchesSubject && matchesType;
+    const isIndustryMentor = userRole === 'industry_mentor' || currentUser?.role === 'industry_mentor';
+
+    useEffect(() => {
+        let isMounted = true;
+        const u = authStorage.getUser();
+        if (u && isMounted) setCurrentUser(u);
+
+        async function loadHistory() {
+            setIsLoading(true);
+            try {
+                const journalList = await journalService.getAll().catch(() => []);
+                if (!isMounted) return;
+                setEntries(journalList);
+            } finally {
+                if (isMounted) setIsLoading(false);
+            }
+        }
+        loadHistory();
+        return () => {
+            isMounted = false;
+        };
+    }, []);
+
+    const roleFilteredEntries = React.useMemo(() => {
+        if (isIndustryMentor) {
+            return entries.filter(e => {
+                const subj = (e.subject || '').toLowerCase();
+                const mentor = (e.mentorName || '').toLowerCase();
+                return subj.includes('fiber') || mentor.includes('budi') || (currentUser?.id_user && e.mentorId === currentUser.id_user);
+            });
+        }
+        return entries;
+    }, [entries, isIndustryMentor, currentUser]);
+
+    const filteredEntries = roleFilteredEntries.filter((entry) => {
+        const topic = entry.topic || '';
+        const mentor = entry.mentorName || '';
+        const subject = entry.subject || '';
+        const notes = entry.notes || entry.ringkasan_jurnal || '';
+        const matchesSearch =
+            topic.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            mentor.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            subject.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            notes.toLowerCase().includes(searchQuery.toLowerCase());
+        const matchesType =
+            selectedType === 'Semua' || (entry.sessionType || 'regular').toLowerCase() === selectedType.toLowerCase();
+        return matchesSearch && matchesType;
     });
 
-    const greenCount = JOURNAL_ENTRIES.filter(e => e.category === 'green').length;
-    const yellowCount = JOURNAL_ENTRIES.filter(e => e.category === 'yellow').length;
-    const redCount = JOURNAL_ENTRIES.filter(e => e.category === 'red').length;
+    const formatTime = (timeStr?: string) => {
+        if (!timeStr) return '-';
+        try {
+            const date = new Date(timeStr);
+            if (isNaN(date.getTime())) return timeStr;
+            return date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
+        } catch {
+            return timeStr;
+        }
+    };
+
+    const formatDate = (dateStr?: string) => {
+        if (!dateStr) return '-';
+        try {
+            const date = new Date(dateStr);
+            if (isNaN(date.getTime())) return dateStr;
+            return date.toLocaleDateString('id-ID', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+            });
+        } catch {
+            return dateStr;
+        }
+    };
+
+    const totalSessions = roleFilteredEntries.length;
+    const totalStudentsTrained = roleFilteredEntries.reduce((acc, curr) => acc + (curr.presensi?.length || curr.evaluations?.length || 0), 0);
 
     return (
-        <div className="max-w-6xl mx-auto pb-20">
-            <Link href="/jurnal" className="inline-flex items-center gap-2 text-sm text-neutral-500 hover:text-brand-red font-medium mb-4 transition-colors">
-                <ArrowLeft className="h-4 w-4" /> Kembali ke Input Jurnal
-            </Link>
-
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div className="w-full max-w-[1680px] mx-auto space-y-4 pb-16">
+            {/* Header & Aksi */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                 <div>
-                    <h1 className="text-2xl font-bold text-neutral-900">Riwayat Jurnal</h1>
-                    <p className="text-neutral-500 text-sm">Semua jurnal mengajar yang telah disubmit</p>
+                    <h1 className="text-xl sm:text-2xl font-black text-neutral-900 tracking-tight">
+                        Riwayat Jurnal &amp; Sesi Mengajar
+                    </h1>
+                    <p className="text-xs text-neutral-500 mt-0.5">
+                        Pencatatan resmi KBM, rekap presensi kehadiran, dan evaluasi asesmen capaian siswa
+                    </p>
                 </div>
+
+                <Link
+                    href="/jurnal"
+                    className="inline-flex items-center gap-1.5 h-9 px-4 bg-white border border-neutral-200/90 hover:border-neutral-900 rounded-xl text-neutral-800 text-xs font-semibold shadow-2xs transition-all self-start sm:self-auto cursor-pointer"
+                >
+                    <span>Ke Lembar Jurnal</span>
+                    <ChevronRight className="w-3.5 h-3.5 text-neutral-500" />
+                </Link>
             </div>
 
-            {/* Stats */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-                <div className="bg-white rounded-xl border border-neutral-200 shadow-sm p-4">
-                    <p className="text-xs font-medium text-neutral-500 mb-1">Total Jurnal</p>
-                    <p className="text-2xl font-bold text-neutral-900">{JOURNAL_ENTRIES.length}</p>
-                </div>
-                <div className="bg-white rounded-xl border border-neutral-200 shadow-sm p-4">
-                    <p className="text-xs font-medium text-neutral-500 mb-1 flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500" /> Baik</p>
-                    <p className="text-2xl font-bold text-emerald-600">{greenCount}</p>
-                </div>
-                <div className="bg-white rounded-xl border border-neutral-200 shadow-sm p-4">
-                    <p className="text-xs font-medium text-neutral-500 mb-1 flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-400" /> Perbaikan</p>
-                    <p className="text-2xl font-bold text-amber-600">{yellowCount}</p>
-                </div>
-                <div className="bg-white rounded-xl border border-neutral-200 shadow-sm p-4">
-                    <p className="text-xs font-medium text-neutral-500 mb-1 flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500" /> Kritis</p>
-                    <p className="text-2xl font-bold text-red-600">{redCount}</p>
-                </div>
-            </div>
-
-            {/* Filters */}
-            <div className="flex flex-col sm:flex-row gap-3 mb-6">
-                <div className="relative flex-1">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
-                    <input type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Cari topik atau mentor..."
-                        className="w-full h-10 pl-10 pr-4 bg-white border border-neutral-200 rounded-xl text-sm outline-none focus:border-brand-red focus:ring-1 focus:ring-brand-red transition-all" />
-                </div>
-                <select value={selectedSubject} onChange={e => setSelectedSubject(e.target.value)}
-                    className="h-10 px-3 bg-white border border-neutral-200 rounded-xl text-sm text-neutral-700 outline-none focus:border-brand-red">
-                    {SUBJECTS.map(s => <option key={s} value={s}>{s}</option>)}
-                </select>
-                <select value={selectedType} onChange={e => setSelectedType(e.target.value)}
-                    className="h-10 px-3 bg-white border border-neutral-200 rounded-xl text-sm text-neutral-700 outline-none focus:border-brand-red">
-                    {SESSION_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-                </select>
-            </div>
-
-            {/* Journal List */}
-            <div className="space-y-3">
-                {filteredEntries.map(entry => {
-                    const s = categoryStyles[entry.category];
-                    const isExpanded = expandedId === entry.id;
-                    return (
-                        <div key={entry.id} className="bg-white rounded-xl border border-neutral-200 shadow-sm overflow-hidden hover:shadow-md transition-shadow cursor-pointer"
-                            onClick={() => setExpandedId(isExpanded ? null : entry.id)}>
-                            <div className="p-4 flex items-start gap-3">
-                                <div className={clsx('w-3 h-3 rounded-full mt-1.5 shrink-0', s.dot)} />
-                                <div className="flex-1 min-w-0">
-                                    <div className="flex flex-wrap items-center gap-2 mb-1">
-                                        <span className="text-xs text-neutral-400 font-medium">{entry.date}</span>
-                                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-neutral-100 text-neutral-600">{entry.subject}</span>
-                                        <span className={clsx('px-2 py-0.5 rounded text-[10px] font-bold', entry.sessionType === 'attendance' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700')}>
-                                            {entry.sessionType === 'attendance' ? 'Kehadiran' : 'Review'}
-                                        </span>
-                                        <span className={clsx('px-2 py-0.5 rounded text-[10px] font-bold', s.badge)}>{s.label}</span>
-                                    </div>
-                                    <h4 className="text-sm font-bold text-neutral-900">{entry.topic}</h4>
-                                    <div className="flex items-center gap-2 mt-1">
-                                        <Image src={`https://ui-avatars.com/api/?name=${entry.mentorAvatar}&background=random&color=fff&size=20`} alt="" width={16} height={16} className="rounded-full" />
-                                        <span className="text-xs text-neutral-500">{entry.mentor}</span>
-                                        {entry.sessionType === 'attendance' && (
-                                            <span className="text-xs text-neutral-400 ml-2 flex items-center gap-1"><Users className="h-3 w-3" />{entry.attendanceCount}/{entry.totalStudents}</span>
-                                        )}
-                                        {entry.sessionType === 'review' && entry.reviewScore !== undefined && (
-                                            <span className="text-xs text-neutral-400 ml-2">Skor: {entry.reviewScore}%</span>
-                                        )}
-                                    </div>
-                                </div>
-                                <ChevronDown className={clsx('h-4 w-4 text-neutral-400 shrink-0 transition-transform', isExpanded && 'rotate-180')} />
-                            </div>
-                            {isExpanded && (
-                                <div className="px-4 pb-4 pt-0 border-t border-neutral-100 mx-4 animate-in fade-in slide-in-from-top-2 duration-200">
-                                    <div className="pt-3">
-                                        <p className="text-xs font-bold text-neutral-500 mb-1">Catatan Mentor:</p>
-                                        <p className="text-sm text-neutral-700 leading-relaxed">{entry.notes}</p>
-                                    </div>
-                                </div>
-                            )}
+            {/* Strip Ringkasan Statistik Arsip */}
+            <div className="bg-white rounded-2xl border border-neutral-200/90 shadow-2xs p-4 sm:p-5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-neutral-200/80">
+                    <div className="sm:px-3 first:sm:pl-0">
+                        <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold text-neutral-600 uppercase tracking-wider block">
+                                Total Sesi Terlaksana
+                            </span>
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                         </div>
-                    );
-                })}
-
-                {filteredEntries.length === 0 && (
-                    <div className="text-center py-16 bg-white rounded-xl border border-dashed border-neutral-200">
-                        <FileText className="h-12 w-12 text-neutral-300 mx-auto mb-3" />
-                        <p className="text-neutral-500 font-medium">Tidak ada jurnal ditemukan</p>
-                        <p className="text-xs text-neutral-400 mt-1">Coba ubah filter pencarian</p>
+                        <div className="mt-1 flex items-baseline">
+                            <span className="text-2xl sm:text-3xl font-black font-mono text-neutral-900 tracking-tight">
+                                {isLoading ? '...' : totalSessions}
+                            </span>
+                            <span className="text-xs text-neutral-500 ml-1.5 font-medium">Sesi KBM</span>
+                        </div>
                     </div>
-                )}
+
+                    <div className="sm:px-3 pt-3 sm:pt-0">
+                        <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold text-neutral-600 uppercase tracking-wider block">
+                                Total Catatan Presensi
+                            </span>
+                            <Users className="w-4 h-4 text-blue-600 shrink-0" />
+                        </div>
+                        <div className="mt-1 flex items-baseline">
+                            <span className="text-2xl sm:text-3xl font-black font-mono text-neutral-900 tracking-tight">
+                                {isLoading ? '...' : totalStudentsTrained}
+                            </span>
+                            <span className="text-xs text-neutral-500 ml-1.5 font-medium">Siswa Terdata</span>
+                        </div>
+                        <p className="text-[11px] text-neutral-400 mt-0.5">Rekap kehadiran per pertemuan</p>
+                    </div>
+
+                    <div className="sm:px-3 pt-3 sm:pt-0">
+                        <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold text-neutral-600 uppercase tracking-wider block">
+                                Jadwal KBM Mingguan
+                            </span>
+                            <Clock className="w-4 h-4 text-[#D6001C] shrink-0" />
+                        </div>
+                        <div className="mt-1 flex items-baseline">
+                            <span className="text-2xl sm:text-3xl font-black font-mono text-neutral-900 tracking-tight">
+                                {isIndustryMentor ? 'Hari Kamis' : 'Hari Rabu'}
+                            </span>
+                        </div>
+                        <p className="text-[11px] text-neutral-400 mt-0.5">
+                            {isIndustryMentor ? '07:30 - 15:30 WIB • Praktik Industri' : '1 Sesi terisi per jadwal pertemuan'}
+                        </p>
+                    </div>
+                </div>
             </div>
+
+            {/* Filter & Toolbar Pencarian */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5">
+                <div className="relative w-full sm:w-80">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400 pointer-events-none" />
+                    <input
+                        type="text"
+                        placeholder="Cari topik modul atau materi..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="w-full h-8.5 pl-8.5 pr-3 bg-white border border-neutral-200/90 rounded-xl text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-neutral-900 transition-colors shadow-2xs"
+                    />
+                </div>
+
+                <span className="text-xs font-mono text-neutral-500 self-end sm:self-center">
+                    Menampilkan {filteredEntries.length} dari {entries.length} Sesi
+                </span>
+            </div>
+
+            {/* Konten Daftar Riwayat */}
+            {isLoading ? (
+                <div className="py-20 flex flex-col items-center justify-center gap-3 bg-white rounded-2xl border border-neutral-200 shadow-2xs">
+                    <Loader2 className="w-8 h-8 text-[#D6001C] animate-spin" />
+                    <p className="text-xs font-medium text-neutral-500">Memuat riwayat jurnal mengajar...</p>
+                </div>
+            ) : filteredEntries.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xs p-12 text-center">
+                    <EmptyState
+                        icon={BookOpen}
+                        title="Belum Ada Riwayat Jurnal Tersimpan"
+                        description="Data jurnal mengajar dan evaluasi asesmen siswa yang Anda simpan akan tercatat rapi di sini."
+                        actionLabel="Ke Halaman Jurnal"
+                        onAction={() => (window.location.href = '/jurnal')}
+                    />
+                </div>
+            ) : (
+                <div className="space-y-3">
+                    {filteredEntries.map((entry) => {
+                        const attStats = entry.attendanceStats;
+                        const presensiList = entry.presensi || [];
+                        const evaluations = entry.evaluations || [];
+                        const greenCount = evaluations.filter((e) => e.capaian_kompetensi === 'tercapai' || e.flag === 'green').length;
+
+                        return (
+                            <div
+                                key={entry.id}
+                                className="bg-white rounded-2xl border border-neutral-200/90 shadow-2xs overflow-hidden hover:border-neutral-300 transition-all p-3.5 sm:p-5 lg:p-6"
+                            >
+                                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
+                                    <div className="space-y-1.5 sm:space-y-2 flex-1 min-w-0">
+                                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                                            <span className="text-[11px] sm:text-xs font-mono font-bold text-neutral-900">
+                                                {formatDate(entry.waktu_mulai || entry.date)}
+                                            </span>
+                                            <span className="text-neutral-300">•</span>
+                                            <span className="px-2 sm:px-2.5 py-0.5 rounded text-[10px] sm:text-[11px] font-bold bg-neutral-100 text-neutral-700 border border-neutral-200/60 font-mono">
+                                                {entry.subject || 'Jaringan Akses'}
+                                            </span>
+                                            <span className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold text-neutral-800 border border-neutral-200/80 font-mono">
+                                                <span className={clsx(
+                                                    "w-1.5 h-1.5 rounded-full",
+                                                    entry.status_sesi === 'aktif' ? "bg-emerald-500 animate-pulse" : "bg-emerald-500"
+                                                )} />
+                                                <span>{entry.status_sesi === 'aktif' ? 'Sedang Berlangsung' : 'Selesai Diajarkan'}</span>
+                                            </span>
+                                        </div>
+
+                                        <h3 className="text-sm sm:text-base lg:text-lg font-black text-neutral-900 tracking-tight">
+                                            {entry.topic || 'Sesi Pembelajaran DTP'}
+                                        </h3>
+
+                                        <p className="text-[11px] sm:text-xs text-neutral-500 line-clamp-2 max-w-3xl leading-relaxed">
+                                            {entry.notes || entry.ringkasan_jurnal || 'Tidak ada catatan ringkasan khusus untuk sesi pembelajaran ini.'}
+                                        </p>
+
+                                        {/* Chips Konteks Cepat */}
+                                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-0.5 sm:pt-1 text-[11px] sm:text-xs text-neutral-500 font-mono">
+                                            <span className="inline-flex items-center gap-1 text-neutral-700">
+                                                <Clock className="w-3.5 h-3.5 text-neutral-400" />
+                                                <span>
+                                                    {formatTime(entry.waktu_mulai)} - {entry.status_sesi === 'aktif' ? 'Sekarang' : formatTime(entry.waktu_selesai)}
+                                                </span>
+                                            </span>
+
+                                            {entry.durasi && entry.durasi !== '-' && (
+                                                <>
+                                                    <span className="text-neutral-300">•</span>
+                                                    <span>Durasi: {entry.durasi}</span>
+                                                </>
+                                            )}
+
+                                            <span className="text-neutral-300">•</span>
+                                            <span className="text-neutral-700 font-semibold">
+                                                {attStats ? `${attStats.hadir}/${attStats.total} Siswa Hadir` : `${presensiList.length} Siswa`}
+                                            </span>
+
+                                            <span className="text-neutral-300">•</span>
+                                            <span className="text-neutral-700">
+                                                {evaluations.length} Evaluasi ({greenCount} Tercapai)
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    {/* Tombol Aksi Buka Detail Sesi */}
+                                    <div className="shrink-0 flex items-center pt-2 lg:pt-0 border-t border-neutral-100 lg:border-t-0">
+                                        {entry.status_sesi === 'aktif' ? (
+                                            <Link
+                                                href="/jurnal"
+                                                className="w-full sm:w-auto px-4 py-2 sm:py-2.5 bg-[#D6001C] hover:bg-[#B50018] active:scale-[0.98] text-white text-xs font-semibold rounded-xl shadow-2xs transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
+                                            >
+                                                <span>Lanjutkan Isi Jurnal</span>
+                                                <ChevronRight className="w-3.5 h-3.5" />
+                                            </Link>
+                                        ) : (
+                                            <Link
+                                                href={`/jurnal/history/${entry.id}`}
+                                                className="w-full sm:w-auto px-4 py-2 sm:py-2.5 bg-neutral-900 hover:bg-black active:scale-[0.98] text-white text-xs font-semibold rounded-xl shadow-2xs transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
+                                            >
+                                                <span>Lihat Detail Sesi</span>
+                                                <ChevronRight className="w-3.5 h-3.5" />
+                                            </Link>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
         </div>
     );
 }

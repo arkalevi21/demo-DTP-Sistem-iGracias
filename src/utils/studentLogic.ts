@@ -1,63 +1,90 @@
+import type { Student, LearnerCategory, StudentAnalysis } from '@/types';
 
-import { Student } from '@/data/mockStudents';
-
-export type LearnerCategory = 'Fast' | 'Middle' | 'Slow';
-
-export type StudentAnalysis = {
-    category: LearnerCategory;
-    reason: string;
-    isReadyToHire: boolean;
-    readinessScore: number;
-};
+export type { LearnerCategory, StudentAnalysis };
 
 export const analyzeStudent = (student: Student): StudentAnalysis => {
-    const { attendance, journal } = student;
-    const totalEntries = journal.green + journal.yellow + journal.red;
+    // 1. Explicit kategori_mapping from DB (SRS: Fast Learner = Ready to Hire)
+    if (student.kategori_mapping === 'fast') {
+        return {
+            category: 'Fast',
+            reason: 'Fast Learner (Ready to Hire)',
+            isReadyToHire: true,
+            readinessScore: 100
+        };
+    }
+    if (student.kategori_mapping === 'slow') {
+        return {
+            category: 'Slow',
+            reason: 'Slow Learner (Memerlukan Pendampingan Belajar)',
+            isReadyToHire: false,
+            readinessScore: 40
+        };
+    }
+    if (student.kategori_mapping === 'middle') {
+        return {
+            category: 'Middle',
+            reason: 'Middle Learner (Progres Belajar Sesuai Kurikulum)',
+            isReadyToHire: false,
+            readinessScore: 70
+        };
+    }
+    if (student.kategori_mapping === 'belum_dipetakan') {
+        return {
+            category: 'belum_dipetakan',
+            reason: 'Belum dilakukan pemetaan talenta',
+            isReadyToHire: false,
+            readinessScore: 0
+        };
+    }
+
+    const { attendance, journal = { green: 0, yellow: 0, red: 0 } } = student;
+    const totalEntries = (journal.green || 0) + (journal.yellow || 0) + (journal.red || 0);
 
     // Safety check for empty data
-    if (totalEntries === 0) return { category: 'Middle', reason: 'Belum cukup data', isReadyToHire: false, readinessScore: 0 };
+    if (totalEntries === 0 && (attendance === null || attendance === undefined)) {
+        return {
+            category: 'belum_dipetakan',
+            reason: 'Belum ada data evaluasi jurnal & presensi',
+            isReadyToHire: false,
+            readinessScore: 0
+        };
+    }
 
-    const greenPercentage = (journal.green / totalEntries) * 100;
-    const redPercentage = (journal.red / totalEntries) * 100;
-
-    // --- Industrial Readiness Logic (KF-15) ---
-    // Criteria for Ready To Hire:
-    // 1. Attendance > 90%
-    // 2. Green Flags > 80%
-    // 3. Avg Score > 85
-    // 4. Has Project Portfolio
-
-    // Default values if fields missing
+    const attendanceVal = attendance !== null && attendance !== undefined ? attendance : 0;
+    const greenPercentage = totalEntries > 0 ? (journal.green / totalEntries) * 100 : 0;
+    const redPercentage = totalEntries > 0 ? (journal.red / totalEntries) * 100 : 0;
     const projectCount = student.projectCount || 0;
 
-    const isReadyToHire =
-        attendance >= 90 &&
-        greenPercentage >= 80 &&
-        student.avgScore >= 85 &&
-        projectCount >= 2;
-
     const readinessScore = Math.round(
-        (attendance * 0.3) +
+        (attendanceVal * 0.3) +
         (greenPercentage * 0.3) +
-        (student.avgScore * 0.2) +
+        ((student.avgScore || 0) * 0.2) +
         (Math.min(projectCount, 5) * 4) // Max 20 points for projects
     );
 
     // 1. SLOW LEARNER Condition
-    // - Attendance < 70% OR High Red Flags (> 30%)
-    if (attendance < 70) {
-        return { category: 'Slow', reason: 'Kehadiran di bawah 70% (Kritis)', isReadyToHire, readinessScore };
+    if (attendance !== null && attendance !== undefined && attendance < 70) {
+        return { category: 'Slow', reason: 'Kehadiran di bawah 70% (Kritis)', isReadyToHire: false, readinessScore };
     }
-    if (redPercentage > 30) {
-        return { category: 'Slow', reason: `Capaian Merah Dominan (${redPercentage.toFixed(0)}%)`, isReadyToHire, readinessScore };
+    if (totalEntries > 0 && redPercentage > 30) {
+        return { category: 'Slow', reason: `Evaluasi pemahaman kritis (${Math.round(redPercentage)}% Merah)`, isReadyToHire: false, readinessScore };
     }
 
-    // 2. FAST LEARNER Condition
-    // - Attendance > 90% AND High Green Flags (> 70%)
-    if (attendance >= 90 && greenPercentage > 70) {
-        return { category: 'Fast', reason: 'Absensi & Capaian Excellent', isReadyToHire, readinessScore };
+    // 2. FAST LEARNER Condition (SRS Rule: Fast / Fast Learner = Ready to Hire)
+    if (greenPercentage >= 75 && (student.avgScore || 0) >= 85 && attendanceVal >= 85) {
+        return {
+            category: 'Fast',
+            reason: 'Pemahaman materi konsisten & siap industri',
+            isReadyToHire: true,
+            readinessScore: Math.max(readinessScore, 85)
+        };
     }
 
     // 3. MIDDLE LEARNER (Default)
-    return { category: 'Middle', reason: 'Performa Stabil / Cukup', isReadyToHire, readinessScore };
+    return {
+        category: 'Middle',
+        reason: 'Progres belajar stabil pada target kurikulum',
+        isReadyToHire: false,
+        readinessScore
+    };
 };

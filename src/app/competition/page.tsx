@@ -1,495 +1,845 @@
 'use client';
 
-import { useState } from 'react';
-import { Trophy, Target, ArrowRight, Sword, Cpu, Lock, AlertCircle, RefreshCw } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import {
+    Trophy,
+    ArrowRight,
+    Plus,
+    Loader2,
+    X,
+    ExternalLink,
+    Medal,
+    Edit2,
+    Trash2,
+    Calendar,
+    AlertTriangle,
+    CheckCircle2,
+    UploadCloud,
+    Link as LinkIcon,
+    Award,
+    Search,
+} from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
 import clsx from 'clsx';
 import { useSidebar } from '@/components/SidebarContext';
+import { competitionService } from '@/services/competitionService';
+import { Competition } from '@/types';
+import { EmptyState } from '@/components/ui/EmptyState';
 
-const INITIAL_CHALLENGES = [
-    {
-        id: 1,
-        title: "LKS Web Technologies 2026",
-        level: "Expert",
-        deadline: "15 April 2026",
-        participants: [
-            { id: 's1', name: 'Alexander Grahambell', class: 'XI RPL 1', status: 'Reviewing' },
-            { id: 's2', name: 'Sarah Connor', class: 'XI RPL 1', status: 'Accepted' }
-        ],
-        image: "https://images.unsplash.com/photo-1504639725590-34d0984388bd?auto=format&fit=crop&q=80&w=800",
-        tags: ["Fullstack", "Speed Coding"]
-    },
-    {
-        id: 2,
-        title: "Hackathon: Smart City Sol.",
-        level: "Advanced",
-        deadline: "20 Maret 2026",
-        participants: [],
-        image: "https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&q=80&w=800",
-        tags: ["IoT", "Mobile App"]
-    },
-    {
-        id: 3,
-        title: "Project: School ERP System",
-        level: "Hard",
-        deadline: "30 Mei 2026",
-        participants: [],
-        image: "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&q=80&w=800",
-        tags: ["System Design", "Database"]
-    }
+export const TINGKAT_OPTIONS = [
+    { value: 'sekolah', label: 'Tingkat Sekolah' },
+    { value: 'kabupaten_kota', label: 'Kota / Kabupaten' },
+    { value: 'provinsi', label: 'Tingkat Provinsi' },
+    { value: 'nasional', label: 'Tingkat Nasional' },
+    { value: 'internasional', label: 'Tingkat Internasional' },
 ];
 
-const LEADERBOARD = [
-    { rank: 1, name: "Alexander Grahambell", points: 2450, class: "XI RPL 1" },
-    { rank: 2, name: "Sarah Connor", points: 2100, class: "XI RPL 1" },
-    { rank: 3, name: "Harvey Specter", points: 1950, class: "XI RPL 2" },
-    { rank: 4, name: "Mike Ross", points: 1800, class: "XI RPL 1" },
-    { rank: 5, name: "Rachel Zane", points: 1650, class: "XI RPL 3" },
-];
+export function formatTingkat(val?: string): string {
+    if (!val) return 'Nasional';
+    const s = val.toLowerCase();
+    if (s.includes('kab') || s.includes('kota')) return 'Kota / Kabupaten';
+    if (s.includes('sek')) return 'Sekolah';
+    if (s.includes('prov')) return 'Provinsi';
+    if (s.includes('inter')) return 'Internasional';
+    return 'Nasional';
+}
 
-type LearnerStatus = 'Fast' | 'Middle' | 'Slow';
+interface LombaFormData {
+    judul_lomba: string;
+    tingkat_lomba: string;
+    deskripsi: string;
+    tanggal_deadline: string;
+    link_pendaftaran: string;
+    poster_url: string;
+    poster_file: File | null;
+}
 
-// New Types
-type Participant = { id: string; name: string; class: string; status: string; };
-type Challenge = {
-    id: number;
-    title: string;
-    level: string;
-    deadline: string;
-    participants: Participant[];
-    image: string;
-    tags: string[];
+const initialLombaForm: LombaFormData = {
+    judul_lomba: '',
+    tingkat_lomba: 'nasional',
+    deskripsi: '',
+    tanggal_deadline: '',
+    link_pendaftaran: '',
+    poster_url: '',
+    poster_file: null,
 };
 
 export default function CompetitionPage() {
     const { userRole } = useSidebar();
+    const isAdmin = userRole === 'admin';
 
-    // Demo State: Default to Fast for Admin/Teacher, Fast for Student (initially)
-    // State management for Challenges
-    const [challenges, setChallenges] = useState<Challenge[]>(INITIAL_CHALLENGES);
-    const [selectedChallenge, setSelectedChallenge] = useState<Challenge | null>(null);
-    const [showCreateModal, setShowCreateModal] = useState(false);
-    const [showManageModal, setShowManageModal] = useState(false);
+    const [challenges, setChallenges] = useState<Competition[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'closed'>('all');
 
-    // Form State
-    const [newChallenge, setNewChallenge] = useState<Partial<Challenge>>({
-        title: '', level: 'Expert', deadline: '', tags: [], image: 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&q=80&w=800'
-    });
+    // Modal state for Lomba CRUD
+    const [modalState, setModalState] = useState<{
+        isOpen: boolean;
+        mode: 'create' | 'edit';
+        id?: string;
+    }>({ isOpen: false, mode: 'create' });
 
-    // Demo State: Default to Fast for Admin/Teacher, Fast for Student (initially)
-    const [studentStatus, setStudentStatus] = useState<LearnerStatus>('Fast');
-    const [isDemoControlsVisible, setIsDemoControlsVisible] = useState(false);
+    const [deleteModal, setDeleteModal] = useState<{
+        isOpen: boolean;
+        id?: string;
+        title?: string;
+    }>({ isOpen: false });
 
-    // Guard Logic
-    // Admin/Mentors always see "Unlocked" view (simulated as Fast)
-    // Students depend on studentStatus
-    const isLocked = userRole === 'student' && studentStatus !== 'Fast';
-    const canManage = userRole === 'admin' || userRole === 'industry_mentor' || userRole === 'internal_mentor';
+    const [lombaForm, setLombaForm] = useState<LombaFormData>(initialLombaForm);
+    const [formError, setFormError] = useState<string | null>(null);
+    const [isSaving, setIsSaving] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
 
-    // Handlers
-    const handleCreateChallenge = (e: React.FormEvent) => {
-        e.preventDefault();
-        const id = Math.max(...challenges.map(c => c.id)) + 1;
-        const created: Challenge = {
-            id,
-            title: newChallenge.title || 'New Challenge',
-            level: newChallenge.level || 'Advanced',
-            deadline: newChallenge.deadline || 'TBA',
-            participants: [],
-            image: newChallenge.image || '',
-            tags: typeof newChallenge.tags === 'string' ? (newChallenge.tags as string).split(',') : ['New'],
-        };
-        setChallenges([...challenges, created]);
-        setShowCreateModal(false);
-        setNewChallenge({ title: '', level: 'Expert', deadline: '', tags: [] });
+    // Toast State
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+
+    const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+        setToast({ message, type });
+        setTimeout(() => setToast(null), 3500);
     };
 
-    const handleJoinChallenge = (id: number) => {
-        if (userRole !== 'student') return;
-        alert("Simulasi: Anda berhasil mendaftar ke kompetisi ini! Menunggu konfirmasi mentor.");
-        setChallenges(prev => prev.map(c => {
-            if (c.id === id) {
-                return {
-                    ...c,
-                    participants: [...c.participants, { id: 'me', name: 'Anda (Siswa)', class: 'XII RPL', status: 'Pending' }]
+    const loadData = async () => {
+        setIsLoading(true);
+        try {
+            const lombaData = await competitionService.getAll();
+            setChallenges(lombaData || []);
+        } catch {
+            setChallenges([]);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        loadData();
+    }, []);
+
+    // Check if competition deadline is active
+    const isDeadlineActive = (deadlineStr?: string) => {
+        if (!deadlineStr) return true;
+        const d = new Date(deadlineStr);
+        if (isNaN(d.getTime())) return true;
+        d.setHours(23, 59, 59, 999);
+        return d.getTime() >= Date.now();
+    };
+
+    // Filtered challenges
+    const filteredChallenges = useMemo(() => {
+        return challenges.filter((c) => {
+            const matchesSearch =
+                (c.title || c.judul_lomba || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                (c.description || c.deskripsi || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                (c.level || c.tingkat_lomba || '').toLowerCase().includes(searchQuery.toLowerCase());
+
+            if (!matchesSearch) return false;
+
+            const active = isDeadlineActive(c.deadline || c.tanggal_deadline);
+            if (statusFilter === 'active') return active;
+            if (statusFilter === 'closed') return !active;
+            return true;
+        });
+    }, [challenges, searchQuery, statusFilter]);
+
+    // Open Modal Handlers
+    const openCreateModal = () => {
+        setLombaForm(initialLombaForm);
+        setFormError(null);
+        setModalState({ isOpen: true, mode: 'create' });
+    };
+
+    const openEditModal = (c: Competition) => {
+        const rawDeadline = c.deadline || c.tanggal_deadline || '';
+        const cleanDeadline = rawDeadline.includes('T') ? rawDeadline.split('T')[0] : rawDeadline;
+
+        setLombaForm({
+            judul_lomba: c.title || c.judul_lomba || '',
+            tingkat_lomba: c.tingkat_lomba || c.level?.toLowerCase() || 'nasional',
+            deskripsi: c.description || c.deskripsi || '',
+            tanggal_deadline: cleanDeadline,
+            link_pendaftaran: c.link_pendaftaran || '',
+            poster_url: c.image || c.poster_url || '',
+            poster_file: null,
+        });
+        setFormError(null);
+        setModalState({
+            isOpen: true,
+            mode: 'edit',
+            id: String(c.id_lomba || c.id),
+        });
+    };
+
+    const openDeleteModal = (c: Competition) => {
+        setDeleteModal({
+            isOpen: true,
+            id: String(c.id_lomba || c.id),
+            title: c.title || c.judul_lomba || 'Kompetisi',
+        });
+    };
+
+    // Save Lomba (Create / Update)
+    const handleSaveLomba = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setFormError(null);
+
+        const judul = lombaForm.judul_lomba.trim();
+        const deskripsi = lombaForm.deskripsi.trim();
+        const deadline = lombaForm.tanggal_deadline;
+
+        if (!judul) {
+            setFormError('Judul lomba wajib diisi');
+            return;
+        }
+        if (!deadline) {
+            setFormError('Batas deadline pendaftaran wajib diisi');
+            return;
+        }
+        if (!deskripsi) {
+            setFormError('Deskripsi lomba wajib diisi');
+            return;
+        }
+
+        try {
+            setIsSaving(true);
+
+            let body: FormData | Record<string, string | null>;
+            if (lombaForm.poster_file) {
+                const fd = new FormData();
+                fd.append('judul_lomba', judul);
+                fd.append('tingkat_lomba', lombaForm.tingkat_lomba);
+                fd.append('deskripsi', deskripsi);
+                fd.append('tanggal_deadline', deadline);
+                if (lombaForm.link_pendaftaran.trim()) {
+                    fd.append('link_pendaftaran', lombaForm.link_pendaftaran.trim());
+                }
+                fd.append('poster', lombaForm.poster_file);
+                body = fd;
+            } else {
+                body = {
+                    judul_lomba: judul,
+                    tingkat_lomba: lombaForm.tingkat_lomba,
+                    deskripsi: deskripsi,
+                    tanggal_deadline: deadline,
+                    link_pendaftaran: lombaForm.link_pendaftaran.trim() || null,
+                    poster_url: lombaForm.poster_url.trim() || null,
                 };
             }
-            return c;
-        }));
+
+            if (modalState.mode === 'create') {
+                await competitionService.store(body);
+                showToast('Informasi lomba berhasil ditambahkan');
+            } else if (modalState.mode === 'edit' && modalState.id) {
+                await competitionService.update(modalState.id, body);
+                showToast('Informasi lomba berhasil diperbarui');
+            }
+
+            setModalState({ isOpen: false, mode: 'create' });
+            await loadData();
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : 'Terjadi kesalahan saat menyimpan informasi lomba';
+            setFormError(msg);
+            showToast(msg, 'error');
+        } finally {
+            setIsSaving(false);
+        }
     };
 
-    const openManageModal = (challenge: Challenge) => {
-        setSelectedChallenge(challenge);
-        setShowManageModal(true);
+    // Confirm Delete
+    const handleConfirmDelete = async () => {
+        if (!deleteModal.id) return;
+        try {
+            setIsDeleting(true);
+            await competitionService.delete(deleteModal.id);
+            setChallenges((prev) => prev.filter((c) => String(c.id_lomba || c.id) !== deleteModal.id));
+            setDeleteModal({ isOpen: false });
+            showToast('Informasi lomba berhasil dihapus');
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : 'Gagal menghapus informasi lomba';
+            showToast(msg, 'error');
+        } finally {
+            setIsDeleting(false);
+        }
     };
+
+    // Metrics calculation
+    const nationalCount = challenges.filter(
+        (c) =>
+            (c.level || c.tingkat_lomba || '').toLowerCase().includes('nasional') ||
+            (c.level || c.tingkat_lomba || '').toLowerCase().includes('inter')
+    ).length;
+
+    const activeCount = challenges.filter((c) => isDeadlineActive(c.deadline || c.tanggal_deadline)).length;
+
+    if (isLoading) {
+        return (
+            <div className="w-full max-w-[1680px] mx-auto py-24 flex flex-col items-center justify-center gap-3">
+                <Loader2 className="w-8 h-8 text-[#D6001C] animate-spin" />
+                <p className="text-sm text-neutral-500 font-medium">Memuat info lomba &amp; kompetisi...</p>
+            </div>
+        );
+    }
 
     return (
-        <div className="space-y-8 relative">
-
-            {/* --- DEMO CONTROLS (Secret Toggle) --- */}
-            <div className="fixed bottom-4 right-4 z-50">
-                <button
-                    onClick={() => setIsDemoControlsVisible(!isDemoControlsVisible)}
-                    className="bg-black/80 text-white p-2 rounded-full shadow-lg hover:bg-black transition-all"
-                    title="Toggle Demo Controls"
+        <div className="w-full max-w-[1680px] mx-auto pb-16">
+            {/* Toast Notification */}
+            {toast && (
+                <div
+                    className={clsx(
+                        'fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl text-xs font-semibold shadow-xl border animate-in slide-in-from-bottom-2 duration-200',
+                        toast.type === 'success'
+                            ? 'bg-neutral-900 text-white border-neutral-800'
+                            : 'bg-[#D6001C] text-white border-red-700'
+                    )}
                 >
-                    <RefreshCw className={clsx("h-4 w-4", isDemoControlsVisible && "animate-spin")} />
-                </button>
+                    {toast.type === 'success' ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                    ) : (
+                        <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
+                    )}
+                    <span>{toast.message}</span>
+                </div>
+            )}
 
-                {isDemoControlsVisible && (
-                    <div className="absolute bottom-12 right-0 bg-white p-4 rounded-xl shadow-2xl border border-neutral-200 w-64 animate-in slide-in-from-bottom-2">
-                        <h4 className="text-xs font-bold text-neutral-500 uppercase mb-3">Simulasi Kecerdasan Sistem</h4>
-                        <div className="space-y-2">
-                            <p className="text-xs text-neutral-400">Set Status Siswa (Demo):</p>
-                            <div className="flex flex-col gap-2">
-                                <button
-                                    onClick={() => setStudentStatus('Fast')}
-                                    className={clsx("text-left px-3 py-2 rounded-lg text-xs font-bold border transition-all", studentStatus === 'Fast' ? "bg-emerald-100 border-emerald-300 text-emerald-700" : "bg-neutral-50 border-neutral-200 text-neutral-600")}
-                                >
-                                    🟢 Fast Learner (Unlocked)
-                                </button>
-                                <button
-                                    onClick={() => setStudentStatus('Middle')}
-                                    className={clsx("text-left px-3 py-2 rounded-lg text-xs font-bold border transition-all", studentStatus === 'Middle' ? "bg-amber-100 border-amber-300 text-amber-700" : "bg-neutral-50 border-neutral-200 text-neutral-600")}
-                                >
-                                    🟡 Middle Learner (Locked)
-                                </button>
-                                <button
-                                    onClick={() => setStudentStatus('Slow')}
-                                    className={clsx("text-left px-3 py-2 rounded-lg text-xs font-bold border transition-all", studentStatus === 'Slow' ? "bg-red-100 border-red-300 text-red-700" : "bg-neutral-50 border-neutral-200 text-neutral-600")}
-                                >
-                                    🔴 Slow Learner (Locked)
-                                </button>
-                            </div>
+            {/* Header: Clean & Integrated */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pt-0.5 sm:pt-1 pb-1.5 sm:pb-3">
+                <div>
+                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-neutral-900 tracking-tight">
+                        {isAdmin ? 'Kelola Info Lomba' : 'Info Kompetisi & Lomba'}
+                    </h1>
+                    <p className="text-[11px] sm:text-xs text-neutral-500 mt-0.5 line-clamp-1 sm:line-clamp-none">
+                        Pusat informasi kompetisi teknologi, Hackathon, dan sertifikasi keahlian industri
+                    </p>
+                </div>
+                <div className="flex items-center gap-2">
+                    {isAdmin && (
+                        <button
+                            type="button"
+                            onClick={openCreateModal}
+                            className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-3 sm:px-3.5 bg-neutral-900 hover:bg-black active:scale-[0.98] rounded-xl text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer"
+                        >
+                            <Plus className="h-3.5 w-3.5" />
+                            <span>Tambah Info Lomba</span>
+                        </button>
+                    )}
+                    <Link
+                        href="/prestasi"
+                        className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-3 sm:px-3.5 bg-white border border-neutral-200 hover:border-neutral-900 active:scale-[0.98] rounded-xl text-neutral-800 hover:text-neutral-900 text-xs font-semibold shadow-2xs transition-all cursor-pointer"
+                    >
+                        <Trophy className="h-3.5 w-3.5 text-neutral-500" />
+                        <span>Lihat Prestasi Siswa</span>
+                    </Link>
+                </div>
+            </div>
+
+            {/* Edge-to-Edge Flat Seamless Metric Strip (Ultra Compact on Mobile: 1 Baris Horizontal, Divide-X) */}
+            <div className="-mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-2 sm:py-3.5 mt-1 sm:mt-1.5 !mb-0 select-none">
+                <div className="grid grid-cols-3 divide-x divide-neutral-200">
+                    <div className="px-2 sm:px-4 first:pl-0">
+                        <div className="flex items-center justify-between">
+                            <span className="text-[10px] sm:text-[11px] font-bold text-neutral-800 uppercase tracking-tight sm:tracking-wider block truncate">
+                                <span className="sm:hidden">Total</span>
+                                <span className="hidden sm:inline">Total Kompetisi</span>
+                            </span>
+                            <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-500 sm:text-neutral-600 shrink-0 hidden xs:block" />
                         </div>
+                        <div className="mt-0.5 sm:mt-1 flex items-baseline">
+                            <span className="text-base sm:text-2xl lg:text-3xl font-black font-mono text-neutral-900 tracking-tight">
+                                {challenges.length}
+                            </span>
+                            <span className="text-[10px] sm:text-xs text-neutral-500 ml-1 sm:ml-1.5 font-medium">Lomba</span>
+                        </div>
+                        <p className="hidden sm:block text-[11px] text-neutral-500 mt-0.5">Terdaftar pada sistem DTP</p>
+                    </div>
+
+                    <div className="px-2 sm:px-4">
+                        <div className="flex items-center justify-between">
+                            <span className="text-[10px] sm:text-[11px] font-bold text-neutral-800 uppercase tracking-tight sm:tracking-wider block truncate">
+                                <span className="sm:hidden">Aktif</span>
+                                <span className="hidden sm:inline">Pendaftaran Aktif</span>
+                            </span>
+                            <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-500 sm:text-neutral-600 shrink-0 hidden xs:block" />
+                        </div>
+                        <div className="mt-0.5 sm:mt-1 flex items-baseline">
+                            <span className="text-base sm:text-2xl lg:text-3xl font-black font-mono text-neutral-900 tracking-tight">
+                                {activeCount}
+                            </span>
+                            <span className="text-[10px] sm:text-xs text-neutral-500 ml-1 sm:ml-1.5 font-medium">Lomba</span>
+                        </div>
+                        <p className="hidden sm:block text-[11px] text-neutral-500 mt-0.5">Batas waktu belum berakhir</p>
+                    </div>
+
+                    <div className="px-2 sm:px-4 last:pr-0">
+                        <div className="flex items-center justify-between">
+                            <span className="text-[10px] sm:text-[11px] font-bold text-neutral-800 uppercase tracking-tight sm:tracking-wider block truncate">
+                                <span className="sm:hidden">Nasional</span>
+                                <span className="hidden sm:inline">Nasional &amp; Internasional</span>
+                            </span>
+                            <Medal className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-500 sm:text-neutral-600 shrink-0 hidden xs:block" />
+                        </div>
+                        <div className="mt-0.5 sm:mt-1 flex items-baseline">
+                            <span className="text-base sm:text-2xl lg:text-3xl font-black font-mono text-neutral-900 tracking-tight">
+                                {nationalCount}
+                            </span>
+                            <span className="text-[10px] sm:text-xs text-neutral-500 ml-1 sm:ml-1.5 font-medium">Event</span>
+                        </div>
+                        <p className="hidden sm:block text-[11px] text-neutral-500 mt-0.5">Tingkat provinsi, nasional &amp; global</p>
+                    </div>
+                </div>
+            </div>
+
+            {/* -- SEARCH & FILTER BAR: Flush Edge-to-Edge (Nempel dengan Kotak-Kotak) -- */}
+            <div className="-mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 border-b border-neutral-200/80 bg-white flex items-stretch justify-between !mt-0">
+                {/* Left: Input Pencarian Luas & Lapang */}
+                <div className="relative flex-1 min-w-0 flex items-center pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-2 sm:pr-3 py-2 sm:py-2.5">
+                    <Search className="h-3.5 w-3.5 text-neutral-400 shrink-0 pointer-events-none" />
+                    <input
+                        type="text"
+                        placeholder="Cari info lomba, kompetisi, atau bidang..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="w-full h-8 pl-2.5 pr-2 text-xs bg-transparent border-0 focus:outline-none text-neutral-900 placeholder:text-neutral-400"
+                    />
+                    {searchQuery && (
+                        <button
+                            type="button"
+                            onClick={() => setSearchQuery('')}
+                            className="p-1 text-neutral-400 hover:text-neutral-700 rounded-full cursor-pointer shrink-0"
+                            title="Hapus pencarian"
+                        >
+                            <X className="h-3 w-3" />
+                        </button>
+                    )}
+                </div>
+
+                {/* 1. DESKTOP ONLY: Seamless Integrated Status Filter Tabs */}
+                <div className="hidden md:flex items-stretch border-l border-neutral-200/80 shrink-0">
+                    {[
+                        { key: 'all' as const, label: 'Semua Lomba' },
+                        { key: 'active' as const, label: 'Pendaftaran Dibuka' },
+                        { key: 'closed' as const, label: 'Ditutup' },
+                    ].map((tab) => {
+                        const isSelected = statusFilter === tab.key;
+                        return (
+                            <button
+                                key={tab.key}
+                                type="button"
+                                onClick={() => setStatusFilter(tab.key)}
+                                className={clsx(
+                                    'px-3.5 lg:px-4 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer relative shrink-0 flex items-center gap-1.5 focus:outline-none',
+                                    isSelected
+                                        ? 'text-neutral-900 bg-white after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#D6001C]'
+                                        : 'text-neutral-500 hover:text-neutral-900 hover:bg-neutral-50/70'
+                                )}
+                            >
+                                <span>{tab.label}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+
+                {/* 2. MOBILE ONLY: Native Dropdown Filter (Hemat Ruang & Responsif) */}
+                <div className="flex md:hidden items-center border-l border-neutral-200/80 px-2 shrink-0">
+                    <select
+                        value={statusFilter}
+                        onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'closed')}
+                        className="h-8 px-2 text-xs font-semibold text-neutral-800 bg-transparent border-0 focus:outline-none cursor-pointer"
+                    >
+                        <option value="all">Semua Lomba</option>
+                        <option value="active">Pendaftaran Dibuka</option>
+                        <option value="closed">Ditutup</option>
+                    </select>
+                </div>
+            </div>
+
+            {/* -- CARD GRID: Langsung nempel di bawah bar filter, compact dan rapi pada mobile -- */}
+            <div className="pt-3 sm:pt-4">
+                {filteredChallenges.length === 0 ? (
+                    <EmptyState
+                        icon={Trophy}
+                        title="Belum Ada Info Lomba"
+                        description={
+                            searchQuery || statusFilter !== 'all'
+                                ? 'Tidak ada kompetisi yang cocok dengan kriteria pencarian.'
+                                : isAdmin
+                                ? 'Tambahkan informasi kompetisi baru melalui tombol "Tambah Info Lomba".'
+                                : 'Belum ada pengumuman lomba aktif saat ini dari pengajar atau admin.'
+                        }
+                    />
+                ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4.5">
+                        {filteredChallenges.map((c) => {
+                            const active = isDeadlineActive(c.deadline || c.tanggal_deadline);
+
+                            return (
+                                <div
+                                    key={c.id || c.id_lomba}
+                                    className="bg-white rounded-xl sm:rounded-2xl border border-neutral-200/90 overflow-hidden shadow-2xs hover:border-neutral-300 transition-all flex flex-col justify-between group"
+                                >
+                                    <div>
+                                        {/* Poster Container: Compact h-32 on mobile, aspect-video on desktop */}
+                                        <div className="relative h-32 sm:h-auto sm:aspect-video w-full bg-neutral-100 overflow-hidden">
+                                            {c.image ? (
+                                                <Image
+                                                    src={c.image}
+                                                    alt={c.title}
+                                                    fill
+                                                    className="object-cover group-hover:scale-105 transition-transform duration-300"
+                                                />
+                                            ) : (
+                                                <div className="w-full h-full flex flex-col items-center justify-center text-neutral-400 gap-1 bg-neutral-50">
+                                                    <Trophy className="w-6 h-6 sm:w-8 sm:h-8 text-neutral-300" />
+                                                    <span className="text-[10px] sm:text-[11px] font-semibold">Poster Kompetisi</span>
+                                                </div>
+                                            )}
+
+                                            {/* Tingkat Lomba Pill */}
+                                            <div className="absolute top-2 sm:top-3 left-2 sm:left-3">
+                                                <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-neutral-900/80 text-white backdrop-blur-md shadow-2xs">
+                                                    {formatTingkat(c.level || c.tingkat_lomba)}
+                                                </span>
+                                            </div>
+
+                                            {/* Admin Action Buttons (Edit & Delete) */}
+                                            {isAdmin && (
+                                                <div className="absolute top-2 sm:top-3 right-2 sm:right-3 flex items-center gap-1 bg-white/95 backdrop-blur-md rounded-lg sm:rounded-xl p-1 shadow-xs border border-neutral-200/80">
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.preventDefault();
+                                                            openEditModal(c);
+                                                        }}
+                                                        className="p-1 sm:p-1.5 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-md sm:rounded-lg transition-colors cursor-pointer"
+                                                        title="Edit Info Lomba"
+                                                        aria-label="Edit Info Lomba"
+                                                    >
+                                                        <Edit2 className="w-3.5 h-3.5" />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.preventDefault();
+                                                            openDeleteModal(c);
+                                                        }}
+                                                        className="p-1 sm:p-1.5 text-neutral-400 hover:text-[#D6001C] hover:bg-red-50 rounded-md sm:rounded-lg transition-colors cursor-pointer"
+                                                        title="Hapus Info Lomba"
+                                                        aria-label="Hapus Info Lomba"
+                                                    >
+                                                        <Trash2 className="w-3.5 h-3.5" />
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* Card Content: Compact padding and typography on mobile */}
+                                        <div className="p-3 sm:p-5">
+                                            <h3 className="font-bold text-neutral-900 text-xs sm:text-base mb-1 line-clamp-1">
+                                                {c.title}
+                                            </h3>
+                                            <p className="text-[11px] sm:text-xs text-neutral-500 line-clamp-2 leading-relaxed mb-2.5 sm:mb-3">
+                                                {c.description ||
+                                                    'Kompetisi resmi bagi siswa DTP untuk menguji kompetensi digital.'}
+                                            </p>
+                                            <div className="flex items-center justify-between text-[10px] sm:text-[11px] pt-2 sm:pt-2.5 border-t border-neutral-100">
+                                                <div className="flex items-center gap-1.5">
+                                                    <span
+                                                        className={clsx(
+                                                            'w-1.5 h-1.5 rounded-full',
+                                                            active ? 'bg-emerald-500' : 'bg-neutral-400'
+                                                        )}
+                                                    />
+                                                    <span
+                                                        className={clsx(
+                                                            'font-semibold',
+                                                            active ? 'text-emerald-700' : 'text-neutral-500'
+                                                        )}
+                                                    >
+                                                        {active ? 'Pendaftaran Dibuka' : 'Ditutup'}
+                                                    </span>
+                                                </div>
+                                                <span className="font-mono font-bold text-neutral-800">
+                                                    {c.deadline ? `s.d. ${c.deadline}` : 'Fleksibel'}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Card Bottom Actions */}
+                                    <div className="p-3 sm:p-5 pt-0 flex items-center gap-1.5 sm:gap-2">
+                                        <Link
+                                            href={`/competition/${c.id || c.id_lomba}`}
+                                            className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 sm:py-2 bg-neutral-100 hover:bg-neutral-900 hover:text-white text-neutral-800 text-[11px] sm:text-xs font-semibold rounded-lg sm:rounded-xl transition-all cursor-pointer"
+                                        >
+                                            <span>Rincian &amp; Pendaftaran</span>
+                                            <ArrowRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                                        </Link>
+                                        {c.link_pendaftaran && (
+                                            <a
+                                                href={c.link_pendaftaran}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="p-1.5 sm:p-2 bg-white border border-neutral-200 hover:border-neutral-900 text-neutral-700 hover:text-neutral-900 rounded-lg sm:rounded-xl transition-colors cursor-pointer"
+                                                title="Buka Tautan Registrasi Eksternal"
+                                            >
+                                                <ExternalLink className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                                            </a>
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        })}
                     </div>
                 )}
             </div>
 
-            {/* --- LOCKED STATE --- */}
-            {isLocked ? (
-                <div className="min-h-[60vh] flex flex-col items-center justify-center text-center p-8 bg-neutral-50 rounded-3xl border border-neutral-200 relative overflow-hidden">
-                    <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/diagonal-striped-brick.png')] opacity-5"></div>
-
-                    <div className="w-24 h-24 bg-neutral-200 rounded-full flex items-center justify-center mb-6 relative z-10">
-                        <Lock className="h-10 w-10 text-neutral-400" />
-                        <div className="absolute -bottom-1 -right-1 bg-red-500 rounded-full p-2 border-4 border-neutral-50">
-                            <AlertCircle className="h-4 w-4 text-white" />
+            {/* Modal Tambah / Edit Lomba (Admin) */}
+            {modalState.isOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+                    <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-neutral-200 animate-in zoom-in-95 duration-150">
+                        <div className="flex items-center justify-between pb-3 border-b border-neutral-100 mb-4">
+                            <div>
+                                <h3 className="font-bold text-base text-neutral-900">
+                                    {modalState.mode === 'create'
+                                        ? 'Tambah Info Lomba Baru'
+                                        : 'Edit Informasi Lomba'}
+                                </h3>
+                                <p className="text-xs text-neutral-500 mt-0.5">
+                                    {modalState.mode === 'create'
+                                        ? 'Lengkapi data kompetisi resmi untuk siswa talenta DTP'
+                                        : 'Perbarui detail data kompetisi yang terdaftar'}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setModalState({ isOpen: false, mode: 'create' })}
+                                className="text-neutral-400 hover:text-neutral-600 p-1 rounded-lg hover:bg-neutral-100 transition-colors cursor-pointer"
+                                aria-label="Tutup modal"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
                         </div>
+
+                        {formError && (
+                            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl flex items-center gap-2 text-xs text-[#D6001C]">
+                                <AlertTriangle className="h-4 w-4 shrink-0" />
+                                <span>{formError}</span>
+                            </div>
+                        )}
+
+                        <form onSubmit={handleSaveLomba} className="space-y-3.5 text-xs">
+                            {/* Judul Lomba */}
+                            <div>
+                                <label className="font-semibold text-neutral-700 block mb-1">
+                                    Judul Lomba <span className="text-[#D6001C]">*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    required
+                                    value={lombaForm.judul_lomba}
+                                    onChange={(e) => setLombaForm({ ...lombaForm, judul_lomba: e.target.value })}
+                                    className="w-full h-9 px-3 bg-white border border-neutral-200 rounded-xl outline-none focus:border-neutral-900 text-xs text-neutral-900 shadow-2xs transition-colors"
+                                    placeholder="Contoh: LKS Web Technologies 2026"
+                                />
+                            </div>
+
+                            {/* Tingkat & Deadline */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="font-semibold text-neutral-700 block mb-1">
+                                        Tingkat Lomba <span className="text-[#D6001C]">*</span>
+                                    </label>
+                                    <select
+                                        value={lombaForm.tingkat_lomba}
+                                        onChange={(e) => setLombaForm({ ...lombaForm, tingkat_lomba: e.target.value })}
+                                        className="w-full h-9 px-3 bg-white border border-neutral-200 rounded-xl outline-none focus:border-neutral-900 text-xs text-neutral-900 cursor-pointer shadow-2xs transition-colors"
+                                    >
+                                        {TINGKAT_OPTIONS.map((opt) => (
+                                            <option key={opt.value} value={opt.value}>
+                                                {opt.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="font-semibold text-neutral-700 block mb-1">
+                                        Batas Deadline <span className="text-[#D6001C]">*</span>
+                                    </label>
+                                    <input
+                                        type="date"
+                                        required
+                                        value={lombaForm.tanggal_deadline}
+                                        onChange={(e) =>
+                                            setLombaForm({ ...lombaForm, tanggal_deadline: e.target.value })
+                                        }
+                                        className="w-full h-9 px-3 bg-white border border-neutral-200 rounded-xl outline-none focus:border-neutral-900 text-xs text-neutral-900 font-mono shadow-2xs transition-colors"
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Deskripsi */}
+                            <div>
+                                <label className="font-semibold text-neutral-700 block mb-1">
+                                    Deskripsi Singkat <span className="text-[#D6001C]">*</span>
+                                </label>
+                                <textarea
+                                    rows={3}
+                                    required
+                                    value={lombaForm.deskripsi}
+                                    onChange={(e) => setLombaForm({ ...lombaForm, deskripsi: e.target.value })}
+                                    className="w-full p-2.5 bg-white border border-neutral-200 rounded-xl outline-none focus:border-neutral-900 text-xs text-neutral-900 resize-none shadow-2xs transition-colors"
+                                    placeholder="Ketentuan umum lomba, kriteria talenta, dan benefit..."
+                                />
+                            </div>
+
+                            {/* Link Pendaftaran */}
+                            <div>
+                                <label className="font-semibold text-neutral-700 block mb-1">Link Pendaftaran (Opsional)</label>
+                                <div className="relative">
+                                    <LinkIcon className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                                    <input
+                                        type="url"
+                                        value={lombaForm.link_pendaftaran}
+                                        onChange={(e) =>
+                                            setLombaForm({ ...lombaForm, link_pendaftaran: e.target.value })
+                                        }
+                                        className="w-full h-9 pl-8.5 pr-3 bg-white border border-neutral-200 rounded-xl outline-none focus:border-neutral-900 text-xs text-neutral-900 shadow-2xs transition-colors"
+                                        placeholder="https://smktelkom-sda.sch.id/pendaftaran"
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Upload Poster File / URL */}
+                            <div>
+                                <label className="font-semibold text-neutral-700 block mb-1">Poster Lomba (Berkas Gambar / URL)</label>
+                                <div className="space-y-2">
+                                    <div className="flex items-center gap-2">
+                                        <label className="flex-1 flex items-center justify-center gap-2 h-9 px-3 border border-dashed border-neutral-300 hover:border-neutral-900 rounded-xl bg-neutral-50/50 hover:bg-neutral-100/60 cursor-pointer transition-colors">
+                                            <UploadCloud className="w-4 h-4 text-neutral-500" />
+                                            <span className="text-xs text-neutral-600 truncate">
+                                                {lombaForm.poster_file
+                                                    ? lombaForm.poster_file.name
+                                                    : 'Unggah file gambar poster'}
+                                            </span>
+                                            <input
+                                                type="file"
+                                                accept="image/*"
+                                                className="hidden"
+                                                onChange={(e) => {
+                                                    const file = e.target.files?.[0] || null;
+                                                    setLombaForm({ ...lombaForm, poster_file: file });
+                                                }}
+                                            />
+                                        </label>
+                                        {lombaForm.poster_file && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setLombaForm({ ...lombaForm, poster_file: null })}
+                                                className="p-2 text-neutral-400 hover:text-red-600 transition-colors"
+                                                title="Hapus file"
+                                            >
+                                                <X className="w-4 h-4" />
+                                            </button>
+                                        )}
+                                    </div>
+                                    {!lombaForm.poster_file && (
+                                        <input
+                                            type="text"
+                                            value={lombaForm.poster_url}
+                                            onChange={(e) =>
+                                                setLombaForm({ ...lombaForm, poster_url: e.target.value })
+                                            }
+                                            className="w-full h-8 px-3 bg-white border border-neutral-200 rounded-xl outline-none focus:border-neutral-900 text-[11px] text-neutral-900 shadow-2xs transition-colors"
+                                            placeholder="Atau tempel URL gambar poster eksternal..."
+                                        />
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Submit Buttons */}
+                            <div className="pt-3 border-t border-neutral-100 flex items-center justify-end gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setModalState({ isOpen: false, mode: 'create' })}
+                                    className="px-4 py-2 font-semibold text-neutral-600 hover:bg-neutral-100 rounded-xl text-xs transition-colors cursor-pointer"
+                                >
+                                    Batal
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={isSaving}
+                                    className="inline-flex items-center gap-1.5 px-5 py-2 bg-neutral-900 hover:bg-black active:scale-[0.98] text-white font-semibold rounded-xl text-xs shadow-2xs transition-all disabled:opacity-50 cursor-pointer"
+                                >
+                                    {isSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                                    <span>
+                                        {modalState.mode === 'create'
+                                            ? isSaving
+                                                ? 'Menyimpan...'
+                                                : 'Simpan Lomba'
+                                            : isSaving
+                                            ? 'Memperbarui...'
+                                            : 'Perbarui Lomba'}
+                                    </span>
+                                </button>
+                            </div>
+                        </form>
                     </div>
+                </div>
+            )}
 
-                    <h1 className="text-2xl md:text-3xl font-bold text-neutral-900 mb-2 relative z-10">
-                        Akses Competition Track Terkunci
-                    </h1>
-                    <p className="text-neutral-500 max-w-md mx-auto mb-8 relative z-10">
-                        Fitur ini hanya terbuka untuk siswa dengan predikat <strong>Fast Learner</strong>.
-                        Sistem mendeteksi performa Anda saat ini belum memenuhi syarat.
-                    </p>
+            {/* Modal Konfirmasi Hapus Lomba (Admin) */}
+            {deleteModal.isOpen && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-2xs animate-in fade-in duration-150 cursor-pointer"
+                    onClick={() => !isDeleting && setDeleteModal({ isOpen: false })}
+                >
+                    <div
+                        className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 border border-neutral-200/90 space-y-3.5 animate-in zoom-in-95 duration-150 cursor-default"
+                        role="dialog"
+                        aria-modal="true"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-center gap-2">
+                                <Trash2 className="w-5 h-5 text-[#D6001C] shrink-0" />
+                                <h3 className="font-bold text-sm sm:text-base text-neutral-900 leading-tight">
+                                    Hapus Lomba?
+                                </h3>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => !isDeleting && setDeleteModal({ isOpen: false })}
+                                className="p-1 text-neutral-400 hover:text-neutral-700 rounded-lg hover:bg-neutral-100 transition-colors cursor-pointer"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
 
-                    <div className="bg-white p-6 rounded-xl border border-neutral-200 shadow-sm max-w-sm w-full text-left relative z-10">
-                        <h3 className="text-sm font-bold text-neutral-900 mb-4 border-b pb-2">Syarat Membuka Fitur:</h3>
-                        <ul className="space-y-3">
-                            <li className="flex items-center justify-between text-sm">
-                                <span className="text-neutral-600 flex items-center gap-2">
-                                    <span className={clsx("w-2 h-2 rounded-full", studentStatus === 'Slow' ? "bg-red-500" : "bg-green-500")}></span>
-                                    Kehadiran &gt; 90%
-                                </span>
-                                <span className={clsx("font-bold", studentStatus === 'Slow' ? "text-red-500" : "text-green-500")}>
-                                    {studentStatus === 'Slow' ? '65%' : '88%'}
-                                </span>
-                            </li>
-                            <li className="flex items-center justify-between text-sm">
-                                <span className="text-neutral-600 flex items-center gap-2">
-                                    <span className={clsx("w-2 h-2 rounded-full", studentStatus === 'Slow' ? "bg-red-500" : "bg-amber-500")}></span>
-                                    Kompetensi Jurnal
-                                </span>
-                                <span className={clsx("font-bold", studentStatus === 'Slow' ? "text-red-500" : "text-amber-500")}>
-                                    {studentStatus === 'Slow' ? 'Perlu Perbaikan' : 'Cukup Baik'}
-                                </span>
-                            </li>
-                        </ul>
-                        <div className="mt-6 pt-4 border-t border-neutral-100 text-center">
-                            <p className="text-xs text-neutral-400 mb-2">Tingkatkan keaktifan di kelas untuk membuka fitur ini.</p>
-                            <button className="w-full py-2 bg-neutral-900 text-white rounded-lg text-sm font-bold opacity-50 cursor-not-allowed">
-                                Request Unlock (Locked)
+                        <p className="text-xs text-neutral-600 leading-relaxed">
+                            Yakin ingin menghapus <strong className="font-semibold text-neutral-900">{deleteModal.title}</strong>? Tindakan ini tidak dapat dibatalkan.
+                        </p>
+
+                        <div className="flex items-center justify-end gap-2 pt-1">
+                            <button
+                                type="button"
+                                disabled={isDeleting}
+                                onClick={() => setDeleteModal({ isOpen: false })}
+                                className="h-9 px-4 rounded-xl text-xs font-semibold text-neutral-700 bg-neutral-100 hover:bg-neutral-200 transition-colors cursor-pointer"
+                            >
+                                Batal
+                            </button>
+                            <button
+                                type="button"
+                                disabled={isDeleting}
+                                onClick={handleConfirmDelete}
+                                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-xl text-xs font-bold text-white bg-[#D6001C] hover:bg-[#A30015] active:scale-[0.98] transition-all disabled:opacity-50 cursor-pointer"
+                            >
+                                {isDeleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                                <span>{isDeleting ? 'Menghapus...' : 'Hapus'}</span>
                             </button>
                         </div>
                     </div>
                 </div>
-            ) : (
-                /* --- UNLOCKED / ORIGINAL CONTENT --- */
-                <>
-                    {/* Hero Section */}
-                    <div className="relative rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 shadow-2xl">
-                        <div className="absolute inset-0 bg-gradient-to-r from-brand-red/90 to-brand-dark/50 z-10" />
-                        <Image
-                            src="https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&q=80&w=1200"
-                            alt="Competition"
-                            fill
-                            className="object-cover opacity-50"
-                        />
-                        <div className="relative z-20 p-8 sm:p-12 text-white">
-                            <div className="flex items-center gap-3 mb-4">
-                                <span className="px-3 py-1 rounded-full bg-yellow-500/20 border border-yellow-500/50 text-yellow-300 text-xs font-bold uppercase tracking-wider flex items-center gap-1">
-                                    <Trophy className="h-3 w-3" />
-                                    Fast Learners Only
-                                </span>
-                            </div>
-                            <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight mb-4">
-                                Competition Track <span className="text-red-200">Hub</span>
-                            </h1>
-                            <p className="text-lg text-red-100 max-w-xl mb-8">
-                                Arena khusus talenta terbaik. Akses challenge tingkat lanjut, simulasi LKS, dan proyek real-case dari industri.
-                            </p>
-                            <button className="px-6 py-3 bg-white text-brand-red rounded-lg font-bold hover:bg-neutral-100 transition-all flex items-center gap-2">
-                                Lihat Challenge Aktif
-                                <ArrowRight className="h-5 w-5" />
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                        {/* Main Content: Challenges */}
-                        <div className="lg:col-span-2 space-y-6">
-                            <div className="flex items-center justify-between">
-                                <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-                                    <Sword className="h-5 w-5 text-brand-red" />
-                                    Active Challenges
-                                </h2>
-                                {canManage && (
-                                    <button
-                                        onClick={() => setShowCreateModal(true)}
-                                        className="px-4 py-2 bg-brand-red text-white text-sm font-bold rounded-lg hover:bg-brand-dark shadow-lg shadow-red-200 flex items-center gap-2"
-                                    >
-                                        + Buat Challenge
-                                    </button>
-                                )}
-                            </div>
-
-                            <div className="grid grid-cols-1 gap-4">
-                                {challenges.map((challenge) => (
-                                    <div key={challenge.id} className="group flex flex-col sm:flex-row bg-white rounded-xl border border-slate-200 overflow-hidden hover:shadow-lg transition-all hover:border-red-200 relative">
-
-                                        {canManage && (
-                                            <div className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                <button
-                                                    onClick={() => openManageModal(challenge)}
-                                                    className="bg-white text-slate-700 px-3 py-1 rounded-md text-xs font-bold shadow-sm border border-slate-200 hover:bg-slate-50"
-                                                >
-                                                    Kelola Peserta
-                                                </button>
-                                            </div>
-                                        )}
-
-                                        <div className="relative h-48 sm:h-auto sm:w-48 shrink-0">
-                                            <Image
-                                                src={challenge.image}
-                                                alt={challenge.title}
-                                                fill
-                                                className="object-cover group-hover:scale-105 transition-transform duration-500"
-                                            />
-                                        </div>
-                                        <div className="p-6 flex flex-col justify-between flex-grow">
-                                            <div>
-                                                <div className="flex items-center justify-between mb-2">
-                                                    <span className="px-2 py-1 bg-slate-100 text-slate-600 text-xs font-bold rounded uppercase tracking-wider">
-                                                        {challenge.level}
-                                                    </span>
-                                                    <span className="text-xs font-medium text-slate-500">
-                                                        Deadline: {challenge.deadline}
-                                                    </span>
-                                                </div>
-                                                <h3 className="text-lg font-bold text-slate-900 mb-2 group-hover:text-brand-red transition-colors">
-                                                    {challenge.title}
-                                                </h3>
-                                                <div className="flex flex-wrap gap-2 mt-2">
-                                                    {challenge.tags.map((tag, idx) => (
-                                                        <span key={idx} className="text-xs text-slate-500 bg-slate-50 px-2 py-1 rounded border border-slate-100">
-                                                            {tag}
-                                                        </span>
-                                                    ))}
-                                                </div>
-                                            </div>
-
-                                            <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between">
-                                                <div className="flex -space-x-2 items-center">
-                                                    {challenge.participants.slice(0, 3).map((p, i) => (
-                                                        <div key={i} className="h-8 w-8 rounded-full border-2 border-white bg-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-500">
-                                                            {p.name.charAt(0)}
-                                                        </div>
-                                                    ))}
-                                                    {challenge.participants.length > 3 && (
-                                                        <div className="h-8 w-8 rounded-full border-2 border-white bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-500">
-                                                            +{challenge.participants.length - 3}
-                                                        </div>
-                                                    )}
-                                                    {challenge.participants.length === 0 && <span className="text-xs text-slate-400 ml-2">Belum ada peserta</span>}
-                                                </div>
-
-                                                {!canManage && (
-                                                    <button
-                                                        onClick={() => handleJoinChallenge(challenge.id)}
-                                                        className="px-4 py-2 bg-slate-900 text-white text-sm font-medium rounded-lg hover:bg-brand-red transition-colors"
-                                                    >
-                                                        Join Challenge
-                                                    </button>
-                                                )}
-                                                {canManage && (
-                                                    <div className="text-xs text-slate-500 font-medium">
-                                                        {challenge.participants.length} Pendaftar
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* Sidebar: Leaderboard */}
-                        <div className="space-y-6">
-                            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
-                                <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
-                                    <Target className="h-5 w-5 text-brand-red" />
-                                    Top Global Rank
-                                </h2>
-                                <div className="space-y-4">
-                                    {LEADERBOARD.map((student, index) => (
-                                        <div key={index} className="flex items-center gap-4">
-                                            <div className={`
-                    w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm shrink-0
-                    ${index === 0 ? 'bg-yellow-100 text-yellow-700' :
-                                                    index === 1 ? 'bg-slate-100 text-slate-700' :
-                                                        index === 2 ? 'bg-orange-100 text-orange-700' : 'bg-white text-slate-400 border border-slate-100'}
-                  `}>
-                                                {student.rank}
-                                            </div>
-                                            <div className="flex-grow min-w-0">
-                                                <p className="text-sm font-bold text-slate-900 truncate">{student.name}</p>
-                                                <p className="text-xs text-slate-500">{student.class}</p>
-                                            </div>
-                                            <div className="text-sm font-bold text-brand-red">
-                                                {student.points} pts
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                                <button className="w-full mt-6 py-2 text-sm text-slate-500 border border-slate-200 rounded-lg hover:bg-slate-50 font-medium">
-                                    Lihat Ranking Lengkap
-                                </button>
-                            </div>
-
-                            <div className="bg-gradient-to-br from-slate-900 to-slate-800 rounded-xl p-6 text-white relative overflow-hidden">
-                                <Cpu className="absolute -bottom-4 -right-4 h-24 w-24 text-white/5" />
-                                <h3 className="font-bold text-lg mb-2">Mentor Session</h3>
-                                <p className="text-slate-300 text-sm mb-4">
-                                    Sesi bimbingan khusus untuk persiapan LKS tingkat provinsi.
-                                </p>
-                                <div className="flex items-center gap-3 mb-4">
-                                    <div className="h-10 w-10 rounded-full bg-red-500 flex items-center justify-center font-bold">M</div>
-                                    <div>
-                                        <p className="font-medium text-sm">Mas Mentor</p>
-                                        <p className="text-xs text-slate-400">Expert Engineer</p>
-                                    </div>
-                                </div>
-                                <button className="w-full py-2 bg-white/10 hover:bg-white/20 rounded-lg text-sm font-medium transition-colors border border-white/10">
-                                    Jadwalkan Sesi
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </>
             )}
-
-            {/* --- MODALS --- */}
-
-            {/* Create Challenge Modal */}
-            {
-                showCreateModal && (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in">
-                        <div className="bg-white rounded-2xl w-full max-w-lg p-6">
-                            <h2 className="text-xl font-bold mb-4">Buat Challenge Baru</h2>
-                            <form onSubmit={handleCreateChallenge} className="space-y-4">
-                                <div>
-                                    <label className="block text-sm font-bold text-slate-700 mb-1">Judul Kompetisi</label>
-                                    <input required type="text" className="w-full p-2 border rounded-lg" value={newChallenge.title} onChange={e => setNewChallenge({ ...newChallenge, title: e.target.value })} placeholder="Contoh: LKS Web Tech" />
-                                </div>
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div>
-                                        <label className="block text-sm font-bold text-slate-700 mb-1">Level Difficulty</label>
-                                        <select className="w-full p-2 border rounded-lg" value={newChallenge.level} onChange={e => setNewChallenge({ ...newChallenge, level: e.target.value })}>
-                                            <option value="Expert">Expert</option>
-                                            <option value="Advanced">Advanced</option>
-                                            <option value="intermediate">Intermediate</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm font-bold text-slate-700 mb-1">Deadline</label>
-                                        <input required type="text" className="w-full p-2 border rounded-lg" value={newChallenge.deadline} onChange={e => setNewChallenge({ ...newChallenge, deadline: e.target.value })} placeholder="DD Month YYYY" />
-                                    </div>
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-bold text-slate-700 mb-1">Tags (pisahkan koma)</label>
-                                    <input type="text" className="w-full p-2 border rounded-lg" placeholder="React, IoT, Network..." onChange={e => setNewChallenge({ ...newChallenge, tags: e.target.value.split(',') })} />
-                                </div>
-                                <div className="pt-4 flex gap-3">
-                                    <button type="button" onClick={() => setShowCreateModal(false)} className="flex-1 py-2 bg-slate-100 font-bold rounded-lg">Batal</button>
-                                    <button type="submit" className="flex-1 py-2 bg-brand-red text-white font-bold rounded-lg hover:bg-brand-dark">Publish Challenge</button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                )
-            }
-
-            {/* Manage Participants Modal */}
-            {
-                showManageModal && selectedChallenge && (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in">
-                        <div className="bg-white rounded-2xl w-full max-w-2xl p-6 relative">
-                            <button onClick={() => setShowManageModal(false)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-900"><RefreshCw className="h-5 w-5" /></button>
-                            <h2 className="text-xl font-bold mb-1">Kelola Peserta</h2>
-                            <p className="text-slate-500 text-sm mb-6">Challenge: {selectedChallenge.title}</p>
-
-                            <div className="border rounded-xl overflow-hidden">
-                                <table className="w-full text-left text-sm">
-                                    <thead className="bg-slate-50 text-slate-500 border-b">
-                                        <tr>
-                                            <th className="px-4 py-3">Nama Siswa</th>
-                                            <th className="px-4 py-3">Kelas</th>
-                                            <th className="px-4 py-3">Status</th>
-                                            <th className="px-4 py-3 text-right">Aksi</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y">
-                                        {selectedChallenge.participants.length === 0 ? (
-                                            <tr><td colSpan={4} className="p-8 text-center text-slate-400 italic">Belum ada pendaftar.</td></tr>
-                                        ) : (
-                                            selectedChallenge.participants.map(p => (
-                                                <tr key={p.id}>
-                                                    <td className="px-4 py-3 font-bold">{p.name}</td>
-                                                    <td className="px-4 py-3 text-slate-500">{p.class}</td>
-                                                    <td className="px-4 py-3">
-                                                        <span className={clsx("px-2 py-1 rounded text-xs font-bold", p.status === 'Accepted' ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700")}>
-                                                            {p.status}
-                                                        </span>
-                                                    </td>
-                                                    <td className="px-4 py-3 text-right">
-                                                        <button className="text-blue-600 font-bold hover:underline text-xs">Detail</button>
-                                                    </td>
-                                                </tr>
-                                            ))
-                                        )}
-                                    </tbody>
-                                </table>
-                            </div>
-                            <div className="mt-6 text-right">
-                                <button onClick={() => setShowManageModal(false)} className="bg-slate-900 text-white px-6 py-2 rounded-lg font-bold">Tutup</button>
-                            </div>
-                        </div>
-                    </div>
-                )
-            }
-        </div >
+        </div>
     );
 }

@@ -1,227 +1,792 @@
 'use client';
 
-import { useState } from 'react';
-import { useSidebar, UserRole } from '@/components/SidebarContext';
+import { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { useSidebar } from '@/components/SidebarContext';
 import Image from 'next/image';
-import { User, Lock, Shield, CheckCircle2, KeyRound, AlertTriangle } from 'lucide-react';
+import {
+    User,
+    Lock,
+    KeyRound,
+    AlertCircle,
+    Loader2,
+    Camera,
+    Hash,
+    Save,
+    Copy,
+    Check,
+    LogOut,
+    X,
+    CheckCircle2,
+    ArrowLeft
+} from 'lucide-react';
 import clsx from 'clsx';
+import { authService } from '@/services/authService';
+import { authStorage } from '@/services/apiClient';
+import { userService } from '@/services/userService';
+import { AppUserDTO } from '@/types';
+import { getSafeAvatarUrl } from '@/utils/imageHelper';
 
-// Simulated Access Rights Data
-const ACCESS_RIGHTS: Record<UserRole, string[]> = {
-    admin: [
-        'Super Admin Access (All Features)',
-        'User Management & Roles',
-        'Payroll System (Full Access)',
-        'System Configuration'
-    ],
-    industry_mentor: [
-        'Subject: Fiber Optic (Industrial Class)',
-        'Menu: Jurnal Mengajar & Absensi',
-        'Menu: Planning Materi (Fiber Optic)',
-        'Feature: Payroll & Gallery'
-    ],
-    internal_mentor: [
-        'Role: Wali Kelas / Internal Mentor',
-        'Access: Monitoring Siswa (All Classes)',
-        'Menu: Jurnal Kelas & Competition',
-        'Feature: Laporan Bidang'
-    ],
-    student: [
-        'Class: XI RPL 1',
-        'Enrolled: Fiber Optic (Industrial)',
-        'Enrolled: Web Development (Internal)',
-        'Feature: Portfolio & Competition Track'
-    ]
-};
-
-const USER_INFO: Record<UserRole, { name: string; role: string; avatar: string }> = {
-    admin: { name: 'Admin DTP', role: 'Super Admin', avatar: 'Admin+DTP' },
-    industry_mentor: { name: 'Pak Bagus', role: 'Pengajar Industri', avatar: 'Bagus+Santoso' },
-    internal_mentor: { name: 'Bu Rina', role: 'Pengajar Internal', avatar: 'Rina+Wati' },
-    student: { name: 'Arka Levi', role: 'Siswa XI RPL 1', avatar: 'Arka+Levi' },
-};
+type TabKey = 'profile' | 'security';
 
 export default function SettingsPage() {
-    const { userRole } = useSidebar(); // Access global user role context
-    // Determine current role based on context or default to 'student' if undefined
-    // Similar logic to Sidebar.tsx
+    const router = useRouter();
+    const { userRole } = useSidebar();
     const currentRole = userRole || 'admin';
-    const accessList = ACCESS_RIGHTS[currentRole];
-    const currentUser = USER_INFO[currentRole];
 
-    const [passwordData, setPasswordData] = useState({ old: '', new: '', confirm: '' });
-    const [status, setStatus] = useState<'idle' | 'success' | 'error' | 'mismatch'>('idle');
+    const [activeTab, setActiveTab] = useState<TabKey>('profile');
+    const [user, setUser] = useState<AppUserDTO | null>(null);
+    const [isLoading, setIsLoading] = useState(true);
 
-    const handleSavePassword = (e: React.FormEvent) => {
+    // Profile Edit State
+    const [profileData, setProfileData] = useState({
+        name: '',
+        username: '',
+        email: '',
+        bio: '',
+    });
+    const [selectedPhoto, setSelectedPhoto] = useState<File | null>(null);
+    const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+    const [isSavingProfile, setIsSavingProfile] = useState(false);
+
+    // Password State
+    const [passwordData, setPasswordData] = useState({ new: '', confirm: '' });
+    const [isSavingPassword, setIsSavingPassword] = useState(false);
+
+    // Logout Modal State
+    const [showLogoutModal, setShowLogoutModal] = useState(false);
+    const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+    // Toast State
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const [copiedIdentifier, setCopiedIdentifier] = useState(false);
+
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+        setToast({ message, type });
+        setTimeout(() => setToast(null), 3500);
+    };
+
+    const loadUserData = async () => {
+        try {
+            const currentUser = (await authService.getCurrentUser().catch(() => null)) || authStorage.getUser();
+            if (currentUser) {
+                // Ambil data profil lengkap dari database via userService
+                let dbUser: AppUserDTO | null = null;
+                const userId = currentUser.id || currentUser.id_user;
+                const username = currentUser.username;
+
+                try {
+                    if (userId) {
+                        dbUser = await userService.getById(String(userId)).catch(() => null);
+                    }
+                    if (!dbUser && username) {
+                        const allUsers = await userService.getAll().catch(() => []);
+                        dbUser = allUsers.find(
+                            (u) =>
+                                (u.username && u.username.toLowerCase() === username.toLowerCase()) ||
+                                String(u.id) === String(userId) ||
+                                String(u.id_user) === String(userId)
+                        ) || null;
+                    }
+                } catch {
+                    // Fallback
+                }
+
+                const resolvedNomorInduk =
+                    dbUser?.nomor_induk ||
+                    (dbUser?.identifier && dbUser.identifier !== dbUser.username ? dbUser.identifier : null) ||
+                    currentUser.nomor_induk ||
+                    (currentUser.identifier && currentUser.identifier !== currentUser.username ? currentUser.identifier : null) ||
+                    dbUser?.nim ||
+                    dbUser?.nisn ||
+                    dbUser?.nip ||
+                    '-';
+
+                const merged: AppUserDTO = {
+                    ...currentUser,
+                    ...(dbUser || {}),
+                    nomor_induk: resolvedNomorInduk !== '-' ? resolvedNomorInduk : undefined,
+                    identifier: resolvedNomorInduk,
+                    class: dbUser?.class || dbUser?.kelas || currentUser.class || currentUser.kelas,
+                    kelas: dbUser?.class || dbUser?.kelas || currentUser.class || currentUser.kelas,
+                    subject: dbUser?.subject || currentUser.subject,
+                };
+
+                setUser(merged);
+                setProfileData({
+                    name: merged.nama_lengkap || merged.name || '',
+                    username: merged.username || '',
+                    email: merged.email || `${merged.username || 'user'}@dtp.sch.id`,
+                    bio: merged.bio || '',
+                });
+            }
+        } catch {
+            // Keep default state
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        loadUserData();
+    }, []);
+
+    // Password Strength Evaluator
+    const getPasswordStrength = (pass: string) => {
+        if (!pass) return { score: 0, label: '', color: 'bg-neutral-200' };
+        let score = 0;
+        if (pass.length >= 6) score += 1;
+        if (pass.length >= 8) score += 1;
+        if (/[0-9]/.test(pass)) score += 1;
+        if (/[^A-Za-z0-9]/.test(pass)) score += 1;
+
+        if (score <= 1) return { score: 1, label: 'Lemah', color: 'bg-red-500' };
+        if (score === 2) return { score: 2, label: 'Cukup', color: 'bg-amber-500' };
+        if (score === 3) return { score: 3, label: 'Kuat', color: 'bg-blue-600' };
+        return { score: 4, label: 'Sangat Kuat', color: 'bg-emerald-600' };
+    };
+
+    const strength = getPasswordStrength(passwordData.new);
+
+    // Photo Selection
+    const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            if (file.size > 5 * 1024 * 1024) {
+                showToast('Ukuran foto maksimal 5 MB', 'error');
+                return;
+            }
+            setSelectedPhoto(file);
+            setPhotoPreview(URL.createObjectURL(file));
+        }
+    };
+
+    // Save Profile Information
+    const handleSaveProfile = async (e: React.FormEvent) => {
         e.preventDefault();
-        setStatus('idle');
+        const trimmedName = profileData.name.trim();
+        const trimmedUsername = profileData.username.trim().toLowerCase();
 
-        if (!passwordData.old || !passwordData.new || !passwordData.confirm) {
-            setStatus('error');
+        if (!trimmedName || !trimmedUsername) {
+            showToast('Nama lengkap dan username wajib diisi', 'error');
+            return;
+        }
+
+        setIsSavingProfile(true);
+        try {
+            let updated: Awaited<ReturnType<typeof authService.updateProfile>> | null = null;
+            if (selectedPhoto) {
+                const formData = new FormData();
+                formData.append('nama_lengkap', trimmedName);
+                formData.append('username', trimmedUsername);
+                formData.append('foto_profil', selectedPhoto);
+                updated = await authService.updateProfile(formData);
+            } else {
+                updated = await authService.updateProfile({
+                    nama_lengkap: trimmedName,
+                    username: trimmedUsername,
+                });
+            }
+
+            if (updated) {
+                const u = updated;
+                setUser((prev) =>
+                    prev
+                        ? {
+                              ...prev,
+                              name: u.nama_lengkap || u.name || prev.name,
+                              nama_lengkap: u.nama_lengkap || prev.nama_lengkap,
+                              username: u.username || prev.username,
+                              foto_profil: u.foto_profil ?? prev.foto_profil,
+                              avatar: u.foto_profil || u.avatar || prev.avatar,
+                          }
+                        : prev
+                );
+            }
+
+            showToast('Perubahan profil berhasil disimpan', 'success');
+            await loadUserData();
+            setSelectedPhoto(null);
+            setPhotoPreview(null);
+        } catch (err: unknown) {
+            showToast((err instanceof Error ? err.message : '') || 'Gagal memperbarui profil pengguna', 'error');
+        } finally {
+            setIsSavingProfile(false);
+        }
+    };
+
+    // Save New Password
+    const handleSavePassword = async (e: React.FormEvent) => {
+        e.preventDefault();
+
+        if (!passwordData.new || !passwordData.confirm) {
+            showToast('Harap isi kata sandi baru dan konfirmasi', 'error');
+            return;
+        }
+
+        if (passwordData.new.length < 6) {
+            showToast('Kata sandi minimal 6 karakter', 'error');
             return;
         }
 
         if (passwordData.new !== passwordData.confirm) {
-            setStatus('mismatch');
+            showToast('Kata sandi baru dan konfirmasi tidak cocok', 'error');
             return;
         }
 
-        // Simulate API Call
-        setTimeout(() => {
-            setStatus('success');
-            setPasswordData({ old: '', new: '', confirm: '' });
-        }, 1000);
+        setIsSavingPassword(true);
+        try {
+            await authService.updateProfile({
+                nama_lengkap: profileData.name || user?.nama_lengkap || user?.name || 'User',
+                username: profileData.username || user?.username || 'user',
+                password: passwordData.new,
+                password_confirmation: passwordData.confirm,
+            });
+            showToast('Kata sandi akun berhasil diperbarui', 'success');
+            setPasswordData({ new: '', confirm: '' });
+        } catch (err: unknown) {
+            showToast((err instanceof Error ? err.message : '') || 'Gagal memperbarui kata sandi akun', 'error');
+        } finally {
+            setIsSavingPassword(false);
+        }
     };
 
+    // Logout Handler
+    const handleConfirmLogout = async () => {
+        setIsLoggingOut(true);
+        try {
+            await authService.logout();
+        } catch {
+            authStorage.clearToken();
+        } finally {
+            setIsLoggingOut(false);
+            setShowLogoutModal(false);
+            router.push('/login');
+        }
+    };
+
+    const displayName = user?.nama_lengkap || user?.name || (
+        currentRole === 'admin' ? 'Administrator' :
+        currentRole === 'industry_mentor' ? 'Pengajar Industri' :
+        currentRole === 'internal_mentor' ? 'Pengajar Internal' : 'Siswa'
+    );
+
+    const displayIdentifier =
+        user?.nomor_induk && user.nomor_induk !== '-'
+            ? user.nomor_induk
+            : user?.identifier && user.identifier !== '-' && user.identifier !== user?.username
+            ? user.identifier
+            : user?.nim || user?.nisn || user?.nip || user?.username || '-';
+    const displaySubject = user?.subject || (currentRole === 'admin' ? 'Manajemen Sistem' : '-');
+    const displayAvatar = photoPreview || getSafeAvatarUrl(user?.foto_profil || user?.avatar, displayName);
+
+    const handleCopyIdentifier = () => {
+        if (!displayIdentifier || displayIdentifier === '-') return;
+        navigator.clipboard.writeText(displayIdentifier);
+        setCopiedIdentifier(true);
+        setTimeout(() => setCopiedIdentifier(false), 2000);
+        showToast('Nomor Induk berhasil disalin');
+    };
+
+    const TABS = [
+        { key: 'profile' as const, label: 'Data Profil', icon: User },
+        { key: 'security' as const, label: 'Keamanan Akun', icon: Lock },
+    ];
+
+    if (isLoading) {
+        return (
+            <div className="py-20 flex flex-col items-center justify-center gap-2">
+                <Loader2 className="w-5 h-5 text-[#D6001C] animate-spin" />
+                <p className="text-xs text-neutral-500 font-medium">Memuat profil pengguna...</p>
+            </div>
+        );
+    }
+
     return (
-        <div className="max-w-6xl mx-auto pb-20 space-y-8">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="w-full max-w-[1680px] mx-auto space-y-5 sm:space-y-6 pb-20 pt-1">
+            {/* Tombol Navigasi Kembali ke Dashboard (Hanya untuk Siswa) */}
+            {userRole === 'student' && (
                 <div>
-                    <h1 className="text-2xl font-bold text-neutral-900">User Settings & Profile</h1>
-                    <p className="text-neutral-500">Kelola informasi profil, keamanan akun, dan hak akses sistem.</p>
+                    <Link
+                        href="/"
+                        className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-600 hover:text-[#D6001C] transition-colors py-1 group cursor-pointer"
+                    >
+                        <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
+                        <span>Kembali ke Dashboard</span>
+                    </Link>
+                </div>
+            )}
+
+            {/* Header Judul Halaman */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2 border-b border-neutral-200/80">
+                <div>
+                    <h1 className="text-xl sm:text-2xl font-extrabold text-neutral-900 tracking-tight">
+                        Pengaturan Akun
+                    </h1>
+                    <p className="text-xs text-neutral-500 mt-0.5">
+                        Kelola data profil pribadi, kredensial akademik, dan keamanan akun sistem Anda.
+                    </p>
+                </div>
+                <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-neutral-100 text-neutral-700 font-bold border border-neutral-200/70">
+                        {currentRole === 'admin' ? 'Super Admin' :
+                         currentRole === 'industry_mentor' ? 'Pengajar Industri' :
+                         currentRole === 'internal_mentor' ? 'Pengajar Internal' : 'Siswa DTP'}
+                    </span>
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                {/* Left Column: Profile & Access */}
-                <div className="lg:col-span-1 space-y-6">
-                    {/* Profile Card */}
-                    <div className="bg-white p-6 rounded-xl border border-neutral-200 shadow-sm text-center">
-                        <div className="h-24 w-24 mx-auto bg-neutral-100 rounded-full relative mb-4 overflow-hidden border-4 border-white shadow-lg">
-                            {/* Note: Simplified avatar logic for demo */}
-                            <Image
-                                src={`https://ui-avatars.com/api/?name=${currentUser.avatar}&background=random&size=128`}
-                                alt="Profile"
-                                fill
-                                className="object-cover"
-                            />
-                        </div>
-                        <h2 className="text-xl font-bold text-neutral-900">{currentUser.name}</h2>
-                        <p className="text-sm text-neutral-500">{currentUser.role}</p>
-                        <span className="inline-block px-3 py-1 rounded-full bg-neutral-100 text-neutral-600 text-xs font-bold mt-2 uppercase tracking-wide">
-                            Active User
-                        </span>
-                    </div>
+            {/* Toast Notification (Bersih, Berbasis Putih dengan Aksen) */}
+            {toast && (
+                <div
+                    className={clsx(
+                        'fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 duration-200 border bg-white',
+                        toast.type === 'error'
+                            ? 'text-red-700 border-red-200 shadow-red-100'
+                            : 'text-neutral-800 border-neutral-200 shadow-neutral-100'
+                    )}
+                >
+                    {toast.type === 'error' ? (
+                        <AlertCircle className="h-4 w-4 text-[#D6001C] shrink-0" />
+                    ) : (
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                    )}
+                    <span>{toast.message}</span>
+                </div>
+            )}
 
-                    {/* Access Rights */}
-                    <div className="bg-white p-6 rounded-xl border border-neutral-200 shadow-sm">
-                        <h3 className="font-bold text-neutral-900 mb-4 flex items-center gap-2">
-                            <Shield className="h-5 w-5 text-blue-600" /> Hak Akses & Mapel
-                        </h3>
-                        <div className="space-y-3">
-                            {accessList.map((item, idx) => (
-                                <div key={idx} className="flex items-center gap-3 text-sm text-neutral-600 p-2 rounded-lg bg-neutral-50 border border-neutral-100">
-                                    <CheckCircle2 className="h-4 w-4 text-green-500 shrink-0" />
-                                    {item}
-                                </div>
-                            ))}
+            {/* Modal Konfirmasi Logout */}
+            {showLogoutModal && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/30 backdrop-blur-2xs animate-in fade-in duration-150 cursor-pointer"
+                    onClick={() => !isLoggingOut && setShowLogoutModal(false)}
+                >
+                    <div
+                        className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-neutral-200 space-y-3 animate-in zoom-in-95 duration-150 cursor-default"
+                        role="dialog"
+                        aria-modal="true"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-center gap-2">
+                                <LogOut className="w-5 h-5 text-[#D6001C] shrink-0" />
+                                <h3 className="text-sm sm:text-base font-bold text-neutral-900 leading-tight">
+                                    Keluar dari Akun?
+                                </h3>
+                            </div>
+                            <button
+                                type="button"
+                                disabled={isLoggingOut}
+                                onClick={() => setShowLogoutModal(false)}
+                                className="p-1 text-neutral-400 hover:text-neutral-700 rounded-lg hover:bg-neutral-100 transition-colors cursor-pointer disabled:opacity-50"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
                         </div>
-                        <div className="mt-4 p-3 bg-blue-50 border border-blue-100 rounded-lg flex gap-3">
-                            <AlertTriangle className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
-                            <p className="text-xs text-blue-700">
-                                Akses dibatasi sesuai role anda. Hubungi admin jika ada ketidaksesuaian mapel.
-                            </p>
+
+                        <p className="text-xs text-neutral-600 leading-relaxed">
+                            Yakin ingin keluar? Anda perlu memasukkan kredensial kembali untuk masuk ke sistem.
+                        </p>
+
+                        <div className="flex items-center justify-end gap-2 pt-1">
+                            <button
+                                type="button"
+                                disabled={isLoggingOut}
+                                onClick={() => setShowLogoutModal(false)}
+                                className="h-8.5 px-3.5 rounded-xl text-xs font-semibold text-neutral-700 bg-neutral-100 hover:bg-neutral-200 transition-colors cursor-pointer disabled:opacity-50"
+                            >
+                                Batal
+                            </button>
+                            <button
+                                type="button"
+                                disabled={isLoggingOut}
+                                onClick={handleConfirmLogout}
+                                className="inline-flex items-center gap-1.5 h-8.5 px-4 rounded-xl text-xs font-bold text-white bg-[#D6001C] hover:bg-[#B80018] active:scale-[0.98] transition-all cursor-pointer shadow-xs disabled:opacity-50"
+                            >
+                                {isLoggingOut && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                                <span>{isLoggingOut ? 'Keluar...' : 'Keluar'}</span>
+                            </button>
                         </div>
                     </div>
                 </div>
+            )}
 
-                {/* Right Column: Security Settings */}
-                <div className="lg:col-span-2 space-y-6">
-                    <div className="bg-white p-6 rounded-xl border border-neutral-200 shadow-sm">
-                        <h3 className="font-bold text-neutral-900 mb-6 flex items-center gap-2 pb-4 border-b border-neutral-100">
-                            <Lock className="h-5 w-5 text-red-600" /> Keamanan Akun
-                        </h3>
-
-                        <form onSubmit={handleSavePassword} className="space-y-5">
-                            <div>
-                                <label className="block text-sm font-medium text-neutral-700 mb-1">Password Saat Ini</label>
-                                <div className="relative">
-                                    <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
-                                    <input
-                                        type="password"
-                                        value={passwordData.old}
-                                        onChange={e => setPasswordData({ ...passwordData, old: e.target.value })}
-                                        className="w-full pl-10 pr-4 py-2 rounded-lg border border-neutral-300 focus:ring-2 focus:ring-red-500 focus:border-red-500"
-                                        placeholder="••••••••"
+            {/* GRID UTAMA 2 KOLOM PADA DESKTOP (Mencegah kekosongan di sisi kanan & kiri) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 xl:gap-7 items-start">
+                {/* SISI KIRI: PROFIL RINGKAS, NAVIGASI TAB & AKSI LOGOUT (lg:col-span-4 xl:col-span-4) */}
+                <div className="lg:col-span-4 xl:col-span-4 space-y-4">
+                    {/* Kartu Profil Ringkas */}
+                    <div className="bg-white rounded-2xl border border-neutral-200/90 p-4 sm:p-5 shadow-2xs space-y-4">
+                        <div className="flex items-center gap-3.5">
+                            {/* Avatar dengan Tombol Kamera */}
+                            <div className="relative group shrink-0">
+                                <div className="relative w-16 h-16 rounded-2xl overflow-hidden bg-neutral-100 border border-neutral-200 shadow-2xs">
+                                    <Image
+                                        src={displayAvatar}
+                                        alt={displayName}
+                                        fill
+                                        unoptimized
+                                        className="object-cover"
                                     />
                                 </div>
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-700 mb-1">Password Baru</label>
-                                    <input
-                                        type="password"
-                                        value={passwordData.new}
-                                        onChange={e => setPasswordData({ ...passwordData, new: e.target.value })}
-                                        className="w-full px-4 py-2 rounded-lg border border-neutral-300 focus:ring-2 focus:ring-red-500 focus:border-red-500"
-                                        placeholder="••••••••"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-700 mb-1">Konfirmasi Password</label>
-                                    <input
-                                        type="password"
-                                        value={passwordData.confirm}
-                                        onChange={e => setPasswordData({ ...passwordData, confirm: e.target.value })}
-                                        className="w-full px-4 py-2 rounded-lg border border-neutral-300 focus:ring-2 focus:ring-red-500 focus:border-red-500"
-                                        placeholder="••••••••"
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="pt-4 border-t border-neutral-100 flex items-center justify-between">
-                                <p className="text-xs text-neutral-500">
-                                    Password terakhir diubah: 3 bulan yang lalu
-                                </p>
                                 <button
-                                    type="submit"
-                                    className="px-6 py-2 bg-red-600 text-white font-bold rounded-lg hover:bg-red-700 transition-shadow shadow-md shadow-red-100"
+                                    type="button"
+                                    onClick={() => fileInputRef.current?.click()}
+                                    className="absolute -bottom-1 -right-1 p-1.5 rounded-lg bg-white border border-neutral-200 text-neutral-600 hover:text-[#D6001C] hover:border-[#D6001C] shadow-2xs cursor-pointer transition-colors active:scale-95"
+                                    title="Ganti Foto Profil"
+                                    aria-label="Ganti Foto Profil"
                                 >
-                                    Update Password
+                                    <Camera className="w-3.5 h-3.5" />
                                 </button>
+                                <input
+                                    type="file"
+                                    ref={fileInputRef}
+                                    accept="image/jpeg,image/png,image/webp"
+                                    onChange={handlePhotoSelect}
+                                    className="hidden"
+                                />
                             </div>
 
-                            {status === 'success' && (
-                                <div className="p-3 bg-green-50 text-green-700 text-sm rounded-lg flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
-                                    <CheckCircle2 className="h-4 w-4" /> Password berhasil diperbarui!
+                            <div className="min-w-0 flex-1">
+                                <h2 className="text-base font-bold text-neutral-900 tracking-tight leading-snug truncate">
+                                    {displayName}
+                                </h2>
+                                <p className="text-xs font-mono text-neutral-500 truncate">
+                                    @{user?.username || 'username'}
+                                </p>
+                                <div className="mt-1.5">
+                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-[#D6001C] border border-red-200/80">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-[#D6001C]" />
+                                        <span>
+                                            {currentRole === 'admin' ? 'Super Admin' :
+                                             currentRole === 'industry_mentor' ? 'Pengajar Industri' :
+                                             currentRole === 'internal_mentor' ? 'Pengajar Internal' : 'Siswa DTP'}
+                                        </span>
+                                    </span>
                                 </div>
-                            )}
-
-                            {status === 'error' && (
-                                <div className="p-3 bg-red-50 text-red-700 text-sm rounded-lg flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
-                                    <AlertTriangle className="h-4 w-4" /> Mohon lengkapi semua field.
-                                </div>
-                            )}
-
-                            {status === 'mismatch' && (
-                                <div className="p-3 bg-amber-50 text-amber-700 text-sm rounded-lg flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
-                                    <AlertTriangle className="h-4 w-4" /> Password baru dan konfirmasi tidak sama.
-                                </div>
-                            )}
-                        </form>
-                    </div>
-
-                    {/* Login Activity (Mock) */}
-                    <div className="bg-white p-6 rounded-xl border border-neutral-200 shadow-sm">
-                        <h3 className="font-bold text-neutral-900 mb-4 flex items-center gap-2">
-                            <Shield className="h-5 w-5 text-neutral-400" /> Riwayat Login Terakhir
-                        </h3>
-                        <div className="text-sm text-neutral-600 space-y-3">
-                            <div className="flex justify-between py-2 border-b border-neutral-100">
-                                <span>MacBook Pro - Chrome</span>
-                                <span className="text-neutral-400">Baru saja</span>
-                            </div>
-                            <div className="flex justify-between py-2 border-b border-neutral-100">
-                                <span>iPhone 13 - Safari</span>
-                                <span className="text-neutral-400">2 jam yang lalu</span>
-                            </div>
-                            <div className="flex justify-between py-2 border-b border-neutral-100">
-                                <span>Windows PC - Edge</span>
-                                <span className="text-neutral-400">Kemarin, 14:30</span>
                             </div>
                         </div>
+
+                        {photoPreview && (
+                            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] flex items-center justify-between gap-2">
+                                <span>Foto baru dipilih. Klik &ldquo;Simpan Perubahan&rdquo; untuk menerapkan.</span>
+                                <button
+                                    type="button"
+                                    onClick={() => { setSelectedPhoto(null); setPhotoPreview(null); }}
+                                    className="p-1 hover:bg-amber-100 rounded text-amber-900 cursor-pointer"
+                                >
+                                    <X className="w-3.5 h-3.5" />
+                                </button>
+                            </div>
+                        )}
+
+                        {/* Ringkasan Kredensial Cepat */}
+                        <div className="pt-3 border-t border-neutral-100 space-y-2 text-xs">
+                            <div className="flex items-center justify-between">
+                                <span className="text-neutral-500 font-medium">Nomor Induk:</span>
+                                <div className="flex items-center gap-1.5 font-mono font-bold text-neutral-800">
+                                    <span>{displayIdentifier}</span>
+                                    {displayIdentifier !== '-' && (
+                                        <button
+                                            type="button"
+                                            onClick={handleCopyIdentifier}
+                                            className="p-1 text-neutral-400 hover:text-neutral-700 transition-colors cursor-pointer rounded"
+                                            title="Salin Nomor Induk"
+                                        >
+                                            {copiedIdentifier ? (
+                                                <Check className="w-3 h-3 text-emerald-600" />
+                                            ) : (
+                                                <Copy className="w-3 h-3" />
+                                            )}
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                            <div className="flex items-center justify-between">
+                                <span className="text-neutral-500 font-medium">Bidang:</span>
+                                <span className="font-semibold text-neutral-800 text-right truncate max-w-[160px]">{displaySubject}</span>
+                            </div>
+                            {currentRole === 'student' && user?.class && (
+                                <div className="flex items-center justify-between">
+                                    <span className="text-neutral-500 font-medium">Kelas:</span>
+                                    <span className="font-mono font-bold text-neutral-800">{user.class}</span>
+                                </div>
+                            )}
+                        </div>
                     </div>
+
+                    {/* Navigasi Tab (Pill Vertikal di Desktop, Horizontal di Mobile) */}
+                    <div className="bg-white rounded-2xl border border-neutral-200/90 p-2 shadow-2xs">
+                        <div className="flex lg:flex-col gap-1">
+                            {TABS.map((tab) => {
+                                const IconComponent = tab.icon;
+                                const isActive = activeTab === tab.key;
+                                return (
+                                    <button
+                                        key={tab.key}
+                                        type="button"
+                                        onClick={() => setActiveTab(tab.key)}
+                                        className={clsx(
+                                            "flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer flex-1 lg:flex-initial text-left",
+                                            isActive
+                                                ? "bg-neutral-900 text-white shadow-2xs font-bold"
+                                                : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+                                        )}
+                                    >
+                                        <IconComponent className={clsx("w-4 h-4 shrink-0", isActive ? "text-white" : "text-neutral-400")} />
+                                        <span>{tab.label}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    {/* Sesi & Logout Card */}
+                    <div className="bg-white rounded-2xl border border-neutral-200/90 p-4 shadow-2xs space-y-3">
+                        <div className="space-y-0.5">
+                            <span className="text-[11px] font-bold text-neutral-700 uppercase tracking-wider block">
+                                Sesi Akun
+                            </span>
+                            <p className="text-[11px] text-neutral-500 leading-relaxed">
+                                Sesi Anda saat ini terautentikasi aktif pada peramban ini.
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setShowLogoutModal(true)}
+                            className="w-full inline-flex items-center justify-center gap-2 h-9 px-4 rounded-xl border border-[#D6001C] bg-white hover:bg-red-50/60 text-[#D6001C] text-xs font-semibold transition-all cursor-pointer active:scale-95 shadow-2xs"
+                        >
+                            <LogOut className="w-3.5 h-3.5" />
+                            <span>Keluar dari Akun</span>
+                        </button>
+                    </div>
+                </div>
+
+                {/* SISI KANAN: FORMULIR UTAMA & PENGATURAN (lg:col-span-8 xl:col-span-8) */}
+                <div className="lg:col-span-8 xl:col-span-8 space-y-5">
+                    {/* TAB 1: DATA PROFIL */}
+                    {activeTab === 'profile' && (
+                        <div className="space-y-5">
+                            {/* Card 1: Formulir Data Diri */}
+                            <div className="bg-white rounded-2xl border border-neutral-200/90 p-4 sm:p-6 shadow-2xs space-y-5">
+                                <div className="border-b border-neutral-100 pb-3">
+                                    <h2 className="text-sm sm:text-base font-bold text-neutral-900">
+                                        Data Profil Pengguna
+                                    </h2>
+                                    <p className="text-xs text-neutral-500 mt-0.5">
+                                        Perbarui nama lengkap, nama pengguna, dan bio profil Anda.
+                                    </p>
+                                </div>
+
+                                <form onSubmit={handleSaveProfile} className="space-y-4">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-xs font-bold text-neutral-700 mb-1.5">
+                                                Nama Lengkap <span className="text-[#D6001C]">*</span>
+                                            </label>
+                                            <div className="relative">
+                                                <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400 pointer-events-none" />
+                                                <input
+                                                    type="text"
+                                                    value={profileData.name}
+                                                    onChange={(e) => setProfileData({ ...profileData, name: e.target.value })}
+                                                    placeholder="Nama Lengkap"
+                                                    className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-neutral-200 bg-white text-xs sm:text-sm font-semibold text-neutral-900 focus:outline-none focus:border-[#D6001C] transition-colors shadow-2xs"
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <div>
+                                            <label className="block text-xs font-bold text-neutral-700 mb-1.5">
+                                                Username Akun <span className="text-[#D6001C]">*</span>
+                                            </label>
+                                            <div className="relative">
+                                                <Hash className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400 pointer-events-none" />
+                                                <input
+                                                    type="text"
+                                                    value={profileData.username}
+                                                    onChange={(e) => setProfileData({ ...profileData, username: e.target.value.toLowerCase().replace(/\s+/g, '.') })}
+                                                    placeholder="Username"
+                                                    className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-neutral-200 bg-white text-xs sm:text-sm font-semibold font-mono text-neutral-900 focus:outline-none focus:border-[#D6001C] transition-colors shadow-2xs"
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-xs font-bold text-neutral-700 mb-1.5">
+                                            Bio / Catatan Profil
+                                        </label>
+                                        <textarea
+                                            rows={3}
+                                            value={profileData.bio}
+                                            onChange={(e) => setProfileData({ ...profileData, bio: e.target.value })}
+                                            className="w-full p-3 rounded-xl border border-neutral-200 bg-white text-xs text-neutral-800 focus:outline-none focus:border-[#D6001C] transition-colors resize-none shadow-2xs"
+                                            placeholder="Tulis ringkasan atau bio profil Anda..."
+                                        />
+                                    </div>
+
+                                    <div className="pt-2 flex justify-end">
+                                        <button
+                                            type="submit"
+                                            disabled={isSavingProfile}
+                                            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 h-9.5 px-5 rounded-xl bg-[#D6001C] hover:bg-[#B80018] active:scale-[0.98] text-white text-xs font-semibold shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                                        >
+                                            {isSavingProfile ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                                            <span>{isSavingProfile ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+
+                            {/* Card 2: Kredensial Sekolah Resmi */}
+                            <div className="bg-white rounded-2xl border border-neutral-200/90 p-4 sm:p-6 shadow-2xs space-y-4">
+                                <div className="border-b border-neutral-100 pb-3">
+                                    <h2 className="text-sm sm:text-base font-bold text-neutral-900">
+                                        Informasi Akademik &amp; Kredensial Resmi
+                                    </h2>
+                                    <p className="text-xs text-neutral-500 mt-0.5">
+                                        Kredensial resmi akun Anda yang terdaftar pada pangkalan data SMK Telkom Sidoarjo.
+                                    </p>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                                    <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200/70 space-y-1">
+                                        <span className="text-neutral-500 text-[11px] font-medium block">Nomor Induk / NISN</span>
+                                        <div className="flex items-center justify-between">
+                                            <span className="font-mono font-bold text-neutral-900 text-sm">{displayIdentifier}</span>
+                                            {displayIdentifier !== '-' && (
+                                                <button
+                                                    type="button"
+                                                    onClick={handleCopyIdentifier}
+                                                    className="p-1 text-neutral-400 hover:text-neutral-700 transition-colors cursor-pointer rounded"
+                                                    title="Salin Nomor Induk"
+                                                >
+                                                    {copiedIdentifier ? (
+                                                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                                    ) : (
+                                                        <Copy className="w-3.5 h-3.5" />
+                                                    )}
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200/70 space-y-1">
+                                        <span className="text-neutral-500 text-[11px] font-medium block">Bidang Keahlian</span>
+                                        <span className="font-bold text-neutral-900 text-sm block truncate">{displaySubject}</span>
+                                    </div>
+
+                                    <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200/70 space-y-1">
+                                        <span className="text-neutral-500 text-[11px] font-medium block">Email Terdaftar</span>
+                                        <span className="font-mono font-bold text-neutral-900 text-xs sm:text-sm block truncate">{profileData.email || '-'}</span>
+                                    </div>
+
+                                    {currentRole === 'student' && user?.class ? (
+                                        <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200/70 space-y-1">
+                                            <span className="text-neutral-500 text-[11px] font-medium block">Kelas Siswa</span>
+                                            <span className="font-mono font-bold text-neutral-900 text-sm block">{user.class}</span>
+                                        </div>
+                                    ) : (
+                                        <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200/70 space-y-1">
+                                            <span className="text-neutral-500 text-[11px] font-medium block">Peran Sistem</span>
+                                            <span className="font-bold text-neutral-900 text-sm block">
+                                                {currentRole === 'admin' ? 'Super Admin' :
+                                                 currentRole === 'industry_mentor' ? 'Pengajar Industri' : 'Pengajar Internal'}
+                                            </span>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* TAB 2: KEAMANAN AKUN */}
+                    {activeTab === 'security' && (
+                        <div className="bg-white rounded-2xl border border-neutral-200/90 p-4 sm:p-6 shadow-2xs space-y-5">
+                            <div className="border-b border-neutral-100 pb-3">
+                                <h2 className="text-sm sm:text-base font-bold text-neutral-900">
+                                    Pembaruan Kata Sandi
+                                </h2>
+                                <p className="text-xs text-neutral-500 mt-0.5">
+                                    Pastikan kata sandi baru Anda kuat dan sulit ditebak untuk melindungi akses akun.
+                                </p>
+                            </div>
+
+                            <form onSubmit={handleSavePassword} className="space-y-4 max-w-xl">
+                                <div>
+                                    <label className="block text-xs font-bold text-neutral-700 mb-1.5">
+                                        Kata Sandi Baru <span className="text-[#D6001C]">*</span>
+                                    </label>
+                                    <div className="relative">
+                                        <KeyRound className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400 pointer-events-none" />
+                                        <input
+                                            type="password"
+                                            value={passwordData.new}
+                                            onChange={(e) => setPasswordData({ ...passwordData, new: e.target.value })}
+                                            placeholder="Minimal 6 karakter"
+                                            className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-neutral-200 bg-white text-xs sm:text-sm text-neutral-900 focus:outline-none focus:border-[#D6001C] transition-colors shadow-2xs"
+                                        />
+                                    </div>
+
+                                    {passwordData.new && (
+                                        <div className="space-y-1.5 mt-2.5">
+                                            <div className="flex items-center gap-1.5">
+                                                {[1, 2, 3, 4].map((step) => (
+                                                    <div
+                                                        key={step}
+                                                        className={clsx(
+                                                            "h-1.5 flex-1 rounded-full transition-all",
+                                                            step <= strength.score ? strength.color : "bg-neutral-100"
+                                                        )}
+                                                    />
+                                                ))}
+                                            </div>
+                                            <div className="flex items-center justify-between text-[11px]">
+                                                <span className="text-neutral-500">Kekuatan Sandi:</span>
+                                                <span className="font-bold text-neutral-800">{strength.label}</span>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-bold text-neutral-700 mb-1.5">
+                                        Konfirmasi Kata Sandi Baru <span className="text-[#D6001C]">*</span>
+                                    </label>
+                                    <div className="relative">
+                                        <KeyRound className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400 pointer-events-none" />
+                                        <input
+                                            type="password"
+                                            value={passwordData.confirm}
+                                            onChange={(e) => setPasswordData({ ...passwordData, confirm: e.target.value })}
+                                            placeholder="Ketik ulang kata sandi baru"
+                                            className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-neutral-200 bg-white text-xs sm:text-sm text-neutral-900 focus:outline-none focus:border-[#D6001C] transition-colors shadow-2xs"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="p-3 rounded-xl bg-neutral-50 border border-neutral-200/80 text-[11px] text-neutral-600 space-y-1">
+                                    <span className="font-bold text-neutral-800 block">Saran Keamanan Kata Sandi:</span>
+                                    <p>Gunakan kombinasi minimal 6-8 karakter dengan gabungan huruf besar, angka, dan simbol.</p>
+                                </div>
+
+                                <div className="pt-2 flex justify-end">
+                                    <button
+                                        type="submit"
+                                        disabled={isSavingPassword || !passwordData.new}
+                                        className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 h-9.5 px-5 rounded-xl bg-[#D6001C] hover:bg-[#B80018] active:scale-[0.98] text-white text-xs font-semibold shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                                    >
+                                        {isSavingPassword ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lock className="w-3.5 h-3.5" />}
+                                        <span>{isSavingPassword ? 'Memperbarui...' : 'Update Password'}</span>
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    )}
                 </div>
             </div>
         </div>
