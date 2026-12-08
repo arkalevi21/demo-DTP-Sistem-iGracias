@@ -15,6 +15,13 @@ export interface LampiranMateri {
     updated_at?: string;
 }
 
+export interface MaterialCompletedStudent {
+    id: string;
+    name: string;
+    class?: string;
+    completedAt?: string;
+}
+
 /**
  * Tabel: dtp_materi_pembelajaran
  */
@@ -29,6 +36,11 @@ export interface Material {
     title: string; // alias judul_materi
     deskripsi?: string;
     description: string; // alias deskripsi
+    latihan_challenge?: string;
+    learningMode?: 'teori' | 'praktik';
+    progres_siswas_count?: number;
+    completedStudents?: MaterialCompletedStudent[];
+    is_completed_by_me?: boolean;
     is_visible?: boolean | number;
     dayOfWeek: TeachingDay;
     type: 'Internal' | 'Industrial';
@@ -63,6 +75,8 @@ export interface CreateMaterialPayload {
     title: string;
     deskripsi?: string;
     description: string;
+    latihan_challenge?: string;
+    learningMode?: 'teori' | 'praktik';
     tanggal_sesi?: string;
     date: string;
     dayOfWeek: TeachingDay;

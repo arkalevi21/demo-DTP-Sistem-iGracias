@@ -24,6 +24,7 @@ export interface UserProfileDTO {
     phone?: string;
     address?: string;
     bio?: string;
+    skills?: string[];
     avatar?: string;
     bidang_kompetensi?: RawRecord;
     [key: string]: unknown;
@@ -71,13 +72,19 @@ function mapRawAuthUser(userRaw: RawRecord, fallbackUsername = ''): AppUserDTO {
         role: toFrontendRole(str(userRaw.role, 'siswa')),
         kategori_mapping: optStr(userRaw.kategori_mapping) as AppUserDTO['kategori_mapping'],
         tarif_per_sesi: userRaw.tarif_per_sesi ? Number(userRaw.tarif_per_sesi) : undefined,
+        mitra: optStr(userRaw.mitra) || optStr(userRaw.nama_mitra),
+        bank: optStr(userRaw.bank),
+        no_rekening: optStr(userRaw.no_rekening) || optStr(userRaw.nomor_rekening),
         bidang_id: optStr(userRaw.bidang_id) ?? null,
         class: rawKelas,
         kelas: rawKelas,
+        angkatan: optStr(userRaw.angkatan),
         subject: rawSubject,
-        status: 'active',
+        status: optStr(userRaw.status) === 'inactive' ? 'inactive' : 'active',
         foto_profil: fotoProfil,
         avatar: fotoProfil || '',
+        bio: optStr(userRaw.bio) || undefined,
+        skills: Array.isArray(userRaw.skills) ? (userRaw.skills as unknown[]).map((s) => str(s)).filter(Boolean) : undefined,
     };
 }
 
@@ -161,7 +168,7 @@ export const authService = {
                     lowerMessage.includes('networkerror') ||
                     lowerMessage.includes('load failed')
                 ) {
-                    return this.localLogin(u, p, payload.remember ?? true);
+                    throw new Error('Gagal terhubung ke server backend. Pastikan server Laravel aktif dan dapat diakses.');
                 }
                 throw err;
             }
@@ -371,6 +378,7 @@ export const authService = {
                     tarif_per_sesi: p.tarif_per_sesi ? Number(p.tarif_per_sesi) : undefined,
                     foto_profil: optStr(p.foto_profil),
                     avatar: optStr(p.foto_profil),
+                    skills: Array.isArray(p.skills) ? (p.skills as unknown[]).map((s) => str(s)).filter(Boolean) : [],
                     bidang_kompetensi: asRecord(p.bidang ?? p.bidang_kompetensi),
                 };
             } catch {
@@ -427,6 +435,10 @@ export const authService = {
                 avatar: optStr(data.foto_profil) || fallbackUser.foto_profil || fallbackUser.avatar || '',
                 tarif_per_sesi: data.tarif_per_sesi ? Number(data.tarif_per_sesi) : fallbackUser.tarif_per_sesi,
                 bidang_id: data.bidang_id !== undefined ? optStr(data.bidang_id) || null : fallbackUser.bidang_id,
+                bio: optStr(data.bio) ?? fallbackUser.bio,
+                skills: Array.isArray(data.skills)
+                    ? (data.skills as unknown[]).map((s) => str(s)).filter(Boolean)
+                    : fallbackUser.skills,
                 status: fallbackUser.status || 'active',
             };
             authStorage.setUser(updatedUser);

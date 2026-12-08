@@ -8,94 +8,51 @@ import {
     Download,
     CheckSquare,
     X,
-    UserCheck,
     Loader2,
     ChevronRight,
     ChevronLeft,
     ChevronDown,
     Check,
-    Eye,
-    Info,
     SlidersHorizontal,
-    ArrowLeft,
 } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
 import clsx from 'clsx';
 import { useSidebar } from '@/components/SidebarContext';
 import { attendanceService } from '@/services/attendanceService';
 import { studentService } from '@/services/studentService';
 import { subjectService } from '@/services/subjectService';
+import { userService } from '@/services/userService';
+import { journalService } from '@/services/journalService';
+import { payrollService } from '@/services/payrollService';
 import { authService, authStorage } from '@/services/authService';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { getSafeAvatarUrl } from '@/utils/imageHelper';
 import { AppUserDTO, SubjectDTO } from '@/types/api';
-import { asRecord, extractArray, optStr, RawRecord, str } from '@/utils/apiHelpers';
-import { generateAcademicMonths, getDefaultCurrentMonthIndex } from '@/utils/dateHelpers';
-
-type AttendanceStatus = 'hadir' | 'izin' | 'sakit' | 'alpa';
-
-export interface AcademicSession {
-    id: string;
-    sessionNumber: number;
-    title: string;
-    weekLabel: string;
-    shortDate: string;
-    fullDate: string;
-}
-
-export interface AcademicMonth {
-    key: string;         // '2026-03'
-    name: string;        // 'Maret'
-    year: number;        // 2026
-    label: string;       // 'November 2026'
-    isCurrent?: boolean;
-    sessions: AcademicSession[];
-}
-
-export const ACADEMIC_MONTHS: AcademicMonth[] = generateAcademicMonths(14, 2).map((m) => ({
-    key: m.code,
-    name: m.name,
-    year: m.year,
-    label: m.label,
-    isCurrent: m.isCurrent,
-    sessions: m.sessions,
-}));
-
-export const getDefaultAcademicMonthIndex = (): number => getDefaultCurrentMonthIndex(ACADEMIC_MONTHS);
-
-export interface RawSessionDetail {
-    sesi_id: string;
-    sesi_ke: number;
-    tanggal: string;
-    judul_materi: string;
-    status: AttendanceStatus | null;
-    catatan?: string | null;
-}
-
-interface FormattedStudentAttendance {
-    id: string;
-    name: string;
-    class: string;
-    subject: string;
-    bidang_id?: string | null;
-    identifier?: string;
-    avatar: string;
-    overallAttendance?: number | null;
-    monthlyStatuses: Record<string, (AttendanceStatus | null)[]>; // key: '2026-03' -> array of 4 statuses (null = belum ada jurnal)
-    stats: { hadir: number; izin: number; sakit: number; alpa: number };
-    totalSessionsConducted: number;
-    percent: number | null; // null jika belum ada sesi terlaksana
-    rawSessions?: RawSessionDetail[];
-    cumulativeStats?: {
-        percent: number | null;
-        totalSessionsConducted: number;
-        hadir: number;
-        izin: number;
-        sakit: number;
-        alpa: number;
-    };
-}
+import { JournalEntry, PayrollItem } from '@/types';
+import { asRecord, extractArray, optStr, str } from '@/utils/apiHelpers';
+import { getCurrentSemesterLabel } from '@/utils/dateHelpers';
+import { downloadCsv } from '@/utils/csvExport';
+import { downloadExcel } from '@/utils/excelExport';
+import {
+    ACADEMIC_MONTHS,
+    AttendanceStatus,
+    FormattedStudentAttendance,
+    RawSessionDetail,
+    TimelineSessionItem,
+    getDefaultAcademicMonthIndex,
+} from '@/components/features/attendance/types';
+import { AttendanceStudentView } from '@/components/features/attendance/AttendanceStudentView';
+import { AttendanceRekapTable } from '@/components/features/attendance/AttendanceRekapTable';
+import { AttendanceDetailDrawer } from '@/components/features/attendance/AttendanceDetailDrawer';
+import { MentorAttendanceSection } from '@/components/features/attendance/MentorAttendanceSection';
+import {
+    ManualMentorAttendanceLog,
+    MentorAttStatus,
+    buildMentorAttendanceRecords,
+    getManualMentorAttendanceLogs,
+    removeManualMentorAttendanceLog,
+    fetchManualMentorAttendanceLogs,
+    syncManualMentorAttendanceLog,
+} from '@/components/features/attendance/mentorAttendanceHelpers';
 
 function formatIndonesianDate(dateStr?: string | null): string {
     if (!dateStr) return '—';
@@ -118,51 +75,6 @@ function formatIndonesianDate(dateStr?: string | null): string {
     }
 }
 
-interface StatusConfig {
-    label: string;
-    dotClass: string;
-    symbol: string;
-    symbolClass: string;
-}
-
-const STATUS_CONFIG: Record<string, StatusConfig> = {
-    hadir: {
-        label: 'Hadir',
-        dotClass: 'bg-emerald-500',
-        symbol: 'H',
-        symbolClass: 'text-neutral-800 bg-neutral-100 font-semibold',
-    },
-    izin: {
-        label: 'Izin',
-        dotClass: 'bg-blue-500',
-        symbol: 'I',
-        symbolClass: 'text-blue-700 bg-blue-50 font-bold',
-    },
-    sakit: {
-        label: 'Sakit',
-        dotClass: 'bg-amber-500',
-        symbol: 'S',
-        symbolClass: 'text-amber-700 bg-amber-50 font-bold',
-    },
-    alpa: {
-        label: 'Alpa',
-        dotClass: 'bg-red-500',
-        symbol: 'A',
-        symbolClass: 'text-red-700 bg-red-50 font-bold',
-    },
-    unrecorded: {
-        label: 'Belum Terlaksana',
-        dotClass: 'bg-neutral-300',
-        symbol: '—',
-        symbolClass: 'text-neutral-300 bg-neutral-50/70 font-normal',
-    },
-};
-
-const getStatusConfig = (status: AttendanceStatus | null | undefined): StatusConfig => {
-    if (!status) return STATUS_CONFIG.unrecorded;
-    return STATUS_CONFIG[status] || STATUS_CONFIG.unrecorded;
-};
-
 export default function AttendancePage() {
     const { userRole } = useSidebar();
     const cachedUser = typeof window !== 'undefined' ? authStorage.getUser() : null;
@@ -180,19 +92,33 @@ export default function AttendancePage() {
     );
 
     const [students, setStudents] = useState<FormattedStudentAttendance[]>([]);
+    const [studentCumSessions, setStudentCumSessions] = useState<RawSessionDetail[]>([]);
     const [subjects, setSubjects] = useState<SubjectDTO[]>([]);
+    const [allUsers, setAllUsers] = useState<AppUserDTO[]>([]);
+    const [allJournals, setAllJournals] = useState<JournalEntry[]>([]);
+    const [allPayrolls, setAllPayrolls] = useState<PayrollItem[]>([]);
+    const [manualMentorLogs, setManualMentorLogs] = useState<ManualMentorAttendanceLog[]>([]);
+    const [viewSection, setViewSection] = useState<'siswa' | 'pengajar'>(() => {
+        if (typeof window !== 'undefined') {
+            const view = new URLSearchParams(window.location.search).get('view');
+            if (view === 'pengajar') return 'pengajar';
+        }
+        return 'siswa';
+    });
     const [currentUser, setCurrentUser] = useState<(AppUserDTO & {
         bidang_kompetensi?: { nama_bidang?: string };
         bidang?: { nama_bidang?: string };
     }) | null>(cachedUser);
     const [isLoading, setIsLoading] = useState(true);
-    const [sesiTerlaksanaCount, setSesiTerlaksanaCount] = useState(0);
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedBidang, setSelectedBidang] = useState('Semua Bidang');
+    const [rekapPeriod, setRekapPeriod] = useState<'monthly' | 'semester'>('monthly');
     const [selectedMonthIndex, setSelectedMonthIndex] = useState(getDefaultAcademicMonthIndex);
     const [statusFilter, setStatusFilter] = useState<'all' | 'high' | 'mid' | 'low'>('all');
+    const semesterLabel = useMemo(() => getCurrentSemesterLabel(), []);
     const [toastMessage, setToastMessage] = useState<string | null>(null);
     const [selectedStudentDetail, setSelectedStudentDetail] = useState<FormattedStudentAttendance | null>(null);
+    const [reloadNonce, setReloadNonce] = useState(0);
 
     // Dropdowns
     const [isBidangDropdownOpen, setIsBidangDropdownOpen] = useState(false);
@@ -240,7 +166,7 @@ export default function AttendancePage() {
             };
         }
 
-        return subjects[0] || { id: '1', name: 'Jaringan Akses', code: 'DTP' };
+        return subjects[0] || null;
     }, [currentUser, subjects, isAdmin]);
 
     // Kunci otomatis bidang presensi untuk pengajar
@@ -305,12 +231,12 @@ export default function AttendancePage() {
                     const myMonthRecord = monthData.find((b) =>
                         str(b.id) === currentUserId ||
                         (Boolean(b.identifier) && str(b.identifier).toLowerCase() === currentUsername.toLowerCase())
-                    ) || monthData[0] || null;
+                    ) || null;
 
                     const myCumulativeRecord = cumulativeData.find((b) =>
                         str(b.id) === currentUserId ||
                         (Boolean(b.identifier) && str(b.identifier).toLowerCase() === currentUsername.toLowerCase())
-                    ) || cumulativeData[0] || null;
+                    ) || null;
 
                     const monthStats = asRecord(myMonthRecord?.stats);
                     const cumStats = asRecord(myCumulativeRecord?.stats);
@@ -342,18 +268,48 @@ export default function AttendancePage() {
                         : monthPercent;
                     const cumSessionsArr = Array.isArray(myCumulativeRecord?.sessions) ? myCumulativeRecord.sessions : [];
                     const totalCumSessions = cumSessionsArr.length || totalMonthSessions;
+                    const mappedCumSessions: RawSessionDetail[] = (cumSessionsArr.length > 0 ? cumSessionsArr : monthSessionsArr).map(
+                        (rawSes, idx: number) => {
+                            const ses = asRecord(rawSes);
+                            const sesStatus = optStr(ses.status);
+                            return {
+                                id_presensi: optStr(ses.id_presensi) || undefined,
+                                sesi_id: optStr(ses.sesi_id) || `cum-${idx}`,
+                                sesi_ke: Number(ses.sesi_ke || idx + 1),
+                                tanggal: str(ses.tanggal),
+                                judul_materi: optStr(ses.judul_materi) || 'Sesi Pembelajaran DTP',
+                                status: (sesStatus === 'alfa' ? 'alpa' : sesStatus ?? null) as AttendanceStatus | null,
+                                catatan: optStr(ses.catatan) ?? null,
+                                is_terlambat: Boolean(ses.is_terlambat),
+                                menit_terlambat:
+                                    ses.menit_terlambat !== undefined && ses.menit_terlambat !== null
+                                        ? Number(ses.menit_terlambat)
+                                        : 0,
+                                status_koreksi: optStr(ses.status_koreksi) ?? null,
+                                alasan_koreksi: optStr(ses.alasan_koreksi) ?? null,
+                                tanggapan_koreksi: optStr(ses.tanggapan_koreksi) ?? null,
+                            };
+                        }
+                    );
+                    setStudentCumSessions(mappedCumSessions);
 
                     // Sesi Riil dari database backend untuk bulan ini
                     const rawSessions: RawSessionDetail[] = monthSessionsArr.map((rawSes, idx: number) => {
                         const ses = asRecord(rawSes);
                         const sesStatus = optStr(ses.status);
                         return {
+                            id_presensi: optStr(ses.id_presensi) || undefined,
                             sesi_id: optStr(ses.sesi_id) || `s-${idx}`,
                             sesi_ke: Number(ses.sesi_ke || idx + 1),
                             tanggal: str(ses.tanggal),
                             judul_materi: optStr(ses.judul_materi) || 'Sesi Pembelajaran DTP',
                             status: (sesStatus === 'alfa' ? 'alpa' : sesStatus ?? null) as AttendanceStatus | null,
                             catatan: optStr(ses.catatan) ?? null,
+                            is_terlambat: Boolean(ses.is_terlambat),
+                            menit_terlambat: ses.menit_terlambat !== undefined && ses.menit_terlambat !== null ? Number(ses.menit_terlambat) : 0,
+                            status_koreksi: optStr(ses.status_koreksi) ?? null,
+                            alasan_koreksi: optStr(ses.alasan_koreksi) ?? null,
+                            tanggapan_koreksi: optStr(ses.tanggapan_koreksi) ?? null,
                         };
                     });
 
@@ -383,7 +339,6 @@ export default function AttendancePage() {
                     };
 
                     setStudents([formattedStudent]);
-                    setSesiTerlaksanaCount(totalMonthSessions);
                 } catch (err) {
                     console.error('Error fetching student attendance:', err);
                     const user = cached;
@@ -420,21 +375,42 @@ export default function AttendancePage() {
             // TEACHER / ADMIN FETCH: Rekap seluruh siswa dari database
             // ==============================================================
             try {
-                const [rekapRes, rawStudents, rawSubjects, meUser] = await Promise.all([
-                    attendanceService.getRekapPresensi({ bulan: activeMonth.key }).catch(() => null),
+                const rekapPromise =
+                    rekapPeriod === 'semester'
+                        ? attendanceService.getRekapPresensi().catch(() => null)
+                        : attendanceService.getRekapPresensi({ bulan: activeMonth.key }).catch(() => null);
+
+                const canViewUsers = isAdmin;
+                const canViewPayroll =
+                    isAdmin || roleStr === 'industry_mentor' || roleStr === 'pengajar_industri';
+
+                const [rekapRes, rawStudents, rawSubjects, meUser, usersList, journalsList, payrollsList] = await Promise.all([
+                    rekapPromise,
                     studentService.getAll().catch(() => []),
                     subjectService.getAll().catch(() => []),
                     authService.getCurrentUser().catch(() => cached),
+                    canViewUsers ? userService.getAll().catch(() => [] as AppUserDTO[]) : Promise.resolve([] as AppUserDTO[]),
+                    journalService.getAll().catch(() => [] as JournalEntry[]),
+                    canViewPayroll ? payrollService.getPayrollList().catch(() => [] as PayrollItem[]) : Promise.resolve([] as PayrollItem[]),
                 ]);
 
                 if (!isMounted) return;
 
                 if (meUser) setCurrentUser(meUser);
                 setSubjects(rawSubjects);
+                if (!canViewUsers && meUser) {
+                    setAllUsers([meUser]);
+                } else {
+                    setAllUsers(usersList || []);
+                }
+                setAllJournals(journalsList || []);
+                setAllPayrolls(payrollsList || []);
+                setManualMentorLogs(getManualMentorAttendanceLogs());
+                fetchManualMentorAttendanceLogs().then((logs) => {
+                    if (isMounted) setManualMentorLogs(logs);
+                }).catch(() => {});
 
                 const backendData = extractArray(rekapRes);
-                const totalSesi = Number((rekapRes as RawRecord | null)?.total_sesi_terlaksana ?? 0);
-                setSesiTerlaksanaCount(totalSesi);
 
                 const onlyStudents = rawStudents.filter((s) => s.role === 'student' || (s.role as string) === 'siswa');
                 const formatted: FormattedStudentAttendance[] = onlyStudents.map((s) => {
@@ -449,6 +425,7 @@ export default function AttendancePage() {
                     let percent: number | null = null;
                     let totalSessionsConducted = 0;
                     const currentList: (AttendanceStatus | null)[] = [null, null, null, null];
+                    const mappedRawSessions: RawSessionDetail[] = [];
 
                     if (backendStudent && backendSessions.length > 0) {
                         totalSessionsConducted = backendSessions.length;
@@ -461,10 +438,26 @@ export default function AttendancePage() {
                             : null;
 
                         backendSessions.forEach((rawSes, idx: number) => {
+                            const ses = asRecord(rawSes);
+                            const rawSt = (optStr(ses.status) || '').toLowerCase();
+                            const normSt = (rawSt === 'alfa' ? 'alpa' : rawSt || null) as AttendanceStatus | null;
                             if (idx < 4) {
-                                const ses = asRecord(rawSes);
-                                currentList[idx] = optStr(ses.status) as AttendanceStatus;
+                                currentList[idx] = normSt;
                             }
+                            mappedRawSessions.push({
+                                id_presensi: optStr(ses.id_presensi) || undefined,
+                                sesi_id: optStr(ses.sesi_id) || `s-${idx}`,
+                                sesi_ke: Number(ses.sesi_ke || idx + 1),
+                                tanggal: str(ses.tanggal),
+                                judul_materi: optStr(ses.judul_materi) || 'Sesi Pembelajaran DTP',
+                                status: normSt,
+                                catatan: optStr(ses.catatan) ?? null,
+                                is_terlambat: Boolean(ses.is_terlambat),
+                                menit_terlambat: ses.menit_terlambat !== undefined && ses.menit_terlambat !== null ? Number(ses.menit_terlambat) : 0,
+                                status_koreksi: optStr(ses.status_koreksi) ?? null,
+                                alasan_koreksi: optStr(ses.alasan_koreksi) ?? null,
+                                tanggapan_koreksi: optStr(ses.tanggapan_koreksi) ?? null,
+                            });
                         });
                     }
 
@@ -482,6 +475,7 @@ export default function AttendancePage() {
                         avatar: s.foto_profil || s.avatar || s.name,
                         overallAttendance: s.attendance,
                         monthlyStatuses,
+                        rawSessions: mappedRawSessions,
                         stats: { hadir, izin, sakit, alpa },
                         totalSessionsConducted,
                         percent,
@@ -501,7 +495,41 @@ export default function AttendancePage() {
         return () => {
             isMounted = false;
         };
-    }, [activeMonth.key, userRole]);
+    }, [activeMonth.key, rekapPeriod, userRole, isAdmin, roleStr, reloadNonce]);
+
+    const handleStudentSubmitCorrection = async (presensiId: string, alasanKoreksi: string) => {
+        const ok = await attendanceService.submitCorrection(presensiId, alasanKoreksi);
+        if (ok) {
+            showToast('Pengajuan koreksi presensi berhasil dikirim');
+            setReloadNonce((n) => n + 1);
+        } else {
+            showToast('Gagal mengirim pengajuan koreksi presensi');
+        }
+        return ok;
+    };
+
+    const handleRespondCorrection = async (
+        presensiId: string,
+        payload: {
+            status_koreksi: 'disetujui' | 'ditolak';
+            status_kehadiran?: 'hadir' | 'izin' | 'sakit' | 'alfa';
+            tanggapan_koreksi?: string;
+        }
+    ) => {
+        const ok = await attendanceService.respondCorrection(presensiId, payload);
+        if (ok) {
+            showToast(
+                payload.status_koreksi === 'disetujui'
+                    ? 'Koreksi presensi disetujui'
+                    : 'Koreksi presensi ditolak'
+            );
+            setSelectedStudentDetail(null);
+            setReloadNonce((n) => n + 1);
+        } else {
+            showToast('Gagal memproses koreksi presensi');
+        }
+        return ok;
+    };
 
     // Filter logic: Berdasarkan Bidang Keahlian, Pencarian, & Status Kehadiran
     const filtered = useMemo(() => {
@@ -549,6 +577,45 @@ export default function AttendancePage() {
     const highAttendanceCount = useMemo(() => filtered.filter(s => s.percent !== null && s.percent >= 90).length, [filtered]);
     const criticalAttendanceCount = useMemo(() => filtered.filter(s => s.percent !== null && s.percent < 75).length, [filtered]);
 
+    const mentorAttendanceAggregate = useMemo(
+        () =>
+            buildMentorAttendanceRecords({
+                users: allUsers,
+                journals: allJournals,
+                payrolls: allPayrolls,
+                manualLogs: manualMentorLogs,
+                periodMode: rekapPeriod,
+                monthCode: activeMonth.key,
+                selectedBidangName: selectedBidang,
+            }),
+        [allUsers, allJournals, allPayrolls, manualMentorLogs, rekapPeriod, activeMonth.key, selectedBidang]
+    );
+
+    const handleAddManualMentorAttendance = async (payload: {
+        mentorId: string;
+        dateIso: string;
+        status: MentorAttStatus;
+        note?: string;
+    }) => {
+        const target = allUsers.find((u) => String(u.id_user || u.id || '') === payload.mentorId);
+        const updated = await syncManualMentorAttendanceLog({
+            mentorId: payload.mentorId,
+            mentorName: target?.nama_lengkap || target?.name || 'Pengajar DTP',
+            role: target?.role === 'industry_mentor' ? 'industry_mentor' : 'internal_mentor',
+            bidangName: target?.subject || 'Bidang DTP',
+            dateIso: payload.dateIso,
+            status: payload.status,
+            note: payload.note,
+        });
+        setManualMentorLogs(updated);
+        showToast('Presensi pengajar berhasil dicatat.');
+    };
+
+    const handleRemoveManualMentorAttendance = (id: string) => {
+        setManualMentorLogs(removeManualMentorAttendanceLog(id));
+        showToast('Catatan presensi manual dihapus.');
+    };
+
     // Bidang Attendance Health Breakdown
     const bidangStats = useMemo(() => {
         const map: Record<string, { count: number; totalPercent: number; countEvaluated: number }> = {};
@@ -568,17 +635,35 @@ export default function AttendancePage() {
         }));
     }, [students]);
 
-    // Export CSV
-    const handleExportCSV = () => {
-        const headers = ['Nama Siswa', 'Nomor Induk', 'Bidang Keahlian', 'Kelas', 'Periode Bulan', 'Sesi 1', 'Sesi 2', 'Sesi 3', 'Sesi 4', 'Hadir', 'Izin', 'Sakit', 'Alpa', 'Persentase'];
+    const buildAttendanceExportPayload = () => {
+        const isSemester = rekapPeriod === 'semester';
+        const headers = isSemester
+            ? ['Nama Siswa', 'Nomor Induk', 'Bidang Keahlian', 'Kelas', 'Periode', 'Total Sesi', 'Hadir', 'Izin', 'Sakit', 'Alpa', 'Persentase']
+            : ['Nama Siswa', 'Nomor Induk', 'Bidang Keahlian', 'Kelas', 'Periode Bulan', 'Sesi 1', 'Sesi 2', 'Sesi 3', 'Sesi 4', 'Hadir', 'Izin', 'Sakit', 'Alpa', 'Persentase'];
+
         const rows = filtered.map(s => {
+            if (isSemester) {
+                return [
+                    s.name,
+                    s.identifier || '-',
+                    s.subject,
+                    s.class,
+                    `Kumulatif ${semesterLabel}`,
+                    s.totalSessionsConducted,
+                    s.stats.hadir,
+                    s.stats.izin,
+                    s.stats.sakit,
+                    s.stats.alpa,
+                    s.percent !== null ? `${s.percent}%` : '-',
+                ];
+            }
             const currentList = s.monthlyStatuses[activeMonth.key] || [null, null, null, null];
             return [
-                `"${s.name}"`,
-                `"${s.identifier || '-'}"`,
-                `"${s.subject}"`,
+                s.name,
+                s.identifier || '-',
+                s.subject,
                 s.class,
-                `"${activeMonth.label}"`,
+                activeMonth.label,
                 currentList[0] || '-',
                 currentList[1] || '-',
                 currentList[2] || '-',
@@ -587,20 +672,27 @@ export default function AttendancePage() {
                 s.stats.izin,
                 s.stats.sakit,
                 s.stats.alpa,
-                s.percent !== null ? `${s.percent}%` : '-'
+                s.percent !== null ? `${s.percent}%` : '-',
             ];
         });
 
-        const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-        const encodedUri = encodeURI(csvContent);
-        const link = document.createElement('a');
-        link.setAttribute('href', encodedUri);
-        link.setAttribute('download', `rekap_presensi_dtp_${activeMonth.key}.csv`);
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        const baseName = isSemester
+            ? 'rekap_presensi_dtp_semester'
+            : `rekap_presensi_dtp_${activeMonth.key}`;
+        const periodText = isSemester ? `kumulatif ${semesterLabel}` : `periode ${activeMonth.label}`;
+        return { headers, rows, baseName, periodText };
+    };
 
-        showToast(`Rekap absensi periode ${activeMonth.label} berhasil diunduh (.CSV)`);
+    const handleExportCSV = () => {
+        const { headers, rows, baseName, periodText } = buildAttendanceExportPayload();
+        downloadCsv(`${baseName}.csv`, headers, rows);
+        showToast(`Rekap absensi ${periodText} berhasil diunduh (.CSV)`);
+    };
+
+    const handleExportExcel = async () => {
+        const { headers, rows, baseName, periodText } = buildAttendanceExportPayload();
+        await downloadExcel(`${baseName}.xlsx`, headers, rows, 'Rekap Presensi');
+        showToast(`Rekap absensi ${periodText} berhasil diunduh (.XLSX)`);
     };
 
     if (isLoading) {
@@ -675,29 +767,47 @@ export default function AttendancePage() {
         const totalSessionsCount = Math.max(4, recorded.length);
         const timelineSessions: {
             id: string;
+            id_presensi?: string;
             sessionNumber: number;
             title: string;
             dateStr: string;
             formattedDate: string;
             status: AttendanceStatus | null;
             catatan?: string | null;
+            is_terlambat?: boolean;
+            menit_terlambat?: number;
+            status_koreksi?: string | null;
+            alasan_koreksi?: string | null;
+            tanggapan_koreksi?: string | null;
             isRecorded: boolean;
         }[] = [];
 
+        const hasExplicitSessionNum = recorded.some((r) => typeof r.sesi_ke === 'number' && r.sesi_ke > 0);
+        const [yrStr, moStr] = activeMonth.key.split('-');
+        const daysInActiveMonth = new Date(Number(yrStr) || 2026, Number(moStr) || 1, 0).getDate();
+
         for (let sessionNum = 1; sessionNum <= totalSessionsCount; sessionNum++) {
             const idx = sessionNum - 1;
-            // Cari sesi riil dari backend untuk sesi_ke ini
-            const rec = recorded.find(r => r.sesi_ke === sessionNum) || recorded[idx];
+            // Cari sesi riil dari backend untuk sesi_ke ini (hindari duplikasi slot jika sesi_ke loncat)
+            const rec = hasExplicitSessionNum
+                ? recorded.find((r) => r.sesi_ke === sessionNum)
+                : recorded[idx];
 
             if (rec) {
                 timelineSessions.push({
                     id: rec.sesi_id || `rec-${sessionNum}`,
+                    id_presensi: rec.id_presensi,
                     sessionNumber: sessionNum,
                     title: rec.judul_materi || `Sesi ${sessionNum}`,
                     dateStr: rec.tanggal,
                     formattedDate: formatIndonesianDate(rec.tanggal),
                     status: rec.status,
                     catatan: rec.catatan,
+                    is_terlambat: rec.is_terlambat,
+                    menit_terlambat: rec.menit_terlambat,
+                    status_koreksi: rec.status_koreksi,
+                    alasan_koreksi: rec.alasan_koreksi,
+                    tanggapan_koreksi: rec.tanggapan_koreksi,
                     isRecorded: true,
                 });
             } else {
@@ -718,7 +828,8 @@ export default function AttendancePage() {
                 }
 
                 if (!slotDate) {
-                    slotDate = monthDates[idx] || `${activeMonth.key}-${String(sessionNum * 7).padStart(2, '0')}`;
+                    const clampedDay = Math.min(daysInActiveMonth, sessionNum * 7);
+                    slotDate = monthDates[idx] || `${activeMonth.key}-${String(clampedDay).padStart(2, '0')}`;
                 }
 
                 timelineSessions.push({
@@ -734,221 +845,65 @@ export default function AttendancePage() {
             }
         }
 
+        const computeSemesterBreakdown = (target: 'ganjil' | 'genap') => {
+            const matched = studentCumSessions.filter((s) => {
+                if (!s.tanggal) return false;
+                const m = Number(s.tanggal.slice(5, 7));
+                if (!m) return false;
+                return target === 'ganjil' ? m >= 7 : m <= 6;
+            });
+            const hadir = matched.filter((s) => s.status === 'hadir').length;
+            const izin = matched.filter((s) => s.status === 'izin').length;
+            const sakit = matched.filter((s) => s.status === 'sakit').length;
+            const alpa = matched.filter((s) => s.status === 'alpa').length;
+            const total = matched.length;
+            return {
+                percent: total > 0 ? Math.round((hadir / total) * 100) : null,
+                totalSessionsConducted: total,
+                hadir,
+                izin,
+                sakit,
+                alpa,
+            };
+        };
+
+        const semesterTimelineSessions: TimelineSessionItem[] = studentCumSessions
+            .slice()
+            .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || ''))
+            .map((rec, idx) => ({
+                id: rec.sesi_id || `sem-${idx}`,
+                id_presensi: rec.id_presensi,
+                sessionNumber: rec.sesi_ke || idx + 1,
+                title: rec.judul_materi || `Sesi Pembelajaran DTP`,
+                dateStr: rec.tanggal,
+                formattedDate: formatIndonesianDate(rec.tanggal),
+                status: rec.status,
+                catatan: rec.catatan,
+                is_terlambat: rec.is_terlambat,
+                menit_terlambat: rec.menit_terlambat,
+                status_koreksi: rec.status_koreksi,
+                alasan_koreksi: rec.alasan_koreksi,
+                tanggapan_koreksi: rec.tanggapan_koreksi,
+                isRecorded: true,
+            }));
+
         return (
-            <div className="w-full max-w-[1680px] mx-auto space-y-4 sm:space-y-6 pb-20 sm:pb-16">
-                {/* -- 1. UNIFIED APP HEADER (DESKTOP & MOBILE) -- */}
-                <div className="pt-1">
-                    {/* Mobile Native Topbar (Back button hanya di mobile) */}
-                    <div className="flex sm:hidden items-center justify-between min-h-[44px] gap-2 pb-1.5 border-b border-neutral-100">
-                        <Link
-                            href="/"
-                            className="w-9 h-9 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 flex items-center justify-center transition-colors active:scale-95 shrink-0"
-                            title="Kembali"
-                        >
-                            <ArrowLeft className="w-4.5 h-4.5" />
-                        </Link>
-
-                        <div className="flex-1 min-w-0 text-center">
-                            <h1 className="text-base font-extrabold text-neutral-900 tracking-tight truncate">
-                                Presensi Saya
-                            </h1>
-                            <p className="text-[11px] font-medium text-neutral-500 truncate">
-                                {activeMonth.label}
-                            </p>
-                        </div>
-
-                        <div className="flex items-center gap-1 shrink-0">
-                            <button
-                                type="button"
-                                disabled={selectedMonthIndex === 0}
-                                onClick={() => setSelectedMonthIndex(prev => Math.max(0, prev - 1))}
-                                className="w-8 h-8 rounded-lg bg-neutral-50 hover:bg-neutral-100 text-neutral-700 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-30"
-                                title="Bulan sebelumnya"
-                            >
-                                <ChevronLeft className="w-4 h-4" />
-                            </button>
-                            <button
-                                type="button"
-                                disabled={selectedMonthIndex === ACADEMIC_MONTHS.length - 1}
-                                onClick={() => setSelectedMonthIndex(prev => Math.min(ACADEMIC_MONTHS.length - 1, prev + 1))}
-                                className="w-8 h-8 rounded-lg bg-neutral-50 hover:bg-neutral-100 text-neutral-700 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-30"
-                                title="Bulan berikutnya"
-                            >
-                                <ChevronRight className="w-4 h-4" />
-                            </button>
-                        </div>
-                    </div>
-
-                    {/* Desktop Topbar (Tanpa tombol back, tata letak & spacing persis Jadwal Saya) */}
-                    <div className="hidden sm:flex flex-row items-center justify-between gap-4 py-2 border-b border-neutral-200/80">
-                        <div>
-                            <h1 className="text-2xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
-                                Presensi Saya
-                            </h1>
-                            <p className="text-xs text-neutral-500 mt-0.5">
-                                Rekapitulasi kehadiran dan agenda sesi pembelajaran DTP
-                            </p>
-                        </div>
-
-                        {/* Month Picker Controls */}
-                        <div className="flex items-center gap-2">
-                            <div className="inline-flex items-center bg-white border border-neutral-200 rounded-xl p-0.5 shadow-2xs h-9">
-                                <button
-                                    type="button"
-                                    disabled={selectedMonthIndex === 0}
-                                    onClick={() => setSelectedMonthIndex(prev => Math.max(0, prev - 1))}
-                                    className="p-1.5 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer disabled:opacity-30"
-                                    title="Bulan sebelumnya"
-                                >
-                                    <ChevronLeft className="w-4 h-4" />
-                                </button>
-                                <span className="text-xs font-semibold text-neutral-800 px-3 min-w-[110px] text-center font-mono">
-                                    {activeMonth.label}
-                                </span>
-                                <button
-                                    type="button"
-                                    disabled={selectedMonthIndex === ACADEMIC_MONTHS.length - 1}
-                                    onClick={() => setSelectedMonthIndex(prev => Math.min(ACADEMIC_MONTHS.length - 1, prev + 1))}
-                                    className="p-1.5 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer disabled:opacity-30"
-                                    title="Bulan berikutnya"
-                                >
-                                    <ChevronRight className="w-4 h-4" />
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Profile Glance & Cumulative Standing */}
-                <div className="space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="flex items-center gap-3">
-                            <div className="relative h-12 w-12 rounded-full overflow-hidden shrink-0 border border-neutral-200 bg-neutral-100">
-                                <Image
-                                    src={getSafeAvatarUrl(me.avatar, me.name)}
-                                    alt={me.name}
-                                    fill
-                                    unoptimized
-                                    className="object-cover"
-                                />
-                            </div>
-                            <div className="min-w-0">
-                                <h2 className="text-base font-bold text-neutral-900 truncate">{me.name}</h2>
-                                <p className="text-xs text-neutral-500 font-mono mt-0.5 truncate">
-                                    {me.class} • {me.identifier} • <span className="text-neutral-700 font-semibold">{me.subject}</span>
-                                </p>
-                            </div>
-                        </div>
-
-                        {/* Cumulative Standing (Semester) */}
-                        <div className="flex sm:flex-col sm:items-end justify-between items-baseline gap-1 pt-2 sm:pt-0 border-t sm:border-t-0 border-neutral-100">
-                            <div className="flex items-baseline gap-2">
-                                <span className={clsx(
-                                    'text-2xl sm:text-3xl font-black font-mono tracking-tight',
-                                    !hasCumEvaluated ? 'text-neutral-400' : isCumEligible ? 'text-neutral-900' : 'text-[#D6001C]'
-                                )}>
-                                    {hasCumEvaluated ? `${cumStats.percent}%` : '—'}
-                                </span>
-                                <span className="text-xs text-neutral-400 font-mono">
-                                    {cumStats.totalSessionsConducted > 0 ? `${cumStats.hadir}/${cumStats.totalSessionsConducted} Sesi Hadir` : 'Belum Ada Sesi'}
-                                </span>
-                            </div>
-                            <p className="text-[11px] font-semibold text-neutral-600">
-                                {!hasCumEvaluated
-                                    ? 'Belum ada sesi terlaksana di semester ini'
-                                    : isCumEligible
-                                        ? 'Memenuhi Standar Kelulusan (≥85%)'
-                                        : 'Di Bawah Standar Kelulusan (Target ≥85%)'}
-                            </p>
-                        </div>
-                    </div>
-
-                    {/* Flat 4-Column Metric Strip (Bulan Aktif) */}
-                    <div className="border-y border-neutral-200/80 py-3 grid grid-cols-4 divide-x divide-neutral-200 text-center select-none bg-neutral-50/40 rounded-lg sm:rounded-none">
-                        <div>
-                            <span className="text-lg sm:text-xl font-bold font-mono text-neutral-900 block">{me.stats.hadir}</span>
-                            <span className="text-[11px] text-neutral-500 font-medium">Hadir</span>
-                        </div>
-                        <div>
-                            <span className="text-lg sm:text-xl font-bold font-mono text-blue-700 block">{me.stats.izin}</span>
-                            <span className="text-[11px] text-neutral-500 font-medium">Izin</span>
-                        </div>
-                        <div>
-                            <span className="text-lg sm:text-xl font-bold font-mono text-amber-700 block">{me.stats.sakit}</span>
-                            <span className="text-[11px] text-neutral-500 font-medium">Sakit</span>
-                        </div>
-                        <div>
-                            <span className="text-lg sm:text-xl font-bold font-mono text-red-700 block">{me.stats.alpa}</span>
-                            <span className="text-[11px] text-neutral-500 font-medium">Alpa</span>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Sesi Pembelajaran List (Native App Feel, No Floating Cards) */}
-                <div className="space-y-2 pt-2">
-                    <div className="flex items-center justify-between pb-1">
-                        <h3 className="text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                            Agenda Sesi {activeMonth.label}
-                        </h3>
-                        <span className="text-xs font-mono text-neutral-500">
-                            {me.totalSessionsConducted} dari {timelineSessions.length} Sesi Terlaksana
-                        </span>
-                    </div>
-
-                    {me.totalSessionsConducted === 0 && (
-                        <div className="flex items-center gap-2.5 py-2.5 px-3 bg-neutral-50 border border-neutral-200/80 rounded-lg text-xs text-neutral-600">
-                            <Info className="w-4 h-4 text-neutral-500 shrink-0" />
-                            <span>
-                                Belum ada sesi yang terlaksana di bulan <strong>{activeMonth.label}</strong>. Sesi akan otomatis berstatus Hadir/Izin/Sakit/Alpa saat guru mengisi jurnal.
-                            </span>
-                        </div>
-                    )}
-
-                    <div className="divide-y divide-neutral-100 border-t border-b border-neutral-200/80">
-                        {timelineSessions.map((item) => {
-                            const cfg = getStatusConfig(item.status);
-                            return (
-                                <div
-                                    key={item.id}
-                                    className="py-3 sm:py-3.5 flex items-start sm:items-center justify-between gap-3 hover:bg-neutral-50/50 transition-colors"
-                                >
-                                    <div className="flex items-start sm:items-center gap-3 min-w-0">
-                                        <span className="w-8 h-8 rounded-lg bg-neutral-100 text-neutral-700 font-mono text-xs font-bold flex items-center justify-center shrink-0 border border-neutral-200/60 mt-0.5 sm:mt-0">
-                                            S{item.sessionNumber}
-                                        </span>
-                                        <div className="min-w-0">
-                                            <p className="text-xs sm:text-sm font-semibold text-neutral-900 truncate">
-                                                {item.title}
-                                            </p>
-                                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-neutral-500 font-mono mt-0.5">
-                                                <span>{item.formattedDate}</span>
-                                                <span>•</span>
-                                                <span>08:00 - 15:00 WIB</span>
-                                                {item.catatan && (
-                                                    <>
-                                                        <span>•</span>
-                                                        <span className="text-neutral-700 italic font-sans font-normal truncate max-w-[200px] sm:max-w-xs" title={item.catatan}>
-                                                            {item.catatan}
-                                                        </span>
-                                                    </>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {/* Status Pill: Subtle neutral container with colored dot */}
-                                    <div className="shrink-0 pt-0.5 sm:pt-0">
-                                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-neutral-50 text-neutral-700 border border-neutral-200/80">
-                                            <span className={clsx('w-1.5 h-1.5 rounded-full shrink-0', cfg.dotClass)} />
-                                            <span>{cfg.label}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-                </div>
-            </div>
+            <AttendanceStudentView
+                me={me}
+                activeMonth={activeMonth}
+                selectedMonthIndex={selectedMonthIndex}
+                onPrevMonth={() => setSelectedMonthIndex((prev) => Math.max(0, prev - 1))}
+                onNextMonth={() => setSelectedMonthIndex((prev) => Math.min(ACADEMIC_MONTHS.length - 1, prev + 1))}
+                onSelectMonthIndex={(idx) => setSelectedMonthIndex(idx)}
+                cumStats={cumStats}
+                ganjilStats={computeSemesterBreakdown('ganjil')}
+                genapStats={computeSemesterBreakdown('genap')}
+                hasCumEvaluated={hasCumEvaluated}
+                isCumEligible={isCumEligible}
+                timelineSessions={timelineSessions}
+                semesterSessions={semesterTimelineSessions}
+                onSubmitCorrection={handleStudentSubmitCorrection}
+            />
         );
     }
 
@@ -956,196 +911,294 @@ export default function AttendancePage() {
     // ADMIN / KOORDINATOR / MENTOR VIEW: Data Riil Jurnal Pengajar
     // =========================================================================
     return (
-        <div className="w-full max-w-[1680px] mx-auto space-y-3 sm:space-y-4 pb-16">
+        <div className="w-full space-y-3 sm:space-y-4 pb-12">
             {toastMessage && (
-                <div className="fixed bottom-6 right-6 z-50 bg-neutral-900 text-white px-4 py-2.5 rounded-lg shadow-xl flex items-center gap-2.5 border border-neutral-800 text-xs">
+                <div className="fixed bottom-22 left-4 right-4 sm:left-auto sm:right-6 md:bottom-6 z-50 bg-neutral-900 text-white px-4 py-2.5 rounded-lg shadow-xl flex items-center gap-2.5 border border-neutral-800 text-xs">
                     <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
                     <span className="font-medium">{toastMessage}</span>
                 </div>
             )}
 
-            {/* HEADER: Clean, Flat & Integrated */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 pt-0.5 sm:pt-1">
-                <div>
-                    <h1 className="text-2xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
+            {/* HEADER: Clean, Flat & Integrated (judul disembunyikan di mobile karena tampil di app bar) */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 pt-0 sm:pt-1">
+                <div className="hidden md:block">
+                    <h1 className="text-xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
                         Rekapitulasi Presensi DTP
                     </h1>
                     <p className="text-xs text-neutral-500 mt-1">
-                        Kehadiran bersumber dari pengisian Quick Journal guru pengajar • 1 Siswa = 1 Bidang
+                        Kehadiran bersumber dari pengisian Jurnal Mengajar • 1 Siswa = 1 Bidang
                     </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                    {/* Flat Month Selector */}
-                    <div className="relative shrink-0" ref={monthDropdownRef}>
-                        <div className="flex items-center border border-neutral-200 rounded-lg p-0.5 bg-neutral-50/50">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
+                    {/* Baris 1 Mobile: Switch Periode + Tombol CSV sejajar */}
+                    <div className="flex items-center justify-between gap-2 w-full sm:w-auto">
+                        <div className="inline-flex items-center p-0.5 bg-neutral-100 border border-neutral-200 rounded-lg">
                             <button
                                 type="button"
-                                disabled={selectedMonthIndex === 0}
-                                onClick={() => setSelectedMonthIndex(prev => Math.max(0, prev - 1))}
-                                className="p-1.5 hover:bg-neutral-200/60 disabled:opacity-30 rounded-md transition-colors cursor-pointer"
-                                title="Bulan Sebelumnya"
+                                onClick={() => setRekapPeriod('monthly')}
+                                className={clsx(
+                                    'px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer whitespace-nowrap',
+                                    rekapPeriod === 'monthly'
+                                        ? 'bg-white text-neutral-900 shadow-2xs font-bold'
+                                        : 'text-neutral-500 hover:text-neutral-900'
+                                )}
                             >
-                                <ChevronLeft className="h-3.5 w-3.5 text-neutral-600" />
+                                Bulanan
                             </button>
-
                             <button
                                 type="button"
-                                onClick={() => setIsMonthDropdownOpen(prev => !prev)}
-                                className="px-2.5 py-1 text-xs font-semibold font-mono text-neutral-800 hover:text-black flex items-center gap-1.5 cursor-pointer"
+                                onClick={() => setRekapPeriod('semester')}
+                                className={clsx(
+                                    'px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer whitespace-nowrap',
+                                    rekapPeriod === 'semester'
+                                        ? 'bg-white text-neutral-900 shadow-2xs font-bold'
+                                        : 'text-neutral-500 hover:text-neutral-900'
+                                )}
                             >
-                                <span>{activeMonth.label}</span>
-                                <ChevronDown className={clsx('w-3 h-3 text-neutral-400 transition-transform duration-150', isMonthDropdownOpen && 'rotate-180')} />
-                            </button>
-
-                            <button
-                                type="button"
-                                disabled={selectedMonthIndex === ACADEMIC_MONTHS.length - 1}
-                                onClick={() => setSelectedMonthIndex(prev => Math.min(ACADEMIC_MONTHS.length - 1, prev + 1))}
-                                className="p-1.5 hover:bg-neutral-200/60 disabled:opacity-30 rounded-md transition-colors cursor-pointer"
-                                title="Bulan Berikutnya"
-                            >
-                                <ChevronRight className="h-3.5 w-3.5 text-neutral-600" />
+                                Kumulatif Semester
                             </button>
                         </div>
 
-                        {/* Month Picker Dropdown */}
-                        {isMonthDropdownOpen && (
-                            <div className="absolute right-0 top-full mt-1.5 w-56 max-h-72 overflow-y-auto bg-white border border-neutral-200 rounded-lg shadow-lg py-1 z-40">
-                                <div className="px-3 py-1.5 text-[10px] font-semibold text-neutral-400 uppercase tracking-wider border-b border-neutral-100">
-                                    Pilih Bulan Akademik
-                                </div>
-                                {ACADEMIC_MONTHS.map((m, idx) => {
-                                    const isSelected = selectedMonthIndex === idx;
-                                    return (
-                                        <button
-                                            key={m.key}
-                                            type="button"
-                                            onClick={() => {
-                                                setSelectedMonthIndex(idx);
-                                                setIsMonthDropdownOpen(false);
-                                            }}
-                                            className={clsx(
-                                                'w-full px-3 py-2 text-left text-xs flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer',
-                                                isSelected ? 'text-neutral-900 font-bold bg-neutral-100' : 'text-neutral-700'
-                                            )}
-                                        >
-                                            <div className="flex items-center gap-2">
-                                                <span>{m.label}</span>
-                                                {m.isCurrent && (
-                                                    <span className="text-[9px] font-mono font-semibold px-1 py-0.5 rounded bg-neutral-200/70 text-neutral-700">
-                                                        Bulan Ini
-                                                    </span>
-                                                )}
-                                            </div>
-                                            {isSelected && <Check className="w-3.5 h-3.5 text-neutral-900 shrink-0" />}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        )}
+                        <div className="sm:hidden inline-flex items-center gap-1 shrink-0">
+                            <button
+                                type="button"
+                                onClick={handleExportExcel}
+                                className="inline-flex items-center gap-1 h-8 px-2.5 bg-white border border-neutral-200 hover:bg-neutral-50 text-xs font-semibold text-neutral-800 rounded-lg transition-colors cursor-pointer"
+                                title="Unduh Rekapitulasi Presensi (.XLSX)"
+                            >
+                                <Download className="h-3.5 w-3.5 text-neutral-600" />
+                                <span>.xlsx</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleExportCSV}
+                                className="inline-flex items-center gap-1 h-8 px-2 bg-white border border-neutral-200 hover:bg-neutral-50 text-xs font-semibold text-neutral-600 rounded-lg transition-colors cursor-pointer"
+                                title="Unduh Rekapitulasi Presensi (.CSV)"
+                            >
+                                <span>.csv</span>
+                            </button>
+                        </div>
                     </div>
 
-                    {/* Quick Journal (Hanya Tampil untuk Guru / Mentor, Bukan Super Admin) & Export CSV */}
-                    {isTeacher && (
-                        <Link
-                            href="/jurnal"
-                            className="inline-flex items-center gap-1.5 h-8 px-3 bg-neutral-900 hover:bg-black text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
-                        >
-                            <CheckSquare className="h-3.5 w-3.5" />
-                            <span>Isi Quick Journal</span>
-                        </Link>
-                    )}
+                    {/* Baris 2 Mobile: Pemilih Bulan + Buka Jurnal sejajar penuh */}
+                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                        {rekapPeriod === 'monthly' ? (
+                            <div className="relative flex-1 sm:flex-initial shrink-0" ref={monthDropdownRef}>
+                                <div className="flex items-center justify-between border border-neutral-200 rounded-lg p-0.5 bg-neutral-50/50">
+                                    <button
+                                        type="button"
+                                        disabled={selectedMonthIndex === 0}
+                                        onClick={() => setSelectedMonthIndex(prev => Math.max(0, prev - 1))}
+                                        className="p-1.5 hover:bg-neutral-200/60 disabled:opacity-30 rounded-md transition-colors cursor-pointer"
+                                        title="Bulan Sebelumnya"
+                                    >
+                                        <ChevronLeft className="h-3.5 w-3.5 text-neutral-600" />
+                                    </button>
 
-                    <button
-                        type="button"
-                        onClick={handleExportCSV}
-                        className="inline-flex items-center gap-1.5 h-8 px-3 border border-neutral-200 hover:bg-neutral-50 text-xs font-semibold text-neutral-700 rounded-lg transition-colors cursor-pointer"
-                        title="Unduh Rekapitulasi Presensi (.CSV)"
-                    >
-                        <Download className="h-3.5 w-3.5 text-neutral-500" />
-                        <span className="hidden sm:inline">Export CSV</span>
-                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsMonthDropdownOpen(prev => !prev)}
+                                        className="px-2.5 py-1 text-xs font-semibold font-mono text-neutral-800 hover:text-black flex items-center gap-1.5 cursor-pointer"
+                                    >
+                                        <span>{activeMonth.label}</span>
+                                        <ChevronDown className={clsx('w-3 h-3 text-neutral-400 transition-transform duration-150', isMonthDropdownOpen && 'rotate-180')} />
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        disabled={selectedMonthIndex === ACADEMIC_MONTHS.length - 1}
+                                        onClick={() => setSelectedMonthIndex(prev => Math.min(ACADEMIC_MONTHS.length - 1, prev + 1))}
+                                        className="p-1.5 hover:bg-neutral-200/60 disabled:opacity-30 rounded-md transition-colors cursor-pointer"
+                                        title="Bulan Berikutnya"
+                                    >
+                                        <ChevronRight className="h-3.5 w-3.5 text-neutral-600" />
+                                    </button>
+                                </div>
+
+                                {/* Month Picker Dropdown */}
+                                {isMonthDropdownOpen && (
+                                    <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 w-56 max-h-72 overflow-y-auto bg-white border border-neutral-200 rounded-lg shadow-lg py-1 z-40">
+                                        <div className="px-3 py-1.5 text-[10px] font-semibold text-neutral-400 uppercase tracking-wider border-b border-neutral-100">
+                                            Pilih Bulan Akademik
+                                        </div>
+                                        {ACADEMIC_MONTHS.map((m, idx) => {
+                                            const isSelected = selectedMonthIndex === idx;
+                                            return (
+                                                <button
+                                                    key={m.key}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setSelectedMonthIndex(idx);
+                                                        setIsMonthDropdownOpen(false);
+                                                    }}
+                                                    className={clsx(
+                                                        'w-full px-3 py-2 text-left text-xs flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer',
+                                                        isSelected ? 'text-neutral-900 font-bold bg-neutral-100' : 'text-neutral-700'
+                                                    )}
+                                                >
+                                                    <div className="flex items-center gap-2">
+                                                        <span>{m.label}</span>
+                                                        {m.isCurrent && (
+                                                            <span className="text-[9px] font-mono font-semibold px-1 py-0.5 rounded bg-neutral-200/70 text-neutral-700">
+                                                                Bulan Ini
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    {isSelected && <Check className="w-3.5 h-3.5 text-neutral-900 shrink-0" />}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                            </div>
+                        ) : (
+                            <span className="inline-flex items-center justify-center flex-1 sm:flex-initial h-8 px-2.5 rounded-lg border border-neutral-200 bg-neutral-50 text-xs font-mono font-semibold text-neutral-700">
+                                {semesterLabel}
+                            </span>
+                        )}
+
+                        {isTeacher && (
+                            <Link
+                                href="/jurnal"
+                                className="inline-flex items-center justify-center gap-1.5 h-8 px-3 bg-neutral-900 hover:bg-black text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                            >
+                                <CheckSquare className="h-3.5 w-3.5" />
+                                <span>Buka Jurnal</span>
+                            </Link>
+                        )}
+
+                        <button
+                            type="button"
+                            onClick={handleExportExcel}
+                            className="hidden sm:inline-flex items-center gap-1.5 h-8 px-3 border border-neutral-200 hover:bg-neutral-50 text-xs font-semibold text-neutral-800 rounded-lg transition-colors cursor-pointer shrink-0"
+                            title="Unduh Rekapitulasi Presensi (.XLSX)"
+                        >
+                            <Download className="h-3.5 w-3.5 text-neutral-600" />
+                            <span>Ekspor .xlsx</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={handleExportCSV}
+                            className="hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 border border-neutral-200 hover:bg-neutral-50 text-xs font-semibold text-neutral-600 rounded-lg transition-colors cursor-pointer shrink-0"
+                            title="Unduh Rekapitulasi Presensi (.CSV)"
+                        >
+                            <span>.csv</span>
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            {/* Informative Note: Sumber Data dari Quick Journal */}
-            {sesiTerlaksanaCount === 0 && (
-                <div className="flex items-center gap-2.5 py-2.5 px-3.5 bg-neutral-50 border border-neutral-200/80 rounded-lg text-xs text-neutral-600">
-                    <Info className="w-4 h-4 text-neutral-500 shrink-0" />
-                    <span>
-                        Belum ada sesi pembelajaran yang tuntas diisi jurnalnya untuk bulan <strong>{activeMonth.label}</strong>. Status sesi bertanda strip (<strong className="font-mono">—</strong>) dan akan terisi otomatis saat guru internal / industri mengakhiri sesi di menu <strong>Quick Journal</strong>.
-                    </span>
-                </div>
-            )}
+            {/* TAB SWITCHER: PRESENSI SISWA VS PRESENSI PENGAJAR (Flush Edge-to-Edge konsisten Desktop & Mobile) */}
+            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-y border-neutral-200/80 bg-white flex items-center gap-1 overflow-x-auto no-scrollbar mt-1.5 sm:mt-2 mb-0">
+                <button
+                    type="button"
+                    onClick={() => setViewSection('siswa')}
+                    className={clsx(
+                        'flex-1 sm:flex-initial min-h-[42px] px-3 sm:px-4 py-2.5 text-xs font-semibold relative transition-colors cursor-pointer whitespace-nowrap',
+                        viewSection === 'siswa'
+                            ? 'text-neutral-900 font-bold after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#D6001C]'
+                            : 'text-neutral-500 hover:text-neutral-900'
+                    )}
+                >
+                    Presensi Siswa ({students.length})
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setViewSection('pengajar')}
+                    className={clsx(
+                        'flex-1 sm:flex-initial min-h-[42px] px-3 sm:px-4 py-2.5 text-xs font-semibold relative transition-colors cursor-pointer whitespace-nowrap',
+                        viewSection === 'pengajar'
+                            ? 'text-neutral-900 font-bold after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#D6001C]'
+                            : 'text-neutral-500 hover:text-neutral-900'
+                    )}
+                >
+                    Presensi Pengajar ({mentorAttendanceAggregate.totalMentors})
+                </button>
+            </div>
 
+            {viewSection === 'pengajar' ? (
+                <MentorAttendanceSection
+                    aggregate={mentorAttendanceAggregate}
+                    periodLabel={rekapPeriod === 'semester' ? semesterLabel : activeMonth.label}
+                    isAdmin={isAdmin}
+                    onAddManualAttendance={handleAddManualMentorAttendance}
+                    onRemoveManualAttendance={handleRemoveManualMentorAttendance}
+                />
+            ) : (
+                <>
             {/* ============================================================== */}
-            {/* FLAT EXECUTIVE METRIC STRIP: Single-Row 4-Column Compact Strip (NON-CLICKABLE, DARKER TEXT) */}
+            {/* FLAT EXECUTIVE METRIC STRIP: Single-Row 4-Column Compact Strip */}
             {/* ============================================================== */}
-            <div className="-mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-4 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-2.5 sm:py-3.5 mt-1.5 sm:mt-2 mb-0 select-none">
+            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-white py-2 sm:py-3.5 !mt-0 mb-0 select-none">
                 <div className="grid grid-cols-4 divide-x divide-neutral-200 text-left">
                     {/* Metric 1: Rata-Rata Kehadiran */}
-                    <div className="px-1 sm:px-4 first:pl-0">
-                        <span className="text-[9px] sm:text-[11px] font-bold text-neutral-800 uppercase tracking-wider block truncate">
-                            Rata Kehadiran
+                    <div className="px-1.5 sm:px-4 first:pl-0">
+                        <span className="text-[10px] sm:text-[11px] font-bold text-neutral-700 uppercase tracking-wider block truncate">
+                            <span className="sm:hidden">Hadir</span>
+                            <span className="hidden sm:inline">Rata Kehadiran</span>
                         </span>
                         <div className="flex items-baseline gap-1 sm:gap-2 mt-0.5 sm:mt-1">
-                            <span className="text-sm sm:text-2xl font-black font-mono text-neutral-900 tracking-tight">
+                            <span className="text-base sm:text-2xl font-black font-mono text-neutral-900 tracking-tight">
                                 {avgAttendanceRate !== null ? `${avgAttendanceRate}%` : '—'}
                             </span>
                         </div>
-                        <p className="text-[9px] sm:text-[11px] text-neutral-600 truncate mt-0.5">
+                        <p className="hidden sm:block text-[11px] text-neutral-600 truncate mt-0.5">
                             {avgAttendanceRate === null ? 'Belum Ada' : avgAttendanceRate >= 85 ? 'Target ≥85%' : 'Bimbingan'}
                         </p>
                     </div>
 
                     {/* Metric 2: Total Siswa */}
-                    <div className="px-1 sm:px-4">
-                        <span className="text-[9px] sm:text-[11px] font-bold text-neutral-800 uppercase tracking-wider block truncate">
-                            Total Siswa
+                    <div className="px-1.5 sm:px-4">
+                        <span className="text-[10px] sm:text-[11px] font-bold text-neutral-700 uppercase tracking-wider block truncate">
+                            <span className="sm:hidden">Siswa</span>
+                            <span className="hidden sm:inline">Total Siswa</span>
                         </span>
                         <div className="flex items-baseline gap-1 sm:gap-2 mt-0.5 sm:mt-1">
-                            <span className="text-sm sm:text-2xl font-black font-mono text-neutral-900 tracking-tight">
+                            <span className="text-base sm:text-2xl font-black font-mono text-neutral-900 tracking-tight">
                                 {totalStudentsCount}
                             </span>
                             <span className="text-[10px] text-neutral-500 font-medium hidden sm:inline">Siswa</span>
                         </div>
-                        <p className="text-[9px] sm:text-[11px] text-neutral-600 truncate mt-0.5">
+                        <p className="hidden sm:block text-[11px] text-neutral-600 truncate mt-0.5">
                             {subjects.length || 1} Bidang DTP
                         </p>
                     </div>
 
                     {/* Metric 3: Disiplin Prima */}
-                    <div className="px-1 sm:px-4">
-                        <span className="text-[9px] sm:text-[11px] font-bold text-neutral-800 uppercase tracking-wider block truncate">
-                            Prima (≥90%)
+                    <div className="px-1.5 sm:px-4">
+                        <span className="text-[10px] sm:text-[11px] font-bold text-neutral-700 uppercase tracking-wider block truncate">
+                            <span className="sm:hidden">Prima</span>
+                            <span className="hidden sm:inline">Prima (≥90%)</span>
                         </span>
                         <div className="flex items-baseline gap-1 sm:gap-2 mt-0.5 sm:mt-1">
-                            <span className="text-sm sm:text-2xl font-black font-mono text-neutral-900 tracking-tight">
+                            <span className="text-base sm:text-2xl font-black font-mono text-neutral-900 tracking-tight">
                                 {highAttendanceCount}
                             </span>
                             <span className="text-[10px] text-neutral-500 font-medium hidden sm:inline">Siswa</span>
                         </div>
-                        <p className="text-[9px] sm:text-[11px] text-neutral-600 truncate mt-0.5">
+                        <p className="hidden sm:block text-[11px] text-neutral-600 truncate mt-0.5">
                             Disiplin
                         </p>
                     </div>
 
                     {/* Metric 4: Perlu Perhatian */}
-                    <div className="px-1 sm:px-4 last:pr-0">
-                        <span className="text-[9px] sm:text-[11px] font-bold text-neutral-800 uppercase tracking-wider block truncate">
-                            Kritis (&lt;75%)
+                    <div className="px-1.5 sm:px-4 last:pr-0">
+                        <span className="text-[10px] sm:text-[11px] font-bold text-neutral-700 uppercase tracking-wider block truncate">
+                            <span className="sm:hidden">Kritis</span>
+                            <span className="hidden sm:inline">Kritis (&lt;75%)</span>
                         </span>
                         <div className="flex items-baseline gap-1 sm:gap-2 mt-0.5 sm:mt-1">
                             <span className={clsx(
-                                "text-sm sm:text-2xl font-black font-mono tracking-tight",
+                                "text-base sm:text-2xl font-black font-mono tracking-tight",
                                 criticalAttendanceCount > 0 ? "text-[#D6001C]" : "text-neutral-900"
                             )}>
                                 {criticalAttendanceCount}
                             </span>
                             <span className="text-[10px] text-neutral-500 font-medium hidden sm:inline">Siswa</span>
                         </div>
-                        <p className="text-[9px] sm:text-[11px] text-neutral-600 truncate mt-0.5">
+                        <p className="hidden sm:block text-[11px] text-neutral-600 truncate mt-0.5">
                             {criticalAttendanceCount > 0 ? 'Perlu Wali' : 'Nihil'}
                         </p>
                     </div>
@@ -1153,7 +1206,7 @@ export default function AttendancePage() {
             </div>
 
             {/* -- SEARCH & FILTER BAR: Sejajar, Ringkas, Hemat Ruang & Modern -- */}
-            <div className="-mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-4 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-white py-2 sm:py-2.5 flex items-center justify-between gap-2 sm:gap-2.5 !mt-0">
+            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-white py-2 sm:py-2.5 flex items-center justify-between gap-2 sm:gap-2.5 !mt-0">
                 {/* Left: Input Pencarian */}
                 <div className="relative flex-1 min-w-0 flex items-center">
                     <Search className="h-3.5 w-3.5 text-neutral-400 shrink-0 pointer-events-none" />
@@ -1178,8 +1231,8 @@ export default function AttendancePage() {
 
                 {/* Right: Filter Buttons (Sejajar dengan kolom search) */}
                 <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                    {/* Filter 1: Bidang Keahlian (Dropdown untuk Admin, Terkunci untuk Pengajar) */}
-                    {isAdmin ? (
+                    {/* Filter 1: Bidang Keahlian (khusus Admin) */}
+                    {isAdmin && (
                         <div className="relative shrink-0" ref={bidangDropdownRef}>
                             <button
                                 type="button"
@@ -1217,7 +1270,7 @@ export default function AttendancePage() {
                                         }}
                                         className={clsx(
                                             "w-full px-3 py-2 text-left text-xs flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer",
-                                            selectedBidang === 'Semua Bidang' ? "text-[#D6001C] font-semibold bg-red-50/40" : "text-neutral-700"
+                                            selectedBidang === 'Semua Bidang' ? "text-[#D6001C] font-semibold bg-neutral-100" : "text-neutral-700"
                                         )}
                                     >
                                         <span>Semua Bidang</span>
@@ -1233,7 +1286,7 @@ export default function AttendancePage() {
                                             }}
                                             className={clsx(
                                                 "w-full px-3 py-2 text-left text-xs flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer",
-                                                selectedBidang === bs.name ? "text-[#D6001C] font-semibold bg-red-50/40" : "text-neutral-700"
+                                                selectedBidang === bs.name ? "text-[#D6001C] font-semibold bg-neutral-100" : "text-neutral-700"
                                             )}
                                         >
                                             <span className="truncate pr-2">{bs.name}</span>
@@ -1242,13 +1295,6 @@ export default function AttendancePage() {
                                     ))}
                                 </div>
                             )}
-                        </div>
-                    ) : (
-                        <div className="h-8 px-2.5 sm:px-3 rounded-lg border border-red-200/80 bg-red-50 text-[#D6001C] text-xs font-semibold flex items-center gap-1.5 shrink-0 select-none">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#D6001C]" />
-                            <span className="truncate max-w-[130px] sm:max-w-none">
-                                Bidang: {teacherBidang?.name || 'Jaringan Akses'}
-                            </span>
                         </div>
                     )}
 
@@ -1306,7 +1352,7 @@ export default function AttendancePage() {
                                             }}
                                             className={clsx(
                                                 "w-full px-3 py-2 text-left text-xs flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer",
-                                                isSelected ? "text-[#D6001C] font-semibold bg-red-50/40" : "text-neutral-700"
+                                                isSelected ? "text-[#D6001C] font-semibold bg-neutral-100" : "text-neutral-700"
                                             )}
                                         >
                                             <span className="truncate">{tab.label}</span>
@@ -1325,342 +1371,56 @@ export default function AttendancePage() {
                 </div>
             </div>
 
+            {/* Pending Correction Alert for Admin / Mentor (Flush edge-to-edge) */}
+            {students.some((s) => (s.rawSessions || []).some((r) => r.status_koreksi === 'diajukan' || r.status_koreksi === 'menunggu')) && (
+                <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2.5 border-b border-amber-200 bg-amber-50/40 !mt-0 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 text-neutral-800">
+                        <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+                        <span className="font-semibold">
+                            Ada pengajuan koreksi presensi menunggu tanggapan:
+                        </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        {students
+                            .filter((s) => (s.rawSessions || []).some((r) => r.status_koreksi === 'diajukan' || r.status_koreksi === 'menunggu'))
+                            .map((s) => (
+                                <button
+                                    key={s.id}
+                                    type="button"
+                                    onClick={() => setSelectedStudentDetail(s)}
+                                    className="px-2.5 py-1 rounded-lg bg-white hover:bg-neutral-100 border border-amber-200/80 text-neutral-900 font-semibold text-[11px] transition-colors cursor-pointer"
+                                >
+                                    {s.name}
+                                </button>
+                            ))}
+                    </div>
+                </div>
+            )}
+
             {/* ============================================================== */}
             {/* FLAT ATTENDANCE DATA TABLE (NO CARD WRAPPER)                   */}
             {/* ============================================================== */}
-            {filtered.length === 0 ? (
-                <EmptyState
-                    icon={UserCheck}
-                    title="Tidak Ada Data Siswa"
-                    description="Belum ada data siswa yang cocok dengan filter bidang atau kriteria status yang dipilih."
-                />
-            ) : (
-                <>
-                    {/* MOBILE VIEW: Dense Single-Row List (Edge-to-Edge) */}
-                    <div className="block md:hidden divide-y divide-neutral-100 border-b border-neutral-200/80 bg-white -mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 !mt-0">
-                        {filtered.map(student => (
-                            <div
-                                key={student.id}
-                                onClick={() => setSelectedStudentDetail(student)}
-                                className="flex items-center justify-between py-2.5 px-4 sm:px-6 hover:bg-neutral-50 active:bg-neutral-100/80 transition-colors gap-2.5 cursor-pointer"
-                            >
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                    <div className="relative h-8 w-8 rounded-full overflow-hidden bg-neutral-100 shrink-0 border border-neutral-200">
-                                        <Image
-                                            src={getSafeAvatarUrl(student.avatar, student.name)}
-                                            alt={student.name}
-                                            fill
-                                            unoptimized
-                                            className="object-cover"
-                                        />
-                                    </div>
-                                    <div className="min-w-0">
-                                        <p className="font-bold text-neutral-900 text-xs truncate">
-                                            {student.name}
-                                        </p>
-                                        <p className="text-[11px] text-neutral-500 font-mono truncate mt-0.5">
-                                            {student.class} • <span className="text-neutral-700">{student.subject}</span>
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div className="text-right shrink-0 flex items-center gap-2">
-                                    <div>
-                                        <span className={clsx(
-                                            'font-mono text-xs font-bold block',
-                                            student.percent === null ? 'text-neutral-400' : student.percent >= 90 ? 'text-emerald-700' : student.percent >= 75 ? 'text-neutral-900' : 'text-[#D6001C]'
-                                        )}>
-                                            {student.percent !== null ? `${student.percent}%` : '—'}
-                                        </span>
-                                        <span className="text-[10px] font-mono text-neutral-400 block mt-0.5">
-                                            {student.stats.hadir}/{student.totalSessionsConducted > 0 ? student.totalSessionsConducted : totalSessionsInMonth} Hadir
-                                        </span>
-                                    </div>
-                                    <ChevronRight className="h-3.5 w-3.5 text-neutral-300 shrink-0" />
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-
-                    {/* DESKTOP VIEW: High-Precision Enterprise Matrix Table (Edge-to-Edge without boxed card) */}
-                    <div className="hidden md:block -mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
-                        <table className="w-full text-left border-collapse text-xs">
-                            <thead>
-                                <tr className="border-b border-neutral-200 text-neutral-400 text-[11px] uppercase tracking-wider font-semibold bg-neutral-50/40">
-                                    <th className="py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 min-w-[220px]">Siswa Talenta DTP</th>
-                                    <th className="py-3 px-3 min-w-[160px]">Bidang Keahlian</th>
-                                    {activeSessions.map((s) => (
-                                        <th key={s.id} className="text-center py-3 px-2 min-w-[60px]">
-                                            <span className="font-mono text-neutral-800 font-semibold block">{s.title}</span>
-                                            <span className="text-neutral-400 text-[10px] font-mono font-normal">{s.shortDate}</span>
-                                        </th>
-                                    ))}
-                                    <th className="text-center py-3 px-3 min-w-[80px]">Hadir</th>
-                                    <th className="text-left py-3 px-3 min-w-[120px]">Disiplin</th>
-                                    <th className="text-center py-3 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 min-w-[50px]">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-neutral-100">
-                                {filtered.map(student => {
-                                    const currentList = student.monthlyStatuses[activeMonth.key] || [null, null, null, null];
-                                    return (
-                                        <tr key={student.id} className="hover:bg-neutral-50/70 transition-colors group">
-                                            {/* Nama Siswa & Identitas */}
-                                            <td className="py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 align-middle">
-                                                <div className="flex items-center gap-2.5">
-                                                    <Image
-                                                        src={getSafeAvatarUrl(student.avatar, student.name)}
-                                                        alt={student.name}
-                                                        width={32}
-                                                        height={32}
-                                                        unoptimized
-                                                        className="w-8 h-8 rounded-full shrink-0 object-cover border border-neutral-200"
-                                                    />
-                                                    <div className="min-w-0">
-                                                        <span className="text-xs font-semibold text-neutral-900 group-hover:text-black transition-colors truncate block">
-                                                            {student.name}
-                                                        </span>
-                                                        <span className="text-[11px] text-neutral-400 font-mono">
-                                                            {student.class} • {student.identifier}
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                            </td>
-
-                                            {/* 1 Siswa = 1 Bidang Keahlian */}
-                                            <td className="py-3 px-3 align-middle">
-                                                <span className="text-xs text-neutral-700 truncate block max-w-[170px]" title={student.subject}>
-                                                    {student.subject}
-                                                </span>
-                                            </td>
-
-                                            {/* Sesi 1 s/d Sesi 4 untuk Bulan Aktif (STRIP JIKA BELUM TERLAKSANA) */}
-                                            {activeSessions.map((_, i) => {
-                                                const status = currentList[i];
-                                                const cfg = getStatusConfig(status);
-                                                return (
-                                                    <td key={i} className="py-3 px-2 text-center align-middle">
-                                                        <span
-                                                            title={status ? `${activeSessions[i].title}: ${cfg.label}` : `${activeSessions[i].title}: Belum diisi jurnal oleh guru`}
-                                                            className={clsx(
-                                                                'inline-flex items-center justify-center w-6 h-6 rounded font-mono text-xs select-none',
-                                                                cfg.symbolClass
-                                                            )}
-                                                        >
-                                                            {cfg.symbol}
-                                                        </span>
-                                                    </td>
-                                                );
-                                            })}
-
-                                            {/* Rekap Sesi Hadir */}
-                                            <td className="py-3 px-3 text-center align-middle font-mono text-xs font-semibold text-neutral-900">
-                                                {student.totalSessionsConducted > 0 ? (
-                                                    <span>{student.stats.hadir}/{student.totalSessionsConducted}</span>
-                                                ) : (
-                                                    <span className="text-neutral-400 font-normal">0/{totalSessionsInMonth}</span>
-                                                )}
-                                            </td>
-
-                                            {/* Disiplin Progress & Percentage */}
-                                            <td className="py-3 px-3 align-middle">
-                                                {student.percent !== null ? (
-                                                    <div className="w-full max-w-[110px] space-y-1">
-                                                        <div className="flex items-center justify-between text-xs font-mono">
-                                                            <span className={clsx('font-bold', student.percent >= 85 ? 'text-neutral-900' : 'text-[#D6001C]')}>
-                                                                {student.percent}%
-                                                            </span>
-                                                            <span className="text-[10px] text-neutral-400">
-                                                                {student.percent >= 85 ? 'Siap' : 'Kritis'}
-                                                            </span>
-                                                        </div>
-                                                        <div className="w-full h-1 rounded-full bg-neutral-100 overflow-hidden">
-                                                            <div
-                                                                className={clsx(
-                                                                    'h-full rounded-full transition-all duration-300',
-                                                                    student.percent >= 90 ? 'bg-emerald-500' : student.percent >= 75 ? 'bg-neutral-800' : 'bg-red-500'
-                                                                )}
-                                                                style={{ width: `${Math.min(100, Math.max(8, student.percent))}%` }}
-                                                            />
-                                                        </div>
-                                                    </div>
-                                                ) : (
-                                                    <div className="text-[11px] text-neutral-400 font-mono">
-                                                        Belum ada sesi
-                                                    </div>
-                                                )}
-                                            </td>
-
-                                            {/* Aksi Detail Drawer */}
-                                            <td className="py-3 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-center align-middle">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setSelectedStudentDetail(student)}
-                                                    className="p-1.5 rounded hover:bg-neutral-100 text-neutral-400 hover:text-neutral-900 transition-colors cursor-pointer"
-                                                    title="Lihat Rincian Presensi Siswa"
-                                                >
-                                                    <Eye className="w-4 h-4" />
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
-                </>
-            )}
+            <AttendanceRekapTable
+                filtered={filtered}
+                activeMonth={activeMonth}
+                activeSessions={activeSessions}
+                totalSessionsInMonth={totalSessionsInMonth}
+                periodMode={rekapPeriod}
+                onSelectStudent={setSelectedStudentDetail}
+            />
 
             {/* ============================================================== */}
             {/* SLIDE-OVER DRAWER: CLEAN, FLAT & TYPOGRAPHIC                   */}
             {/* ============================================================== */}
-            {selectedStudentDetail && (
-                <div
-                    onClick={() => setSelectedStudentDetail(null)}
-                    className="fixed inset-0 z-50 overflow-hidden bg-black/40 backdrop-blur-xs flex justify-end animate-in fade-in duration-150 cursor-pointer"
-                >
-                    <div
-                        onClick={(e) => e.stopPropagation()}
-                        className="w-full max-w-md bg-white h-full shadow-xl flex flex-col justify-between border-l border-neutral-200 animate-in slide-in-from-right duration-200 cursor-default"
-                    >
-                        {/* Drawer Header */}
-                        <div className="px-5 py-4 border-b border-neutral-200 flex items-center justify-between">
-                            <div>
-                                <h3 className="text-sm font-bold text-neutral-900">Detail Presensi Siswa</h3>
-                                <p className="text-[11px] text-neutral-400 font-mono">Periode {activeMonth.label}</p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => setSelectedStudentDetail(null)}
-                                className="p-1 rounded-md hover:bg-neutral-100 text-neutral-400 hover:text-neutral-700 transition-colors cursor-pointer"
-                            >
-                                <X className="w-4 h-4" />
-                            </button>
-                        </div>
-
-                        {/* Drawer Content */}
-                        <div className="px-5 py-6 overflow-y-auto space-y-6 flex-1">
-                            {/* Profile Section */}
-                            <div className="flex items-center gap-3">
-                                <div className="relative h-11 w-11 rounded-full overflow-hidden shrink-0 border border-neutral-200">
-                                    <Image
-                                        src={getSafeAvatarUrl(selectedStudentDetail.avatar, selectedStudentDetail.name)}
-                                        alt=""
-                                        fill
-                                        unoptimized
-                                        className="object-cover"
-                                    />
-                                </div>
-                                <div className="min-w-0">
-                                    <h4 className="text-sm font-bold text-neutral-900 truncate">{selectedStudentDetail.name}</h4>
-                                    <p className="text-xs text-neutral-500 font-mono mt-0.5">
-                                        {selectedStudentDetail.class} • {selectedStudentDetail.identifier}
-                                    </p>
-                                    <p className="text-xs text-neutral-700 font-medium mt-0.5">
-                                        Bidang: {selectedStudentDetail.subject}
-                                    </p>
-                                </div>
-                            </div>
-
-                            {/* Qualification Status */}
-                            <div className="py-3.5 border-y border-neutral-200 flex items-center justify-between text-xs">
-                                <div>
-                                    <span className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400 block">
-                                        Status Kualifikasi DTP
-                                    </span>
-                                    <span className={clsx('font-semibold block mt-0.5', selectedStudentDetail.percent === null ? 'text-neutral-500' : selectedStudentDetail.percent >= 85 ? 'text-neutral-900' : 'text-[#D6001C]')}>
-                                        {selectedStudentDetail.percent === null
-                                            ? 'Belum Ada Sesi Terlaksana'
-                                            : selectedStudentDetail.percent >= 85
-                                                ? 'Memenuhi Standar Kelulusan'
-                                                : 'Di Bawah Standar Kelulusan'
-                                        }
-                                    </span>
-                                    <span className="text-[11px] text-neutral-400 mt-0.5 block">
-                                        {selectedStudentDetail.percent === null
-                                            ? 'Kehadiran dihitung otomatis saat guru mengisi Quick Journal di setiap sesi.'
-                                            : selectedStudentDetail.percent >= 85
-                                                ? 'Kehadiran telah memenuhi ambang batas minimal DTP (≥85%).'
-                                                : 'Kehadiran di bawah 85%. Perlu pemantauan wali kelas & guru.'
-                                        }
-                                    </span>
-                                </div>
-                                <div className="text-right shrink-0 pl-3">
-                                    <span className={clsx('font-mono font-bold text-xl block', selectedStudentDetail.percent === null ? 'text-neutral-400' : selectedStudentDetail.percent >= 85 ? 'text-neutral-900' : 'text-[#D6001C]')}>
-                                        {selectedStudentDetail.percent !== null ? `${selectedStudentDetail.percent}%` : '—'}
-                                    </span>
-                                    <span className="text-[10px] text-neutral-400 font-mono">
-                                        {selectedStudentDetail.totalSessionsConducted} Sesi
-                                    </span>
-                                </div>
-                            </div>
-
-                            {/* Flat 4-Column Metric Strip */}
-                            <div>
-                                <span className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400 block mb-2">
-                                    Rekap Sesi Kehadiran (Riil)
-                                </span>
-                                <div className="grid grid-cols-4 divide-x divide-neutral-200 border-y border-neutral-200 py-3 text-center">
-                                    <div>
-                                        <p className="text-lg font-bold font-mono text-neutral-900">{selectedStudentDetail.stats.hadir}</p>
-                                        <p className="text-[10px] text-neutral-400 font-medium">Hadir</p>
-                                    </div>
-                                    <div>
-                                        <p className="text-lg font-bold font-mono text-blue-700">{selectedStudentDetail.stats.izin}</p>
-                                        <p className="text-[10px] text-neutral-400 font-medium">Izin</p>
-                                    </div>
-                                    <div>
-                                        <p className="text-lg font-bold font-mono text-amber-700">{selectedStudentDetail.stats.sakit}</p>
-                                        <p className="text-[10px] text-neutral-400 font-medium">Sakit</p>
-                                    </div>
-                                    <div>
-                                        <p className="text-lg font-bold font-mono text-red-700">{selectedStudentDetail.stats.alpa}</p>
-                                        <p className="text-[10px] text-neutral-400 font-medium">Alpa</p>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Session Detail List */}
-                            <div>
-                                <h5 className="text-[10px] font-semibold text-neutral-400 uppercase tracking-wider mb-2">
-                                    Agenda Sesi {activeMonth.label}
-                                </h5>
-                                <div className="divide-y divide-neutral-100 border-t border-b border-neutral-200">
-                                    {activeSessions.map((s, idx) => {
-                                        const currentList = selectedStudentDetail.monthlyStatuses[activeMonth.key] || [null, null, null, null];
-                                        const status = currentList[idx];
-                                        const cfg = getStatusConfig(status);
-                                        return (
-                                            <div key={s.id} className="py-2.5 flex items-center justify-between text-xs">
-                                                <div>
-                                                    <span className="font-semibold text-neutral-900 block">{s.title} • {s.weekLabel}</span>
-                                                    <span className="text-[11px] text-neutral-400 font-mono">{s.shortDate} • 08:00 - 15:00 WIB</span>
-                                                </div>
-                                                {/* Clean Dot + Text */}
-                                                <div className="flex items-center gap-1.5 text-xs font-medium text-neutral-700 shrink-0">
-                                                    <span className={clsx('w-1.5 h-1.5 rounded-full', cfg.dotClass)} />
-                                                    <span className={clsx(!status && 'text-neutral-400')}>{cfg.label}</span>
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Drawer Footer */}
-                        <div className="px-5 py-3.5 border-t border-neutral-200 flex items-center justify-between">
-                            <span className="text-[11px] text-neutral-400 font-mono">DTP SMK Telkom Sidoarjo</span>
-                            <button
-                                type="button"
-                                onClick={() => setSelectedStudentDetail(null)}
-                                className="px-3.5 py-1.5 bg-neutral-900 hover:bg-black text-white text-xs font-semibold rounded-md transition-colors cursor-pointer"
-                            >
-                                Tutup
-                            </button>
-                        </div>
-                    </div>
-                </div>
+            <AttendanceDetailDrawer
+                student={selectedStudentDetail}
+                activeMonth={activeMonth}
+                activeSessions={activeSessions}
+                canRespondCorrection={isAdmin || isTeacher}
+                onRespondCorrection={handleRespondCorrection}
+                onClose={() => setSelectedStudentDetail(null)}
+            />
+                </>
             )}
         </div>
     );

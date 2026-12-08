@@ -8,7 +8,8 @@ import {
     TrendingUp,
     Search,
     FileText,
-    ChevronRight
+    ChevronRight,
+    Download,
 } from 'lucide-react';
 import clsx from 'clsx';
 import Link from 'next/link';
@@ -19,6 +20,8 @@ import { Student, SubjectDTO, Material } from '@/types';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { Button } from '@/components/ui/Button';
+import { downloadCsv } from '@/utils/csvExport';
+import { downloadExcel } from '@/utils/excelExport';
 
 export default function ReportsPage() {
     const router = useRouter();
@@ -84,6 +87,61 @@ export default function ReportsPage() {
         router.push(`/reports/${subjectId}`);
     };
 
+    const buildReportExportPayload = () => {
+        const headers = [
+            'Kode Bidang',
+            'Nama Bidang',
+            'Total Siswa',
+            'Modul Ajar',
+            'Rata-rata Presensi (%)',
+            'Advanced',
+            'On Track',
+            'Needs Support',
+            'Not Yet Assessed',
+        ];
+        const rows = filteredSubjects.map((sub) => {
+            const subStudents = getSubjectStudents(sub.id);
+            const subMaterials = getSubjectMaterials(sub.id);
+            const subStudentsWithAtt = subStudents.filter(
+                (s) => s.attendance !== null && s.attendance !== undefined
+            );
+            const subAvgAtt =
+                subStudentsWithAtt.length > 0
+                    ? `${Math.round(
+                          subStudentsWithAtt.reduce((acc, curr) => acc + (curr.attendance as number), 0) /
+                              subStudentsWithAtt.length
+                      )}%`
+                    : '-';
+            const fast = subStudents.filter((s) => s.kategori_mapping === 'fast').length;
+            const mid = subStudents.filter((s) => s.kategori_mapping === 'middle').length;
+            const slow = subStudents.filter((s) => s.kategori_mapping === 'slow').length;
+            const unmapped = Math.max(0, subStudents.length - fast - mid - slow);
+
+            return [
+                sub.code || 'BD',
+                sub.name,
+                subStudents.length,
+                subMaterials.length,
+                subAvgAtt,
+                fast,
+                mid,
+                slow,
+                unmapped,
+            ];
+        });
+        return { headers, rows };
+    };
+
+    const handleExportCSV = () => {
+        const { headers, rows } = buildReportExportPayload();
+        downloadCsv('rekap_laporan_bidang_dtp.csv', headers, rows);
+    };
+
+    const handleExportExcel = async () => {
+        const { headers, rows } = buildReportExportPayload();
+        await downloadExcel('rekap_laporan_bidang_dtp.xlsx', headers, rows, 'Laporan Bidang');
+    };
+
     if (isLoading) {
         return (
             <div className="max-w-6xl mx-auto py-12">
@@ -95,9 +153,9 @@ export default function ReportsPage() {
     return (
         <div className="w-full space-y-4 pb-12">
             {/* HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                <div>
-                    <h1 className="text-2xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-0.5 md:pt-1">
+                <div className="hidden md:block">
+                    <h1 className="text-xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
                         Laporan Bidang
                     </h1>
                     <p className="text-xs text-neutral-500 mt-0.5">
@@ -105,54 +163,75 @@ export default function ReportsPage() {
                     </p>
                 </div>
 
-                {/* Search Bar */}
-                <div className="relative w-full sm:w-64">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400 pointer-events-none" />
-                    <input
-                        type="text"
-                        placeholder="Cari bidang..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full h-8.5 pl-8.5 pr-3 bg-white border border-neutral-200/90 rounded-xl text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-neutral-900 transition-colors shadow-2xs"
-                    />
+                {/* Search Bar & Export CSV */}
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                    <div className="relative flex-1 sm:w-64">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400 pointer-events-none" />
+                        <input
+                            type="text"
+                            placeholder="Cari bidang..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="w-full h-8.5 pl-8.5 pr-3 bg-white border border-neutral-200/90 rounded-xl text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-neutral-900 transition-colors shadow-2xs"
+                        />
+                    </div>
+                    <button
+                        type="button"
+                        onClick={handleExportExcel}
+                        disabled={filteredSubjects.length === 0}
+                        className="inline-flex items-center gap-1.5 h-8.5 px-3 bg-white border border-neutral-200/90 hover:border-neutral-900 rounded-xl text-xs font-semibold text-neutral-800 shadow-2xs transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                        title="Unduh Rekap Laporan Bidang (.XLSX)"
+                    >
+                        <Download className="h-3.5 w-3.5 text-neutral-600" />
+                        <span>.xlsx</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleExportCSV}
+                        disabled={filteredSubjects.length === 0}
+                        className="inline-flex items-center gap-1.5 h-8.5 px-2.5 bg-white border border-neutral-200/90 hover:border-neutral-900 rounded-xl text-xs font-semibold text-neutral-600 shadow-2xs transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                        title="Unduh Rekap Laporan Bidang (.CSV)"
+                    >
+                        <span>.csv</span>
+                    </button>
                 </div>
             </div>
 
-            {/* TOP KPI METRICS: EDGE-TO-EDGE FLAT STRIP (NO LEFT-RIGHT GAP, DARKER READABLE TEXT) */}
-            <div className="-mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-4 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-4 !mb-0 select-none">
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-y-4 gap-x-6 divide-y sm:divide-y-0 sm:divide-x divide-neutral-200">
-                    <div className="sm:px-4 first:sm:pl-0">
-                        <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold text-neutral-800 uppercase tracking-wider block">Total Bidang</span>
+            {/* TOP KPI METRICS: Rapi 2x2 di mobile/tablet, flat divider strip di desktop */}
+            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-3.5 sm:py-4 !mb-0 select-none">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 lg:gap-0 lg:divide-x lg:divide-neutral-200">
+                    <div className="p-3 sm:p-3.5 lg:p-0 lg:pr-4 rounded-xl lg:rounded-none bg-neutral-50/70 lg:bg-transparent border border-neutral-200/80 lg:border-0 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold text-neutral-800 uppercase tracking-wide block truncate">Total Bidang</span>
                             <BookOpen className="w-4 h-4 text-neutral-600 shrink-0" />
                         </div>
-                        <div className="mt-1">
-                            <span className="text-2xl sm:text-3xl font-bold font-mono text-neutral-900 tracking-tight">{totalSubjects}</span>
-                            <span className="text-xs text-neutral-700 ml-1.5 font-medium">Bidang</span>
+                        <div className="mt-1 flex items-baseline gap-1.5 flex-wrap">
+                            <span className="text-xl sm:text-3xl font-bold font-mono text-neutral-900 tracking-tight">{totalSubjects}</span>
+                            <span className="text-xs text-neutral-700 font-medium">Bidang</span>
                         </div>
-                        <p className="text-[11px] text-neutral-600 mt-0.5">Kompetensi DTP aktif</p>
+                        <p className="text-[11px] text-neutral-600 mt-0.5 truncate">Kompetensi DTP aktif</p>
                     </div>
 
-                    <div className="sm:px-4 pt-3 sm:pt-0">
-                        <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold text-neutral-800 uppercase tracking-wider block">Siswa Terdaftar</span>
+                    <div className="p-3 sm:p-3.5 lg:p-0 lg:px-4 rounded-xl lg:rounded-none bg-neutral-50/70 lg:bg-transparent border border-neutral-200/80 lg:border-0 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold text-neutral-800 uppercase tracking-wide block truncate">Siswa Terdaftar</span>
                             <Users className="w-4 h-4 text-neutral-600 shrink-0" />
                         </div>
-                        <div className="mt-1">
-                            <span className="text-2xl sm:text-3xl font-bold font-mono text-neutral-900 tracking-tight">{studentsInSubjects}</span>
-                            <span className="text-xs text-neutral-700 ml-1.5 font-medium">Siswa</span>
+                        <div className="mt-1 flex items-baseline gap-1.5 flex-wrap">
+                            <span className="text-xl sm:text-3xl font-bold font-mono text-neutral-900 tracking-tight">{studentsInSubjects}</span>
+                            <span className="text-xs text-neutral-700 font-medium">Siswa</span>
                         </div>
-                        <p className="text-[11px] text-neutral-600 mt-0.5">Terpetakan di bidang</p>
+                        <p className="text-[11px] text-neutral-600 mt-0.5 truncate">Terpetakan di bidang</p>
                     </div>
 
-                    <div className="sm:px-4 pt-3 sm:pt-0">
-                        <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold text-neutral-800 uppercase tracking-wider block">Rata Presensi</span>
+                    <div className="p-3 sm:p-3.5 lg:p-0 lg:px-4 rounded-xl lg:rounded-none bg-neutral-50/70 lg:bg-transparent border border-neutral-200/80 lg:border-0 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold text-neutral-800 uppercase tracking-wide block truncate">Rata Presensi</span>
                             <TrendingUp className="w-4 h-4 text-neutral-600 shrink-0" />
                         </div>
                         <div className="mt-1">
                             <span className={clsx(
-                                "text-2xl sm:text-3xl font-bold font-mono tracking-tight",
+                                "text-xl sm:text-3xl font-bold font-mono tracking-tight",
                                 globalAvgAttendance !== null
                                     ? globalAvgAttendance >= 90
                                         ? "text-emerald-700"
@@ -164,19 +243,19 @@ export default function ReportsPage() {
                                 {globalAvgAttendance !== null ? `${globalAvgAttendance}%` : '—'}
                             </span>
                         </div>
-                        <p className="text-[11px] text-neutral-600 mt-0.5">Tingkat kehadiran program</p>
+                        <p className="text-[11px] text-neutral-600 mt-0.5 truncate">Kehadiran program</p>
                     </div>
 
-                    <div className="sm:px-4 pt-3 sm:pt-0">
-                        <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold text-neutral-800 uppercase tracking-wider block">Modul Ajar</span>
+                    <div className="p-3 sm:p-3.5 lg:p-0 lg:pl-4 rounded-xl lg:rounded-none bg-neutral-50/70 lg:bg-transparent border border-neutral-200/80 lg:border-0 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold text-neutral-800 uppercase tracking-wide block truncate">Modul Ajar</span>
                             <FileText className="w-4 h-4 text-neutral-600 shrink-0" />
                         </div>
-                        <div className="mt-1">
-                            <span className="text-2xl sm:text-3xl font-bold font-mono text-neutral-900 tracking-tight">{totalMaterials}</span>
-                            <span className="text-xs text-neutral-700 ml-1.5 font-medium">Materi</span>
+                        <div className="mt-1 flex items-baseline gap-1.5 flex-wrap">
+                            <span className="text-xl sm:text-3xl font-bold font-mono text-neutral-900 tracking-tight">{totalMaterials}</span>
+                            <span className="text-xs text-neutral-700 font-medium">Materi</span>
                         </div>
-                        <p className="text-[11px] text-neutral-600 mt-0.5">Tersedia untuk sesi</p>
+                        <p className="text-[11px] text-neutral-600 mt-0.5 truncate">Tersedia untuk sesi</p>
                     </div>
                 </div>
             </div>
@@ -191,8 +270,8 @@ export default function ReportsPage() {
                 </div>
             ) : (
                 <>
-                    {/* MOBILE VIEW (block md:hidden): Native Dense Single-Row List (Seamless Tanpa Jarak) */}
-                    <div className="block md:hidden divide-y divide-neutral-100 border-b border-neutral-200/80 bg-white -mx-4 !mt-0">
+                    {/* MOBILE VIEW (block md:hidden): Selaras dengan padding p-3.5 ClientLayout */}
+                    <div className="block md:hidden divide-y divide-neutral-100 border-b border-neutral-200/80 bg-white -mx-3.5 sm:-mx-6 !mt-0">
                         {filteredSubjects.map((sub) => {
                             const subStudents = getSubjectStudents(sub.id);
                             const subMaterials = getSubjectMaterials(sub.id);
@@ -214,18 +293,18 @@ export default function ReportsPage() {
                                 <Link
                                     key={sub.id}
                                     href={`/reports/${sub.id}`}
-                                    className="flex items-center justify-between py-3 px-4 hover:bg-neutral-50 active:bg-neutral-100/80 transition-colors gap-3"
+                                    className="flex items-center justify-between py-3.5 px-3.5 sm:px-6 hover:bg-neutral-50 active:bg-neutral-100/80 transition-colors gap-3"
                                 >
                                     {/* Left: Code Badge + Title & Subtitle */}
-                                    <div className="flex items-center gap-2.5 min-w-0">
-                                        <span className="font-mono text-xs font-bold text-neutral-700 bg-neutral-100 px-2 py-0.5 rounded border border-neutral-200 shrink-0">
+                                    <div className="flex items-center gap-3 min-w-0">
+                                        <span className="font-mono text-xs font-bold text-neutral-700 bg-neutral-100 px-2 py-1 rounded border border-neutral-200 shrink-0">
                                             {sub.code || 'BD'}
                                         </span>
                                         <div className="min-w-0">
-                                            <p className="font-bold text-neutral-900 text-xs sm:text-sm truncate">
+                                            <p className="font-bold text-neutral-900 text-sm truncate">
                                                 {sub.name}
                                             </p>
-                                            <p className="text-[10px] text-neutral-500 font-mono truncate mt-0.5">
+                                            <p className="text-xs text-neutral-600 font-mono truncate mt-0.5">
                                                 {subStudents.length} siswa • {subMaterials.length} modul • Hadir{' '}
                                                 <span className={clsx(
                                                     "font-semibold",
@@ -244,10 +323,10 @@ export default function ReportsPage() {
                                     </div>
 
                                     {/* Right: Micro Bar + Counts + Chevron */}
-                                    <div className="flex items-center gap-2 shrink-0">
+                                    <div className="flex items-center gap-2.5 shrink-0">
                                         {subStudents.length > 0 ? (
                                             <div className="text-right">
-                                                <div className="h-1.5 w-16 rounded-full bg-neutral-100 flex overflow-hidden border border-neutral-200 ml-auto mb-1">
+                                                <div className="h-2 w-20 rounded-full bg-neutral-100 flex overflow-hidden border border-neutral-200 ml-auto mb-1">
                                                     {fast > 0 && (
                                                         <div
                                                             style={{ width: `${(fast / subStudents.length) * 100}%` }}
@@ -267,7 +346,7 @@ export default function ReportsPage() {
                                                         />
                                                     )}
                                                 </div>
-                                                <div className="text-[10px] font-mono text-neutral-500 flex items-center justify-end gap-1">
+                                                <div className="text-xs font-mono text-neutral-500 flex items-center justify-end gap-1">
                                                     <span className="text-emerald-700 font-bold">{fast}F</span>
                                                     <span className="text-neutral-300">•</span>
                                                     <span className="text-blue-700 font-medium">{mid}M</span>
@@ -276,7 +355,7 @@ export default function ReportsPage() {
                                                 </div>
                                             </div>
                                         ) : (
-                                            <span className="text-[10px] font-mono text-neutral-400 italic">0 Siswa</span>
+                                            <span className="text-xs font-mono text-neutral-400 italic">0 Siswa</span>
                                         )}
                                         <ChevronRight className="w-4 h-4 text-neutral-400 shrink-0" />
                                     </div>
@@ -286,7 +365,7 @@ export default function ReportsPage() {
                     </div>
 
                     {/* DESKTOP VIEW (hidden md:block): Edge-to-Edge Full Table (Seamless Tanpa Jarak) */}
-                    <div className="hidden md:block -mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
+                    <div className="hidden md:block -mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
                         <table className="w-full text-left border-collapse text-xs">
                             <thead>
                                 <tr className="border-b border-neutral-200 text-xs uppercase text-neutral-500 font-bold tracking-wider bg-neutral-50/70">
@@ -338,16 +417,16 @@ export default function ReportsPage() {
                                                 </div>
                                             </td>
 
-                                            <td className="py-3.5 px-3 text-center font-mono font-bold text-neutral-900">
+                                            <td className="py-3.5 px-3 text-center font-mono text-sm md:text-base font-bold text-neutral-900">
                                                 {subStudents.length}
                                             </td>
 
-                                            <td className="py-3.5 px-3 text-center font-mono font-bold text-neutral-900">
+                                            <td className="py-3.5 px-3 text-center font-mono text-sm md:text-base font-bold text-neutral-900">
                                                 {subMaterials.length}
                                             </td>
 
                                             <td className={clsx(
-                                                "py-3.5 px-3 text-center font-mono font-bold",
+                                                "py-3.5 px-3 text-center font-mono text-sm md:text-base font-bold",
                                                 subAvgAtt !== null
                                                     ? subAvgAtt >= 90
                                                         ? "text-emerald-700"
@@ -361,21 +440,21 @@ export default function ReportsPage() {
 
                                             <td className="py-3.5 px-3">
                                                 {subStudents.length > 0 ? (
-                                                    <div className="w-32 mx-auto space-y-1">
+                                                    <div className="w-36 mx-auto space-y-1.5">
                                                         {/* Micro Segmented Bar */}
-                                                        <div className="h-1.5 w-full rounded-full bg-neutral-100 flex overflow-hidden border border-neutral-200">
+                                                        <div className="h-2 w-full rounded-full bg-neutral-100 flex overflow-hidden border border-neutral-200">
                                                             {fast > 0 && (
                                                                 <div
                                                                     style={{ width: `${(fast / subStudents.length) * 100}%` }}
                                                                     className="bg-emerald-500"
-                                                                    title={`Fast: ${fast}`}
+                                                                    title={`Cepat: ${fast}`}
                                                                 />
                                                             )}
                                                             {mid > 0 && (
                                                                 <div
                                                                     style={{ width: `${(mid / subStudents.length) * 100}%` }}
                                                                     className="bg-blue-500"
-                                                                    title={`Middle: ${mid}`}
+                                                                    title={`Menengah: ${mid}`}
                                                                 />
                                                             )}
                                                             {slow > 0 && (
@@ -386,12 +465,12 @@ export default function ReportsPage() {
                                                                 />
                                                             )}
                                                         </div>
-                                                        <div className="flex items-center justify-between text-[10px] font-mono">
-                                                            <span className="font-bold text-emerald-700">{fast}F</span>
+                                                        <div className="flex items-center justify-between text-xs font-mono">
+                                                            <span className="font-bold text-emerald-700">{fast}C</span>
                                                             <span className="text-neutral-300">•</span>
                                                             <span className="font-medium text-blue-700">{mid}M</span>
                                                             <span className="text-neutral-300">•</span>
-                                                            <span className="font-medium text-amber-700">{slow}S</span>
+                                                            <span className="font-medium text-amber-700">{slow}P</span>
                                                         </div>
                                                     </div>
                                                 ) : (

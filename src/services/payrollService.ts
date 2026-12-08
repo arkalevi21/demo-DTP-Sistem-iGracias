@@ -28,9 +28,9 @@ export const payrollService = {
                     const bidang = asRecord(p.bidang);
                     const pengajarBidang = asRecord(pengajar.bidang_kompetensi);
 
-                    const tarifDasar = Number(p.nominal_tarif_dasar || pengajar.tarif_per_sesi || 0);
+                    const tarifDasar = Number(p.nominal_tarif_dasar ?? pengajar.tarif_per_sesi ?? 0);
                     const sessions = Number(p.total_sesi_diajar ?? p.sessions ?? 0);
-                    const honor = Number(p.total_honor) || sessions * (tarifDasar || 350000);
+                    const honor = p.total_honor !== undefined && p.total_honor !== null ? Number(p.total_honor) : sessions * tarifDasar;
                     const bonus = Number(p.bonus ?? 0);
                     const rawId = str(p.id_payroll ?? p.id);
 
@@ -180,7 +180,7 @@ export const payrollService = {
         return { success: true, message: 'Sanggahan berhasil ditanggapi' };
     },
 
-    async calculateSummary(items: PayrollItem[], rate = 350000): Promise<PayrollSummary> {
+    async calculateSummary(items: PayrollItem[], rate = 0): Promise<PayrollSummary> {
         const totalMentors = items.length;
         const totalSessions = items.reduce((acc, curr) => acc + curr.sessions, 0);
         const totalHonor = items.reduce((acc, curr) => acc + (curr.honor || curr.sessions * rate), 0);

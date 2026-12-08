@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import Sidebar from './Sidebar/Sidebar';
 import TopHeader from './TopHeader';
+import { AdminMobileBottomDock } from '@/components/dashboard/admin/AdminMobileBottomDock';
 import { useSidebar } from '@/components/SidebarContext';
 import { authStorage } from '@/services/apiClient';
 import { canRoleAccessPath } from './navigationConfig';
@@ -115,17 +116,22 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         <div className="min-h-screen bg-neutral-50/50">
             <Sidebar />
             <div className="lg:pl-64 transition-all duration-300 flex flex-col min-h-screen">
-                {!isStudent && <TopHeader hideOnMobile={false} />}
+                <TopHeader
+                    hideEntirely={isStudent && isDashboard}
+                    hideOnMobile={isDashboard}
+                    useBackOnMobile={!isDashboard}
+                />
                 <main
                     className={`flex-1 ${
                         isDashboard
                             ? 'p-0 pb-12'
-                            : 'p-3.5 sm:p-6 lg:p-7 2xl:p-9'
+                            : 'p-3.5 pb-24 sm:p-6 md:pb-6 lg:p-7 2xl:p-9'
                     } min-h-[calc(100vh-3.5rem)] sm:min-h-[calc(100vh-4rem)] flex flex-col`}
                 >
                     {children}
                 </main>
             </div>
+            <AdminMobileBottomDock />
         </div>
     );
 }

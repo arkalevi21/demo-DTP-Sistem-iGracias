@@ -7,7 +7,7 @@ export const analyzeStudent = (student: Student): StudentAnalysis => {
     if (student.kategori_mapping === 'fast') {
         return {
             category: 'Fast',
-            reason: 'Fast Learner (Ready to Hire)',
+            reason: 'Cepat (Siap Kerja di Industri)',
             isReadyToHire: true,
             readinessScore: 100
         };
@@ -15,7 +15,7 @@ export const analyzeStudent = (student: Student): StudentAnalysis => {
     if (student.kategori_mapping === 'slow') {
         return {
             category: 'Slow',
-            reason: 'Slow Learner (Memerlukan Pendampingan Belajar)',
+            reason: 'Perlu Pendampingan Belajar',
             isReadyToHire: false,
             readinessScore: 40
         };
@@ -23,7 +23,7 @@ export const analyzeStudent = (student: Student): StudentAnalysis => {
     if (student.kategori_mapping === 'middle') {
         return {
             category: 'Middle',
-            reason: 'Middle Learner (Progres Belajar Sesuai Kurikulum)',
+            reason: 'Sesuai Target Kurikulum',
             isReadyToHire: false,
             readinessScore: 70
         };

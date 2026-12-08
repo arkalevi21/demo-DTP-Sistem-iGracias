@@ -1,0 +1,323 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import clsx from 'clsx';
+import {
+    BookOpen,
+    CheckSquare,
+    DollarSign,
+    History,
+    Home,
+    Image as ImageIcon,
+    Layers,
+    LayoutGrid,
+    Loader2,
+    LogOut,
+    LucideIcon,
+    User,
+    UserCog,
+    Users,
+    X,
+} from 'lucide-react';
+import { NAVIGATION_MENUS } from '@/components/layout/navigationConfig';
+import { useSidebar } from '@/components/SidebarContext';
+import { authService } from '@/services/authService';
+import { authStorage } from '@/services/apiClient';
+import { UserRole } from '@/types';
+
+interface DockTabItem {
+    href: string;
+    label: string;
+    icon: LucideIcon;
+    isCenterPrimary?: boolean;
+    matchExact?: boolean;
+}
+
+const ROLE_DOCK_TABS: Record<UserRole, DockTabItem[]> = {
+    admin: [
+        { href: '/', label: 'Beranda', icon: Home, matchExact: true },
+        { href: '/users', label: 'Akun', icon: UserCog },
+        { href: '/planner', label: 'Bidang', icon: Layers, isCenterPrimary: true },
+        { href: '/jurnal/history', label: 'Jurnal', icon: History },
+    ],
+    internal_mentor: [
+        { href: '/', label: 'Beranda', icon: Home, matchExact: true },
+        { href: '/attendance', label: 'Presensi', icon: CheckSquare },
+        { href: '/jurnal', label: 'Jurnal', icon: BookOpen, isCenterPrimary: true, matchExact: true },
+        { href: '/students', label: 'Siswa', icon: Users },
+    ],
+    industry_mentor: [
+        { href: '/', label: 'Beranda', icon: Home, matchExact: true },
+        { href: '/students', label: 'Siswa', icon: Users },
+        { href: '/jurnal', label: 'Jurnal', icon: BookOpen, isCenterPrimary: true, matchExact: true },
+        { href: '/payroll', label: 'Honor', icon: DollarSign },
+    ],
+    student: [
+        { href: '/', label: 'Beranda', icon: Home, matchExact: true },
+        { href: '/materials', label: 'Materi', icon: BookOpen },
+        { href: '/logbook', label: 'Logbook', icon: Layers, isCenterPrimary: true },
+        { href: '/portfolio', label: 'Karya', icon: ImageIcon, matchExact: true },
+    ],
+};
+
+function isTabActive(pathname: string, tab: DockTabItem): boolean {
+    if (tab.matchExact) return pathname === tab.href;
+    return pathname === tab.href || pathname.startsWith(`${tab.href}/`);
+}
+
+/**
+ * Navigasi dock bawah bergaya aplikasi native (MyTelU) untuk Admin, Pengajar, dan Siswa:
+ * 4 slot prioritas tertinggi sesuai peran + menu Lainnya (sheet modul lengkap + Profil & Keluar).
+ */
+export function AdminMobileBottomDock({ role }: { role?: UserRole }) {
+    const pathname = usePathname();
+    const router = useRouter();
+    const { userRole } = useSidebar();
+    const [isSheetOpen, setIsSheetOpen] = useState(false);
+    const [confirmLogout, setConfirmLogout] = useState(false);
+    const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+    const activeRole = (role || userRole || 'admin') as UserRole;
+    const dockTabs = ROLE_DOCK_TABS[activeRole] || ROLE_DOCK_TABS.admin;
+    const roleMenus = useMemo(
+        () => (NAVIGATION_MENUS[activeRole] || NAVIGATION_MENUS.admin).filter((item) => item.href !== '/'),
+        [activeRole]
+    );
+
+    const roleDisplayTitle =
+        activeRole === 'admin'
+            ? 'Semua Menu Admin'
+            : activeRole === 'industry_mentor'
+            ? 'Menu Praktisi Industri'
+            : activeRole === 'internal_mentor'
+            ? 'Menu Guru Internal'
+            : 'Semua Menu Siswa';
+
+    const roleShortLabel =
+        activeRole === 'admin'
+            ? 'Admin'
+            : activeRole === 'industry_mentor'
+            ? 'Praktisi Industri'
+            : activeRole === 'internal_mentor'
+            ? 'Guru Internal'
+            : 'Siswa DTP';
+
+    const isOtherActive = !dockTabs.some((tab) => isTabActive(pathname, tab));
+
+    const closeSheet = () => {
+        if (isLoggingOut) return;
+        setIsSheetOpen(false);
+        setConfirmLogout(false);
+    };
+
+    const handleConfirmLogout = async () => {
+        setIsLoggingOut(true);
+        try {
+            await authService.logout();
+        } catch {
+            authStorage.clearToken();
+        } finally {
+            setIsLoggingOut(false);
+            setIsSheetOpen(false);
+            setConfirmLogout(false);
+            router.replace('/login');
+        }
+    };
+
+    return (
+        <>
+            {/* Bottom Sheet Semua Menu (Lainnya) */}
+            {isSheetOpen && (
+                <div
+                    className="md:hidden fixed inset-0 z-40 flex items-end bg-black/55 animate-in fade-in duration-150"
+                    onClick={closeSheet}
+                >
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label={roleDisplayTitle}
+                        className="w-full bg-white rounded-t-3xl border-t border-neutral-200 shadow-2xl p-4 pb-6 space-y-4 max-h-[85vh] overflow-y-auto animate-in slide-in-from-bottom duration-200"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="w-12 h-1.5 rounded-full bg-neutral-300 mx-auto -mt-1" />
+
+                        <div className="flex items-center justify-between gap-2 pb-2 border-b border-neutral-100">
+                            <div>
+                                <h3 className="text-sm font-extrabold text-neutral-900">
+                                    {roleDisplayTitle}
+                                </h3>
+                                <p className="text-xs text-neutral-500">
+                                    Pilih modul atau akses profil akun Anda
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={closeSheet}
+                                className="p-2 rounded-xl text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
+                                aria-label="Tutup menu lainnya"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        <div className="grid grid-cols-4 gap-x-2 gap-y-3.5">
+                            {roleMenus.map((item) => {
+                                const Icon = item.icon;
+                                const active =
+                                    pathname === item.href ||
+                                    (item.href !== '/' && pathname.startsWith(`${item.href}/`) && item.href !== '/jurnal');
+                                return (
+                                    <Link
+                                        key={item.href}
+                                        href={item.href}
+                                        onClick={closeSheet}
+                                        className="flex flex-col items-center gap-1.5 active:scale-95 transition-transform"
+                                    >
+                                        <div
+                                            className={clsx(
+                                                'w-12 h-12 rounded-2xl border flex items-center justify-center transition-colors',
+                                                active
+                                                    ? 'bg-[#D6001C] text-white border-[#D6001C] shadow-xs'
+                                                    : 'bg-neutral-50 text-[#D6001C] border-neutral-200/80'
+                                            )}
+                                        >
+                                            <Icon className="w-5 h-5" />
+                                        </div>
+                                        <span
+                                            className={clsx(
+                                                'text-[11px] text-center leading-tight line-clamp-2',
+                                                active
+                                                    ? 'font-bold text-[#D6001C]'
+                                                    : 'font-semibold text-neutral-700'
+                                            )}
+                                        >
+                                            {item.name}
+                                        </span>
+                                    </Link>
+                                );
+                            })}
+                        </div>
+
+                        {confirmLogout ? (
+                            <div className="pt-3 border-t border-neutral-100 space-y-2.5">
+                                <p className="text-xs font-semibold text-neutral-800 text-center">
+                                    Keluar dari sesi {roleShortLabel} saat ini?
+                                </p>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <button
+                                        type="button"
+                                        disabled={isLoggingOut}
+                                        onClick={() => setConfirmLogout(false)}
+                                        className="h-10 px-3 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                                    >
+                                        Batal
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={isLoggingOut}
+                                        onClick={handleConfirmLogout}
+                                        className="h-10 px-3 rounded-xl bg-[#D6001C] hover:bg-[#B50018] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                                    >
+                                        {isLoggingOut ? (
+                                            <Loader2 className="w-4 h-4 animate-spin" />
+                                        ) : (
+                                            <LogOut className="w-4 h-4" />
+                                        )}
+                                        <span>{isLoggingOut ? 'Keluar...' : 'Ya, Keluar'}</span>
+                                    </button>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-2 gap-2 pt-3 border-t border-neutral-100">
+                                <Link
+                                    href="/settings"
+                                    onClick={closeSheet}
+                                    className="h-10 px-3 rounded-xl border border-neutral-200 bg-neutral-50/70 hover:bg-neutral-100 text-neutral-800 text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                                >
+                                    <User className="w-4 h-4 text-neutral-700" />
+                                    <span>Profil</span>
+                                </Link>
+                                <button
+                                    type="button"
+                                    onClick={() => setConfirmLogout(true)}
+                                    className="h-10 px-3 rounded-xl border border-red-200 bg-red-50/70 hover:bg-red-100/80 text-[#D6001C] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                                >
+                                    <LogOut className="w-4 h-4" />
+                                    <span>Keluar</span>
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {/* Floating Bottom Bar: 5 Slot Prioritas Tertinggi */}
+            <nav
+                aria-label={`Navigasi Cepat Mobile ${roleShortLabel}`}
+                className="md:hidden fixed bottom-3 left-3.5 right-3.5 z-30 bg-white border border-neutral-200/90 rounded-2xl shadow-lg px-1.5 py-1.5"
+            >
+                <div className="grid grid-cols-5 items-center gap-1">
+                    {dockTabs.map((tab) => {
+                        const Icon = tab.icon;
+                        const active = isTabActive(pathname, tab);
+
+                        if (tab.isCenterPrimary) {
+                            return (
+                                <Link
+                                    key={tab.href}
+                                    href={tab.href}
+                                    onClick={closeSheet}
+                                    className={clsx(
+                                        'flex flex-col items-center justify-center py-1.5 rounded-xl shadow-xs active:scale-95 transition-transform',
+                                        active ? 'bg-[#B50018] text-white' : 'bg-[#D6001C] text-white'
+                                    )}
+                                >
+                                    <Icon className="w-4 h-4" />
+                                    <span className="text-[10px] font-bold mt-0.5 leading-none">{tab.label}</span>
+                                </Link>
+                            );
+                        }
+
+                        return (
+                            <Link
+                                key={tab.href}
+                                href={tab.href}
+                                onClick={closeSheet}
+                                className={clsx(
+                                    'flex flex-col items-center justify-center py-1 rounded-xl transition-colors',
+                                    active
+                                        ? 'text-[#D6001C] bg-red-50/70 font-bold'
+                                        : 'text-neutral-600 hover:text-neutral-900 font-semibold'
+                                )}
+                            >
+                                <Icon className={clsx('w-4 h-4', active && 'stroke-[2.2]')} />
+                                <span className="text-[10px] mt-0.5 leading-none">{tab.label}</span>
+                            </Link>
+                        );
+                    })}
+
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setConfirmLogout(false);
+                            setIsSheetOpen((prev) => !prev);
+                        }}
+                        className={clsx(
+                            'flex flex-col items-center justify-center py-1 rounded-xl transition-colors cursor-pointer',
+                            isSheetOpen || isOtherActive
+                                ? 'text-[#D6001C] bg-red-50/70 font-bold'
+                                : 'text-neutral-600 hover:text-neutral-900 font-semibold'
+                        )}
+                        aria-expanded={isSheetOpen}
+                        aria-label="Buka semua menu lainnya"
+                    >
+                        <LayoutGrid className={clsx('w-4 h-4', (isSheetOpen || isOtherActive) && 'stroke-[2.2]')} />
+                        <span className="text-[10px] mt-0.5 leading-none">Lainnya</span>
+                    </button>
+                </div>
+            </nav>
+        </>
+    );
+}

@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server';
 import { demoApiStore } from '@/lib/demoApiStore';
+import { guardLocalApiRoute } from '@/lib/apiDemoGuard';
 
 // PUT /api/subjects/[id]
 export async function PUT(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
 ) {
+    const blocked = guardLocalApiRoute(request, { requireAdmin: true });
+    if (blocked) return blocked;
     try {
         const { id } = await params;
         const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
@@ -90,9 +93,11 @@ export async function PUT(
 
 // POST /api/subjects/[id] -> Restore (AF2.6)
 export async function POST(
-    _request: Request,
+    request: Request,
     { params }: { params: Promise<{ id: string }> }
 ) {
+    const blocked = guardLocalApiRoute(request, { requireAdmin: true });
+    if (blocked) return blocked;
     const { id } = await params;
     const idx = demoApiStore.subjects.findIndex((s) => s.id === id);
     if (idx !== -1) {
@@ -107,9 +112,11 @@ export async function POST(
 
 // DELETE /api/subjects/[id] -> Soft Delete Bidang (AF2.5)
 export async function DELETE(
-    _request: Request,
+    request: Request,
     { params }: { params: Promise<{ id: string }> }
 ) {
+    const blocked = guardLocalApiRoute(request, { requireAdmin: true });
+    if (blocked) return blocked;
     const { id } = await params;
     const idx = demoApiStore.subjects.findIndex((s) => s.id === id);
     if (idx !== -1) {

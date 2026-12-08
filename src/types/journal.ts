@@ -1,5 +1,13 @@
 export type JournalSessionType = 'regular' | 'review';
 export type StudentLearningFlag = 'green' | 'yellow' | 'red';
+export type JournalFollowUpStatus = 'belum_ditindaklanjuti' | 'dalam_proses' | 'selesai';
+
+export interface JournalStructuredMeta {
+    theoryActivities?: string;
+    practiceActivities?: string;
+    challenges?: string;
+    followUpStatus?: JournalFollowUpStatus;
+}
 
 /**
  * Tabel: dtp_jurnal_asesmen
@@ -52,6 +60,8 @@ export interface JournalPresensi {
     kelas?: string;
     status_kehadiran: 'hadir' | 'izin' | 'sakit' | 'alfa';
     attendance?: 'H' | 'I' | 'S' | 'A';
+    is_terlambat?: boolean;
+    menit_terlambat?: number | null;
     catatan?: string | null;
 }
 
@@ -66,6 +76,7 @@ export interface JournalEntry {
     materi_deskripsi?: string;
     notes: string;
     ringkasan_jurnal?: string;
+    rekomendasi_berikutnya?: string;
     sessionType: JournalSessionType;
     mentorId: string;
     pengajar_id?: string;
@@ -75,6 +86,12 @@ export interface JournalEntry {
     waktu_selesai?: string;
     durasi?: string;
     status_sesi?: string;
+    status_validasi?: 'menunggu' | 'disetujui' | 'perlu_revisi' | string;
+    catatan_validasi?: string;
+    theoryActivities?: string;
+    practiceActivities?: string;
+    challenges?: string;
+    followUpStatus?: JournalFollowUpStatus;
     presensi?: JournalPresensi[];
     attendanceStats?: {
         hadir: number;

@@ -23,6 +23,7 @@ export interface Mentor {
     name: string;
     role: string; // 'Internal' | 'Industri'
     avatar: string;
+    bidang_id?: string | null;
     subject?: string;
     company?: string;
     type?: string;

@@ -86,7 +86,7 @@ export default function SidebarNav({ menus, onItemClick }: SidebarNavProps) {
                                 'rounded-full px-2 py-0.5 text-[10px] font-mono font-bold shrink-0',
                                 isActive
                                     ? 'bg-white text-[#D6001C]'
-                                    : 'bg-red-50 text-[#D6001C] border border-red-200/60'
+                                    : 'bg-white text-[#D6001C] border border-red-300/80'
                             )}
                         >
                             {item.badge}

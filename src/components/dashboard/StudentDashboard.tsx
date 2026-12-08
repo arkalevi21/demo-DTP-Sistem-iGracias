@@ -21,12 +21,15 @@ import { authService } from '@/services/authService';
 import { authStorage } from '@/services/apiClient';
 import { galleryService } from '@/services/galleryService';
 import { materialService } from '@/services/materialService';
-import { competitionService } from '@/services/competitionService';
+import { competitionService, KlaimPrestasiDTO } from '@/services/competitionService';
 import { studentService } from '@/services/studentService';
 import { logbookService } from '@/services/logbookService';
 import { subjectService } from '@/services/subjectService';
+import { fetchRoleNotifications, NOTIFICATIONS_UPDATED_EVENT } from '@/services/notificationService';
 import { Project, Competition, AppUserDTO, Material, SubjectDTO } from '@/types';
 import { getSafeImageUrl, getSafeAvatarUrl } from '@/utils/imageHelper';
+import { prioritizeCompetitionsByBidang } from '@/utils/competitionHelpers';
+import { Modal } from '@/components/ui/Modal';
 
 interface StudentTeacherInfo {
     id_user?: string;
@@ -36,6 +39,23 @@ interface StudentTeacherInfo {
     foto_profil?: string | null;
 }
 
+interface StudentAssessmentNote {
+    id_asesmen?: string;
+    capaian_kompetensi?: string;
+    status_portofolio?: string;
+    is_kandidat_lomba?: boolean;
+    is_perlu_recovery?: boolean;
+    komentar?: string;
+    created_at?: string;
+    updated_at?: string;
+    pengajar?: StudentTeacherInfo;
+    sesi?: {
+        tanggal_sesi?: string;
+        topik?: string;
+        materi?: { judul_materi?: string };
+    };
+}
+
 interface StudentDashboardUser extends AppUserDTO {
     bidang_kompetensi?: {
         id_bidang?: string;
@@ -43,30 +63,45 @@ interface StudentDashboardUser extends AppUserDTO {
         nama_bidang?: string;
         pengajar?: StudentTeacherInfo[];
     };
-    asesmen_siswa?: Array<{
-        capaian_kompetensi?: string;
-        is_perlu_recovery?: boolean;
-        komentar?: string;
-        pengajar?: StudentTeacherInfo;
-    }>;
-    asesmenSiswa?: Array<{
-        capaian_kompetensi?: string;
-        is_perlu_recovery?: boolean;
-        komentar?: string;
-        pengajar?: StudentTeacherInfo;
-    }>;
+    rekomendasi_pengembangan?: string;
+    asesmen_siswa?: StudentAssessmentNote[];
+    asesmenSiswa?: StudentAssessmentNote[];
+}
+
+function formatEvaluationOrigin(role?: string, rawDate?: string): {
+    label: string;
+    pillClass: string;
+    isIndustry: boolean;
+} {
+    const r = String(role || '').toLowerCase();
+    const parsedDay = rawDate ? new Date(rawDate).getDay() : -1;
+    const isIndustry = r.includes('industri') || parsedDay === 4;
+    if (isIndustry) {
+        return {
+            label: 'Mentor Industri (Kamis)',
+            pillClass: 'bg-neutral-100 text-neutral-800',
+            isIndustry: true,
+        };
+    }
+    return {
+        label: 'Guru Internal (Rabu)',
+        pillClass: 'bg-neutral-100 text-neutral-800',
+        isIndustry: false,
+    };
 }
 
 export const StudentDashboard: React.FC = () => {
     const [user, setUser] = useState<StudentDashboardUser | null>(null);
+    const [showAllAssessmentsModal, setShowAllAssessmentsModal] = useState(false);
     const [bidang, setBidang] = useState<Partial<SubjectDTO> | null>(null);
     const [assignedTeachers, setAssignedTeachers] = useState<StudentTeacherInfo[]>([]);
     const [myProjects, setMyProjects] = useState<Project[]>([]);
+    const [myPrestasi, setMyPrestasi] = useState<KlaimPrestasiDTO[]>([]);
     const [fieldMaterials, setFieldMaterials] = useState<Material[]>([]);
     const [wednesdayMaterial, setWednesdayMaterial] = useState<Material | null>(null);
     const [thursdayMaterial, setThursdayMaterial] = useState<Material | null>(null);
-    const [competitions, setCompetitions] = useState<Competition[]>([]);
-    const [logbookCount, setLogbookCount] = useState<number>(0);
+    const [competitions, setCompetitions] = useState<Array<Competition & { isRelevantBidang?: boolean }>>([]);
+    const [unreadNotificationsCount, setUnreadNotificationsCount] = useState<number>(0);
     const [isTodayLogbookFilled, setIsTodayLogbookFilled] = useState<boolean>(false);
 
     const today = useMemo(() => new Date(), []);
@@ -117,18 +152,21 @@ export const StudentDashboard: React.FC = () => {
                     setAssignedTeachers(teachersList);
                 }
 
-                // 2. Muat paralel data portofolio, modul, kompetisi, presensi, dan logbook
-                const [galleryList, materials, compList, allStudents, logbooks] = await Promise.all([
+                // 2. Muat paralel data portofolio, prestasi, modul, kompetisi, presensi, dan logbook
+                const [galleryList, prestasiList, materials, compList, allStudents, logbooks, notifList] = await Promise.all([
                     galleryService.getAll().catch(() => []),
+                    competitionService.getPrestasiList().catch(() => [] as KlaimPrestasiDTO[]),
                     materialService.getAll().catch(() => []),
                     competitionService.getAll().catch(() => []),
                     studentService.getAll().catch(() => []),
                     logbookService.getAll().catch(() => []),
+                    fetchRoleNotifications('student').catch(() => []),
                 ]);
 
                 if (!isMounted) return;
+                setUnreadNotificationsCount(notifList.filter((n) => !n.read).length);
 
-                // 3. Portofolio karya mandiri siswa
+                // 3. Portofolio karya & prestasi siswa
                 const studentProjects = galleryList.filter((p) => {
                     const ext = p as Project & { author_id?: string; siswa_id?: string };
                     return (
@@ -139,6 +177,18 @@ export const StudentDashboard: React.FC = () => {
                     );
                 });
                 setMyProjects(studentProjects);
+
+                const studentPrestasi = (prestasiList || []).filter((pr) => {
+                    const ext = pr as KlaimPrestasiDTO & { user_id?: string };
+                    const prName = pr.siswa_name || (typeof pr.siswa?.nama_lengkap === 'string' ? pr.siswa.nama_lengkap : '');
+                    return (
+                        (currentUserId &&
+                            (String(pr.siswa_id || '') === String(currentUserId) ||
+                                String(ext.user_id || '') === String(currentUserId))) ||
+                        Boolean(currentUserName && prName && prName.toLowerCase() === currentUserName.toLowerCase())
+                    );
+                });
+                setMyPrestasi(studentPrestasi);
 
                 // 4. Modul pembelajaran KHUSUS bidang siswa
                 const matchedMaterials = materials.filter((m) => {
@@ -177,7 +227,16 @@ export const StudentDashboard: React.FC = () => {
 
                 setWednesdayMaterial(wedMat || null);
                 setThursdayMaterial(thuMat || null);
-                setCompetitions(compList.slice(0, 2));
+
+                const resolvedBidangName = resolvedBidang?.nama_bidang || studentBidangName;
+                const resolvedBidangCode = resolvedBidang?.kode_bidang;
+                const prioritizedComps = prioritizeCompetitionsByBidang(
+                    compList || [],
+                    resolvedBidangName,
+                    resolvedBidangCode
+                );
+                const bidangMatchedComps = prioritizedComps.filter((c) => c.isRelevantBidang);
+                setCompetitions((bidangMatchedComps.length > 0 ? bidangMatchedComps : prioritizedComps).slice(0, 2));
 
                 // 5. Presensi & logbook riil siswa
                 const studentRecord = allStudents.find(
@@ -188,27 +247,19 @@ export const StudentDashboard: React.FC = () => {
                 );
 
                 if (studentRecord) {
-                    if (studentRecord.logbook) {
-                        setLogbookCount(
-                            (studentRecord.logbook.green || 0) +
-                            (studentRecord.logbook.yellow || 0) +
-                            (studentRecord.logbook.red || 0)
-                        );
-                    }
-                    if (studentRecord.nomor_induk || studentRecord.identifier) {
+                    if (studentRecord.nomor_induk || studentRecord.identifier || studentRecord.rekomendasi_pengembangan) {
                         setUser((prev) => {
                             if (!prev) return prev;
                             return {
                                 ...prev,
-                                nomor_induk: studentRecord.nomor_induk || studentRecord.identifier,
-                                identifier: studentRecord.nomor_induk || studentRecord.identifier,
+                                nomor_induk: studentRecord.nomor_induk || studentRecord.identifier || prev.nomor_induk,
+                                identifier: studentRecord.nomor_induk || studentRecord.identifier || prev.identifier,
                                 kelas: studentRecord.kelas || studentRecord.class || prev.kelas,
                                 class: studentRecord.class || studentRecord.kelas || prev.class,
+                                rekomendasi_pengembangan: studentRecord.rekomendasi_pengembangan || prev.rekomendasi_pengembangan,
                             };
                         });
                     }
-                } else if (logbooks.length > 0) {
-                    setLogbookCount(logbooks.length);
                 }
 
                 // 6. Verifikasi status logbook hari ini
@@ -224,23 +275,38 @@ export const StudentDashboard: React.FC = () => {
         }
 
         loadData();
+        const refreshNotif = () => {
+            fetchRoleNotifications('student')
+                .then((list) => {
+                    if (isMounted) setUnreadNotificationsCount(list.filter((n) => !n.read).length);
+                })
+                .catch(() => {});
+        };
+        window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, refreshNotif);
         return () => {
             isMounted = false;
+            window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, refreshNotif);
         };
     }, [today]);
 
-    // Identitas Siswa
+    // Identitas Siswa (tanpa fallback dummy hardcoded)
     const studentName = user?.nama_lengkap || user?.name || 'Siswa DTP';
-    const studentClass = user?.kelas || user?.class || 'XI DTP 1';
-    const studentSubject = bidang?.nama_bidang || user?.bidang_kompetensi?.nama_bidang || user?.subject || 'Fiber Optic';
-    const studentBidangCode = bidang?.kode_bidang || user?.bidang_kompetensi?.kode_bidang || 'BD-01';
+    const studentClass = user?.kelas || user?.class || 'Kelas DTP';
+    const studentSubject =
+        bidang?.nama_bidang ||
+        user?.bidang_kompetensi?.nama_bidang ||
+        (user?.subject && user.subject !== 'Bidang Keahlian' ? user.subject : '') ||
+        'Belum memilih bidang';
+    const studentBidangCode = bidang?.kode_bidang || user?.bidang_kompetensi?.kode_bidang || 'DTP';
     const studentIdentifier =
         user?.nomor_induk && user.nomor_induk !== '-'
             ? user.nomor_induk
             : user?.identifier && user.identifier !== '-' && user.identifier !== user?.username
             ? user.identifier
-            : 'NIS. 20261109';
-    const studentMappingCategory = user?.kategori_mapping || 'middle';
+            : user?.username
+            ? `@${user.username}`
+            : 'NIS belum diisi';
+    const studentMappingCategory = user?.kategori_mapping || 'belum_dipetakan';
 
     // Pengajar Terdaftar di Bidang Siswa
     const internalTeacher = assignedTeachers.find(
@@ -317,17 +383,6 @@ export const StudentDashboard: React.FC = () => {
         }
     }, [dayOfWeek, isWednesday, isThursday, internalTeacher, industryMentor, wednesdayMaterial, thursdayMaterial]);
 
-    // Ruangan Lab Berdasarkan Konsentrasi Keahlian (Sesuai Referensi Telkom)
-    const kbmRoom = useMemo(() => {
-        if (studentSubject.toLowerCase().includes('fiber') || studentSubject.toLowerCase().includes('optik')) {
-            return 'KTT1.02 (Lab Optik)';
-        }
-        if (studentSubject.toLowerCase().includes('jaringan') || studentSubject.toLowerCase().includes('akses')) {
-            return 'KTT2.05 (Lab Akses)';
-        }
-        return 'KTT2.01 (Lab DTP)';
-    }, [studentSubject]);
-
     // Kode Dosen / Pengajar (Sesuai Format 3 Huruf Referensi iGracias)
     const teacherCode = useMemo(() => {
         const raw = kbmFocus.teacherName || '';
@@ -362,33 +417,43 @@ export const StudentDashboard: React.FC = () => {
         return clean.slice(0, 2).toUpperCase();
     }, [studentName]);
 
-    // Status Kesiapan Industri
+    // Status Kesiapan / Pemetaan Siswa (selaras istilah sekolah)
     const readinessLabel = useMemo(() => {
-        if (studentMappingCategory === 'fast' || latestAssessment?.capaian_kompetensi === 'tercapai') {
-            return {
-                label: 'Siap Magang (Fast Track)',
-                badgeStyle: 'bg-emerald-50 text-emerald-800 border-emerald-200'
-            };
-        }
         if (studentMappingCategory === 'slow' || latestAssessment?.is_perlu_recovery) {
             return {
-                label: 'Pendampingan Khusus',
-                badgeStyle: 'bg-amber-50 text-amber-800 border-amber-200'
+                label: 'Perlu Pendampingan',
+                badgeStyle: 'bg-[#D6001C] text-white'
+            };
+        }
+        if (studentMappingCategory === 'fast') {
+            return {
+                label: 'Melampaui Target',
+                badgeStyle: 'bg-neutral-900 text-white'
+            };
+        }
+        if (latestAssessment?.capaian_kompetensi === 'tercapai') {
+            return {
+                label: 'Target Tercapai',
+                badgeStyle: 'bg-neutral-900 text-white'
+            };
+        }
+        if (studentMappingCategory === 'belum_dipetakan' && !latestAssessment) {
+            return {
+                label: 'Belum Dinilai',
+                badgeStyle: 'bg-neutral-100 text-neutral-600'
             };
         }
         return {
-            label: 'Standar (Middle)',
-            badgeStyle: 'bg-neutral-100 text-neutral-800 border-neutral-200'
+            label: 'Sesuai Target',
+            badgeStyle: 'bg-neutral-100 text-neutral-800'
         };
     }, [studentMappingCategory, latestAssessment]);
 
-    // Progres Modul Kejuruan
-    const totalFieldModules = Math.max(1, fieldMaterials.length);
-    const completedModulesCount = Math.min(
-        totalFieldModules,
-        logbookCount > 0 ? Math.max(1, Math.min(totalFieldModules, Math.ceil(logbookCount / 2))) : 1
-    );
-    const moduleProgressPct = Math.round((completedModulesCount / totalFieldModules) * 100);
+    // Progres Modul Kejuruan (bersumber status selesai modul milik siswa, tanpa tebakan heuristik)
+    const totalFieldModules = fieldMaterials.length;
+    const completedModulesCount = fieldMaterials.filter((m) => Boolean(m.is_completed_by_me)).length;
+    const moduleProgressPct =
+        totalFieldModules > 0 ? Math.round((completedModulesCount / totalFieldModules) * 100) : 0;
 
     // Lomba Terpilih
     const topCompetition = competitions[0];
@@ -398,17 +463,22 @@ export const StudentDashboard: React.FC = () => {
     const firstProjectImage = firstProject ? getSafeImageUrl(firstProject.image || firstProject.imageUrl) : '';
     const totalLikes = myProjects.reduce((acc, p) => acc + (p.likes || 0), 0);
 
-    // Daftar Fitur Aplikasi Khusus Mobile (Menyerupai Referensi Aplikasi Mahasiswa Telkom)
+    // Daftar Fitur Aplikasi Khusus Mobile diurutkan sesuai prioritas utama Siswa (tanpa duplikasi menu)
     const mobileAppFeatures = [
         {
-            name: 'Presensi Siswa',
-            href: '/attendance',
-            icon: UserCheck,
-        },
-        {
-            name: 'Sesi & Logbook',
+            name: 'Logbook Harian',
             href: '/logbook',
             icon: BookOpen,
+        },
+        {
+            name: 'Materi Belajar',
+            href: '/materials',
+            icon: LayoutGrid,
+        },
+        {
+            name: 'Presensi Saya',
+            href: '/attendance',
+            icon: UserCheck,
         },
         {
             name: 'Jadwal KBM',
@@ -416,12 +486,17 @@ export const StudentDashboard: React.FC = () => {
             icon: Calendar,
         },
         {
-            name: 'Portofolio Galeri',
+            name: 'Portofolio Saya',
             href: '/portfolio',
             icon: ImageIcon,
         },
         {
-            name: 'Radar Kompetisi',
+            name: 'Galeri Sekolah',
+            href: '/gallery',
+            icon: ImageIcon,
+        },
+        {
+            name: 'Info Lomba',
             href: '/competition',
             icon: Trophy,
         },
@@ -429,16 +504,6 @@ export const StudentDashboard: React.FC = () => {
             name: 'Klaim Prestasi',
             href: '/prestasi',
             icon: Award,
-        },
-        {
-            name: 'Kalender Jadwal',
-            href: '/schedule',
-            icon: Calendar,
-        },
-        {
-            name: 'Galeri Sekolah',
-            href: '/gallery',
-            icon: LayoutGrid,
         },
     ];
 
@@ -500,14 +565,16 @@ export const StudentDashboard: React.FC = () => {
                             title="Notifikasi"
                         >
                             <Bell className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-neutral-900" />
-                            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#D6001C] ring-2 ring-white" />
+                            {unreadNotificationsCount > 0 && (
+                                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#D6001C] ring-2 ring-white" />
+                            )}
                         </Link>
                     </div>
                 </div>
             </div>
 
             {/* Container Konten Utama Siswa: Sisi Kiri & Kanan Simetris Sempurna */}
-            <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 space-y-4 pb-12">
+            <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 space-y-4 pb-24 md:pb-12">
                 {/* ── 2. FLOATING ACADEMIC KBM CARD (PERSIS SEPERTI KARTU MATKUL DI REFERENSI) ── */}
                 <div className="relative z-20 -mt-10 sm:-mt-12">
                     <div className="relative bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-lg transition-all hover:shadow-xl overflow-hidden">
@@ -526,7 +593,7 @@ export const StudentDashboard: React.FC = () => {
                                         {studentBidangCode} &bull; KBM TERPADU
                                     </span>
                                     {kbmFocus.isToday ? (
-                                        <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
+                                        <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold text-emerald-700 bg-white border border-emerald-300 px-2 py-0.5 rounded">
                                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                                             SESI AKTIF HARI INI
                                         </span>
@@ -579,8 +646,8 @@ export const StudentDashboard: React.FC = () => {
                             </div>
                         </div>
 
-                        {/* 3 Kolom Metadata (Waktu, Ruangan, Pengajar - Persis Kartu Referensi) */}
-                        <div className="relative z-10 grid grid-cols-3 gap-2 sm:gap-4 pt-3 sm:pt-4 text-xs">
+                        {/* 2 Kolom Metadata (Waktu & Pengajar) */}
+                        <div className="relative z-10 grid grid-cols-2 gap-2 sm:gap-4 pt-3 sm:pt-4 text-xs">
                             {/* Kolom 1: Waktu */}
                             <div className="space-y-0.5 min-w-0">
                                 <span className="text-[11px] text-neutral-400 font-medium block">Waktu</span>
@@ -589,16 +656,8 @@ export const StudentDashboard: React.FC = () => {
                                 </span>
                             </div>
 
-                            {/* Kolom 2: Ruangan */}
-                            <div className="space-y-0.5 border-x border-neutral-100 px-2 sm:px-4 min-w-0">
-                                <span className="text-[11px] text-neutral-400 font-medium block">Ruangan</span>
-                                <span className="font-bold text-neutral-900 text-xs sm:text-sm truncate block font-mono">
-                                    {kbmRoom}
-                                </span>
-                            </div>
-
-                            {/* Kolom 3: Pengajar */}
-                            <div className="space-y-0.5 min-w-0">
+                            {/* Kolom 2: Pengajar */}
+                            <div className="space-y-0.5 border-l border-neutral-100 pl-3 sm:pl-4 min-w-0">
                                 <span className="text-[11px] text-neutral-400 font-medium block">Pengajar</span>
                                 <div className="flex items-center gap-1.5 min-w-0">
                                     <span className="font-bold text-neutral-900 text-xs sm:text-sm font-mono shrink-0">
@@ -627,7 +686,7 @@ export const StudentDashboard: React.FC = () => {
                                 className={`flex-1 h-8 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1 shadow-xs transition-colors ${
                                     kbmFocus.isToday
                                         ? isTodayLogbookFilled
-                                            ? 'bg-emerald-50 text-emerald-800'
+                                            ? 'bg-white text-emerald-700 border border-emerald-300'
                                             : 'bg-[#D6001C] text-white'
                                         : 'bg-neutral-100 text-neutral-800 border border-neutral-200'
                                 }`}
@@ -678,42 +737,70 @@ export const StudentDashboard: React.FC = () => {
                         className="md:col-span-7 p-5 rounded-2xl bg-white shadow-sm hover:shadow-md transition-all space-y-3 flex flex-col justify-between"
                     >
                         <div className="space-y-3">
-                            <div className="flex items-center justify-between gap-2 border-b border-neutral-100 pb-2.5">
+                            <div className="flex items-center justify-between gap-2 border-b border-neutral-100 pb-2.5 flex-wrap">
                                 <div className="flex items-center gap-2">
                                     <MessageSquare className="w-4 h-4 text-[#D6001C]" aria-hidden="true" />
                                     <h3 className="text-sm font-bold text-neutral-900">
                                         Catatan Evaluasi Pengajar
                                     </h3>
                                 </div>
-                                <span className={`text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full border ${readinessLabel.badgeStyle}`}>
-                                    {readinessLabel.label}
-                                </span>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                    <span className={`text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${readinessLabel.badgeStyle}`}>
+                                        {readinessLabel.label}
+                                    </span>
+                                    {assessments.length > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowAllAssessmentsModal(true)}
+                                            className="text-[11px] font-semibold text-[#D6001C] hover:underline cursor-pointer"
+                                        >
+                                            Riwayat ({assessments.length})
+                                        </button>
+                                    )}
+                                </div>
                             </div>
 
                             {latestAssessment ? (
-                                <div className="space-y-2">
-                                    <blockquote className="text-xs sm:text-sm text-neutral-800 leading-relaxed italic bg-neutral-50/80 p-3.5 rounded-xl">
-                                        &ldquo;{latestAssessment.komentar || 'Penguasaan materi praktikum dinilai sangat baik.'}&rdquo;
-                                    </blockquote>
-                                    <div className="flex items-center justify-between gap-2 text-[11px] text-neutral-500 font-mono flex-wrap pt-0.5">
-                                        <div className="flex items-center gap-1.5">
-                                            <span className="font-bold text-neutral-800">
-                                                &mdash; {latestAssessment.pengajar?.nama_lengkap || 'Pengajar DTP'}
-                                            </span>
-                                            <span>&bull;</span>
-                                            <span className="text-neutral-600">
-                                                {latestAssessment.pengajar?.role === 'pengajar_industri' ? 'Mentor Industri' : 'Pengajar Internal'}
-                                            </span>
+                                (() => {
+                                    const origin = formatEvaluationOrigin(
+                                        latestAssessment.pengajar?.role,
+                                        latestAssessment.sesi?.tanggal_sesi || latestAssessment.created_at
+                                    );
+                                    return (
+                                        <div className="space-y-2">
+                                            <blockquote className="text-xs sm:text-sm text-neutral-800 leading-relaxed italic bg-neutral-50/80 p-3.5 rounded-xl">
+                                                &ldquo;{latestAssessment.komentar || 'Penguasaan materi praktikum dinilai sangat baik.'}&rdquo;
+                                            </blockquote>
+                                            <div className="flex items-center justify-between gap-2 text-[11px] text-neutral-500 font-mono flex-wrap pt-0.5">
+                                                <div className="flex items-center gap-1.5 flex-wrap">
+                                                    <span className="font-bold text-neutral-800">
+                                                        &mdash; {latestAssessment.pengajar?.nama_lengkap || 'Pengajar DTP'}
+                                                    </span>
+                                                    <span className={`font-sans text-[10px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${origin.pillClass}`}>
+                                                        {origin.label}
+                                                    </span>
+                                                </div>
+                                                <span className="text-neutral-700 font-semibold bg-neutral-100 px-2 py-0.5 rounded text-[10px] whitespace-nowrap shrink-0">
+                                                    Capaian: {latestAssessment.capaian_kompetensi || 'Tercapai'}
+                                                </span>
+                                            </div>
                                         </div>
-                                        <span className="text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 text-[10px]">
-                                            Capaian: {latestAssessment.capaian_kompetensi || 'Tercapai'}
-                                        </span>
-                                    </div>
-                                </div>
+                                    );
+                                })()
                             ) : (
                                 <p className="text-xs text-neutral-500 py-3 italic">
-                                    Belum ada catatan evaluasi dari pengajar.
+                                    Belum ada catatan evaluasi dari Guru Internal (Rabu) maupun Mentor Industri (Kamis).
                                 </p>
+                            )}
+                            {user?.rekomendasi_pengembangan && (
+                                <div className="border-l-2 border-neutral-900 pl-3 py-1 space-y-0.5">
+                                    <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block">
+                                        Rekomendasi Pengembangan
+                                    </span>
+                                    <p className="text-xs text-neutral-800 leading-relaxed">
+                                        {user.rekomendasi_pengembangan}
+                                    </p>
+                                </div>
                             )}
                         </div>
 
@@ -730,6 +817,112 @@ export const StudentDashboard: React.FC = () => {
                                 />
                             </div>
                         </div>
+
+                        <Modal
+                            isOpen={showAllAssessmentsModal}
+                            onClose={() => setShowAllAssessmentsModal(false)}
+                            title="Riwayat Evaluasi & Masukan Pengajar"
+                            description={`${assessments.length} catatan penilaian untuk ${studentName}`}
+                            size="lg"
+                            footer={
+                                <button
+                                    type="button"
+                                    onClick={() => setShowAllAssessmentsModal(false)}
+                                    className="h-9 px-4 rounded-xl bg-neutral-900 hover:bg-black text-white text-xs font-semibold cursor-pointer transition-colors"
+                                >
+                                    Tutup
+                                </button>
+                            }
+                        >
+                            {assessments.length === 0 ? (
+                                <p className="text-xs text-neutral-500 py-6 text-center italic">
+                                    Belum ada riwayat evaluasi dari pengajar.
+                                </p>
+                            ) : (
+                                <div className="space-y-3">
+                                    {assessments.map((item, idx) => {
+                                        const rawDate = item.sesi?.tanggal_sesi || item.created_at || item.updated_at;
+                                        const formattedItemDate = rawDate
+                                            ? new Date(rawDate).toLocaleDateString('id-ID', {
+                                                  day: 'numeric',
+                                                  month: 'short',
+                                                  year: 'numeric',
+                                              })
+                                            : `Pertemuan #${assessments.length - idx}`;
+                                        const sessionTitle =
+                                            item.sesi?.materi?.judul_materi || item.sesi?.topik;
+
+                                        return (
+                                            <div
+                                                key={item.id_asesmen || idx}
+                                                className="p-4 rounded-xl border border-neutral-200/80 bg-neutral-50/50 space-y-2.5"
+                                            >
+                                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                                    <div className="flex items-center gap-2 text-xs">
+                                                        <span className="font-mono text-[11px] font-semibold text-neutral-500">
+                                                            {formattedItemDate}
+                                                        </span>
+                                                        {sessionTitle && (
+                                                            <>
+                                                                <span className="text-neutral-300">&bull;</span>
+                                                                <span className="font-semibold text-neutral-800 truncate max-w-[260px]">
+                                                                    {sessionTitle}
+                                                                </span>
+                                                            </>
+                                                        )}
+                                                    </div>
+                                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                                        <span className="text-neutral-800 font-semibold bg-neutral-100 px-2 py-0.5 rounded text-[10px]">
+                                                            Capaian: {item.capaian_kompetensi || 'Tercapai'}
+                                                        </span>
+                                                        {item.status_portofolio && (
+                                                            <span className="text-neutral-600 font-semibold bg-neutral-100 px-2 py-0.5 rounded text-[10px] capitalize">
+                                                                Portofolio: {item.status_portofolio}
+                                                            </span>
+                                                        )}
+                                                        {item.is_kandidat_lomba && (
+                                                            <span className="text-neutral-900 font-semibold bg-neutral-200/80 px-2 py-0.5 rounded text-[10px]">
+                                                                Kandidat Lomba
+                                                            </span>
+                                                        )}
+                                                        {item.is_perlu_recovery && (
+                                                            <span className="text-white font-semibold bg-[#D6001C] px-2 py-0.5 rounded text-[10px]">
+                                                                Perlu Pendampingan
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </div>
+
+                                                <blockquote className="text-xs sm:text-sm text-neutral-800 leading-relaxed italic bg-white p-3 rounded-lg border border-neutral-200/60">
+                                                    &ldquo;{item.komentar || 'Tidak ada catatan tertulis tambahan untuk pertemuan ini.'}&rdquo;
+                                                </blockquote>
+
+                                                <div className="flex items-center gap-1.5 text-[11px] text-neutral-500 font-mono flex-wrap">
+                                                    <span className="font-bold text-neutral-800">
+                                                        &mdash; {item.pengajar?.nama_lengkap || 'Pengajar DTP'}
+                                                    </span>
+                                                    <span
+                                                        className={`font-sans text-[10px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${
+                                                            formatEvaluationOrigin(
+                                                                item.pengajar?.role,
+                                                                item.sesi?.tanggal_sesi || item.created_at
+                                                            ).pillClass
+                                                        }`}
+                                                    >
+                                                        {
+                                                            formatEvaluationOrigin(
+                                                                item.pengajar?.role,
+                                                                item.sesi?.tanggal_sesi || item.created_at
+                                                            ).label
+                                                        }
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </Modal>
                     </section>
 
                     {/* Kolom Kanan (5/12): Mini Portofolio & Radar Lomba (Tanpa Border Hitam) */}
@@ -780,30 +973,70 @@ export const StudentDashboard: React.FC = () => {
                             </div>
                         </div>
 
-                        {/* Kartu Radar Kompetisi */}
+                        {/* Kartu Radar Kompetisi (Sesuai Bidang) */}
                         <div className="p-3.5 rounded-2xl bg-white shadow-sm hover:shadow-md transition-all">
                             <div className="flex items-center justify-between gap-3">
                                 <div className="flex items-center gap-3 min-w-0">
-                                    <div className="w-12 h-12 rounded-xl bg-amber-50 flex items-center justify-center shrink-0">
+                                    <div className="w-12 h-12 rounded-xl bg-neutral-100 border border-neutral-200 flex items-center justify-center shrink-0">
                                         <Trophy className="w-5 h-5 text-amber-600" aria-hidden="true" />
                                     </div>
                                     <div className="min-w-0">
-                                        <span className="text-[10px] uppercase font-mono font-bold tracking-wider text-neutral-400 block">
-                                            Radar Kompetisi
-                                        </span>
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                            <span className="text-[11px] uppercase font-mono font-bold tracking-wider text-neutral-500 block">
+                                                Radar Kompetisi
+                                            </span>
+                                            {topCompetition?.isRelevantBidang && (
+                                                <span className="text-[11px] font-semibold px-1.5 py-0.2 rounded bg-white border border-neutral-300 text-neutral-700">
+                                                    Sesuai Bidang
+                                                </span>
+                                            )}
+                                        </div>
                                         <h4 className="font-bold text-xs sm:text-sm text-neutral-900 truncate mt-0.5">
                                             {topCompetition?.title || 'Kompetisi Kejuruan'}
                                         </h4>
-                                        <p className="text-[11px] text-neutral-500 truncate mt-0.5 font-mono">
-                                            {topCompetition ? `Tingkat ${topCompetition.level || 'Nasional'} • Deadline: ${topCompetition.deadline || 'Segera'}` : 'Peluang prestasi siswa'}
+                                        <p className="text-xs text-neutral-500 truncate mt-0.5 font-mono">
+                                            {topCompetition ? `Tingkat ${topCompetition.level || 'Nasional'} • Batas: ${topCompetition.deadline || 'Segera'}` : 'Peluang prestasi siswa'}
                                         </p>
                                     </div>
                                 </div>
                                 <Link
                                     href={topCompetition ? `/competition/${topCompetition.id}` : '/competition'}
-                                    className="h-8 px-2.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 font-semibold text-neutral-800 hover:text-[#D6001C] transition-colors shrink-0 inline-flex items-center gap-0.5 cursor-pointer text-xs"
+                                    className="h-9 sm:h-8 px-3 rounded-lg bg-neutral-100 hover:bg-neutral-200 font-semibold text-neutral-800 hover:text-[#D6001C] transition-colors shrink-0 inline-flex items-center gap-0.5 cursor-pointer text-xs"
                                 >
                                     <span>Syarat</span>
+                                    <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                                </Link>
+                            </div>
+                        </div>
+
+                        {/* Kartu Ringkasan Prestasi Siswa */}
+                        <div className="p-3.5 rounded-2xl bg-white shadow-sm hover:shadow-md transition-all">
+                            <div className="flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <div className="w-12 h-12 rounded-xl bg-neutral-100 border border-neutral-200 flex items-center justify-center shrink-0">
+                                        <Award className="w-5 h-5 text-[#D6001C]" aria-hidden="true" />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <span className="text-[11px] uppercase font-mono font-bold tracking-wider text-neutral-500 block">
+                                            Prestasi ({myPrestasi.length})
+                                        </span>
+                                        <h4 className="font-bold text-xs sm:text-sm text-neutral-900 truncate mt-0.5">
+                                            {myPrestasi.length > 0
+                                                ? myPrestasi[0].nama_lomba || myPrestasi[0].nama_lomba_kustom || 'Prestasi Kejuaraan'
+                                                : 'Belum Ada Prestasi'}
+                                        </h4>
+                                        <p className="text-xs text-neutral-500 truncate mt-0.5">
+                                            {myPrestasi.length > 0
+                                                ? `${myPrestasi[0].capaian_prestasi || myPrestasi[0].capaian || 'Juara'} • ${myPrestasi[0].tingkat_lomba || myPrestasi[0].tingkat || 'Nasional'}`
+                                                : 'Catat prestasi kejuaraan Anda'}
+                                        </p>
+                                    </div>
+                                </div>
+                                <Link
+                                    href="/prestasi"
+                                    className="h-9 sm:h-8 px-3 rounded-lg bg-neutral-100 hover:bg-neutral-200 font-semibold text-neutral-800 hover:text-[#D6001C] transition-colors shrink-0 inline-flex items-center gap-0.5 cursor-pointer text-xs"
+                                >
+                                    <span>Lihat</span>
                                     <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                                 </Link>
                             </div>

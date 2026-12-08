@@ -1,4 +1,6 @@
 import { apiClient } from './apiClient';
+import { getJournalStructuredMeta, saveJournalStructuredMeta } from './journalService';
+import { JournalStructuredMeta } from '@/types';
 import { asRecord, extractArray, optStr, RawRecord, str } from '@/utils/apiHelpers';
 
 export interface SesiMateriSummary {
@@ -41,9 +43,17 @@ export interface SesiKelasStatus {
     topik?: string;
     catatan?: string;
     ringkasan_jurnal?: string;
+    rekomendasi_berikutnya?: string;
     total_siswa?: number;
     hadir_count?: number;
     foto_dokumentasi?: string;
+    status_validasi?: 'menunggu' | 'disetujui' | 'perlu_revisi' | string;
+    catatan_validasi?: string;
+    pengajar_nama?: string;
+    theoryActivities?: string;
+    practiceActivities?: string;
+    challenges?: string;
+    followUpStatus?: JournalStructuredMeta['followUpStatus'];
     presensi?: RawRecord[];
     [key: string]: unknown;
 }
@@ -84,10 +94,12 @@ export interface OpsiMateriItem {
 
 export const sesiBelajarService = {
     async statusHariIni(): Promise<SesiKelasStatus> {
+        const realDay = new Date().getDay();
+        const isRealTeachingDay = realDay === 3 || realDay === 4;
+
         if (process.env.NEXT_PUBLIC_API_URL) {
             try {
-                const queryStr = typeof window !== 'undefined' && window.location.search ? window.location.search : '';
-                const res = asRecord(await apiClient.get<RawRecord>('/sesi-kelas/status-hari-ini' + queryStr));
+                const res = asRecord(await apiClient.get<RawRecord>('/sesi-kelas/status-hari-ini'));
                 const inner = res.data ? asRecord(res.data) : res;
                 const hasActive = Boolean(
                     res.has_active_session ||
@@ -98,19 +110,22 @@ export const sesiBelajarService = {
                 const hasCheckedIn = Boolean(hasActive || inner.waktu_mulai || inner.waktu_check_in);
                 const isCompletedToday = Boolean(res.is_completed_today || inner.status_sesi === 'selesai');
                 const innerMateri = asRecord(inner.materi);
+                const innerPengajar = asRecord(inner.pengajar);
                 const presensiArr = Array.isArray(inner.presensi) ? inner.presensi.map(asRecord) : [];
+                const resolvedSesiId = optStr(inner.id_sesi) || optStr(inner.id);
+                const localMeta = resolvedSesiId ? getJournalStructuredMeta(resolvedSesiId) : null;
 
                 return {
-                    id_sesi: optStr(inner.id_sesi) || optStr(inner.id),
-                    id: optStr(inner.id_sesi) || optStr(inner.id),
+                    id_sesi: resolvedSesiId,
+                    id: resolvedSesiId,
                     is_active: hasActive,
                     sudah_check_in: hasCheckedIn,
                     is_completed_today: isCompletedToday,
-                    is_teaching_day: res.is_teaching_day !== undefined ? Boolean(res.is_teaching_day) : true,
-                    target_day_name: optStr(res.target_day_name) || 'Rabu',
+                    is_teaching_day: res.is_teaching_day !== undefined ? Boolean(res.is_teaching_day) : isRealTeachingDay,
+                    target_day_name: optStr(res.target_day_name) || (realDay === 4 ? 'Kamis' : 'Rabu'),
                     current_day_name: optStr(res.current_day_name),
                     is_before_hours: Boolean(res.is_before_hours),
-                    start_time_label: optStr(res.start_time_label) || '07:30 WIB',
+                    start_time_label: optStr(res.start_time_label) || '13:00 WIB',
                     current_time_label: optStr(res.current_time_label),
                     has_schedule: res.has_schedule !== undefined ? Boolean(res.has_schedule) : true,
                     has_materials: res.has_materials !== undefined ? Boolean(res.has_materials) : true,
@@ -144,9 +159,19 @@ export const sesiBelajarService = {
                     topik: optStr(innerMateri.judul_materi) || optStr(inner.topik),
                     ringkasan_jurnal: optStr(inner.ringkasan_jurnal) || optStr(inner.catatan),
                     catatan: optStr(inner.ringkasan_jurnal) || optStr(inner.catatan),
+                    rekomendasi_berikutnya: optStr(inner.rekomendasi_berikutnya),
                     total_siswa: Number(inner.total_siswa ?? presensiArr.length),
                     hadir_count: Number(inner.hadir_count ?? 0),
                     foto_dokumentasi: optStr(inner.foto_dokumentasi),
+                    status_validasi: optStr(inner.status_validasi) || 'menunggu',
+                    catatan_validasi: optStr(inner.catatan_validasi),
+                    pengajar_nama: optStr(innerPengajar.nama_lengkap) || optStr(innerPengajar.name) || optStr(inner.nama_pengajar),
+                    theoryActivities: optStr(inner.aktivitas_teori) || localMeta?.theoryActivities,
+                    practiceActivities: optStr(inner.aktivitas_praktik) || localMeta?.practiceActivities,
+                    challenges: optStr(inner.kendala_pembelajaran) || localMeta?.challenges,
+                    followUpStatus:
+                        (optStr(inner.status_tindak_lanjut) as JournalStructuredMeta['followUpStatus']) ||
+                        localMeta?.followUpStatus,
                     presensi: presensiArr,
                 };
             } catch {
@@ -157,14 +182,14 @@ export const sesiBelajarService = {
             is_active: false,
             sudah_check_in: false,
             is_completed_today: false,
-            is_teaching_day: true,
-            target_day_name: 'Rabu',
+            is_teaching_day: isRealTeachingDay,
+            target_day_name: realDay === 4 ? 'Kamis' : 'Rabu',
             is_before_hours: false,
-            start_time_label: '07:30 WIB',
-            has_schedule: true,
+            start_time_label: '13:00 WIB',
+            has_schedule: isRealTeachingDay,
             has_materials: true,
-            can_check_in: true,
-            reason_code: 'READY',
+            can_check_in: isRealTeachingDay,
+            reason_code: isRealTeachingDay ? 'READY' : 'NOT_TEACHING_DAY',
         };
     },
 
@@ -256,6 +281,8 @@ export const sesiBelajarService = {
             siswa_id: number | string;
             status_kehadiran: 'hadir' | 'izin' | 'sakit' | 'alfa';
             catatan?: string;
+            is_terlambat?: boolean;
+            menit_terlambat?: number;
         }
     ): Promise<RawRecord | unknown> {
         if (process.env.NEXT_PUBLIC_API_URL) {
@@ -263,6 +290,8 @@ export const sesiBelajarService = {
                 siswa_id: payload.siswa_id,
                 status_kehadiran: payload.status_kehadiran,
                 catatan: payload.catatan || null,
+                ...(payload.is_terlambat !== undefined ? { is_terlambat: payload.is_terlambat } : {}),
+                ...(payload.menit_terlambat !== undefined ? { menit_terlambat: payload.menit_terlambat } : {}),
             });
             return res?.data || res;
         }
@@ -276,15 +305,28 @@ export const sesiBelajarService = {
             ringkasan_jurnal?: string;
             catatan?: string;
             materi_id?: number | string | null;
+            rekomendasi_berikutnya?: string;
+            theoryActivities?: string;
+            practiceActivities?: string;
+            challenges?: string;
+            followUpStatus?: JournalStructuredMeta['followUpStatus'];
             foto_dokumentasi?: File | string | null;
             presensi?: Array<{
                 siswa_id: number | string;
                 status_kehadiran: 'hadir' | 'izin' | 'sakit' | 'alfa';
                 catatan?: string;
+                is_terlambat?: boolean;
+                menit_terlambat?: number;
             }>;
             finalisasi?: boolean;
         }
     ): Promise<RawRecord | unknown> {
+        saveJournalStructuredMeta(String(sesiId), {
+            theoryActivities: payload.theoryActivities,
+            practiceActivities: payload.practiceActivities,
+            challenges: payload.challenges,
+            followUpStatus: payload.followUpStatus,
+        });
         if (process.env.NEXT_PUBLIC_API_URL) {
             if (payload.foto_dokumentasi instanceof File) {
                 const formData = new FormData();
@@ -294,6 +336,21 @@ export const sesiBelajarService = {
                 const ringkasan = payload.ringkasan_jurnal || payload.catatan || payload.topik || '';
                 if (ringkasan) {
                     formData.append('ringkasan_jurnal', ringkasan);
+                }
+                if (payload.rekomendasi_berikutnya) {
+                    formData.append('rekomendasi_berikutnya', payload.rekomendasi_berikutnya);
+                }
+                if (payload.theoryActivities) {
+                    formData.append('aktivitas_teori', payload.theoryActivities);
+                }
+                if (payload.practiceActivities) {
+                    formData.append('aktivitas_praktik', payload.practiceActivities);
+                }
+                if (payload.challenges) {
+                    formData.append('kendala_pembelajaran', payload.challenges);
+                }
+                if (payload.followUpStatus) {
+                    formData.append('status_tindak_lanjut', payload.followUpStatus);
                 }
                 formData.append('foto_dokumentasi', payload.foto_dokumentasi);
                 if (payload.finalisasi) {
@@ -306,6 +363,12 @@ export const sesiBelajarService = {
                         if (p.catatan) {
                             formData.append(`presensi[${idx}][catatan]`, p.catatan);
                         }
+                        if (p.is_terlambat !== undefined) {
+                            formData.append(`presensi[${idx}][is_terlambat]`, p.is_terlambat ? '1' : '0');
+                        }
+                        if (p.menit_terlambat !== undefined) {
+                            formData.append(`presensi[${idx}][menit_terlambat]`, String(p.menit_terlambat));
+                        }
                     });
                 }
                 const res = await apiClient.post(`/sesi-kelas/${sesiId}/simpan-journal`, formData);
@@ -315,11 +378,18 @@ export const sesiBelajarService = {
             const jsonPayload = {
                 materi_id: payload.materi_id || undefined,
                 ringkasan_jurnal: payload.ringkasan_jurnal || payload.catatan || payload.topik || '',
+                rekomendasi_berikutnya: payload.rekomendasi_berikutnya || undefined,
+                aktivitas_teori: payload.theoryActivities || undefined,
+                aktivitas_praktik: payload.practiceActivities || undefined,
+                kendala_pembelajaran: payload.challenges || undefined,
+                status_tindak_lanjut: payload.followUpStatus || undefined,
                 finalisasi: Boolean(payload.finalisasi),
                 presensi: (payload.presensi || []).map((p) => ({
                     siswa_id: p.siswa_id,
                     status_kehadiran: p.status_kehadiran,
                     catatan: p.catatan || undefined,
+                    ...(p.is_terlambat !== undefined ? { is_terlambat: p.is_terlambat } : {}),
+                    ...(p.menit_terlambat !== undefined ? { menit_terlambat: p.menit_terlambat } : {}),
                 })),
             };
             const res = await apiClient.post(`/sesi-kelas/${sesiId}/simpan-journal`, jsonPayload);
@@ -377,6 +447,8 @@ export const sesiBelajarService = {
         }
     ): Promise<RawRecord | unknown> {
         if (process.env.NEXT_PUBLIC_API_URL) {
+            let failedCount = 0;
+            let lastError: unknown = null;
             for (const item of payload.siswa) {
                 const rawCapaian = (item.capaian_kompetensi || '').toLowerCase();
                 const capaianBackend =
@@ -403,7 +475,18 @@ export const sesiBelajarService = {
                     is_perlu_recovery: Boolean(item.is_perlu_recovery ?? item.flag === 'red'),
                     komentar: item.komentar || item.catatan || '',
                 };
-                await apiClient.post(`/sesi-kelas/${id_sesi}/jurnal-asesmen`, body).catch(() => {});
+                try {
+                    await apiClient.post(`/sesi-kelas/${id_sesi}/jurnal-asesmen`, body);
+                } catch (err) {
+                    failedCount++;
+                    lastError = err;
+                }
+            }
+            if (failedCount > 0) {
+                if (failedCount === payload.siswa.length && lastError instanceof Error) {
+                    throw lastError;
+                }
+                throw new Error(`${failedCount} dari ${payload.siswa.length} data asesmen siswa gagal disimpan ke server.`);
             }
             return { success: true };
         }

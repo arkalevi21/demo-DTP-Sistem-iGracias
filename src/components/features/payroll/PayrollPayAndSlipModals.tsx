@@ -401,7 +401,7 @@ export function PayrollSlipModal({
                                     onClose();
                                     onOpenSanggahan(activeSlip);
                                 }}
-                                className="h-9 px-3 bg-amber-50 text-amber-800 border border-amber-300 font-semibold rounded-xl text-xs hover:bg-amber-100 flex items-center justify-center gap-1 cursor-pointer transition-colors shrink-0"
+                                className="h-10 sm:h-9 px-3.5 bg-white text-amber-700 border border-amber-300 font-semibold rounded-xl text-xs hover:bg-neutral-50 flex items-center justify-center gap-1.5 cursor-pointer transition-colors shrink-0"
                                 title="Ajukan Sanggahan Sesi"
                             >
                                 <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
@@ -411,7 +411,7 @@ export function PayrollSlipModal({
                         <button
                             type="button"
                             onClick={onClose}
-                            className="flex-1 h-9 bg-neutral-100 text-neutral-700 font-semibold rounded-xl text-xs hover:bg-neutral-200 cursor-pointer transition-colors"
+                            className="flex-1 h-10 sm:h-9 bg-neutral-100 text-neutral-700 font-semibold rounded-xl text-xs hover:bg-neutral-200 cursor-pointer transition-colors"
                         >
                             Tutup
                         </button>
@@ -445,6 +445,7 @@ export function PayrollSlipModal({
                                 src="/logo-telkom.png"
                                 alt="SMK Telkom"
                                 fill
+                                sizes="40px"
                                 className="object-contain"
                             />
                         </div>

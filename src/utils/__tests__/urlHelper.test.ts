@@ -1,0 +1,24 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { getSafeExternalUrl } from '../urlHelper.ts';
+
+describe('urlHelper', () => {
+    it('allows safe http, https, and single-slash relative URLs', () => {
+        assert.equal(getSafeExternalUrl('https://github.com/smktelkom/dtp'), 'https://github.com/smktelkom/dtp');
+        assert.equal(getSafeExternalUrl('http://localhost:8000/storage/a.pdf'), 'http://localhost:8000/storage/a.pdf');
+        assert.equal(getSafeExternalUrl('/storage/sertifikat/juara.pdf'), '/storage/sertifikat/juara.pdf');
+        assert.equal(getSafeExternalUrl('github.com/demo/app'), 'https://github.com/demo/app');
+    });
+
+    it('blocks dangerous URL schemes and protocol-relative open redirects', () => {
+        assert.equal(getSafeExternalUrl('javascript:alert(1)'), null);
+        assert.equal(getSafeExternalUrl('JaVaScRiPt:alert(document.cookie)'), null);
+        assert.equal(getSafeExternalUrl('java\u0000script:alert(1)'), null);
+        assert.equal(getSafeExternalUrl('data:text/html,<script>alert(1)</script>'), null);
+        assert.equal(getSafeExternalUrl('vbscript:msgbox(1)'), null);
+        assert.equal(getSafeExternalUrl('//evil.example/phish'), null);
+        assert.equal(getSafeExternalUrl(''), null);
+        assert.equal(getSafeExternalUrl('#'), null);
+    });
+});

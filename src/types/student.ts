@@ -27,6 +27,7 @@ export interface Student {
     nama_lengkap?: string;
     class: string;
     kelas?: string;
+    angkatan?: string;
     avatar: string;
     foto_profil?: string;
     identifier?: string;
@@ -36,6 +37,10 @@ export interface Student {
     subject?: string;
     bidang_id?: string;
     kategori_mapping?: KategoriMapping;
+    catatan_perkembangan?: string;
+    rekomendasi_pengembangan?: string;
+    tindak_lanjut_pendampingan?: string;
+    updated_by_mentor?: string;
     attendance?: number | null; // Percentage (0-100) or null if no session
     logbook?: StudentLogbookMetric; // Logbook Mandiri Siswa (H/K/M)
     assessment?: StudentAssessmentMetric; // Asesmen KBM Pengajar (T/P/P)

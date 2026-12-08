@@ -74,7 +74,7 @@ export function PayrollSanggahanModal({
                         type="button"
                         onClick={handleClose}
                         disabled={sanggahanModal.isSubmitting}
-                        className="h-9 px-3 rounded-xl text-xs font-semibold text-neutral-600 bg-neutral-100 hover:bg-neutral-200 cursor-pointer transition-colors text-center disabled:opacity-50"
+                        className="h-10 sm:h-9 px-3 rounded-xl text-[13px] sm:text-xs font-semibold text-neutral-600 bg-neutral-100 hover:bg-neutral-200 cursor-pointer transition-colors text-center disabled:opacity-50"
                     >
                         Batal
                     </button>
@@ -82,7 +82,7 @@ export function PayrollSanggahanModal({
                         type="button"
                         onClick={onSubmit}
                         disabled={sanggahanModal.isSubmitting || !sanggahanModal.catatan.trim()}
-                        className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-xl bg-neutral-900 hover:bg-black text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-4 rounded-xl bg-neutral-900 hover:bg-black text-white text-[13px] sm:text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-50"
                     >
                         {sanggahanModal.isSubmitting ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -114,7 +114,7 @@ export function PayrollSanggahanModal({
                             </span>
                         </div>
                         {item.tanggapan_admin_sanggahan && (
-                            <div className="pt-2 border-t border-neutral-200 text-[11px] text-neutral-700">
+                            <div className="pt-2 border-t border-neutral-200 text-xs text-neutral-700">
                                 <span className="font-semibold text-neutral-900">
                                     Tanggapan Admin Sebelumnya:
                                 </span>{' '}
@@ -137,9 +137,9 @@ export function PayrollSanggahanModal({
                                 }))
                             }
                             placeholder="Jelaskan ketidaksesuaian jumlah sesi mengajar yang terlaksana di bulan ini..."
-                            className="w-full p-3 rounded-xl border border-neutral-300 text-xs text-neutral-900 focus:outline-hidden focus:border-neutral-900 placeholder:text-neutral-400 resize-none"
+                            className="w-full p-3 rounded-xl border border-neutral-300 text-base sm:text-xs text-neutral-900 focus:outline-hidden focus:border-neutral-900 placeholder:text-neutral-400 resize-none"
                         />
-                        <p className="text-[11px] text-neutral-500 mt-1">
+                        <p className="text-xs text-neutral-500 mt-1">
                             Sanggahan ini akan langsung diteruskan ke Admin DTP untuk diverifikasi
                             dengan logbook &amp; jurnal KBM.
                         </p>
@@ -169,7 +169,7 @@ export function PayrollSanggahanModal({
                             <button
                                 type="button"
                                 onClick={() => fileInputRef.current?.click()}
-                                className="h-8 px-3 bg-neutral-50 hover:bg-neutral-100 border border-neutral-200 text-neutral-700 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                                className="h-9 sm:h-8 px-3 bg-neutral-50 hover:bg-neutral-100 border border-neutral-200 text-neutral-700 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                             >
                                 <Upload className="w-3.5 h-3.5 text-neutral-500" />
                                 <span>
@@ -181,7 +181,7 @@ export function PayrollSanggahanModal({
                             {sanggahanModal.buktiFile && (
                                 <div className="flex items-center gap-1.5 text-xs text-neutral-700 bg-neutral-100 px-2.5 py-1 rounded-lg">
                                     <FileText className="w-3.5 h-3.5 text-neutral-500" />
-                                    <span className="font-mono text-[11px] truncate max-w-[180px]">
+                                    <span className="font-mono text-xs truncate max-w-[180px]">
                                         {sanggahanModal.buktiFile.name}
                                     </span>
                                     <button
@@ -204,7 +204,7 @@ export function PayrollSanggahanModal({
                                 </div>
                             )}
                         </div>
-                        <p className="text-[10px] text-neutral-400 mt-1">
+                        <p className="text-[11px] text-neutral-500 mt-1.5">
                             Lampirkan foto lembar presensi manual, surat izin, atau dokumentasi kelas
                             pengganti (JPG, PNG, atau PDF, maks. 5 MB).
                         </p>
@@ -255,7 +255,7 @@ export function PayrollAdminSanggahanModal({
                         type="button"
                         onClick={() => onResolve('ditolak')}
                         disabled={adminSanggahanModal.isSubmitting}
-                        className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50"
+                        className="inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-3 rounded-xl border border-red-300 bg-white hover:bg-neutral-50 text-[#D6001C] text-[13px] sm:text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50"
                     >
                         <X className="w-3.5 h-3.5" />
                         <span>Tolak Sanggahan</span>
@@ -264,7 +264,7 @@ export function PayrollAdminSanggahanModal({
                         type="button"
                         onClick={() => onResolve('disetujui')}
                         disabled={adminSanggahanModal.isSubmitting}
-                        className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs cursor-pointer transition-colors disabled:opacity-50"
+                        className="inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[13px] sm:text-xs font-semibold shadow-2xs cursor-pointer transition-colors disabled:opacity-50"
                     >
                         {adminSanggahanModal.isSubmitting ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -278,8 +278,8 @@ export function PayrollAdminSanggahanModal({
         >
             {item && (
                 <div className="space-y-4">
-                    <div className="p-3 bg-amber-50/60 rounded-xl border border-amber-200/80 space-y-2 text-xs">
-                        <div className="flex justify-between items-center text-[11px] text-amber-900 font-semibold">
+                    <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200 space-y-2 text-xs">
+                        <div className="flex justify-between items-center text-xs text-neutral-900 font-semibold">
                             <span>Catatan dari Pengajar Industri:</span>
                             {item.tanggal_sanggahan && (
                                 <span className="font-mono text-neutral-500">
@@ -287,10 +287,10 @@ export function PayrollAdminSanggahanModal({
                                 </span>
                             )}
                         </div>
-                        <p className="text-neutral-800 bg-white p-2.5 rounded-lg border border-amber-200/60 font-medium leading-relaxed">
+                        <p className="text-neutral-800 bg-white p-2.5 rounded-lg border border-neutral-200 font-medium leading-relaxed">
                             {item.catatan_sanggahan || 'Tidak ada catatan sanggahan khusus.'}
                         </p>
-                        <div className="flex justify-between text-[11px] text-neutral-600 pt-1">
+                        <div className="flex justify-between text-xs text-neutral-600 pt-1">
                             <span>
                                 Sesi Awal Tercatat:{' '}
                                 <strong className="text-neutral-900 font-mono">
@@ -305,15 +305,15 @@ export function PayrollAdminSanggahanModal({
                             </span>
                         </div>
                         {item.bukti_sanggahan_url && (
-                            <div className="pt-2 border-t border-amber-200/80 flex items-center justify-between text-xs">
-                                <span className="text-amber-900 font-semibold">
+                            <div className="pt-2 border-t border-neutral-200 flex items-center justify-between text-xs">
+                                <span className="text-neutral-800 font-semibold">
                                     Bukti Lampiran Pengajar:
                                 </span>
                                 <a
                                     href={item.bukti_sanggahan_url}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="text-[11px] font-bold text-[#D6001C] hover:underline inline-flex items-center gap-1"
+                                    className="text-xs font-bold text-[#D6001C] hover:underline inline-flex items-center gap-1"
                                 >
                                     <FileText className="w-3.5 h-3.5" />
                                     <span>Buka Dokumen Bukti</span>
@@ -340,11 +340,11 @@ export function PayrollAdminSanggahanModal({
                                             penyesuaianSesi: Number(e.target.value),
                                         }))
                                     }
-                                    className="w-24 h-9 px-3 rounded-lg border border-neutral-300 text-xs font-mono font-bold text-neutral-900 focus:outline-hidden focus:border-neutral-900"
+                                    className="w-24 h-10 sm:h-9 px-3 rounded-lg border border-neutral-300 text-base sm:text-xs font-mono font-bold text-neutral-900 focus:outline-hidden focus:border-neutral-900"
                                 />
                                 <span className="text-xs text-neutral-600">Sesi Pertemuan</span>
                                 <div className="ml-auto text-right text-xs">
-                                    <span className="text-neutral-400">Total Baru: </span>
+                                    <span className="text-neutral-500">Total Baru: </span>
                                     <span className="font-mono font-bold text-neutral-900">
                                         Rp{' '}
                                         {(
@@ -370,7 +370,7 @@ export function PayrollAdminSanggahanModal({
                                     }))
                                 }
                                 placeholder="Berikan alasan persetujuan atau penolakan sanggahan..."
-                                className="w-full p-2.5 rounded-xl border border-neutral-300 text-xs text-neutral-900 focus:outline-hidden focus:border-neutral-900 placeholder:text-neutral-400 resize-none"
+                                className="w-full p-2.5 rounded-xl border border-neutral-300 text-base sm:text-xs text-neutral-900 focus:outline-hidden focus:border-neutral-900 placeholder:text-neutral-400 resize-none"
                             />
                         </div>
                     </div>

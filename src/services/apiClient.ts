@@ -1,4 +1,5 @@
 import { ApiResponse, AppUserDTO, LaravelErrorResponse } from '@/types/api';
+import { apiRequestCache } from '@/utils/requestCache';
 
 /**
  * Konfigurasi API Base URL.
@@ -8,19 +9,24 @@ import { ApiResponse, AppUserDTO, LaravelErrorResponse } from '@/types/api';
  */
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '/api';
 
+function isLoopbackApiUrl(url: string): boolean {
+    return url.includes('localhost') || url.includes('127.0.0.1');
+}
+
 /**
  * Mendapatkan API Base URL dinamis.
- * Jika diakses dari perangkat mobile (misal HP via ngrok atau IP jaringan lokal),
- * otomatis menggunakan proxy Next.js `/laravel-api` agar HP tidak memanggil localhost:8000 milik HP sendiri.
+ * Jika backend masih berjalan di localhost/127.0.0.1 dan frontend diakses dari perangkat lain
+ * (misal HP via ngrok atau IP jaringan lokal), otomatis gunakan proxy Next.js `/laravel-api`.
  */
 export function getApiBaseUrl(): string {
+    const configuredUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api').replace(/\/+$/, '');
     if (typeof window !== 'undefined') {
         const isLocalHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-        if (!isLocalHost) {
+        if (!isLocalHost && isLoopbackApiUrl(configuredUrl)) {
             return `${window.location.origin}/laravel-api`;
         }
     }
-    return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
+    return configuredUrl;
 }
 
 /**
@@ -29,12 +35,21 @@ export function getApiBaseUrl(): string {
 export function getStorageUrl(path?: string | null): string {
     if (!path) return '';
     if (path.startsWith('data:') || path.startsWith('blob:')) return path;
+    const configuredUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api').replace(/\/+$/, '');
+    const baseHost = configuredUrl.replace(/\/api$/, '');
+    const usesLoopbackBackend = isLoopbackApiUrl(configuredUrl);
+
     if (path.startsWith('http://') || path.startsWith('https://')) {
-        if (typeof window !== 'undefined') {
-            const isLocalHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-            if (!isLocalHost && (path.includes('localhost:8000') || path.includes('127.0.0.1:8000'))) {
-                const clean = path.replace(/^https?:\/\/(localhost|127\.0\.0\.1):8000\/?/, '');
-                return `${window.location.origin}/${clean}`;
+        if (path.includes('localhost:8000') || path.includes('127.0.0.1:8000')) {
+            const clean = path.replace(/^https?:\/\/(localhost|127\.0\.0\.1):8000\/?/, '');
+            if (!usesLoopbackBackend) {
+                return `${baseHost}/${clean}`;
+            }
+            if (typeof window !== 'undefined') {
+                const isLocalHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+                if (!isLocalHost) {
+                    return `${window.location.origin}/${clean}`;
+                }
             }
         }
         return path;
@@ -42,11 +57,10 @@ export function getStorageUrl(path?: string | null): string {
     const cleanPath = path.startsWith('/') ? path.slice(1) : path;
     if (typeof window !== 'undefined') {
         const isLocalHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-        if (!isLocalHost) {
+        if (!isLocalHost && usesLoopbackBackend) {
             return `${window.location.origin}/storage/${cleanPath.replace(/^storage\//, '')}`;
         }
     }
-    const baseHost = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api').replace(/\/api\/?$/, '');
     if (cleanPath.startsWith('storage/')) {
         return `${baseHost}/${cleanPath}`;
     }
@@ -66,6 +80,7 @@ export const authStorage = {
     },
     setToken(token: string, remember = true): void {
         if (typeof window === 'undefined') return;
+        apiRequestCache.invalidate();
         localStorage.removeItem(AUTH_TOKEN_KEY);
         sessionStorage.removeItem(AUTH_TOKEN_KEY);
         if (remember) {
@@ -85,6 +100,7 @@ export const authStorage = {
     },
     setUser(user: AppUserDTO, remember?: boolean): void {
         if (typeof window === 'undefined') return;
+        apiRequestCache.invalidate();
         const usePersistent =
             remember !== undefined
                 ? remember
@@ -101,6 +117,7 @@ export const authStorage = {
     },
     clearToken(): void {
         if (typeof window === 'undefined') return;
+        apiRequestCache.invalidate();
         localStorage.removeItem(AUTH_TOKEN_KEY);
         sessionStorage.removeItem(AUTH_TOKEN_KEY);
         localStorage.removeItem(USER_SESSION_KEY);
@@ -141,67 +158,95 @@ export async function apiFetch<T = unknown>(
     const isFullUrl = endpoint.startsWith('http://') || endpoint.startsWith('https://');
     const apiBase = getApiBaseUrl();
     const url = isFullUrl ? endpoint : `${apiBase}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
+    const method = (options.method || 'GET').toUpperCase();
 
-    const headers: Record<string, string> = {
-        'Accept': 'application/json',
-        ...(options.headers as Record<string, string>),
+    const executeFetch = async (): Promise<ApiResponse<T>> => {
+        const headers: Record<string, string> = {
+            'Accept': 'application/json',
+            ...(options.headers as Record<string, string>),
+        };
+
+        if (!(options.body instanceof FormData)) {
+            headers['Content-Type'] = 'application/json';
+        }
+
+        // Ambil auth token jika tersimpan di localStorage / sessionStorage
+        const token = authStorage.getToken();
+        if (token && !headers['Authorization']) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        try {
+            const response = await fetch(url, {
+                ...options,
+                headers,
+            });
+
+            const data = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                const errData = data as LaravelErrorResponse;
+                let message = errData.message || `Request gagal dengan status ${response.status}`;
+                if (response.status === 401) {
+                    // AF1.4 (Token Expired / Sesi Habis)
+                    authStorage.clearToken();
+                    message = 'Sesi Anda telah habis, silakan login kembali';
+                    if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
+                        const currentPath = window.location.pathname + window.location.search;
+                        const redirectQuery = currentPath && currentPath !== '/' ? `&redirect=${encodeURIComponent(currentPath)}` : '';
+                        window.location.href = `/login?error=session_expired${redirectQuery}`;
+                    }
+                } else if (response.status === 403) {
+                    message = errData.message || 'Akses ditolak (403 Forbidden). Anda tidak memiliki hak akses admin ke resource ini.';
+                } else if (errData.errors && typeof errData.errors === 'object') {
+                    const details = Object.entries(errData.errors)
+                        .map(([field, errs]) => `${field}: ${Array.isArray(errs) ? errs.join(', ') : errs}`)
+                        .join('; ');
+                    if (details) {
+                        message = `${message} (${details})`;
+                    }
+                }
+                throw new ApiValidationError(
+                    message,
+                    errData.errors || {},
+                    response.status,
+                    errData.code
+                );
+            }
+
+            return data as ApiResponse<T>;
+        } catch (err) {
+            if (err instanceof ApiValidationError) {
+                throw err;
+            }
+            throw new Error(err instanceof Error ? err.message : 'Terjadi kesalahan jaringan');
+        }
     };
 
-    if (!(options.body instanceof FormData)) {
-        headers['Content-Type'] = 'application/json';
-    }
-
-    // Ambil auth token jika tersimpan di localStorage / sessionStorage
-    const token = authStorage.getToken();
-    if (token && !headers['Authorization']) {
-        headers['Authorization'] = `Bearer ${token}`;
-    }
-
-    try {
-        const response = await fetch(url, {
-            ...options,
-            headers,
-        });
-
-        const data = await response.json().catch(() => ({}));
-
-        if (!response.ok) {
-            const errData = data as LaravelErrorResponse;
-            let message = errData.message || `Request gagal dengan status ${response.status}`;
-            if (response.status === 401) {
-                // AF1.4 (Token Expired / Sesi Habis)
-                authStorage.clearToken();
-                message = 'Sesi Anda telah habis, silakan login kembali';
-                if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
-                    const currentPath = window.location.pathname + window.location.search;
-                    const redirectQuery = currentPath && currentPath !== '/' ? `&redirect=${encodeURIComponent(currentPath)}` : '';
-                    window.location.href = `/login?error=session_expired${redirectQuery}`;
-                }
-            } else if (response.status === 403) {
-                message = errData.message || 'Akses ditolak (403 Forbidden). Anda tidak memiliki hak akses admin ke resource ini.';
-            } else if (errData.errors && typeof errData.errors === 'object') {
-                const details = Object.entries(errData.errors)
-                    .map(([field, errs]) => `${field}: ${Array.isArray(errs) ? errs.join(', ') : errs}`)
-                    .join('; ');
-                if (details) {
-                    message = `${message} (${details})`;
-                }
-            }
-            throw new ApiValidationError(
-                message,
-                errData.errors || {},
-                response.status,
-                errData.code
-            );
+    if (method !== 'GET' && method !== 'HEAD') {
+        apiRequestCache.invalidate();
+        try {
+            return await executeFetch();
+        } finally {
+            apiRequestCache.invalidate();
         }
-
-        return data as ApiResponse<T>;
-    } catch (err) {
-        if (err instanceof ApiValidationError) {
-            throw err;
-        }
-        throw new Error(err instanceof Error ? err.message : 'Terjadi kesalahan jaringan');
     }
+
+    if (options.cache === 'no-store') {
+        return executeFetch();
+    }
+
+    const tokenScope = (authStorage.getToken() || 'anon').slice(-12);
+    const isRealtimeEndpoint =
+        endpoint.includes('/me') ||
+        endpoint.includes('/check-session') ||
+        endpoint.includes('/sesi-kelas/status-hari-ini');
+
+    return apiRequestCache.run({
+        key: `${tokenScope}:${url}`,
+        ttlMs: isRealtimeEndpoint ? 0 : 25_000,
+        loader: executeFetch,
+    });
 }
 
 /**

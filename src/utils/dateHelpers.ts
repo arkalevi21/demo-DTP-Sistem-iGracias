@@ -33,12 +33,86 @@ export interface DynamicAcademicMonth extends DynamicMonthOption {
     sessions: DynamicSessionSlot[];
 }
 
-export function getCurrentSemesterLabel(date: Date = new Date()): string {
+export function getAcademicYearLabel(date: Date = new Date()): string {
     const month = date.getMonth() + 1; // 1-12
     const year = date.getFullYear();
-    const isGanjil = month >= 7;
-    const academicYear = isGanjil ? `${year}/${year + 1}` : `${year - 1}/${year}`;
-    return isGanjil ? `Semester Ganjil ${academicYear}` : `Semester Genap ${academicYear}`;
+    return month >= 7 ? `${year}/${year + 1}` : `${year - 1}/${year}`;
+}
+
+export function getCurrentSemesterLabel(date: Date = new Date()): string {
+    const month = date.getMonth() + 1; // 1-12
+    const academicYear = getAcademicYearLabel(date);
+    return month >= 7 ? `Semester Ganjil ${academicYear}` : `Semester Genap ${academicYear}`;
+}
+
+function parseYearMonthFromRawDate(rawDate?: string): { year: number; month: number } | null {
+    if (!rawDate) return null;
+    const trimmed = rawDate.trim();
+    const isoMatch = /^(\d{4})-(\d{1,2})/.exec(trimmed);
+    if (isoMatch) {
+        const year = Number(isoMatch[1]);
+        const month = Number(isoMatch[2]);
+        if (year >= 2000 && month >= 1 && month <= 12) {
+            return { year, month };
+        }
+    }
+    const parsed = new Date(trimmed);
+    if (Number.isNaN(parsed.getTime())) return null;
+    return { year: parsed.getFullYear(), month: parsed.getMonth() + 1 };
+}
+
+export function getAcademicYearFromDate(rawDate?: string): string | null {
+    const ym = parseYearMonthFromRawDate(rawDate);
+    if (!ym) return null;
+    return ym.month >= 7 ? `${ym.year}/${ym.year + 1}` : `${ym.year - 1}/${ym.year}`;
+}
+
+export function getSemesterFromDate(rawDate?: string): 'ganjil' | 'genap' | null {
+    const ym = parseYearMonthFromRawDate(rawDate);
+    if (!ym) return null;
+    return ym.month >= 7 ? 'ganjil' : 'genap';
+}
+
+export function matchesAcademicPeriodDate(
+    rawDate: string | undefined,
+    academicYear: string = 'all',
+    semester: 'all' | 'ganjil' | 'genap' = 'all'
+): boolean {
+    if ((academicYear === 'all' || !academicYear) && semester === 'all') return true;
+    if (!rawDate) return true;
+
+    const ym = parseYearMonthFromRawDate(rawDate);
+    if (!ym) return true;
+
+    if (academicYear && academicYear !== 'all') {
+        const itemAcademicYear = ym.month >= 7 ? `${ym.year}/${ym.year + 1}` : `${ym.year - 1}/${ym.year}`;
+        if (itemAcademicYear !== academicYear) return false;
+    }
+
+    if (semester !== 'all') {
+        const itemSemester = ym.month >= 7 ? 'ganjil' : 'genap';
+        if (itemSemester !== semester) return false;
+    }
+
+    return true;
+}
+
+export function getAcademicYearOptions(
+    rawDates: Array<string | undefined> = [],
+    referenceDate: Date = new Date()
+): string[] {
+    const currentYearStart = Number(getAcademicYearLabel(referenceDate).split('/')[0]);
+    const set = new Set<string>([
+        `${currentYearStart - 1}/${currentYearStart}`,
+        `${currentYearStart}/${currentYearStart + 1}`,
+    ]);
+
+    rawDates.forEach((raw) => {
+        const ay = getAcademicYearFromDate(raw);
+        if (ay) set.add(ay);
+    });
+
+    return Array.from(set).sort((a, b) => b.localeCompare(a));
 }
 
 export function generateMonthOptions(
@@ -116,4 +190,73 @@ export function getDefaultCurrentMonthIndex<T extends { code?: string; key?: str
     const idx = months.findIndex((m) => (m.code || m.key) === currentKey);
     if (idx !== -1) return idx;
     return Math.max(0, months.length - 1);
+}
+
+/**
+ * Acuan Kalender Pendidikan (Kaldik) SMK Provinsi Jawa Timur untuk akumulasi semester DTP.
+ */
+export interface KaldikSemesterRange {
+    academicYear: string;
+    semester: 'ganjil' | 'genap';
+    label: string;
+    startDate: string; // YYYY-MM-DD
+    endDate: string; // YYYY-MM-DD
+}
+
+export const KALDIK_SMK_JATIM_SEMESTERS: readonly KaldikSemesterRange[] = [
+    {
+        academicYear: '2025/2026',
+        semester: 'ganjil',
+        label: 'Semester Ganjil 2025/2026',
+        startDate: '2025-07-14',
+        endDate: '2025-12-19',
+    },
+    {
+        academicYear: '2025/2026',
+        semester: 'genap',
+        label: 'Semester Genap 2025/2026',
+        startDate: '2026-01-05',
+        endDate: '2026-06-19',
+    },
+    {
+        academicYear: '2026/2027',
+        semester: 'ganjil',
+        label: 'Semester Ganjil 2026/2027',
+        startDate: '2026-07-13',
+        endDate: '2026-12-18',
+    },
+    {
+        academicYear: '2026/2027',
+        semester: 'genap',
+        label: 'Semester Genap 2026/2027',
+        startDate: '2027-01-04',
+        endDate: '2027-06-18',
+    },
+] as const;
+
+export function getKaldikSemesterRange(
+    academicYear: string,
+    semester: 'ganjil' | 'genap'
+): KaldikSemesterRange {
+    const found = KALDIK_SMK_JATIM_SEMESTERS.find(
+        (item) => item.academicYear === academicYear && item.semester === semester
+    );
+    if (found) return found;
+
+    const startYear = Number(academicYear.split('/')[0]) || new Date().getFullYear();
+    return semester === 'ganjil'
+        ? {
+              academicYear,
+              semester,
+              label: `Semester Ganjil ${academicYear}`,
+              startDate: `${startYear}-07-13`,
+              endDate: `${startYear}-12-19`,
+          }
+        : {
+              academicYear,
+              semester,
+              label: `Semester Genap ${academicYear}`,
+              startDate: `${startYear + 1}-01-04`,
+              endDate: `${startYear + 1}-06-19`,
+          };
 }

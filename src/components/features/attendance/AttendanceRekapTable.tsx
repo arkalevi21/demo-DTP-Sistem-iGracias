@@ -1,0 +1,268 @@
+'use client';
+
+import React from 'react';
+import Image from 'next/image';
+import clsx from 'clsx';
+import { ChevronRight, Eye, UserCheck } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { getSafeAvatarUrl } from '@/utils/imageHelper';
+import {
+    AcademicMonth,
+    AcademicSession,
+    FormattedStudentAttendance,
+    getStatusConfig,
+} from './types';
+
+interface AttendanceRekapTableProps {
+    filtered: FormattedStudentAttendance[];
+    activeMonth: AcademicMonth;
+    activeSessions: AcademicSession[];
+    totalSessionsInMonth: number;
+    periodMode?: 'monthly' | 'semester';
+    onSelectStudent: (student: FormattedStudentAttendance) => void;
+}
+
+/**
+ * Tabel matriks presensi siswa (desktop) dan daftar ringkas (mobile) untuk admin & pengajar.
+ */
+export function AttendanceRekapTable({
+    filtered,
+    activeMonth,
+    activeSessions,
+    totalSessionsInMonth,
+    periodMode = 'monthly',
+    onSelectStudent,
+}: AttendanceRekapTableProps) {
+    if (filtered.length === 0) {
+        return (
+            <EmptyState
+                icon={UserCheck}
+                title="Tidak Ada Data Siswa"
+                description="Belum ada data siswa yang cocok dengan filter bidang atau kriteria status yang dipilih."
+            />
+        );
+    }
+
+    return (
+        <>
+            {/* MOBILE VIEW: Dense Single-Row List (Edge-to-Edge) */}
+            <div className="block md:hidden divide-y divide-neutral-100 border-b border-neutral-200/80 bg-white -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 !mt-0">
+                {filtered.map((student) => {
+                    const isLowAttendance = student.percent !== null && student.percent < 75;
+                    return (
+                    <div
+                        key={student.id}
+                        onClick={() => onSelectStudent(student)}
+                        className={clsx(
+                            'flex items-center justify-between py-3 px-4 sm:px-6 hover:bg-neutral-50 active:bg-neutral-100/80 transition-colors gap-3 cursor-pointer',
+                            isLowAttendance && 'bg-white border-l-3 border-l-[#D6001C]'
+                        )}
+                    >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="relative h-8 w-8 rounded-full overflow-hidden bg-neutral-100 shrink-0 border border-neutral-200">
+                                <Image
+                                    src={getSafeAvatarUrl(student.avatar, student.name)}
+                                    alt={student.name}
+                                    fill
+                                    unoptimized
+                                    className="object-cover"
+                                />
+                            </div>
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                    <p className="font-bold text-neutral-900 text-[13px] sm:text-xs truncate">
+                                        {student.name}
+                                    </p>
+                                    {isLowAttendance && (
+                                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white border border-red-300 text-[#D6001C] shrink-0">
+                                            &lt;75%
+                                        </span>
+                                    )}
+                                </div>
+                                <p className="text-xs text-neutral-500 font-mono truncate mt-0.5">
+                                    {student.class} • <span className="text-neutral-700">{student.subject}</span>
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="text-right shrink-0 flex items-center gap-2">
+                            <div>
+                                <span className={clsx(
+                                    'font-mono text-xs font-bold block',
+                                    student.percent === null ? 'text-neutral-400' : student.percent >= 90 ? 'text-emerald-700' : student.percent >= 75 ? 'text-neutral-900' : 'text-[#D6001C]'
+                                )}>
+                                    {student.percent !== null ? `${student.percent}%` : '—'}
+                                </span>
+                                <span className="text-[10px] font-mono text-neutral-400 block mt-0.5">
+                                    {student.stats.hadir}/{student.totalSessionsConducted > 0 ? student.totalSessionsConducted : totalSessionsInMonth} Hadir
+                                </span>
+                            </div>
+                            <ChevronRight className="h-3.5 w-3.5 text-neutral-300 shrink-0" />
+                        </div>
+                    </div>
+                    );
+                })}
+            </div>
+
+            {/* DESKTOP VIEW: High-Precision Enterprise Matrix Table (Edge-to-Edge without boxed card) */}
+            <div className="hidden md:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
+                <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr className="border-b border-neutral-200 text-neutral-400 text-[11px] uppercase tracking-wider font-semibold bg-neutral-50/40">
+                            <th className="py-3 pl-3.5 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 min-w-[220px]">Siswa Talenta DTP</th>
+                            <th className="py-3 px-3 min-w-[160px]">Bidang Keahlian</th>
+                            {periodMode === 'semester' ? (
+                                <>
+                                    <th className="text-center py-3 px-2 min-w-[65px]">Hadir</th>
+                                    <th className="text-center py-3 px-2 min-w-[65px]">Izin</th>
+                                    <th className="text-center py-3 px-2 min-w-[65px]">Sakit</th>
+                                    <th className="text-center py-3 px-2 min-w-[65px]">Alpa</th>
+                                </>
+                            ) : (
+                                activeSessions.map((s) => (
+                                    <th key={s.id} className="text-center py-3 px-2 min-w-[60px]">
+                                        <span className="font-mono text-neutral-800 font-semibold block">{s.title}</span>
+                                        <span className="text-neutral-400 text-[10px] font-mono font-normal">{s.shortDate}</span>
+                                    </th>
+                                ))
+                            )}
+                            <th className="text-center py-3 px-3 min-w-[80px]">{periodMode === 'semester' ? 'Total' : 'Hadir'}</th>
+                            <th className="text-left py-3 px-3 min-w-[120px]">Disiplin</th>
+                            <th className="text-center py-3 pr-3.5 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 min-w-[50px]">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y divide-neutral-100">
+                        {filtered.map((student) => {
+                            const currentList = student.monthlyStatuses[activeMonth.key] || [null, null, null, null];
+                            const isLowAttendance = student.percent !== null && student.percent < 75;
+                            return (
+                                <tr
+                                    key={student.id}
+                                    className={clsx(
+                                        'transition-colors group hover:bg-neutral-50/70',
+                                        isLowAttendance && 'border-l-2 border-l-[#D6001C]'
+                                    )}
+                                >
+                                    {/* Nama Siswa & Identitas */}
+                                    <td className="py-3 pl-3.5 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 align-middle">
+                                        <div className="flex items-center gap-2.5">
+                                            <Image
+                                                src={getSafeAvatarUrl(student.avatar, student.name)}
+                                                alt={student.name}
+                                                width={32}
+                                                height={32}
+                                                unoptimized
+                                                className="w-8 h-8 rounded-full shrink-0 object-cover border border-neutral-200"
+                                            />
+                                            <div className="min-w-0">
+                                                <span className="text-xs font-semibold text-neutral-900 group-hover:text-black transition-colors truncate block">
+                                                    {student.name}
+                                                </span>
+                                                <span className="text-xs text-neutral-500 font-mono">
+                                                    {student.class} • {student.identifier}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </td>
+
+                                    {/* 1 Siswa = 1 Bidang Keahlian */}
+                                    <td className="py-3 px-3 align-middle">
+                                        <span className="text-xs text-neutral-700 truncate block max-w-[170px]" title={student.subject}>
+                                            {student.subject}
+                                        </span>
+                                    </td>
+
+                                    {/* Sesi 1..4 (Bulanan) atau Rincian H/I/S/A (Kumulatif Semester) */}
+                                    {periodMode === 'semester' ? (
+                                        <>
+                                            <td className="py-3 px-2 text-center align-middle font-mono text-xs font-bold text-emerald-700">
+                                                {student.stats.hadir}
+                                            </td>
+                                            <td className="py-3 px-2 text-center align-middle font-mono text-xs font-semibold text-blue-700">
+                                                {student.stats.izin}
+                                            </td>
+                                            <td className="py-3 px-2 text-center align-middle font-mono text-xs font-semibold text-amber-700">
+                                                {student.stats.sakit}
+                                            </td>
+                                            <td className="py-3 px-2 text-center align-middle font-mono text-xs font-bold text-[#D6001C]">
+                                                {student.stats.alpa}
+                                            </td>
+                                        </>
+                                    ) : (
+                                        activeSessions.map((_, i) => {
+                                            const status = currentList[i];
+                                            const cfg = getStatusConfig(status);
+                                            return (
+                                                <td key={i} className="py-3 px-2 text-center align-middle">
+                                                    <span
+                                                        title={status ? `${activeSessions[i].title}: ${cfg.label}` : `${activeSessions[i].title}: Belum diisi jurnal oleh guru`}
+                                                        className={clsx(
+                                                            'inline-flex items-center justify-center w-6 h-6 rounded font-mono text-xs select-none',
+                                                            cfg.symbolClass
+                                                        )}
+                                                    >
+                                                        {cfg.symbol}
+                                                    </span>
+                                                </td>
+                                            );
+                                        })
+                                    )}
+
+                                    {/* Rekap Sesi Hadir */}
+                                    <td className="py-3 px-3 text-center align-middle font-mono text-xs font-semibold text-neutral-900">
+                                        {student.totalSessionsConducted > 0 ? (
+                                            <span>{student.stats.hadir}/{student.totalSessionsConducted}</span>
+                                        ) : (
+                                            <span className="text-neutral-400 font-normal">0/{periodMode === 'semester' ? 0 : totalSessionsInMonth}</span>
+                                        )}
+                                    </td>
+
+                                    {/* Disiplin Progress & Percentage */}
+                                    <td className="py-3 px-3 align-middle">
+                                        {student.percent !== null ? (
+                                            <div className="w-full max-w-[110px] space-y-1">
+                                                <div className="flex items-center justify-between text-xs font-mono">
+                                                    <span className={clsx('font-bold', student.percent >= 75 ? 'text-neutral-900' : 'text-[#D6001C]')}>
+                                                        {student.percent}%
+                                                    </span>
+                                                    <span className={clsx('text-[11px] font-semibold', student.percent < 75 ? 'text-[#D6001C]' : 'text-neutral-500')}>
+                                                        {student.percent >= 90 ? 'Prima' : student.percent >= 75 ? 'Cukup' : 'Kritis'}
+                                                    </span>
+                                                </div>
+                                                <div className="w-full h-1 rounded-full bg-neutral-100 overflow-hidden">
+                                                    <div
+                                                        className={clsx(
+                                                            'h-full rounded-full transition-all duration-300',
+                                                            student.percent >= 90 ? 'bg-emerald-500' : student.percent >= 75 ? 'bg-neutral-800' : 'bg-red-500'
+                                                        )}
+                                                        style={{ width: `${Math.min(100, Math.max(8, student.percent))}%` }}
+                                                    />
+                                                </div>
+                                            </div>
+                                        ) : (
+                                            <div className="text-[11px] text-neutral-400 font-mono">
+                                                Belum ada sesi
+                                            </div>
+                                        )}
+                                    </td>
+
+                                    {/* Aksi Detail Drawer */}
+                                    <td className="py-3 pr-3.5 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-center align-middle">
+                                        <button
+                                            type="button"
+                                            onClick={() => onSelectStudent(student)}
+                                            className="p-1.5 rounded hover:bg-neutral-100 text-neutral-400 hover:text-neutral-900 transition-colors cursor-pointer"
+                                            title="Lihat Rincian Presensi Siswa"
+                                        >
+                                            <Eye className="w-4 h-4" />
+                                        </button>
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                    </tbody>
+                </table>
+            </div>
+        </>
+    );
+}

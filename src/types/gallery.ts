@@ -99,6 +99,7 @@ export interface Project {
     likes: number;
     views: number;
     isLiked?: boolean;
+    likedUserIds?: string[];
     comments?: ProjectComment[];
     createdAt?: string;
 }

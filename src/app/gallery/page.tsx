@@ -5,130 +5,27 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import {
-    Heart,
-    Eye,
     Search,
     X,
     FolderKanban,
     RotateCcw,
     Sparkles,
-    ArrowLeft,
-    MessageCircle,
-    ExternalLink,
-    FileText,
-    Github,
-    Figma,
-    Maximize2,
     Loader2,
-    CheckCircle2,
-    CornerDownRight,
-    ChevronDown,
-    ChevronUp,
     Trash2,
-    Layers,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { galleryService } from '@/services/galleryService';
+import { subjectService } from '@/services/subjectService';
 import { authService, authStorage } from '@/services/authService';
 import { useSidebar } from '@/components/SidebarContext';
-import { Project, ProjectComment, AppUserDTO } from '@/types';
-import { getSafeImageUrl, getSafeAvatarUrl } from '@/utils/imageHelper';
+import { Project, ProjectComment, AppUserDTO, SubjectDTO } from '@/types';
+import { Modal } from '@/components/ui/Modal';
+import { GalleryFeedGrid } from '@/components/features/gallery/GalleryFeedGrid';
+import { GalleryCommentsModal, ReplyTarget } from '@/components/features/gallery/GalleryCommentsModal';
 
-const ALL_CLASSES = ['Semua Kelas', 'XI DTP 1', 'XI DTP 2', 'XI DTP 3'];
-
-interface CategoryConfig {
+interface BidangFilterOption {
     id: string;
     label: string;
-    keywords?: string[];
-}
-
-const CATEGORIES: CategoryConfig[] = [
-    { id: 'all', label: 'Semua Bidang' },
-    {
-        id: 'fiber',
-        label: 'Fiber Optic & FTTH',
-        keywords: ['fiber', 'optic', 'ftth', 'otb', 'otdr', 'splicer', 'splicing', 'drop core', 'pigtail', 'cleaver', 'vfl', 'opm', 'redaman', 'kabel optik']
-    },
-    {
-        id: 'network',
-        label: 'Network & Server',
-        keywords: ['mikrotik', 'cisco', 'router', 'switch', 'vlan', 'pppoe', 'routing', 'packet tracer', 'server', 'linux', 'winbox', 'monitoring jaringan', 'bandwidth']
-    },
-    {
-        id: 'software',
-        label: 'Software & Web',
-        keywords: ['web', 'react', 'next', 'tailwind', 'laravel', 'vue', 'mobile', 'flutter', 'dart', 'javascript', 'typescript', 'api', 'mysql', 'fullstack', 'frontend', 'backend']
-    },
-    {
-        id: 'iot',
-        label: 'IoT & Embedded',
-        keywords: ['iot', 'mqtt', 'arduino', 'esp32', 'sensor', 'embedded', 'raspberry']
-    },
-    {
-        id: 'uiux',
-        label: 'UI/UX Design',
-        keywords: ['figma', 'ui/ux', 'design', 'wireframe', 'prototype', 'user interface']
-    }
-];
-
-function formatRelativeTime(dateString?: string): string {
-    if (!dateString) return 'Baru saja';
-    try {
-        const date = new Date(dateString);
-        if (isNaN(date.getTime())) return dateString;
-        const now = new Date();
-        const diffInSec = Math.floor((now.getTime() - date.getTime()) / 1000);
-        if (diffInSec < 60) return 'Baru saja';
-        if (diffInSec < 3600) return `${Math.floor(diffInSec / 60)}m`;
-        if (diffInSec < 86400) return `${Math.floor(diffInSec / 3600)}j`;
-        if (diffInSec < 604800) return `${Math.floor(diffInSec / 86400)}h`;
-        return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
-    } catch {
-        return dateString;
-    }
-}
-
-function formatPublishDate(dateString?: string): string {
-    if (!dateString) return '';
-    try {
-        const date = new Date(dateString);
-        if (isNaN(date.getTime())) return '';
-        return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-    } catch {
-        return '';
-    }
-}
-
-function groupComments(list: ProjectComment[]) {
-    const rootComments: { parent: ProjectComment; replies: ProjectComment[] }[] = [];
-    const unparentedReplies: ProjectComment[] = [];
-
-    for (const c of list) {
-        const mentionMatch = c.text.match(/^@([^\s]+)/);
-        if (mentionMatch) {
-            const mentionedName = mentionMatch[1].toLowerCase().replace(/[^a-z0-9]/g, '');
-            const parent = rootComments.find(rc => {
-                const parentName = rc.parent.author.toLowerCase().replace(/[^a-z0-9]/g, '');
-                const hasMatchingReply = rc.replies.some(r => r.author.toLowerCase().replace(/[^a-z0-9]/g, '').includes(mentionedName));
-                return parentName.includes(mentionedName) || mentionedName.includes(parentName) || hasMatchingReply;
-            });
-
-            if (parent) {
-                parent.replies.push(c);
-            } else {
-                unparentedReplies.push(c);
-            }
-        } else {
-            rootComments.push({ parent: c, replies: [] });
-        }
-    }
-
-    return { rootComments, unparentedReplies };
-}
-
-interface ReplyTarget {
-    id: string;
-    author: string;
 }
 
 function GallerySkeleton() {
@@ -167,17 +64,42 @@ function GallerySkeleton() {
     );
 }
 
+function getLikedStorageKey(uid: string): string {
+    return `dtp_gallery_liked_${uid || 'guest'}`;
+}
+
+function readStoredLikes(uid: string): Record<string, boolean> {
+    if (typeof window === 'undefined') return {};
+    try {
+        const raw = localStorage.getItem(getLikedStorageKey(uid));
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+        return {};
+    }
+}
+
+function writeStoredLikes(uid: string, map: Record<string, boolean>) {
+    if (typeof window === 'undefined') return;
+    try {
+        localStorage.setItem(getLikedStorageKey(uid), JSON.stringify(map));
+    } catch {
+        // ignore storage quota errors
+    }
+}
+
 function GalleryContent() {
     const searchParams = useSearchParams();
     useRouter();
     const { userRole } = useSidebar();
 
     const [projects, setProjects] = useState<Project[]>([]);
+    const [subjects, setSubjects] = useState<SubjectDTO[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [currentUser, setCurrentUser] = useState<AppUserDTO | null>(null);
 
     // Filters
-    const [classFilter, setClassFilter] = useState('Semua Kelas');
     const [activeCategory, setActiveCategory] = useState('all');
     const [searchQuery, setSearchQuery] = useState('');
 
@@ -196,20 +118,32 @@ function GalleryContent() {
     const [replyingTo, setReplyingTo] = useState<ReplyTarget | null>(null);
     const [isSubmittingComment, setIsSubmittingComment] = useState(false);
     const [deletingCommentId, setDeletingCommentId] = useState<string | null>(null);
+    const [commentDeleteModal, setCommentDeleteModal] = useState<{
+        isOpen: boolean;
+        commentId: string | null;
+    }>({ isOpen: false, commentId: null });
     const [expandedThreads, setExpandedThreads] = useState<Record<string, boolean>>({});
+    const [galleryError, setGalleryError] = useState<string | null>(null);
+
+    const showGalleryError = (msg: string) => {
+        setGalleryError(msg);
+        setTimeout(() => setGalleryError(null), 3500);
+    };
 
     const mobileInputRef = useRef<HTMLInputElement>(null);
     const desktopInputRef = useRef<HTMLInputElement>(null);
     const lastTapRef = useRef<Record<string, number>>({});
+    const likeInFlightRef = useRef<Set<string>>(new Set());
 
-    const focusCommentInput = () => {
+    const focusCommentInput = (focusMobile: boolean = false) => {
         setTimeout(() => {
-            if (typeof window !== 'undefined' && window.innerWidth >= 640) {
+            if (typeof window === 'undefined') return;
+            if (window.innerWidth >= 640) {
                 desktopInputRef.current?.focus();
-            } else {
+            } else if (focusMobile) {
                 mobileInputRef.current?.focus();
             }
-        }, 150);
+        }, 120);
     };
 
     const effectiveUser = currentUser || authStorage.getUser();
@@ -221,37 +155,116 @@ function GalleryContent() {
 
     useEffect(() => {
         let isMounted = true;
+        const cachedUser = authStorage.getUser();
+        const cachedUid = String(cachedUser?.id_user || cachedUser?.id || '');
+
         Promise.all([
-            galleryService.getAll(),
-            authService.getCurrentUser()
-        ]).then(([data, user]) => {
-            if (isMounted) {
-                const list = data || [];
-                setProjects(list);
-                if (user) setCurrentUser(user);
+            galleryService.getAll(undefined, cachedUid),
+            subjectService.getAll().catch(() => []),
+            authService.getCurrentUser().catch(() => cachedUser),
+        ]).then(async ([data, subjectList, user]) => {
+            if (!isMounted) return;
+            const list = data || [];
+            setProjects(list);
+            setSubjects(subjectList || []);
+            if (user) setCurrentUser(user);
 
-                const initialLikes: Record<string, number> = {};
-                const initialComments: Record<string, ProjectComment[]> = {};
+            const resolvedUid = String(
+                user?.id_user ||
+                    user?.id ||
+                    authStorage.getUser()?.id_user ||
+                    authStorage.getUser()?.id ||
+                    ''
+            );
+            const storedLikedMap = readStoredLikes(resolvedUid);
 
-                list.forEach(p => {
-                    const idStr = String(p.id);
-                    initialLikes[idStr] = p.likes;
-                    if (p.comments && Array.isArray(p.comments)) {
-                        initialComments[idStr] = p.comments;
+            const initialLikes: Record<string, number> = {};
+            const initialLikedMap: Record<string, boolean> = {};
+            const initialComments: Record<string, ProjectComment[]> = {};
+            const unknownLikeIds: (string | number)[] = [];
+
+            list.forEach((p) => {
+                const idStr = String(p.id);
+                initialLikes[idStr] = p.likes;
+
+                let resolvedLiked: boolean | undefined =
+                    typeof p.isLiked === 'boolean' ? p.isLiked : undefined;
+                if (
+                    resolvedLiked === undefined &&
+                    p.likedUserIds &&
+                    p.likedUserIds.length > 0 &&
+                    resolvedUid
+                ) {
+                    resolvedLiked = p.likedUserIds.includes(resolvedUid);
+                }
+
+                if (typeof resolvedLiked === 'boolean') {
+                    if (resolvedLiked) initialLikedMap[idStr] = true;
+                } else {
+                    if (storedLikedMap[idStr] && p.likes > 0) {
+                        initialLikedMap[idStr] = true;
                     }
-                });
-
-                setProjectLikes(initialLikes);
-                setProjectComments(initialComments);
-                setIsLoading(false);
-
-                // Auto-open modal if ?project=id exists in URL
-                const targetProjectId = searchParams.get('project');
-                if (targetProjectId) {
-                    const found = list.find(p => String(p.id) === String(targetProjectId));
-                    if (found) {
-                        setActiveCommentProject(found);
+                    if (p.likes > 0) {
+                        unknownLikeIds.push(p.id);
                     }
+                }
+
+                if (p.comments && Array.isArray(p.comments)) {
+                    initialComments[idStr] = p.comments;
+                }
+            });
+
+            writeStoredLikes(resolvedUid, initialLikedMap);
+            setLikedProjects(initialLikedMap);
+            setProjectLikes(initialLikes);
+            setProjectComments(initialComments);
+            setIsLoading(false);
+
+            // Jika endpoint daftar tidak menyertakan flag per-user (is_liked / likes[]), hidrasi dari detail portofolio agar status like sinkron lintas perangkat
+            if (unknownLikeIds.length > 0 && resolvedUid) {
+                try {
+                    const details = await Promise.all(
+                        unknownLikeIds.slice(0, 12).map((pid) =>
+                            galleryService.getById(pid, resolvedUid).catch(() => null)
+                        )
+                    );
+                    if (!isMounted) return;
+
+                    let hasAnyServerFlag = false;
+                    const syncedLikedMap = { ...initialLikedMap };
+                    const syncedLikesCount = { ...initialLikes };
+
+                    details.forEach((detail) => {
+                        if (!detail) return;
+                        const idStr = String(detail.id);
+                        syncedLikesCount[idStr] = detail.likes;
+                        if (typeof detail.isLiked === 'boolean') {
+                            hasAnyServerFlag = true;
+                            if (detail.isLiked) {
+                                syncedLikedMap[idStr] = true;
+                            } else {
+                                delete syncedLikedMap[idStr];
+                            }
+                        } else if (
+                            detail.likedUserIds &&
+                            detail.likedUserIds.length > 0
+                        ) {
+                            hasAnyServerFlag = true;
+                            if (detail.likedUserIds.includes(resolvedUid)) {
+                                syncedLikedMap[idStr] = true;
+                            } else {
+                                delete syncedLikedMap[idStr];
+                            }
+                        }
+                    });
+
+                    if (hasAnyServerFlag) {
+                        writeStoredLikes(resolvedUid, syncedLikedMap);
+                        setLikedProjects(syncedLikedMap);
+                        setProjectLikes(syncedLikesCount);
+                    }
+                } catch {
+                    // abaikan kegagalan hidrasi opsional
                 }
             }
         }).catch(() => {
@@ -259,17 +272,59 @@ function GalleryContent() {
         });
 
         return () => { isMounted = false; };
-    }, [searchParams]);
+    }, []);
 
-    // Lock body scroll when modal is open
     useEffect(() => {
-        if (activeCommentProject) {
-            document.body.style.overflow = 'hidden';
-        } else {
-            document.body.style.overflow = 'unset';
+        if (projects.length === 0) return;
+        const targetProjectId = searchParams.get('project');
+        if (targetProjectId) {
+            const found = projects.find(p => String(p.id) === String(targetProjectId));
+            if (found) {
+                setActiveCommentProject(found);
+            }
         }
+    }, [searchParams, projects]);
+
+    // Lock background scroll completely when modal is open (iOS Safari position:fixed pattern)
+    useEffect(() => {
+        if (!activeCommentProject || typeof window === 'undefined') return;
+
+        const scrollY = window.scrollY;
+        const html = document.documentElement;
+        const body = document.body;
+        const prevStyle = {
+            htmlOverscroll: html.style.overscrollBehavior,
+            htmlOverflow: html.style.overflow,
+            htmlHeight: html.style.height,
+            position: body.style.position,
+            top: body.style.top,
+            left: body.style.left,
+            right: body.style.right,
+            width: body.style.width,
+            overflow: body.style.overflow,
+        };
+
+        body.style.position = 'fixed';
+        body.style.top = `-${scrollY}px`;
+        body.style.left = '0';
+        body.style.right = '0';
+        body.style.width = '100%';
+        body.style.overflow = 'hidden';
+        html.style.overscrollBehavior = 'none';
+        html.style.overflow = 'hidden';
+        html.style.height = '100%';
+
         return () => {
-            document.body.style.overflow = 'unset';
+            html.style.overscrollBehavior = prevStyle.htmlOverscroll;
+            html.style.overflow = prevStyle.htmlOverflow;
+            html.style.height = prevStyle.htmlHeight;
+            body.style.position = prevStyle.position;
+            body.style.top = prevStyle.top;
+            body.style.left = prevStyle.left;
+            body.style.right = prevStyle.right;
+            body.style.width = prevStyle.width;
+            body.style.overflow = prevStyle.overflow;
+            window.scrollTo({ top: scrollY, behavior: 'instant' as ScrollBehavior });
         };
     }, [activeCommentProject]);
 
@@ -290,22 +345,59 @@ function GalleryContent() {
 
     const toggleLike = async (projectId: string | number) => {
         const idStr = String(projectId);
-        const isCurrentlyLiked = likedProjects[idStr];
+        if (likeInFlightRef.current.has(idStr)) return;
+        likeInFlightRef.current.add(idStr);
 
-        setLikedProjects(prev => ({ ...prev, [idStr]: !isCurrentlyLiked }));
-        setProjectLikes(prev => ({
+        const isCurrentlyLiked = Boolean(likedProjects[idStr]);
+        const prevCount = projectLikes[idStr] ?? projects.find((p) => String(p.id) === idStr)?.likes ?? 0;
+        const optimisticLiked = !isCurrentlyLiked;
+        const optimisticCount = Math.max(0, prevCount + (isCurrentlyLiked ? -1 : 1));
+
+        setLikedProjects((prev) => {
+            const updated = { ...prev };
+            if (optimisticLiked) updated[idStr] = true;
+            else delete updated[idStr];
+            writeStoredLikes(currentUserId, updated);
+            return updated;
+        });
+        setProjectLikes((prev) => ({
             ...prev,
-            [idStr]: (prev[idStr] || 0) + (isCurrentlyLiked ? -1 : 1)
+            [idStr]: optimisticCount,
         }));
 
         try {
-            await galleryService.toggleLike(projectId);
+            const res = await galleryService.toggleLike(projectId);
+            const finalCount = typeof res.totalLikes === 'number' ? res.totalLikes : optimisticCount;
+            const finalLiked = typeof res.isLiked === 'boolean' ? res.isLiked : optimisticLiked;
+
+            setProjectLikes((prev) => ({ ...prev, [idStr]: finalCount }));
+            setLikedProjects((prev) => {
+                const updated = { ...prev };
+                if (finalLiked) updated[idStr] = true;
+                else delete updated[idStr];
+                writeStoredLikes(currentUserId, updated);
+                return updated;
+            });
+            setProjects((prev) =>
+                prev.map((p) =>
+                    String(p.id) === idStr ? { ...p, likes: finalCount, isLiked: finalLiked } : p
+                )
+            );
         } catch {
-            setLikedProjects(prev => ({ ...prev, [idStr]: isCurrentlyLiked }));
-            setProjectLikes(prev => ({
+            setLikedProjects((prev) => {
+                const reverted = { ...prev };
+                if (isCurrentlyLiked) reverted[idStr] = true;
+                else delete reverted[idStr];
+                writeStoredLikes(currentUserId, reverted);
+                return reverted;
+            });
+            setProjectLikes((prev) => ({
                 ...prev,
-                [idStr]: (prev[idStr] || 0) + (isCurrentlyLiked ? 1 : -1)
+                [idStr]: prevCount,
             }));
+            showGalleryError('Gagal memperbarui tanda suka. Periksa koneksi Anda.');
+        } finally {
+            likeInFlightRef.current.delete(idStr);
         }
     };
 
@@ -330,10 +422,12 @@ function GalleryContent() {
         if (typeof window !== 'undefined') {
             window.history.replaceState(null, '', `/gallery?project=${project.id}`);
         }
-        focusCommentInput();
+        focusCommentInput(false);
     };
 
     const handleCloseCommentsModal = () => {
+        mobileInputRef.current?.blur();
+        desktopInputRef.current?.blur();
         setActiveCommentProject(null);
         setNewComment('');
         setReplyingTo(null);
@@ -359,7 +453,7 @@ function GalleryContent() {
             [comment.id]: true
         }));
         setNewComment(`@${comment.author} `);
-        focusCommentInput();
+        focusCommentInput(true);
     };
 
     const handleCancelReply = () => {
@@ -410,15 +504,19 @@ function GalleryContent() {
             setNewComment('');
             setReplyingTo(null);
         } catch {
-            // ignore
+            showGalleryError('Gagal mengirim komentar. Silakan coba lagi.');
         } finally {
             setIsSubmittingComment(false);
         }
     };
 
-    const handleDeleteComment = async (commentId: string) => {
-        if (!confirm('Hapus komentar ini?')) return;
-        if (!activeCommentProject) return;
+    const handleDeleteComment = (commentId: string) => {
+        setCommentDeleteModal({ isOpen: true, commentId });
+    };
+
+    const handleConfirmDeleteComment = async () => {
+        const commentId = commentDeleteModal.commentId;
+        if (!commentId || !activeCommentProject) return;
         const projectIdStr = String(activeCommentProject.id);
         setDeletingCommentId(commentId);
         try {
@@ -428,12 +526,10 @@ function GalleryContent() {
                 [projectIdStr]: (prev[projectIdStr] || []).filter(c => c.id !== commentId && c.id_komentar !== commentId)
             }));
         } catch {
-            setProjectComments(prev => ({
-                ...prev,
-                [projectIdStr]: (prev[projectIdStr] || []).filter(c => c.id !== commentId && c.id_komentar !== commentId)
-            }));
+            showGalleryError('Gagal menghapus komentar dari server.');
         } finally {
             setDeletingCommentId(null);
+            setCommentDeleteModal({ isOpen: false, commentId: null });
         }
     };
 
@@ -445,23 +541,27 @@ function GalleryContent() {
         );
     };
 
+    const bidangOptions = useMemo<BidangFilterOption[]>(() => {
+        const seen = new Map<string, string>();
+        subjects.forEach((s) => {
+            const name = s.name?.trim();
+            if (name && !seen.has(name.toLowerCase())) {
+                seen.set(name.toLowerCase(), name);
+            }
+        });
+        const sorted = Array.from(seen.values()).sort((a, b) => a.localeCompare(b, 'id'));
+        return [
+            { id: 'all', label: 'Semua Bidang' },
+            ...sorted.map((name) => ({ id: name, label: name })),
+        ];
+    }, [subjects]);
+
     const filteredProjects = useMemo(() => {
         return projects.filter(project => {
-            if (classFilter !== 'Semua Kelas' && project.class !== classFilter) return false;
-
             if (activeCategory !== 'all') {
-                const targetCat = CATEGORIES.find(c => c.id === activeCategory);
-                if (targetCat?.keywords) {
-                    const projectText = [
-                        project.title,
-                        project.description,
-                        project.subject,
-                        ...(project.tags || [])
-                    ].join(' ').toLowerCase();
-
-                    const matchesCat = targetCat.keywords.some(kw => projectText.includes(kw.toLowerCase()));
-                    if (!matchesCat) return false;
-                }
+                const target = activeCategory.toLowerCase();
+                const projBidang = (project.subject || project.category || '').trim().toLowerCase();
+                if (projBidang !== target) return false;
             }
 
             if (searchQuery.trim()) {
@@ -479,232 +579,24 @@ function GalleryContent() {
 
             return true;
         });
-    }, [projects, classFilter, activeCategory, searchQuery]);
-
-    const totalLikes = useMemo(() => {
-        return projects.reduce((acc, p) => acc + (projectLikes[String(p.id)] ?? p.likes ?? 0), 0);
-    }, [projects, projectLikes]);
+    }, [projects, activeCategory, searchQuery]);
 
     const handleResetFilters = () => {
-        setClassFilter('Semua Kelas');
         setActiveCategory('all');
         setSearchQuery('');
     };
 
-    const hasActiveFilters = classFilter !== 'Semua Kelas' || activeCategory !== 'all' || searchQuery.trim().length > 0;
-
-    const renderCommentItem = (c: ProjectComment, isReply: boolean = false) => {
-        const role = String(c.role || '').toLowerCase();
-        const isOfficialReview = Boolean(c.isOfficial) || [
-            'admin',
-            'pengajar_internal',
-            'pengajar_industri',
-            'internal_mentor',
-            'industry_mentor',
-            'teacher',
-            'guru'
-        ].includes(role);
-
-        const isIndustry = role === 'pengajar_industri' || role === 'industry_mentor';
-        const roleLabel = isIndustry
-            ? 'Mentor Industri'
-            : role === 'admin'
-            ? 'Admin DTP'
-            : 'Pengajar Internal';
-
-        const isOwnComment = currentUser && (
-            (c.userId && String(c.userId) === currentUserId) ||
-            String(c.author).toLowerCase() === String(currentUser.nama_lengkap || currentUser.name || '').toLowerCase()
-        );
-        const canDelete = isOwnComment || isAdmin;
-
-        const mentionMatch = c.text.match(/^@([^\s]+)/);
-        const mentionedUser = mentionMatch ? mentionMatch[1] : null;
-        const textWithoutMention = mentionedUser ? c.text.slice(mentionedUser.length + 1).trim() : c.text;
-
-        return (
-            <div
-                key={c.id || c.id_komentar}
-                className={clsx(
-                    "group flex items-start gap-2.5 text-xs transition-colors rounded-xl p-2",
-                    isReply ? "bg-neutral-50/50 hover:bg-neutral-50/80" : "hover:bg-neutral-50/70"
-                )}
-            >
-                <div
-                    className={clsx(
-                        "rounded-full overflow-hidden bg-neutral-100 relative shrink-0 mt-0.5 border border-neutral-200",
-                        isReply ? "w-6 h-6" : "w-7 h-7"
-                    )}
-                >
-                    <Image
-                        src={getSafeAvatarUrl(c.avatar, c.author)}
-                        alt={c.author}
-                        fill
-                        className="object-cover"
-                    />
-                </div>
-
-                <div className="flex-1 min-w-0 space-y-1">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-bold text-neutral-900">
-                            {c.author}
-                        </span>
-
-                        {isOfficialReview && (
-                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold bg-neutral-900 text-white">
-                                <CheckCircle2 className="w-2.5 h-2.5 text-emerald-400" />
-                                <span>{roleLabel}</span>
-                            </span>
-                        )}
-
-                        <span className="text-[10px] text-neutral-400 font-mono ml-auto">
-                            {formatRelativeTime(c.timestamp)}
-                        </span>
-                    </div>
-
-                    <p className="text-neutral-700 leading-relaxed break-words">
-                        {mentionedUser && (
-                            <span className="font-semibold text-[#D6001C] mr-1">
-                                @{mentionedUser}
-                            </span>
-                        )}
-                        {textWithoutMention}
-                    </p>
-
-                    <div className="flex items-center gap-3 pt-0.5 text-[11px] text-neutral-400">
-                        <button
-                            type="button"
-                            onClick={() => handleStartReply(c)}
-                            className="font-semibold text-neutral-500 hover:text-neutral-900 transition-colors cursor-pointer flex items-center gap-1"
-                        >
-                            <CornerDownRight className="w-3 h-3" />
-                            <span>Balas</span>
-                        </button>
-
-                        {canDelete && (
-                            <button
-                                type="button"
-                                onClick={() => handleDeleteComment(String(c.id_komentar || c.id))}
-                                disabled={deletingCommentId === String(c.id_komentar || c.id)}
-                                className="text-neutral-400 hover:text-red-600 transition-colors cursor-pointer opacity-0 group-hover:opacity-100"
-                                title="Hapus komentar"
-                            >
-                                <Trash2 className="w-3 h-3" />
-                            </button>
-                        )}
-                    </div>
-                </div>
-            </div>
-        );
-    };
-
-    const activeCommentsList = activeCommentProject
-        ? (projectComments[String(activeCommentProject.id)] || [])
-        : [];
-
-    const activeIdStr = activeCommentProject ? String(activeCommentProject.id) : '';
-    const activeIsLiked = activeCommentProject ? (likedProjects[activeIdStr] || false) : false;
-    const activeLikesCount = activeCommentProject ? (projectLikes[activeIdStr] ?? activeCommentProject.likes ?? 0) : 0;
-    const activeModalImgUrl = activeCommentProject ? getSafeImageUrl(activeCommentProject.image) : '';
-    const activePrimaryLink = activeCommentProject ? (activeCommentProject.links.demo || activeCommentProject.links.link_karya || '') : '';
-    const activeIsDriveOrDoc = /drive\.google\.com|docs\.google\.com|\.pdf$/i.test(activePrimaryLink);
-    const activeGithubLink = activeCommentProject && activeCommentProject.links.github && activeCommentProject.links.github !== activePrimaryLink ? activeCommentProject.links.github : null;
-    const activeFigmaLink = activeCommentProject && activeCommentProject.links.figma && activeCommentProject.links.figma !== activePrimaryLink ? activeCommentProject.links.figma : null;
-
-    const renderCommentThread = () => {
-        if (activeCommentsList.length === 0) {
-            return (
-                <div className="text-center py-10">
-                    <p className="text-neutral-400 text-xs">
-                        Belum ada komentar untuk karya ini. Jadilah yang pertama memberikan masukan.
-                    </p>
-                </div>
-            );
-        }
-        const { rootComments, unparentedReplies } = groupComments(activeCommentsList);
-        return (
-            <div className="space-y-3">
-                {rootComments.map(item => (
-                    <div key={item.parent.id || item.parent.id_komentar} className="space-y-1.5">
-                        {renderCommentItem(item.parent, false)}
-                        {item.replies.length > 0 && (() => {
-                            const parentKey = String(item.parent.id || item.parent.id_komentar);
-                            const isExpanded = Boolean(expandedThreads[parentKey]);
-                            return (
-                                <div className="ml-6 sm:ml-8 pl-2.5 sm:pl-3 border-l-2 border-neutral-200/90 space-y-1.5 mt-1">
-                                    <button
-                                        type="button"
-                                        onClick={() => toggleThread(parentKey)}
-                                        className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-neutral-500 hover:text-neutral-900 transition-colors py-0.5 cursor-pointer select-none"
-                                    >
-                                        <span className="w-3.5 h-[1.5px] bg-neutral-300 inline-block" />
-                                        {isExpanded ? (
-                                            <>
-                                                <ChevronUp className="w-3 h-3 text-neutral-400" />
-                                                <span>Sembunyikan balasan</span>
-                                            </>
-                                        ) : (
-                                            <>
-                                                <ChevronDown className="w-3 h-3 text-neutral-400" />
-                                                <span>Lihat {item.replies.length} balasan</span>
-                                            </>
-                                        )}
-                                    </button>
-                                    {isExpanded && (
-                                        <div className="space-y-1.5 pt-0.5 animate-in fade-in duration-150">
-                                            {item.replies.map(reply => renderCommentItem(reply, true))}
-                                        </div>
-                                    )}
-                                </div>
-                            );
-                        })()}
-                    </div>
-                ))}
-                {unparentedReplies.map(reply => (
-                    <div key={reply.id || reply.id_komentar} className="ml-6 sm:ml-8 pl-2.5 sm:pl-3 border-l-2 border-neutral-200/90">
-                        {renderCommentItem(reply, true)}
-                    </div>
-                ))}
-            </div>
-        );
-    };
+    const hasActiveFilters = activeCategory !== 'all' || searchQuery.trim().length > 0;
 
     return (
         <div className="w-full max-w-[1680px] mx-auto space-y-4 pb-12">
-            {/* Mobile Native Header */}
-            <div className="flex sm:hidden items-center justify-between min-h-[44px] gap-2 pb-2 border-b border-neutral-100">
-                {userRole === 'student' && (
-                    <Link
-                        href="/"
-                        className="w-9 h-9 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 flex items-center justify-center transition-colors active:scale-95 shrink-0 cursor-pointer"
-                        title="Kembali ke Dashboard"
-                    >
-                        <ArrowLeft className="w-4.5 h-4.5" />
-                    </Link>
-                )}
-
-                <div className={clsx("flex-1 min-w-0", userRole === 'student' ? "text-center" : "text-left")}>
-                    <h1 className="text-sm font-bold text-neutral-900 tracking-tight truncate">
-                        Galeri Karya Siswa
-                    </h1>
-                    <p className="text-[10px] text-neutral-500 font-mono truncate">
-                        {projects.length} Karya Terdaftar
-                    </p>
+            {galleryError && (
+                <div className="fixed bottom-22 left-4 right-4 sm:left-auto sm:right-6 md:bottom-6 z-50 bg-neutral-900 text-red-400 text-xs font-semibold px-4 py-2.5 rounded-xl shadow-xl border border-red-900/50 animate-in fade-in duration-200">
+                    {galleryError}
                 </div>
-
-                {userRole === 'student' && (
-                    <Link
-                        href="/portfolio"
-                        className="w-9 h-9 rounded-xl bg-white border border-neutral-200/90 text-neutral-700 flex items-center justify-center transition-colors active:scale-95 shrink-0 shadow-2xs"
-                        title="Portofolio Saya"
-                    >
-                        <FolderKanban className="w-4 h-4 text-neutral-600" />
-                    </Link>
-                )}
-            </div>
-
-            {/* Desktop Header */}
-            <div className="hidden sm:flex flex-row sm:items-center justify-between gap-3 pt-1">
+            )}
+            {/* Desktop Header (pada mobile judul & tombol kembali tampil di TopHeader app bar) */}
+            <div className="hidden md:flex flex-row sm:items-center justify-between gap-3 pt-1">
                 <div>
                     <h1 className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight">
                         Galeri Karya Siswa
@@ -714,30 +606,18 @@ function GalleryContent() {
                     </p>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-neutral-200/90 text-xs font-semibold text-neutral-800 shadow-2xs">
-                        <span className="font-mono font-bold">{projects.length}</span>
-                        <span className="text-neutral-500 font-medium">Karya</span>
-                        {totalLikes > 0 && (
-                            <>
-                                <span className="text-neutral-300">•</span>
-                                <span className="inline-flex items-center gap-1 text-neutral-600 font-mono">
-                                    <Heart className="w-3 h-3 text-[#D6001C] fill-[#D6001C]" />
-                                    <span>{totalLikes}</span>
-                                </span>
-                            </>
-                        )}
+                {currentRole === 'student' && (
+                    <div className="flex items-center gap-2 shrink-0">
+                        <Link
+                            href="/portfolio"
+                            className="inline-flex items-center gap-1.5 h-8.5 px-3 bg-white hover:bg-neutral-50 border border-neutral-200/90 text-xs font-semibold text-neutral-700 rounded-xl shadow-2xs transition-colors cursor-pointer"
+                            title="Buka Portofolio Pribadi"
+                        >
+                            <FolderKanban className="w-3.5 h-3.5 text-neutral-500" />
+                            <span>Portofolio Saya</span>
+                        </Link>
                     </div>
-
-                    <Link
-                        href="/portfolio"
-                        className="inline-flex items-center gap-1.5 h-8.5 px-3 bg-white hover:bg-neutral-50 border border-neutral-200/90 text-xs font-semibold text-neutral-700 rounded-xl shadow-2xs transition-colors cursor-pointer"
-                        title="Buka Portofolio Pribadi"
-                    >
-                        <FolderKanban className="w-3.5 h-3.5 text-neutral-500" />
-                        <span>Portofolio Saya</span>
-                    </Link>
-                </div>
+                )}
             </div>
 
             {/* Filter Toolbar */}
@@ -749,7 +629,7 @@ function GalleryContent() {
                         value={searchQuery}
                         onChange={e => setSearchQuery(e.target.value)}
                         placeholder="Cari karya, siswa, teknologi..."
-                        className="w-full h-8 pl-8 pr-7 bg-white border border-neutral-200/90 rounded-xl text-xs text-neutral-800 placeholder-neutral-400 focus:border-[#D6001C] focus:outline-none transition-colors shadow-2xs"
+                        className="w-full h-10 sm:h-9 pl-8 pr-8 bg-white border border-neutral-200/90 rounded-xl text-base sm:text-xs text-neutral-800 placeholder-neutral-400 focus:border-[#D6001C] focus:outline-none transition-colors shadow-2xs"
                     />
                     {searchQuery && (
                         <button
@@ -762,9 +642,9 @@ function GalleryContent() {
                     )}
                 </div>
 
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between lg:justify-end gap-2 overflow-hidden flex-1">
-                    <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5">
-                        {CATEGORIES.map(cat => {
+                <div className="flex items-center justify-between lg:justify-end gap-2 overflow-hidden flex-1">
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                        {bidangOptions.map(cat => {
                             const isActive = activeCategory === cat.id;
                             return (
                                 <button
@@ -772,7 +652,7 @@ function GalleryContent() {
                                     type="button"
                                     onClick={() => setActiveCategory(cat.id)}
                                     className={clsx(
-                                        "h-8 px-3 rounded-xl text-xs font-semibold whitespace-nowrap transition-all border cursor-pointer",
+                                        "h-9 sm:h-8 px-3.5 sm:px-3 rounded-xl text-[13px] sm:text-xs font-semibold whitespace-nowrap transition-all border cursor-pointer",
                                         isActive
                                             ? "bg-neutral-900 text-white border-neutral-900 shadow-2xs"
                                             : "bg-white text-neutral-600 border-neutral-200/90 hover:bg-neutral-50 hover:text-neutral-900 shadow-2xs"
@@ -783,16 +663,6 @@ function GalleryContent() {
                             );
                         })}
                     </div>
-
-                    <select
-                        value={classFilter}
-                        onChange={e => setClassFilter(e.target.value)}
-                        className="h-8 px-3 bg-white border border-neutral-200/90 rounded-xl text-xs font-semibold text-neutral-700 outline-none focus:border-[#D6001C] cursor-pointer shadow-2xs shrink-0 self-start sm:self-auto"
-                    >
-                        {ALL_CLASSES.map(cls => (
-                            <option key={cls} value={cls}>{cls}</option>
-                        ))}
-                    </select>
                 </div>
             </div>
 
@@ -826,736 +696,91 @@ function GalleryContent() {
                     )}
                 </div>
             ) : (
-                <>
-                    {/* 1. Mobile Feed (< sm): Full-Bleed Edge-to-Edge Instagram Feed */}
-                    <div className="sm:hidden -mx-3.5 flex flex-col gap-0 divide-y-8 divide-neutral-100">
-                        {filteredProjects.map(project => {
-                            const idStr = String(project.id);
-                            const isLiked = likedProjects[idStr] || false;
-                            const currentLikes = projectLikes[idStr] ?? project.likes ?? 0;
-                            const userIsCreator = isOwner(project);
-                            const imgUrl = getSafeImageUrl(project.image);
-                            const commentsList = projectComments[idStr] || project.comments || [];
-                            const primaryLink = project.links.demo || project.links.link_karya || '';
-                            const isDriveOrDoc = /drive\.google\.com|docs\.google\.com|\.pdf$/i.test(primaryLink);
-                            const githubLink = project.links.github && project.links.github !== primaryLink ? project.links.github : null;
-                            const figmaLink = project.links.figma && project.links.figma !== primaryLink ? project.links.figma : null;
-
-                            return (
-                                <article
-                                    key={project.id}
-                                    className="bg-white flex flex-col justify-between overflow-hidden pb-3"
-                                >
-                                    <div>
-                                        {/* Creator Row Header */}
-                                        <div className="p-3 flex items-center justify-between gap-2.5 border-b border-neutral-100/70">
-                                            <div className="flex items-center gap-2.5 min-w-0">
-                                                <div className="w-8 h-8 rounded-full overflow-hidden bg-neutral-100 relative shrink-0 ring-1 ring-neutral-200">
-                                                    <Image
-                                                        src={getSafeAvatarUrl(undefined, project.student)}
-                                                        alt={project.student}
-                                                        fill
-                                                        className="object-cover"
-                                                    />
-                                                </div>
-                                                <div className="min-w-0">
-                                                    <div className="flex items-center gap-1.5">
-                                                        <span className="font-bold text-neutral-900 text-xs truncate">
-                                                            {project.student}
-                                                        </span>
-                                                        {userIsCreator && (
-                                                            <span className="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-red-50 text-[#D6001C]">
-                                                                Anda
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                    <p className="text-[10px] text-neutral-500 font-mono truncate">
-                                                        {project.class} • SMK Telkom Sidoarjo
-                                                    </p>
-                                                </div>
-                                            </div>
-
-                                            {project.subject && (
-                                                <span className="px-2 py-0.5 rounded-full text-[9px] font-semibold bg-neutral-100 text-neutral-600 border border-neutral-200/60 shrink-0">
-                                                    {project.subject}
-                                                </span>
-                                            )}
-                                        </div>
-
-                                        {/* Media Canvas (Double Tap to Like) */}
-                                        <div
-                                            className="relative aspect-video w-full bg-neutral-950 flex items-center justify-center overflow-hidden cursor-pointer select-none"
-                                            onClick={() => handleDoubleTapLike(project.id)}
-                                        >
-                                            {imgUrl ? (
-                                                <Image
-                                                    src={imgUrl}
-                                                    alt={project.title}
-                                                    fill
-                                                    sizes="100vw"
-                                                    className="object-contain"
-                                                />
-                                            ) : (
-                                                <div className="w-full h-full flex flex-col items-center justify-center text-neutral-500 gap-1.5 bg-neutral-900">
-                                                    <Layers className="w-7 h-7 text-neutral-600" />
-                                                    <span className="text-[10px] font-mono text-neutral-400">Dokumentasi Karya</span>
-                                                </div>
-                                            )}
-
-                                            {/* Lightbox Trigger */}
-                                            {imgUrl && (
-                                                <button
-                                                    type="button"
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        setLightboxImage({ url: imgUrl, title: project.title });
-                                                    }}
-                                                    className="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-black/60 hover:bg-black/80 text-white backdrop-blur-xs border border-white/10 transition-transform active:scale-90 cursor-pointer"
-                                                    title="Perbesar gambar"
-                                                >
-                                                    <Maximize2 className="w-3.5 h-3.5" />
-                                                </button>
-                                            )}
-
-                                            {/* Double Tap Floating Heart */}
-                                            {heartPopId === idStr && (
-                                                <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20 animate-in zoom-in-50 fade-in duration-200">
-                                                    <div className="w-16 h-16 rounded-full bg-white/20 backdrop-blur-xs flex items-center justify-center shadow-lg">
-                                                        <Heart className="w-10 h-10 text-white fill-white drop-shadow-md" />
-                                                    </div>
-                                                </div>
-                                            )}
-                                        </div>
-
-                                        {/* Action Bar (Directly below photo) */}
-                                        <div className="px-3.5 pt-2.5 pb-1 flex items-center justify-between gap-2">
-                                            <div className="flex items-center gap-3">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => toggleLike(project.id)}
-                                                    className="text-neutral-800 hover:text-[#D6001C] transition-transform active:scale-75 cursor-pointer"
-                                                    title="Sukai karya"
-                                                >
-                                                    <Heart
-                                                        className={clsx(
-                                                            "w-5 h-5 transition-colors",
-                                                            isLiked ? "fill-[#D6001C] text-[#D6001C]" : "text-neutral-800"
-                                                        )}
-                                                    />
-                                                </button>
-
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleOpenCommentsModal(project)}
-                                                    className="text-neutral-800 hover:text-neutral-900 transition-transform active:scale-75 cursor-pointer flex items-center gap-1"
-                                                    title="Komentar karya"
-                                                >
-                                                    <MessageCircle className="w-5 h-5" />
-                                                    {commentsList.length > 0 && (
-                                                        <span className="text-xs font-mono font-semibold text-neutral-700">
-                                                            {commentsList.length}
-                                                        </span>
-                                                    )}
-                                                </button>
-                                            </div>
-
-                                            <div className="inline-flex items-center gap-1 text-[11px] font-mono text-neutral-400">
-                                                <Eye className="w-3.5 h-3.5" />
-                                                <span>{project.views || 0}</span>
-                                            </div>
-                                        </div>
-
-                                        {/* Likes Count */}
-                                        <div className="px-3.5 pb-1 text-xs font-bold text-neutral-900">
-                                            {currentLikes > 0 ? (
-                                                <span>{currentLikes} suka</span>
-                                            ) : (
-                                                <span className="text-neutral-400 font-normal">Belum ada suka</span>
-                                            )}
-                                        </div>
-
-                                        {/* Caption Body: Title, Description, Tags, Links */}
-                                        <div className="px-3.5 pb-2 space-y-1.5">
-                                            <h3 className="font-bold text-neutral-900 text-xs sm:text-sm tracking-tight leading-snug">
-                                                {project.title}
-                                            </h3>
-
-                                            {project.description && (
-                                                <p className="text-[11px] sm:text-xs text-neutral-600 line-clamp-2 leading-relaxed">
-                                                    {project.description}
-                                                </p>
-                                            )}
-
-                                            {project.tags && project.tags.length > 0 && (
-                                                <div className="flex flex-wrap gap-1 pt-0.5">
-                                                    {project.tags.map(tag => (
-                                                        <span
-                                                            key={tag}
-                                                            className="text-[10px] font-mono text-neutral-500"
-                                                        >
-                                                            #{tag}
-                                                        </span>
-                                                    ))}
-                                                </div>
-                                            )}
-
-                                            <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
-                                                {primaryLink && (
-                                                    <a
-                                                        href={primaryLink}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="inline-flex items-center gap-1 h-6 px-2.5 bg-[#D6001C] hover:bg-[#A30015] active:scale-95 text-white text-[10px] font-semibold rounded-full shadow-2xs transition-all"
-                                                    >
-                                                        {isDriveOrDoc ? <FileText className="w-3 h-3" /> : <ExternalLink className="w-3 h-3" />}
-                                                        <span>{isDriveOrDoc ? 'Dokumen' : 'Demo'}</span>
-                                                    </a>
-                                                )}
-
-                                                {githubLink && (
-                                                    <a
-                                                        href={githubLink}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="inline-flex items-center gap-1 h-6 px-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-[10px] font-semibold rounded-full transition-all"
-                                                    >
-                                                        <Github className="w-3 h-3" />
-                                                        <span>GitHub</span>
-                                                    </a>
-                                                )}
-
-                                                {figmaLink && (
-                                                    <a
-                                                        href={figmaLink}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="inline-flex items-center gap-1 h-6 px-2.5 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-[10px] font-semibold rounded-full transition-all"
-                                                    >
-                                                        <Figma className="w-3 h-3" />
-                                                        <span>Figma</span>
-                                                    </a>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {/* Footer: Quick trigger to open Mobile Bottom Sheet Modal */}
-                                    <div className="px-3.5 py-2 border-t border-neutral-100/70 bg-white flex items-center justify-between">
-                                        <button
-                                            type="button"
-                                            onClick={() => handleOpenCommentsModal(project)}
-                                            className="text-[11px] text-neutral-500 hover:text-neutral-900 font-medium cursor-pointer transition-colors"
-                                        >
-                                            {commentsList.length > 0 ? (
-                                                `Lihat ${commentsList.length} komentar`
-                                            ) : (
-                                                'Tulis komentar pertama...'
-                                            )}
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            onClick={() => handleOpenCommentsModal(project)}
-                                            className="w-6 h-6 rounded-full hover:bg-neutral-200/70 text-neutral-400 hover:text-neutral-700 flex items-center justify-center transition-colors cursor-pointer"
-                                            title="Buka komentar"
-                                        >
-                                            <MessageCircle className="w-3.5 h-3.5" />
-                                        </button>
-                                    </div>
-                                </article>
-                            );
-                        })}
-                    </div>
-
-                    {/* 2. Desktop Grid (>= sm): Instagram Explore / Profile 3-Column Square Grid */}
-                    <div className="hidden sm:grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4 lg:gap-5">
-                        {filteredProjects.map(project => {
-                            const idStr = String(project.id);
-                            const isLiked = likedProjects[idStr] || false;
-                            const currentLikes = projectLikes[idStr] ?? project.likes ?? 0;
-                            const imgUrl = getSafeImageUrl(project.image);
-                            const commentsList = projectComments[idStr] || project.comments || [];
-
-                            return (
-                                <div
-                                    key={project.id}
-                                    onClick={() => handleOpenCommentsModal(project)}
-                                    className="group relative aspect-square rounded-2xl overflow-hidden bg-neutral-900 cursor-pointer border border-neutral-200/80 shadow-2xs hover:shadow-md transition-all duration-200 select-none"
-                                >
-                                    {/* Media Image */}
-                                    {imgUrl ? (
-                                        <Image
-                                            src={imgUrl}
-                                            alt={project.title}
-                                            fill
-                                            sizes="(max-width: 1024px) 50vw, 33vw"
-                                            className="object-cover group-hover:scale-105 transition-transform duration-300"
-                                        />
-                                    ) : (
-                                        <div className="w-full h-full flex flex-col items-center justify-center text-neutral-500 gap-2 p-4 text-center bg-neutral-900">
-                                            <Layers className="w-8 h-8 text-neutral-600" />
-                                            <span className="text-xs font-semibold text-neutral-300 line-clamp-2">{project.title}</span>
-                                        </div>
-                                    )}
-
-                                    {/* Top-Right Badge: Subject */}
-                                    {project.subject && (
-                                        <div className="absolute top-2.5 right-2.5 z-10">
-                                            <span className="px-2 py-0.5 rounded-full text-[9px] font-semibold bg-black/60 backdrop-blur-xs text-white border border-white/10">
-                                                {project.subject}
-                                            </span>
-                                        </div>
-                                    )}
-
-                                    {/* Hover Overlay: Instagram Explore Style */}
-                                    <div className="absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col justify-between p-4 text-white z-20 backdrop-blur-2xs">
-                                        {/* Top: Student Creator Info */}
-                                        <div className="flex items-center gap-2 min-w-0">
-                                            <div className="w-6 h-6 rounded-full overflow-hidden bg-neutral-200 relative shrink-0 ring-1 ring-white/60">
-                                                <Image
-                                                    src={getSafeAvatarUrl(undefined, project.student)}
-                                                    alt={project.student}
-                                                    fill
-                                                    className="object-cover"
-                                                />
-                                            </div>
-                                            <div className="min-w-0 flex-1">
-                                                <p className="text-xs font-bold text-white truncate">{project.student}</p>
-                                                <p className="text-[10px] text-neutral-300 font-mono truncate">{project.class}</p>
-                                            </div>
-                                        </div>
-
-                                        {/* Center: Heart & Comment Stats */}
-                                        <div className="flex items-center justify-center gap-6 py-2">
-                                            <div className="flex items-center gap-1.5 font-bold text-sm text-white drop-shadow-sm">
-                                                <Heart className={clsx("w-5 h-5", isLiked ? "text-[#D6001C] fill-[#D6001C]" : "text-white fill-white")} />
-                                                <span>{currentLikes}</span>
-                                            </div>
-                                            <div className="flex items-center gap-1.5 font-bold text-sm text-white drop-shadow-sm">
-                                                <MessageCircle className="w-5 h-5 text-white fill-white" />
-                                                <span>{commentsList.length}</span>
-                                            </div>
-                                        </div>
-
-                                        {/* Bottom: Project Title & Tags */}
-                                        <div className="space-y-0.5">
-                                            <h4 className="text-xs font-bold text-white line-clamp-1 drop-shadow-sm">
-                                                {project.title}
-                                            </h4>
-                                            {project.tags && project.tags.length > 0 && (
-                                                <p className="text-[10px] text-neutral-300 font-mono truncate">
-                                                    {project.tags.map(t => `#${t}`).join(' ')}
-                                                </p>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-                </>
+                <GalleryFeedGrid
+                    filteredProjects={filteredProjects}
+                    likedProjects={likedProjects}
+                    projectLikes={projectLikes}
+                    projectComments={projectComments}
+                    heartPopId={heartPopId}
+                    isOwner={isOwner}
+                    onDoubleTapLike={handleDoubleTapLike}
+                    onToggleLike={toggleLike}
+                    onOpenCommentsModal={handleOpenCommentsModal}
+                    onOpenLightbox={setLightboxImage}
+                />
             )}
 
             {/* Modal Komentar & Bedah Karya */}
-            {activeCommentProject && (
-                <>
-                    {/* A. Mobile View (< sm): Elevated Bottom Sheet Modal (h-[88vh] max-h-[92vh]) */}
-                    <div className="sm:hidden fixed inset-0 z-50 flex flex-col justify-end animate-in fade-in duration-200">
-                        <div
-                            className="fixed inset-0 bg-black/60 backdrop-blur-2xs cursor-pointer"
-                            onClick={handleCloseCommentsModal}
-                        />
+            <GalleryCommentsModal
+                project={activeCommentProject}
+                currentUser={currentUser}
+                currentUserId={currentUserId}
+                isAdmin={isAdmin}
+                isIndustryMentor={isIndustryMentor}
+                isInternalMentor={isInternalMentor}
+                projectComments={projectComments}
+                likedProjects={likedProjects}
+                projectLikes={projectLikes}
+                heartPopId={heartPopId}
+                expandedThreads={expandedThreads}
+                replyingTo={replyingTo}
+                newComment={newComment}
+                setNewComment={setNewComment}
+                isSubmittingComment={isSubmittingComment}
+                deletingCommentId={deletingCommentId}
+                mobileInputRef={mobileInputRef}
+                desktopInputRef={desktopInputRef}
+                isOwner={isOwner}
+                onClose={handleCloseCommentsModal}
+                onDoubleTapLike={handleDoubleTapLike}
+                onToggleLike={toggleLike}
+                onOpenLightbox={setLightboxImage}
+                onToggleThread={toggleThread}
+                onStartReply={handleStartReply}
+                onCancelReply={handleCancelReply}
+                onDeleteComment={handleDeleteComment}
+                onAddComment={handleAddComment}
+            />
 
-                        <div
-                            className="relative z-10 w-full bg-white rounded-t-3xl h-[88vh] max-h-[92vh] flex flex-col shadow-2xl animate-in slide-in-from-bottom duration-300"
-                            onClick={e => e.stopPropagation()}
+            {/* Modal Konfirmasi Hapus Komentar */}
+            <Modal
+                isOpen={commentDeleteModal.isOpen}
+                onClose={() => {
+                    if (!deletingCommentId) setCommentDeleteModal({ isOpen: false, commentId: null });
+                }}
+                title="Hapus Komentar?"
+                size="sm"
+                footer={
+                    <>
+                        <button
+                            type="button"
+                            disabled={Boolean(deletingCommentId)}
+                            onClick={() => setCommentDeleteModal({ isOpen: false, commentId: null })}
+                            className="h-9 px-4 rounded-xl text-xs font-semibold text-neutral-700 bg-neutral-100 hover:bg-neutral-200 transition-colors cursor-pointer disabled:opacity-50"
                         >
-                            {/* Drag Handle Bar */}
-                            <div className="w-12 h-1.5 bg-neutral-300 rounded-full mx-auto my-2.5 shrink-0" />
-
-                            {/* Sheet Header */}
-                            <div className="flex items-center justify-between px-4 pb-3 pt-0.5 border-b border-neutral-100 shrink-0">
-                                <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                                    <div className="w-8 h-8 rounded-full overflow-hidden bg-neutral-100 relative shrink-0 ring-1 ring-neutral-200">
-                                        <Image
-                                            src={getSafeAvatarUrl(undefined, activeCommentProject.student)}
-                                            alt={activeCommentProject.student}
-                                            fill
-                                            className="object-cover"
-                                        />
-                                    </div>
-                                    <div className="min-w-0">
-                                        <h3 className="text-xs font-bold text-neutral-900 truncate">
-                                            {activeCommentProject.title}
-                                        </h3>
-                                        <p className="text-[10px] text-neutral-500 font-mono truncate">
-                                            Karya {activeCommentProject.student} • {activeCommentProject.class}
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <button
-                                    type="button"
-                                    onClick={handleCloseCommentsModal}
-                                    className="w-8 h-8 rounded-full hover:bg-neutral-100 text-neutral-500 hover:text-neutral-900 flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                                    title="Tutup komentar"
-                                >
-                                    <X className="w-4.5 h-4.5" />
-                                </button>
-                            </div>
-
-                            {/* Scrollable Comments Thread */}
-                            <div className="flex-1 overflow-y-auto p-4 space-y-3">
-                                {renderCommentThread()}
-                            </div>
-
-                            {/* Form Input Komentar di Mobile */}
-                            <div className="border-t border-neutral-100 bg-neutral-50/80 p-3 shrink-0">
-                                {replyingTo && (
-                                    <div className="flex items-center justify-between bg-neutral-100 px-3 py-1.5 rounded-lg mb-2 text-xs text-neutral-600 animate-in fade-in duration-150">
-                                        <div className="flex items-center gap-1.5 truncate">
-                                            <CornerDownRight className="w-3.5 h-3.5 text-neutral-400" />
-                                            <span>Membalas <strong className="text-neutral-900">@{replyingTo.author}</strong></span>
-                                        </div>
-                                        <button
-                                            type="button"
-                                            onClick={handleCancelReply}
-                                            className="text-neutral-400 hover:text-neutral-800 transition-colors p-0.5 cursor-pointer"
-                                            title="Batal membalas"
-                                        >
-                                            <X className="w-3.5 h-3.5" />
-                                        </button>
-                                    </div>
-                                )}
-
-                                <form onSubmit={handleAddComment} className="flex items-center gap-2">
-                                    <div className="w-8 h-8 rounded-full overflow-hidden bg-neutral-200 relative shrink-0">
-                                        <Image
-                                            src={getSafeAvatarUrl(currentUser?.foto_profil, currentUser?.nama_lengkap || 'User')}
-                                            alt="Profil"
-                                            fill
-                                            className="object-cover"
-                                        />
-                                    </div>
-
-                                    <input
-                                        ref={mobileInputRef}
-                                        type="text"
-                                        placeholder={
-                                            replyingTo
-                                                ? `Tulis balasan untuk @${replyingTo.author}...`
-                                                : isIndustryMentor
-                                                ? "Tulis evaluasi teknis industri..."
-                                                : isInternalMentor
-                                                ? "Tulis arahan pengajar..."
-                                                : "Tambahkan komentar..."
-                                        }
-                                        value={newComment}
-                                        onChange={e => setNewComment(e.target.value)}
-                                        className="flex-1 bg-white border border-neutral-200 rounded-full px-3.5 py-1.5 text-xs text-neutral-900 placeholder-neutral-400 focus:outline-none focus:border-[#D6001C] transition-colors"
-                                    />
-
-                                    <button
-                                        type="submit"
-                                        disabled={isSubmittingComment || !newComment.trim()}
-                                        className="text-xs font-bold text-[#D6001C] hover:text-[#A30015] disabled:opacity-30 disabled:hover:text-[#D6001C] transition-colors px-2 py-1 cursor-pointer shrink-0"
-                                    >
-                                        {isSubmittingComment ? (
-                                            <Loader2 className="w-4 h-4 animate-spin" />
-                                        ) : (
-                                            'Kirim'
-                                        )}
-                                    </button>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* B. Desktop View (>= sm): Instagram Desktop 2-Column Split Modal */}
-                    <div className="hidden sm:flex fixed inset-0 z-50 items-center justify-center p-4 lg:p-6 animate-in fade-in duration-200">
-                        {/* Dark Backdrop */}
-                        <div
-                            className="fixed inset-0 bg-black/75 backdrop-blur-xs cursor-pointer"
-                            onClick={handleCloseCommentsModal}
-                        />
-
-                        {/* Split Modal Container */}
-                        <div
-                            className="relative z-10 w-full max-w-5xl lg:max-w-6xl h-[86vh] max-h-[780px] bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-row border border-neutral-200/90 animate-in zoom-in-95 duration-200"
-                            onClick={e => e.stopPropagation()}
+                            Batal
+                        </button>
+                        <button
+                            type="button"
+                            disabled={Boolean(deletingCommentId)}
+                            onClick={handleConfirmDeleteComment}
+                            className="h-9 px-4 rounded-xl text-xs font-bold text-white bg-[#D6001C] hover:bg-[#A30015] transition-colors cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
                         >
-                            {/* Left Column: Media Canvas (60%) */}
-                            <div className="w-[58%] lg:w-[62%] bg-neutral-950 relative flex items-center justify-center overflow-hidden select-none group">
-                                {activeModalImgUrl ? (
-                                    <div
-                                        className="relative w-full h-full flex items-center justify-center cursor-pointer"
-                                        onClick={() => handleDoubleTapLike(activeCommentProject.id)}
-                                    >
-                                        <Image
-                                            src={activeModalImgUrl}
-                                            alt={activeCommentProject.title}
-                                            fill
-                                            className="object-contain"
-                                            sizes="(max-width: 1200px) 60vw, 800px"
-                                        />
-
-                                        {/* Zoom / Lightbox Trigger */}
-                                        <button
-                                            type="button"
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                setLightboxImage({ url: activeModalImgUrl, title: activeCommentProject.title });
-                                            }}
-                                            className="absolute top-4 left-4 p-2 rounded-full bg-black/60 hover:bg-black/80 text-white backdrop-blur-xs border border-white/10 transition-transform active:scale-90 cursor-pointer z-20"
-                                            title="Perbesar gambar"
-                                        >
-                                            <Maximize2 className="w-4 h-4" />
-                                        </button>
-
-                                        {/* Double Tap Floating Heart */}
-                                        {heartPopId === activeIdStr && (
-                                            <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-30 animate-in zoom-in-50 fade-in duration-200">
-                                                <div className="w-20 h-20 rounded-full bg-white/20 backdrop-blur-xs flex items-center justify-center shadow-xl">
-                                                    <Heart className="w-12 h-12 text-white fill-white drop-shadow-md" />
-                                                </div>
-                                            </div>
-                                        )}
-                                    </div>
-                                ) : (
-                                    <div className="w-full h-full flex flex-col items-center justify-center text-neutral-500 gap-2 p-6 text-center">
-                                        <Layers className="w-12 h-12 text-neutral-600" />
-                                        <span className="text-xs font-mono text-neutral-400">Dokumentasi Karya Siswa</span>
-                                    </div>
-                                )}
-
-                                {/* Bottom Floating Bar on Media: Technical Links & Subject */}
-                                <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent p-4 flex items-center justify-between gap-3 z-20">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        {activePrimaryLink && (
-                                            <a
-                                                href={activePrimaryLink}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="inline-flex items-center gap-1.5 h-7 px-3 bg-[#D6001C] hover:bg-[#A30015] active:scale-95 text-white text-xs font-semibold rounded-full shadow-2xs transition-all"
-                                            >
-                                                {activeIsDriveOrDoc ? <FileText className="w-3.5 h-3.5" /> : <ExternalLink className="w-3.5 h-3.5" />}
-                                                <span>{activeIsDriveOrDoc ? 'Dokumen' : 'Live Demo'}</span>
-                                            </a>
-                                        )}
-                                        {activeGithubLink && (
-                                            <a
-                                                href={activeGithubLink}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="inline-flex items-center gap-1.5 h-7 px-3 bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold rounded-full border border-neutral-700 transition-all"
-                                            >
-                                                <Github className="w-3.5 h-3.5" />
-                                                <span>GitHub</span>
-                                            </a>
-                                        )}
-                                        {activeFigmaLink && (
-                                            <a
-                                                href={activeFigmaLink}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="inline-flex items-center gap-1.5 h-7 px-3 bg-white/90 hover:bg-white text-neutral-800 text-xs font-semibold rounded-full transition-all"
-                                            >
-                                                <Figma className="w-3.5 h-3.5" />
-                                                <span>Figma</span>
-                                            </a>
-                                        )}
-                                    </div>
-
-                                    {activeCommentProject.subject && (
-                                        <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white/20 backdrop-blur-xs text-white border border-white/20">
-                                            {activeCommentProject.subject}
-                                        </span>
-                                    )}
-                                </div>
-                            </div>
-
-                            {/* Right Column: Review & Comments Sidebar (40%) */}
-                            <div className="w-[42%] lg:w-[38%] bg-white flex flex-col h-full border-l border-neutral-200/90">
-                                {/* Header: Student Info & Close Button */}
-                                <div className="p-4 border-b border-neutral-100 flex items-center justify-between gap-3 shrink-0">
-                                    <div className="flex items-center gap-2.5 min-w-0">
-                                        <div className="w-9 h-9 rounded-full overflow-hidden bg-neutral-100 relative shrink-0 ring-1 ring-neutral-200">
-                                            <Image
-                                                src={getSafeAvatarUrl(undefined, activeCommentProject.student)}
-                                                alt={activeCommentProject.student}
-                                                fill
-                                                className="object-cover"
-                                            />
-                                        </div>
-                                        <div className="min-w-0">
-                                            <div className="flex items-center gap-1.5">
-                                                <span className="font-bold text-neutral-900 text-xs truncate">
-                                                    {activeCommentProject.student}
-                                                </span>
-                                                {isOwner(activeCommentProject) && (
-                                                    <span className="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-red-50 text-[#D6001C]">
-                                                        Anda
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <p className="text-[10px] text-neutral-500 font-mono truncate">
-                                                {activeCommentProject.class} • SMK Telkom Sidoarjo
-                                            </p>
-                                        </div>
-                                    </div>
-
-                                    <button
-                                        type="button"
-                                        onClick={handleCloseCommentsModal}
-                                        className="w-8 h-8 rounded-full hover:bg-neutral-100 text-neutral-500 hover:text-neutral-900 flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                                        title="Tutup dialog"
-                                    >
-                                        <X className="w-4.5 h-4.5" />
-                                    </button>
-                                </div>
-
-                                {/* Scrollable Body: Description + Comments Thread */}
-                                <div className="flex-1 overflow-y-auto p-4 space-y-4">
-                                    {/* Project Header Info */}
-                                    <div className="space-y-1.5 pb-3 border-b border-neutral-100">
-                                        <h3 className="font-bold text-neutral-900 text-sm leading-snug">
-                                            {activeCommentProject.title}
-                                        </h3>
-                                        {activeCommentProject.description && (
-                                            <p className="text-xs text-neutral-600 leading-relaxed whitespace-pre-line">
-                                                {activeCommentProject.description}
-                                            </p>
-                                        )}
-                                        {activeCommentProject.tags && activeCommentProject.tags.length > 0 && (
-                                            <div className="flex flex-wrap gap-1 pt-1">
-                                                {activeCommentProject.tags.map(tag => (
-                                                    <span key={tag} className="text-[10px] font-mono text-neutral-500">
-                                                        #{tag}
-                                                    </span>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    {/* Comments & Review Thread */}
-                                    {renderCommentThread()}
-                                </div>
-
-                                {/* Sticky Footer: Action Bar + Comment Form */}
-                                <div className="p-3.5 border-t border-neutral-100 bg-white shrink-0 space-y-2.5">
-                                    {/* Actions Row */}
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center gap-3">
-                                            <button
-                                                type="button"
-                                                onClick={() => toggleLike(activeCommentProject.id)}
-                                                className="text-neutral-800 hover:text-[#D6001C] transition-transform active:scale-75 cursor-pointer"
-                                                title="Sukai karya"
-                                            >
-                                                <Heart
-                                                    className={clsx(
-                                                        "w-5 h-5 transition-colors",
-                                                        activeIsLiked ? "fill-[#D6001C] text-[#D6001C]" : "text-neutral-800"
-                                                    )}
-                                                />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    desktopInputRef.current?.focus();
-                                                }}
-                                                className="text-neutral-800 hover:text-neutral-900 transition-transform active:scale-75 cursor-pointer flex items-center gap-1"
-                                                title="Beri komentar"
-                                            >
-                                                <MessageCircle className="w-5 h-5" />
-                                                {activeCommentsList.length > 0 && (
-                                                    <span className="text-xs font-mono font-semibold text-neutral-700">
-                                                        {activeCommentsList.length}
-                                                    </span>
-                                                )}
-                                            </button>
-                                        </div>
-
-                                        <div className="inline-flex items-center gap-1 text-[11px] font-mono text-neutral-400">
-                                            <Eye className="w-3.5 h-3.5" />
-                                            <span>{activeCommentProject.views || 0} tayangan</span>
-                                        </div>
-                                    </div>
-
-                                    {/* Likes count & Date */}
-                                    <div className="space-y-0.5">
-                                        <p className="text-xs font-bold text-neutral-900">
-                                            {activeLikesCount > 0 ? `${activeLikesCount} suka` : 'Belum ada suka'}
-                                        </p>
-                                        {activeCommentProject.createdAt && (
-                                            <p className="text-[10px] text-neutral-400 font-mono">
-                                                {formatPublishDate(activeCommentProject.createdAt)}
-                                            </p>
-                                        )}
-                                    </div>
-
-                                    {/* Replying Banner */}
-                                    {replyingTo && (
-                                        <div className="flex items-center justify-between bg-neutral-100 px-3 py-1.5 rounded-lg text-xs text-neutral-600 animate-in fade-in duration-150">
-                                            <div className="flex items-center gap-1.5 truncate">
-                                                <CornerDownRight className="w-3.5 h-3.5 text-neutral-400" />
-                                                <span>Membalas <strong className="text-neutral-900">@{replyingTo.author}</strong></span>
-                                            </div>
-                                            <button
-                                                type="button"
-                                                onClick={handleCancelReply}
-                                                className="text-neutral-400 hover:text-neutral-800 transition-colors p-0.5 cursor-pointer"
-                                                title="Batal membalas"
-                                            >
-                                                <X className="w-3.5 h-3.5" />
-                                            </button>
-                                        </div>
-                                    )}
-
-                                    {/* Comment Input */}
-                                    <form onSubmit={handleAddComment} className="flex items-center gap-2 pt-1 border-t border-neutral-100">
-                                        <div className="w-7 h-7 rounded-full overflow-hidden bg-neutral-200 relative shrink-0">
-                                            <Image
-                                                src={getSafeAvatarUrl(currentUser?.foto_profil, currentUser?.nama_lengkap || 'User')}
-                                                alt="Profil"
-                                                fill
-                                                className="object-cover"
-                                            />
-                                        </div>
-                                        <input
-                                            ref={desktopInputRef}
-                                            type="text"
-                                            placeholder={
-                                                replyingTo
-                                                    ? `Tulis balasan untuk @${replyingTo.author}...`
-                                                    : isIndustryMentor
-                                                    ? "Tulis evaluasi teknis industri..."
-                                                    : isInternalMentor
-                                                    ? "Tulis arahan pengajar..."
-                                                    : "Tambahkan komentar..."
-                                            }
-                                            value={newComment}
-                                            onChange={e => setNewComment(e.target.value)}
-                                            className="flex-1 bg-white border border-neutral-200 rounded-full px-3.5 py-1.5 text-xs text-neutral-900 placeholder-neutral-400 focus:outline-none focus:border-[#D6001C] transition-colors"
-                                        />
-                                        <button
-                                            type="submit"
-                                            disabled={isSubmittingComment || !newComment.trim()}
-                                            className="text-xs font-bold text-[#D6001C] hover:text-[#A30015] disabled:opacity-30 disabled:hover:text-[#D6001C] transition-colors px-2 py-1 cursor-pointer shrink-0"
-                                        >
-                                            {isSubmittingComment ? (
-                                                <Loader2 className="w-4 h-4 animate-spin" />
-                                            ) : (
-                                                'Kirim'
-                                            )}
-                                        </button>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
+                            {deletingCommentId && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                            <span>{deletingCommentId ? 'Menghapus...' : 'Hapus'}</span>
+                        </button>
+                    </>
+                }
+            >
+                <div className="flex items-start gap-3">
+                    <div className="h-9 w-9 rounded-xl bg-neutral-100 border border-neutral-200 text-[#D6001C] flex items-center justify-center shrink-0">
+                        <Trash2 className="w-4 h-4" />
                     </div>
-                </>
-            )}
+                    <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed pt-0.5">
+                        Komentar yang dihapus tidak dapat dikembalikan. Lanjutkan menghapus komentar ini?
+                    </p>
+                </div>
+            </Modal>
 
             {/* Lightbox Modal untuk Pratinjau Gambar Penuh */}
             {lightboxImage && (

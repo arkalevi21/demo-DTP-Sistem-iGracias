@@ -21,6 +21,9 @@ import { Student, SubjectDTO, Material } from '@/types';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Button } from '@/components/ui/Button';
 import { getSafeAvatarUrl } from '@/utils/imageHelper';
+import { getStorageUrl } from '@/services/apiClient';
+import { downloadCsv } from '@/utils/csvExport';
+import { downloadExcel } from '@/utils/excelExport';
 
 export default function SubjectReportDetailPage() {
     const params = useParams();
@@ -118,7 +121,7 @@ export default function SubjectReportDetailPage() {
             ? Math.min(
                   100,
                   Math.round(
-                      (avgAttendance ?? 75) * 0.4 + fastPercent * 0.4 + moduleCoverage * 0.2
+                      (avgAttendance ?? 0) * 0.4 + fastPercent * 0.4 + moduleCoverage * 0.2
                   )
               )
             : 0;
@@ -144,37 +147,84 @@ export default function SubjectReportDetailPage() {
         return st.kategori_mapping === studentFilter;
     });
 
+    const buildReportDetailExportPayload = () => {
+        const headers = ['Nama Siswa', 'Username', 'Nomor Induk', 'Kelas', 'Bidang Keahlian', 'Kategori Pemetaan', 'Persentase Presensi'];
+        const rows = filteredStudents.map((st) => [
+            st.nama_lengkap || st.name || 'Siswa DTP',
+            st.username || '-',
+            st.identifier || '-',
+            st.class || '-',
+            subject.name,
+            st.kategori_mapping || 'belum_dipetakan',
+            st.attendance !== null && st.attendance !== undefined ? `${st.attendance}%` : '-',
+        ]);
+        const slug = (subject.code || subject.name || 'bidang').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+        return { headers, rows, slug };
+    };
+
+    const handleExportCSV = () => {
+        const { headers, rows, slug } = buildReportDetailExportPayload();
+        downloadCsv(`laporan_bidang_${slug}.csv`, headers, rows);
+    };
+
+    const handleExportExcel = async () => {
+        const { headers, rows, slug } = buildReportDetailExportPayload();
+        await downloadExcel(`laporan_bidang_${slug}.xlsx`, headers, rows, subject.name || 'Detail Bidang');
+    };
+
     return (
-        <div className="w-full space-y-5 pb-16">
-            {/* TOP BAR: Back Link & Print */}
-            <div className="flex items-center justify-between pt-1">
-                <Link
-                    href="/reports"
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-500 hover:text-neutral-900 transition-colors"
-                >
-                    <ArrowLeft className="h-3.5 w-3.5" />
-                    Laporan Bidang
-                </Link>
+        <div className="w-full space-y-4 sm:space-y-5 pb-16">
+            {/* HEADER: Title, Subject Code & Actions sejajar di Mobile & Desktop */}
+            <div className="space-y-1.5 pt-0.5 md:pt-1">
+                <div className="flex items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <Link
+                            href="/reports"
+                            className="hidden md:inline-flex items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-neutral-900 transition-colors shrink-0"
+                            title="Kembali ke Laporan Bidang"
+                        >
+                            <ArrowLeft className="h-3.5 w-3.5" />
+                            <span>Laporan</span>
+                        </Link>
+                        <span className="hidden md:inline text-neutral-300 shrink-0">/</span>
+                        <span className="font-mono text-xs font-bold text-neutral-700 bg-neutral-100 px-2 sm:px-2.5 py-1 rounded border border-neutral-200 shrink-0">
+                            {subject.code || 'BD'}
+                        </span>
+                        <h1 className="text-lg sm:text-2xl font-black text-neutral-900 tracking-tight truncate">
+                            {subject.name}
+                        </h1>
+                    </div>
 
-                <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className="px-2.5 py-1 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-600 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                    <Printer className="h-3.5 w-3.5 text-neutral-400" />
-                    Cetak
-                </button>
-            </div>
+                    <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                        <button
+                            type="button"
+                            onClick={handleExportExcel}
+                            disabled={filteredStudents.length === 0}
+                            className="px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-800 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+                            title="Unduh Data Siswa Bidang (.XLSX)"
+                        >
+                            <Download className="h-3.5 w-3.5 text-neutral-600" />
+                            <span>.xlsx</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleExportCSV}
+                            disabled={filteredStudents.length === 0}
+                            className="px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-600 inline-flex items-center gap-1 transition-colors disabled:opacity-50 cursor-pointer"
+                            title="Unduh Data Siswa Bidang (.CSV)"
+                        >
+                            <span>.csv</span>
+                        </button>
 
-            {/* HEADER: Title & Subject Code */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1">
-                <div className="flex items-center gap-2.5">
-                    <span className="font-mono text-xs font-bold text-neutral-700 bg-neutral-100 px-2.5 py-1 rounded border border-neutral-200 shrink-0">
-                        {subject.code || 'BD'}
-                    </span>
-                    <h1 className="text-xl sm:text-2xl font-black text-neutral-900 tracking-tight">
-                        {subject.name}
-                    </h1>
+                        <button
+                            type="button"
+                            onClick={() => window.print()}
+                            className="px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-600 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                            <Printer className="h-3.5 w-3.5 text-neutral-400" />
+                            <span>Cetak</span>
+                        </button>
+                    </div>
                 </div>
 
                 <div className="flex items-center gap-2 text-xs text-neutral-500">
@@ -209,7 +259,7 @@ export default function SubjectReportDetailPage() {
                 </div>
 
                 <div className="p-2.5 sm:p-3.5 rounded-xl border border-neutral-200/90 bg-white shadow-2xs">
-                    <span className="text-[9px] sm:text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">Fast Learner</span>
+                    <span className="text-[9px] sm:text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">Progres Cepat</span>
                     <p className="text-lg sm:text-xl font-black font-mono text-neutral-900 mt-0.5">
                         {fastCount} <span className="text-[10px] sm:text-xs font-normal text-neutral-400 font-sans">({fastPercent}%)</span>
                     </p>
@@ -281,14 +331,14 @@ export default function SubjectReportDetailPage() {
                                 <div
                                     style={{ width: `${fastPercent}%` }}
                                     className="bg-emerald-500 transition-all duration-300"
-                                    title={`Fast Learner: ${fastCount} siswa`}
+                                    title={`Progres Cepat: ${fastCount} siswa`}
                                 />
                             )}
                             {middlePercent > 0 && (
                                 <div
                                     style={{ width: `${middlePercent}%` }}
                                     className="bg-blue-500 transition-all duration-300"
-                                    title={`Middle Learner: ${middleCount} siswa`}
+                                    title={`Menengah: ${middleCount} siswa`}
                                 />
                             )}
                             {slowPercent > 0 && (
@@ -313,7 +363,7 @@ export default function SubjectReportDetailPage() {
                             >
                                 <div className="flex items-center gap-2">
                                     <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                                    <span className="text-xs font-semibold text-neutral-700">Fast Learner</span>
+                                    <span className="text-xs font-semibold text-neutral-700">Advanced</span>
                                 </div>
                                 <div className="font-mono text-xs font-bold text-neutral-900">
                                     {fastCount} <span className="text-[10px] text-neutral-400 font-normal">({fastPercent}%)</span>
@@ -330,7 +380,7 @@ export default function SubjectReportDetailPage() {
                             >
                                 <div className="flex items-center gap-2">
                                     <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
-                                    <span className="text-xs font-semibold text-neutral-700">Middle Learner</span>
+                                    <span className="text-xs font-semibold text-neutral-700">On Track</span>
                                 </div>
                                 <div className="font-mono text-xs font-bold text-neutral-900">
                                     {middleCount} <span className="text-[10px] text-neutral-400 font-normal">({middlePercent}%)</span>
@@ -347,7 +397,7 @@ export default function SubjectReportDetailPage() {
                             >
                                 <div className="flex items-center gap-2">
                                     <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
-                                    <span className="text-xs font-semibold text-neutral-700">Pendampingan</span>
+                                    <span className="text-xs font-semibold text-neutral-700">Needs Support</span>
                                 </div>
                                 <div className="font-mono text-xs font-bold text-neutral-900">
                                     {slowCount} <span className="text-[10px] text-neutral-400 font-normal">({slowPercent}%)</span>
@@ -461,7 +511,7 @@ export default function SubjectReportDetailPage() {
                                         : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
                                 )}
                             >
-                                Fast ({fastCount})
+                                Advanced ({fastCount})
                             </button>
                             <button
                                 type="button"
@@ -473,7 +523,7 @@ export default function SubjectReportDetailPage() {
                                         : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
                                 )}
                             >
-                                Middle ({middleCount})
+                                On Track ({middleCount})
                             </button>
                             <button
                                 type="button"
@@ -485,7 +535,7 @@ export default function SubjectReportDetailPage() {
                                         : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
                                 )}
                             >
-                                Pendampingan ({slowCount})
+                                Needs Support ({slowCount})
                             </button>
                         </div>
                     </div>
@@ -520,11 +570,11 @@ export default function SubjectReportDetailPage() {
                                     <div className="flex items-center gap-3 shrink-0">
                                         <span className="text-xs font-medium text-neutral-600">
                                             {st.kategori_mapping === 'fast'
-                                                ? 'Fast'
+                                                ? 'Advanced'
                                                 : st.kategori_mapping === 'middle'
-                                                ? 'Middle'
+                                                ? 'On Track'
                                                 : st.kategori_mapping === 'slow'
-                                                ? 'Pendampingan'
+                                                ? 'Needs Support'
                                                 : '-'}
                                         </span>
 
@@ -532,10 +582,10 @@ export default function SubjectReportDetailPage() {
                                             "font-mono text-xs font-semibold px-2 py-0.5 rounded border",
                                             st.attendance !== null && st.attendance !== undefined
                                                 ? st.attendance >= 90
-                                                    ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                                                    ? "bg-white text-emerald-700 border-emerald-300"
                                                     : st.attendance >= 75
                                                     ? "bg-neutral-100 text-neutral-700 border-neutral-200"
-                                                    : "bg-red-50 text-red-700 border-red-200"
+                                                    : "bg-white text-[#D6001C] border-red-300"
                                                 : "bg-neutral-50 text-neutral-400 border-neutral-200"
                                         )}>
                                             {st.attendance !== null && st.attendance !== undefined ? `${st.attendance}%` : '—'}
@@ -591,7 +641,7 @@ export default function SubjectReportDetailPage() {
                                     <div className="flex items-center gap-2 shrink-0">
                                         {mat.contentUrl && (
                                             <a
-                                                href={mat.contentUrl}
+                                                href={getStorageUrl(mat.contentUrl)}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="px-2.5 py-1 rounded-md text-xs font-medium border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 inline-flex items-center gap-1 transition-colors"

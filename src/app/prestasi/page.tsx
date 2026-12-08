@@ -16,25 +16,34 @@ import {
     UploadCloud,
     Link as LinkIcon,
     Award,
+    Eye,
+    Download,
 } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import clsx from 'clsx';
 import { useSidebar } from '@/components/SidebarContext';
 import { competitionService, KlaimPrestasiDTO } from '@/services/competitionService';
+import { subjectService } from '@/services/subjectService';
+import { studentService } from '@/services/studentService';
+import { authService, authStorage } from '@/services/authService';
+import { Student } from '@/types';
+import { SubjectDTO } from '@/types/api';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { LoadingState } from '@/components/ui/LoadingState';
-
-export function formatTingkatLabel(val?: string): string {
-    if (!val) return 'Nasional';
-    const s = val.toLowerCase();
-    if (s.includes('kab') || s.includes('kota')) return 'Kota / Kabupaten';
-    if (s.includes('sek')) return 'Sekolah';
-    if (s.includes('prov')) return 'Provinsi';
-    if (s.includes('inter')) return 'Internasional';
-    return 'Nasional';
-}
+import { downloadCsv } from '@/utils/csvExport';
+import { downloadExcel } from '@/utils/excelExport';
+import { getSafeExternalUrl } from '@/utils/urlHelper';
+import {
+    formatTingkatLabel,
+    isImageCertificateUrl,
+    normalizeTingkatKey,
+    summarizePrestasiByBidang,
+    summarizePrestasiLevels,
+} from '@/utils/competitionHelpers';
 
 interface PrestasiFormData {
+    siswa_id: string;
     nama_lomba_kustom: string;
     tingkat_lomba: string;
     capaian_prestasi: string;
@@ -43,6 +52,7 @@ interface PrestasiFormData {
 }
 
 const initialPrestasiForm: PrestasiFormData = {
+    siswa_id: '',
     nama_lomba_kustom: '',
     tingkat_lomba: 'nasional',
     capaian_prestasi: 'Juara 1',
@@ -56,9 +66,14 @@ export default function PrestasiPage() {
     const isStudent = userRole === 'student';
 
     const [prestasiList, setPrestasiList] = useState<KlaimPrestasiDTO[]>([]);
+    const [subjects, setSubjects] = useState<SubjectDTO[]>([]);
+    const [studentsList, setStudentsList] = useState<Student[]>([]);
+    const [currentUserId, setCurrentUserId] = useState<string>('');
     const [isLoading, setIsLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedTingkat, setSelectedTingkat] = useState('all');
+    const [selectedBidang, setSelectedBidang] = useState('all');
+    const [previewCert, setPreviewCert] = useState<{ title: string; siswa: string; url: string } | null>(null);
 
     // Modal state for Input / Klaim Prestasi
     const [showClaimModal, setShowClaimModal] = useState(false);
@@ -85,8 +100,18 @@ export default function PrestasiPage() {
     const loadData = async () => {
         setIsLoading(true);
         try {
-            const data = await competitionService.getPrestasiList();
+            const [data, subjectList, user, allStudents] = await Promise.all([
+                competitionService.getPrestasiList(),
+                subjectService.getAll().catch(() => []),
+                authService.getCurrentUser().catch(() => authStorage.getUser()),
+                isAdmin ? studentService.getAll().catch(() => []) : Promise.resolve([] as Student[]),
+            ]);
             setPrestasiList(data || []);
+            setSubjects(subjectList || []);
+            const activeUser = user || authStorage.getUser();
+            const resolvedUid = activeUser?.id ? String(activeUser.id) : '';
+            setCurrentUserId(resolvedUid);
+            setStudentsList((allStudents || []).filter((s) => s.role === 'student' || (s.role as string) === 'siswa'));
         } catch {
             setPrestasiList([]);
         } finally {
@@ -96,25 +121,57 @@ export default function PrestasiPage() {
 
     useEffect(() => {
         loadData();
-    }, []);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isAdmin]);
+
+    const bidangMap = useMemo(() => {
+        const map = new Map<string, string>();
+        for (const s of subjects) {
+            const id = String(s.id_bidang ?? s.id ?? '');
+            const name = s.nama_bidang || s.name || '';
+            if (id && name) map.set(id, name);
+        }
+        return map;
+    }, [subjects]);
+
+    const resolveBidangName = (bidangId?: string | null, rawName?: string): string => {
+        if (rawName && rawName.trim()) return rawName.trim();
+        if (bidangId) return bidangMap.get(String(bidangId)) || '';
+        return '';
+    };
+
+    const levelSummaries = useMemo(() => summarizePrestasiLevels(prestasiList), [prestasiList]);
+
+    const bidangSummaries = useMemo(
+        () => summarizePrestasiByBidang(prestasiList, (id, raw) => resolveBidangName(id, raw)),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [prestasiList, bidangMap]
+    );
 
     // Filtered Prestasi Items
     const filteredPrestasi = useMemo(() => {
         return prestasiList.filter((item) => {
+            const bidangLabel = resolveBidangName(item.siswa_bidang_id, item.siswa_bidang_name);
             const titleMatch = (item.nama_lomba || item.nama_lomba_kustom || '')
                 .toLowerCase()
                 .includes(searchQuery.toLowerCase());
             const studentMatch = (item.siswa_name || '').toLowerCase().includes(searchQuery.toLowerCase());
             const classMatch = (item.siswa_class || '').toLowerCase().includes(searchQuery.toLowerCase());
-            const matchesQuery = titleMatch || studentMatch || classMatch;
+            const bidangSearchMatch = bidangLabel.toLowerCase().includes(searchQuery.toLowerCase());
+            const matchesQuery = titleMatch || studentMatch || classMatch || bidangSearchMatch;
 
             if (!matchesQuery) return false;
-            if (selectedTingkat === 'all') return true;
-
-            const t = (item.tingkat_lomba || item.tingkat || '').toLowerCase();
-            return t.includes(selectedTingkat.replace('_', ' ')) || t === selectedTingkat;
+            if (selectedTingkat !== 'all' && normalizeTingkatKey(item.tingkat_lomba || item.tingkat) !== selectedTingkat) {
+                return false;
+            }
+            if (selectedBidang !== 'all') {
+                const itemBidangKey = item.siswa_bidang_id ? String(item.siswa_bidang_id) : bidangLabel.toLowerCase();
+                if (itemBidangKey !== selectedBidang) return false;
+            }
+            return true;
         });
-    }, [prestasiList, searchQuery, selectedTingkat]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [prestasiList, searchQuery, selectedTingkat, selectedBidang, bidangMap]);
 
     // Metrics Calculation
     const totalClaims = prestasiList.length;
@@ -144,12 +201,18 @@ export default function PrestasiPage() {
             return;
         }
 
+        if (isAdmin && !prestasiForm.siswa_id) {
+            setFormError('Pilih siswa penerima prestasi terlebih dahulu');
+            return;
+        }
+
         try {
             setIsSaving(true);
 
             let body: FormData | Record<string, string | null>;
             if (prestasiForm.file_sertifikat) {
                 const fd = new FormData();
+                if (isAdmin && prestasiForm.siswa_id) fd.append('siswa_id', prestasiForm.siswa_id);
                 fd.append('nama_lomba_kustom', namaLomba);
                 fd.append('tingkat_lomba', prestasiForm.tingkat_lomba);
                 fd.append('capaian_prestasi', capaian);
@@ -157,6 +220,7 @@ export default function PrestasiPage() {
                 body = fd;
             } else {
                 body = {
+                    ...(isAdmin && prestasiForm.siswa_id ? { siswa_id: prestasiForm.siswa_id } : {}),
                     nama_lomba_kustom: namaLomba,
                     tingkat_lomba: prestasiForm.tingkat_lomba,
                     capaian_prestasi: capaian,
@@ -195,6 +259,50 @@ export default function PrestasiPage() {
         }
     };
 
+    const buildPrestasiExportPayload = () => {
+        const headers = [
+            'Nama Siswa',
+            'Username',
+            'Kelas',
+            'Bidang',
+            'Kompetisi / Kejuaraan',
+            'Tingkat',
+            'Capaian Prestasi',
+            'Tanggal Tercatat',
+            'Bukti Sertifikat URL',
+        ];
+        const rows = filteredPrestasi.map((pr) => [
+            pr.siswa_name || 'Siswa DTP',
+            pr.siswa_username ? `@${pr.siswa_username}` : '-',
+            pr.siswa_class || '-',
+            resolveBidangName(pr.siswa_bidang_id, pr.siswa_bidang_name) || '-',
+            pr.nama_lomba_kustom || pr.nama_lomba || '-',
+            formatTingkatLabel(pr.tingkat_lomba || pr.tingkat),
+            pr.capaian_prestasi || pr.capaian || '-',
+            pr.created_at
+                ? new Date(pr.created_at).toLocaleDateString('id-ID', {
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric',
+                  })
+                : '-',
+            pr.file_sertifikat || pr.bukti_sertifikat || '-',
+        ]);
+        return { headers, rows };
+    };
+
+    const handleExportCSV = () => {
+        const { headers, rows } = buildPrestasiExportPayload();
+        const exported = downloadCsv('rekap_prestasi_siswa_dtp.csv', headers, rows);
+        showToast(`${exported} data prestasi berhasil diunduh (.CSV)`);
+    };
+
+    const handleExportExcel = async () => {
+        const { headers, rows } = buildPrestasiExportPayload();
+        const exported = await downloadExcel('rekap_prestasi_siswa_dtp.xlsx', headers, rows, 'Arsip Prestasi');
+        showToast(`${exported} data prestasi berhasil diunduh (.XLSX)`);
+    };
+
     if (isLoading) {
         return (
             <div className="w-full max-w-[1680px] mx-auto py-12">
@@ -209,7 +317,7 @@ export default function PrestasiPage() {
             {toast && (
                 <div
                     className={clsx(
-                        'fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl text-xs font-semibold shadow-xl border animate-in slide-in-from-bottom-2 duration-200',
+                        'fixed bottom-22 left-4 right-4 sm:left-auto sm:right-6 md:bottom-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl text-xs font-semibold shadow-xl border animate-in slide-in-from-bottom-2 duration-200',
                         toast.type === 'success'
                             ? 'bg-neutral-900 text-white border-neutral-800'
                             : 'bg-[#D6001C] text-white border-red-700'
@@ -224,9 +332,9 @@ export default function PrestasiPage() {
                 </div>
             )}
 
-            {/* Header: Clean & Integrated */}
+            {/* Header: Clean & Integrated (judul disembunyikan di mobile karena tampil di app bar) */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pt-0.5 sm:pt-1 pb-1.5 sm:pb-3">
-                <div>
+                <div className="hidden md:block">
                     <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-neutral-900 tracking-tight">
                         {isStudent ? 'Prestasi & Sertifikat Saya' : 'Arsip Prestasi Siswa'}
                     </h1>
@@ -236,18 +344,39 @@ export default function PrestasiPage() {
                             : 'Pencatatan dan arsip bukti sertifikat kejuaraan lomba yang diraih oleh siswa talenta DTP'}
                     </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                    {(isAdmin || isStudent) && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setPrestasiForm(initialPrestasiForm);
+                                setFormError(null);
+                                setShowClaimModal(true);
+                            }}
+                            className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-3 sm:px-3.5 bg-neutral-900 hover:bg-black active:scale-[0.98] rounded-xl text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer"
+                        >
+                            <Plus className="h-3.5 w-3.5" />
+                            <span>{isStudent ? 'Klaim Prestasi Baru' : 'Input Prestasi Siswa'}</span>
+                        </button>
+                    )}
                     <button
                         type="button"
-                        onClick={() => {
-                            setPrestasiForm(initialPrestasiForm);
-                            setFormError(null);
-                            setShowClaimModal(true);
-                        }}
-                        className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-3 sm:px-3.5 bg-neutral-900 hover:bg-black active:scale-[0.98] rounded-xl text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer"
+                        onClick={handleExportExcel}
+                        disabled={filteredPrestasi.length === 0}
+                        className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-3 bg-white border border-neutral-200 hover:border-neutral-900 active:scale-[0.98] rounded-xl text-neutral-800 hover:text-neutral-900 text-xs font-semibold shadow-2xs transition-all disabled:opacity-50 cursor-pointer"
+                        title="Unduh Rekap Prestasi (.XLSX)"
                     >
-                        <Plus className="h-3.5 w-3.5" />
-                        <span>{isStudent ? 'Klaim Prestasi Baru' : 'Input Prestasi Siswa'}</span>
+                        <Download className="h-3.5 w-3.5 text-neutral-600" />
+                        <span>.xlsx</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleExportCSV}
+                        disabled={filteredPrestasi.length === 0}
+                        className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-2.5 bg-white border border-neutral-200 hover:border-neutral-900 active:scale-[0.98] rounded-xl text-neutral-600 hover:text-neutral-900 text-xs font-semibold shadow-2xs transition-all disabled:opacity-50 cursor-pointer"
+                        title="Unduh Rekap Prestasi (.CSV)"
+                    >
+                        <span>.csv</span>
                     </button>
                     <Link
                         href="/competition"
@@ -260,7 +389,7 @@ export default function PrestasiPage() {
             </div>
 
             {/* Edge-to-Edge Flat Seamless Metric Strip (Ultra Compact on Mobile: 1 Baris Horizontal, Divide-X) */}
-            <div className="-mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-2 sm:py-3.5 mt-1 sm:mt-1.5 !mb-0 select-none">
+            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-2 sm:py-3.5 mt-1 sm:mt-1.5 !mb-0 select-none">
                 <div className="grid grid-cols-3 divide-x divide-neutral-200">
                     <div className="px-2 sm:px-4 first:pl-0">
                         <div className="flex items-center justify-between">
@@ -268,7 +397,7 @@ export default function PrestasiPage() {
                                 <span className="sm:hidden">Total</span>
                                 <span className="hidden sm:inline">Total Prestasi</span>
                             </span>
-                            <Trophy className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-500 sm:text-neutral-600 shrink-0 hidden xs:block" />
+                            <Trophy className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-500 sm:text-neutral-600 shrink-0 hidden sm:block" />
                         </div>
                         <div className="mt-0.5 sm:mt-1 flex items-baseline">
                             <span className="text-base sm:text-2xl lg:text-3xl font-black font-mono text-neutral-900 tracking-tight">
@@ -288,14 +417,14 @@ export default function PrestasiPage() {
                                 <span className="sm:hidden">Juara 1</span>
                                 <span className="hidden sm:inline">Juara 1 / Medali Emas</span>
                             </span>
-                            <Medal className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-500 sm:text-neutral-600 shrink-0 hidden xs:block" />
+                            <Medal className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-500 sm:text-neutral-600 shrink-0 hidden sm:block" />
                         </div>
                         <div className="mt-0.5 sm:mt-1 flex items-baseline">
                             <span className="text-base sm:text-2xl lg:text-3xl font-black font-mono text-neutral-900 tracking-tight">
                                 {juaraSatuCount}
                             </span>
                             <span className="text-[10px] sm:text-xs text-neutral-500 ml-1 sm:ml-1.5 font-medium">
-                                <span className="sm:hidden">Event</span>
+                                <span className="sm:hidden">Juara 1</span>
                                 <span className="hidden sm:inline">Kejuaraan</span>
                             </span>
                         </div>
@@ -308,14 +437,14 @@ export default function PrestasiPage() {
                                 <span className="sm:hidden">Nasional</span>
                                 <span className="hidden sm:inline">Tingkat Nasional &amp; Global</span>
                             </span>
-                            <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-500 sm:text-neutral-600 shrink-0 hidden xs:block" />
+                            <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-500 sm:text-neutral-600 shrink-0 hidden sm:block" />
                         </div>
                         <div className="mt-0.5 sm:mt-1 flex items-baseline">
                             <span className="text-base sm:text-2xl lg:text-3xl font-black font-mono text-neutral-900 tracking-tight">
                                 {nationalGlobalCount}
                             </span>
                             <span className="text-[10px] sm:text-xs text-neutral-500 ml-1 sm:ml-1.5 font-medium">
-                                <span className="sm:hidden">Event</span>
+                                <span className="sm:hidden">Capaian</span>
                                 <span className="hidden sm:inline">Prestasi</span>
                             </span>
                         </div>
@@ -324,10 +453,83 @@ export default function PrestasiPage() {
                 </div>
             </div>
 
+            {/* Ringkasan Rekap per Tingkat & Bidang (Interaktif sebagai Quick Filter) */}
+            {prestasiList.length > 0 && (levelSummaries.length > 0 || bidangSummaries.length > 0) && (
+                <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2 border-b border-neutral-200/80 bg-neutral-50/70 space-y-1.5 !mt-0">
+                    {levelSummaries.length > 0 && (
+                        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-wider shrink-0 pr-1">
+                                Per Tingkat:
+                            </span>
+                            {levelSummaries.map((lvl) => {
+                                const isActive = selectedTingkat === lvl.key;
+                                return (
+                                    <button
+                                        key={lvl.key}
+                                        type="button"
+                                        onClick={() => setSelectedTingkat(isActive ? 'all' : lvl.key)}
+                                        className={clsx(
+                                            'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border transition-all cursor-pointer shrink-0',
+                                            isActive
+                                                ? 'bg-neutral-900 text-white border-neutral-900'
+                                                : 'bg-white text-neutral-700 border-neutral-200 hover:border-neutral-400'
+                                        )}
+                                    >
+                                        <span>{lvl.label}</span>
+                                        <span
+                                            className={clsx(
+                                                'font-mono text-[10px] font-bold',
+                                                isActive ? 'text-white/80' : 'text-neutral-500'
+                                            )}
+                                        >
+                                            {lvl.count}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
+
+                    {!isStudent && bidangSummaries.length > 0 && (
+                        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-wider shrink-0 pr-1">
+                                Per Bidang:
+                            </span>
+                            {bidangSummaries.map((bdg) => {
+                                const isActive = selectedBidang === bdg.key;
+                                return (
+                                    <button
+                                        key={bdg.key}
+                                        type="button"
+                                        onClick={() => setSelectedBidang(isActive ? 'all' : bdg.key)}
+                                        className={clsx(
+                                            'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border transition-all cursor-pointer shrink-0',
+                                            isActive
+                                                ? 'bg-[#D6001C] text-white border-[#D6001C]'
+                                                : 'bg-white text-neutral-700 border-neutral-200 hover:border-neutral-400'
+                                        )}
+                                    >
+                                        <span className="truncate max-w-[140px]">{bdg.label}</span>
+                                        <span
+                                            className={clsx(
+                                                'font-mono text-[10px] font-bold',
+                                                isActive ? 'text-white/85' : 'text-neutral-500'
+                                            )}
+                                        >
+                                            {bdg.count}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
+            )}
+
             {/* -- SEARCH & FILTER BAR: Flush Edge-to-Edge (Sama seperti Menu Lain, Nempel dengan Metrik di atasnya) -- */}
-            <div className="-mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 border-b border-neutral-200/80 bg-white flex items-stretch justify-between !mt-0">
+            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 border-b border-neutral-200/80 bg-white flex items-stretch justify-between !mt-0">
                 {/* Left: Input Pencarian Luas & Lapang */}
-                <div className="relative flex-1 min-w-0 flex items-center pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-2 sm:pr-3 py-2 sm:py-2.5">
+                <div className="relative flex-1 min-w-0 flex items-center pl-3.5 sm:pl-6 lg:pl-7 2xl:pl-9 pr-2 sm:pr-3 py-2 sm:py-2.5">
                     <Search className="h-3.5 w-3.5 text-neutral-400 shrink-0 pointer-events-none" />
                     <input
                         type="text"
@@ -405,7 +607,7 @@ export default function PrestasiPage() {
                         icon={Trophy}
                         title="Belum Ada Prestasi Terdata"
                         description={
-                            searchQuery || selectedTingkat !== 'all'
+                            searchQuery || selectedTingkat !== 'all' || selectedBidang !== 'all'
                                 ? 'Tidak ditemukan data sertifikat prestasi yang sesuai dengan kriteria filter.'
                                 : isStudent
                                 ? 'Belum ada sertifikat kejuaraan yang Anda ajukan. Klik "Klaim Prestasi Baru" untuk mencatat capaian Anda.'
@@ -448,9 +650,12 @@ export default function PrestasiPage() {
                                                     <p className="font-bold text-neutral-900 text-xs truncate">
                                                         {pr.siswa_name || 'Siswa DTP'}
                                                     </p>
-                                                    <p className="text-[11px] text-neutral-400 font-mono mt-0.5">
+                                                    <p className="text-[11px] text-neutral-400 font-mono mt-0.5 truncate">
                                                         {pr.siswa_username ? `@${pr.siswa_username}` : ''}
                                                         {pr.siswa_class ? ` • ${pr.siswa_class}` : ''}
+                                                        {resolveBidangName(pr.siswa_bidang_id, pr.siswa_bidang_name)
+                                                            ? ` • ${resolveBidangName(pr.siswa_bidang_id, pr.siswa_bidang_name)}`
+                                                            : ''}
                                                     </p>
                                                 </div>
                                             </td>
@@ -486,21 +691,46 @@ export default function PrestasiPage() {
 
                                             {/* Kolom Bukti Sertifikat */}
                                             <td className="py-3.5 px-3 align-middle text-center">
-                                                {pr.file_sertifikat || pr.bukti_sertifikat ? (
-                                                    <a
-                                                        href={pr.file_sertifikat || pr.bukti_sertifikat || '#'}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-neutral-800 hover:text-black bg-white border border-neutral-200 hover:border-neutral-900 rounded-lg transition-all shadow-2xs cursor-pointer"
-                                                        title="Lihat Berkas Sertifikat"
-                                                    >
-                                                        <FileText className="w-3.5 h-3.5 text-neutral-500" />
-                                                        <span>Buka</span>
-                                                        <ExternalLink className="w-3 h-3 text-neutral-400" />
-                                                    </a>
-                                                ) : (
-                                                    <span className="text-[11px] text-neutral-400 italic">—</span>
-                                                )}
+                                                {(() => {
+                                                    const certUrl = pr.file_sertifikat || pr.bukti_sertifikat;
+                                                    if (!certUrl) {
+                                                        return <span className="text-[11px] text-neutral-400 italic">—</span>;
+                                                    }
+                                                    if (isImageCertificateUrl(certUrl)) {
+                                                        return (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    setPreviewCert({
+                                                                        title: pr.nama_lomba_kustom || pr.nama_lomba || 'Bukti Sertifikat',
+                                                                        siswa: pr.siswa_name || 'Siswa DTP',
+                                                                        url: certUrl,
+                                                                    })
+                                                                }
+                                                                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-neutral-800 hover:text-black bg-white border border-neutral-200 hover:border-neutral-900 rounded-lg transition-all shadow-2xs cursor-pointer"
+                                                                title="Preview Gambar Sertifikat"
+                                                            >
+                                                                <Eye className="w-3.5 h-3.5 text-neutral-500" />
+                                                                <span>Preview</span>
+                                                            </button>
+                                                        );
+                                                    }
+                                                    const safeCertUrl = certUrl ? (certUrl.startsWith('data:') ? certUrl : getSafeExternalUrl(certUrl)) : null;
+                                                    if (!safeCertUrl) return null;
+                                                    return (
+                                                        <a
+                                                            href={safeCertUrl}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-neutral-800 hover:text-black bg-white border border-neutral-200 hover:border-neutral-900 rounded-lg transition-all shadow-2xs cursor-pointer"
+                                                            title="Lihat Berkas Sertifikat"
+                                                        >
+                                                            <FileText className="w-3.5 h-3.5 text-neutral-500" />
+                                                            <span>Buka</span>
+                                                            <ExternalLink className="w-3 h-3 text-neutral-400" />
+                                                        </a>
+                                                    );
+                                                })()}
                                             </td>
 
                                             {/* Kolom Tanggal Unggah */}
@@ -517,21 +747,23 @@ export default function PrestasiPage() {
                                             {/* Kolom Aksi */}
                                             {(isAdmin || isStudent) && (
                                                 <td className="py-3.5 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 align-middle text-right">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            setDeleteModal({
-                                                                isOpen: true,
-                                                                id: String(pr.id_riwayat || pr.id),
-                                                                title: pr.nama_lomba_kustom || pr.nama_lomba || 'Prestasi',
-                                                            })
-                                                        }
-                                                        className="p-1.5 text-neutral-400 hover:text-[#D6001C] hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
-                                                        title="Hapus Catatan Prestasi"
-                                                        aria-label="Hapus Catatan Prestasi"
-                                                    >
-                                                        <Trash2 className="w-3.5 h-3.5" />
-                                                    </button>
+                                                    {(isAdmin || (isStudent && currentUserId && String(pr.siswa_id || '') === currentUserId)) && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setDeleteModal({
+                                                                    isOpen: true,
+                                                                    id: String(pr.id_riwayat || pr.id),
+                                                                    title: pr.nama_lomba_kustom || pr.nama_lomba || 'Prestasi',
+                                                                })
+                                                            }
+                                                            className="p-1.5 text-neutral-400 hover:text-[#D6001C] hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer"
+                                                            title="Hapus Catatan Prestasi"
+                                                            aria-label="Hapus Catatan Prestasi"
+                                                        >
+                                                            <Trash2 className="w-3.5 h-3.5" />
+                                                        </button>
+                                                    )}
                                                 </td>
                                             )}
                                         </tr>
@@ -541,64 +773,64 @@ export default function PrestasiPage() {
                         </table>
                     </div>
 
-                    {/* -- MOBILE LIST: Edge-to-Edge List (Format WhatsApp Chat-List, Ringkas, Padat, Rapi & Tanpa Box Card) -- */}
-                    <div className="-mx-4 sm:-mx-6 block md:hidden divide-y divide-neutral-200/70 bg-white border-b border-neutral-200/80 !mt-0">
+                    {/* -- MOBILE LIST: Edge-to-Edge List -- */}
+                    <div className="-mx-3.5 sm:-mx-6 block md:hidden divide-y divide-neutral-200/70 bg-white border-b border-neutral-200/80 !mt-0">
                         {filteredPrestasi.map((pr) => {
                             const isJuara1 =
                                 (pr.capaian_prestasi || pr.capaian || '').toLowerCase().includes('juara 1') ||
                                 (pr.capaian_prestasi || pr.capaian || '').toLowerCase().includes('gold') ||
                                 (pr.capaian_prestasi || pr.capaian || '').toLowerCase().includes('emas');
+                            const certUrl = pr.file_sertifikat || pr.bukti_sertifikat;
+                            const isImgCert = isImageCertificateUrl(certUrl);
+                            const bidangLabel = resolveBidangName(pr.siswa_bidang_id, pr.siswa_bidang_name);
 
                             return (
                                 <div
                                     key={pr.id_riwayat || pr.id}
-                                    className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-neutral-50/60 transition-colors"
+                                    className="p-3.5 sm:p-4 space-y-2.5 hover:bg-neutral-50/60 transition-colors"
                                 >
-                                    <div className="flex items-center gap-3 min-w-0">
-                                        <div
-                                            className={clsx(
-                                                'w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border text-xs',
-                                                isJuara1
-                                                    ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                                    : 'bg-neutral-100 text-neutral-700 border-neutral-200'
-                                            )}
-                                        >
-                                            <Trophy className="w-4 h-4" />
-                                        </div>
-
-                                        <div className="min-w-0">
-                                            <h3 className="font-bold text-xs text-neutral-900 truncate">
-                                                {pr.nama_lomba_kustom || pr.nama_lomba}
-                                            </h3>
-                                            <p className="text-[11px] text-neutral-500 truncate mt-0.5">
-                                                {!isStudent && (
-                                                    <span className="font-semibold text-neutral-800">
-                                                        {pr.siswa_name}
-                                                        {pr.siswa_class ? ` (${pr.siswa_class})` : ''} •{' '}
-                                                    </span>
+                                    <div className="flex items-start justify-between gap-2.5">
+                                        <div className="flex items-start gap-3 min-w-0">
+                                            <div
+                                                className={clsx(
+                                                    'w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border text-xs mt-0.5',
+                                                    isJuara1
+                                                        ? 'bg-white text-amber-700 border-amber-300'
+                                                        : 'bg-neutral-100 text-neutral-700 border-neutral-200'
                                                 )}
-                                                <span className="font-medium text-neutral-900">
-                                                    {pr.capaian_prestasi || pr.capaian}
-                                                </span>
-                                                <span> • {formatTingkatLabel(pr.tingkat_lomba || pr.tingkat)}</span>
-                                            </p>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex items-center gap-1.5 shrink-0 pl-1">
-                                        {pr.file_sertifikat || pr.bukti_sertifikat ? (
-                                            <a
-                                                href={pr.file_sertifikat || pr.bukti_sertifikat || '#'}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="p-1.5 text-neutral-700 hover:text-black bg-neutral-100 hover:bg-neutral-200 rounded-lg transition-colors cursor-pointer"
-                                                title="Buka Berkas Sertifikat"
                                             >
-                                                <FileText className="w-3.5 h-3.5" />
-                                            </a>
-                                        ) : null}
+                                                <Trophy className="w-4 h-4" />
+                                            </div>
 
-                                        {(isAdmin || isStudent) && (
+                                            <div className="min-w-0">
+                                                <h3 className="font-bold text-xs text-neutral-900 line-clamp-2 leading-snug">
+                                                    {pr.nama_lomba_kustom || pr.nama_lomba}
+                                                </h3>
+                                                {!isStudent && (
+                                                    <p className="text-[11px] text-neutral-600 truncate mt-0.5">
+                                                        <span className="font-semibold text-neutral-800">{pr.siswa_name}</span>
+                                                        {pr.siswa_class ? ` (${pr.siswa_class})` : ''}
+                                                        {bidangLabel ? ` • ${bidangLabel}` : ''}
+                                                    </p>
+                                                )}
+                                                <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-neutral-100 text-neutral-900 whitespace-nowrap shrink-0">
+                                                        <span
+                                                            className={clsx(
+                                                                'w-1.5 h-1.5 rounded-full shrink-0',
+                                                                isJuara1 ? 'bg-amber-500' : 'bg-neutral-500'
+                                                            )}
+                                                        />
+                                                        {pr.capaian_prestasi || pr.capaian}
+                                                    </span>
+                                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white text-neutral-700 border border-neutral-300 whitespace-nowrap shrink-0">
+                                                        {formatTingkatLabel(pr.tingkat_lomba || pr.tingkat)}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {(isAdmin || (isStudent && currentUserId && String(pr.siswa_id || '') === currentUserId)) && (
                                             <button
                                                 type="button"
                                                 onClick={() =>
@@ -608,12 +840,58 @@ export default function PrestasiPage() {
                                                         title: pr.nama_lomba_kustom || pr.nama_lomba || 'Prestasi',
                                                     })
                                                 }
-                                                className="p-1.5 text-neutral-400 hover:text-[#D6001C] hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                                                className="p-1.5 text-neutral-400 hover:text-[#D6001C] hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer shrink-0"
                                                 title="Hapus Prestasi"
                                                 aria-label="Hapus Prestasi"
                                             >
                                                 <Trash2 className="w-3.5 h-3.5" />
                                             </button>
+                                        )}
+                                    </div>
+
+                                    {/* Mobile Proof Bar */}
+                                    <div className="flex items-center justify-between gap-2 pl-11 pt-0.5">
+                                        <span className="text-[10px] text-neutral-400 font-mono">
+                                            {pr.created_at
+                                                ? new Date(pr.created_at).toLocaleDateString('id-ID', {
+                                                      day: 'numeric',
+                                                      month: 'short',
+                                                      year: 'numeric',
+                                                  })
+                                                : 'Tanggal tidak tercatat'}
+                                        </span>
+                                        {certUrl ? (
+                                            isImgCert ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setPreviewCert({
+                                                            title: pr.nama_lomba_kustom || pr.nama_lomba || 'Bukti Sertifikat',
+                                                            siswa: pr.siswa_name || 'Siswa DTP',
+                                                            url: certUrl,
+                                                        })
+                                                    }
+                                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-neutral-800 bg-neutral-100 hover:bg-neutral-200 rounded-lg transition-colors cursor-pointer"
+                                                >
+                                                    <Eye className="w-3.5 h-3.5 text-neutral-600" />
+                                                    <span>Preview Bukti</span>
+                                                </button>
+                                            ) : getSafeExternalUrl(certUrl) ? (
+                                                <a
+                                                    href={getSafeExternalUrl(certUrl)!}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-neutral-800 bg-neutral-100 hover:bg-neutral-200 rounded-lg transition-colors cursor-pointer"
+                                                >
+                                                    <FileText className="w-3.5 h-3.5 text-neutral-600" />
+                                                    <span>Buka Sertifikat</span>
+                                                    <ExternalLink className="w-3 h-3 text-neutral-400" />
+                                                </a>
+                                            ) : null
+                                        ) : (
+                                            <span className="text-[10px] text-neutral-400 italic">
+                                                Belum ada berkas bukti
+                                            </span>
                                         )}
                                     </div>
                                 </div>
@@ -647,13 +925,37 @@ export default function PrestasiPage() {
                         </div>
 
                         {formError && (
-                            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl flex items-center gap-2 text-xs text-[#D6001C]">
+                            <div className="mb-4 p-3 bg-white border border-red-300 rounded-xl flex items-center gap-2 text-xs text-[#D6001C]">
                                 <AlertTriangle className="h-4 w-4 shrink-0" />
                                 <span>{formError}</span>
                             </div>
                         )}
 
                         <form onSubmit={handleSavePrestasi} className="space-y-3.5 text-xs">
+                            {/* Pilihan Siswa (Khusus Admin) */}
+                            {isAdmin && (
+                                <div>
+                                    <label className="font-semibold text-neutral-700 block mb-1">
+                                        Pilih Siswa <span className="text-[#D6001C]">*</span>
+                                    </label>
+                                    <select
+                                        required
+                                        value={prestasiForm.siswa_id}
+                                        onChange={(e) =>
+                                            setPrestasiForm({ ...prestasiForm, siswa_id: e.target.value })
+                                        }
+                                        className="w-full h-9 px-3 bg-white border border-neutral-200 rounded-xl outline-none focus:border-neutral-900 text-xs text-neutral-900 cursor-pointer shadow-2xs transition-colors"
+                                    >
+                                        <option value="">-- Pilih Siswa --</option>
+                                        {studentsList.map((st) => (
+                                            <option key={st.id} value={st.id}>
+                                                {st.name}{st.class ? ` (${st.class})` : ''}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+
                             {/* Nama Kompetisi */}
                             <div>
                                 <label className="font-semibold text-neutral-700 block mb-1">
@@ -838,6 +1140,65 @@ export default function PrestasiPage() {
                                 {isDeleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                                 <span>{isDeleting ? 'Menghapus...' : 'Hapus'}</span>
                             </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal Preview Gambar Bukti Sertifikat */}
+            {previewCert && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150 cursor-pointer"
+                    onClick={() => setPreviewCert(null)}
+                >
+                    <div
+                        className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-neutral-200 animate-in zoom-in-95 duration-150 cursor-default"
+                        role="dialog"
+                        aria-modal="true"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between px-4 py-3 border-b border-neutral-100">
+                            <div className="min-w-0 pr-3">
+                                <h3 className="font-bold text-sm text-neutral-900 truncate">{previewCert.title}</h3>
+                                <p className="text-[11px] text-neutral-500 truncate">Bukti sertifikat • {previewCert.siswa}</p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setPreviewCert(null)}
+                                className="p-1.5 text-neutral-400 hover:text-neutral-700 rounded-lg hover:bg-neutral-100 transition-colors cursor-pointer shrink-0"
+                                aria-label="Tutup preview"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        <div className="relative w-full h-72 sm:h-96 bg-neutral-100">
+                            <Image
+                                src={previewCert.url}
+                                alt={`Bukti sertifikat ${previewCert.title}`}
+                                fill
+                                unoptimized
+                                className="object-contain p-2"
+                            />
+                        </div>
+
+                        <div className="flex items-center justify-between px-4 py-3 border-t border-neutral-100 bg-neutral-50/70">
+                            <button
+                                type="button"
+                                onClick={() => setPreviewCert(null)}
+                                className="h-8 px-3.5 rounded-xl text-xs font-semibold text-neutral-700 bg-white border border-neutral-200 hover:bg-neutral-100 transition-colors cursor-pointer"
+                            >
+                                Tutup
+                            </button>
+                            <a
+                                href={previewCert.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-xl text-xs font-bold text-white bg-neutral-900 hover:bg-black transition-colors cursor-pointer"
+                            >
+                                <span>Buka di Tab Baru</span>
+                                <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
                         </div>
                     </div>
                 </div>

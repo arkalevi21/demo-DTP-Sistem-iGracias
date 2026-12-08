@@ -1,60 +1,115 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { Bell, Menu, X, Check } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { ArrowLeft, Bell, Menu, X, Check } from 'lucide-react';
 import clsx from 'clsx';
 import { useSidebar } from '@/components/SidebarContext';
-import { USER_ROLES } from '@/utils/constants';
 import { getCurrentSemesterLabel } from '@/utils/dateHelpers';
-
-interface NotificationItem {
-    id: number;
-    text: string;
-    time: string;
-    read: boolean;
-    type?: 'journal' | 'payroll' | 'material';
-}
-
-const INITIAL_NOTIFICATIONS: NotificationItem[] = [
-    {
-        id: 1,
-        text: 'Jurnal Sesi Baru: Guru Internal telah menginput materi Fiber Optic.',
-        time: 'Baru saja',
-        read: false,
-        type: 'journal',
-    },
-    {
-        id: 2,
-        text: 'Payroll Siap Verifikasi: Honorarium sesi praktikum industri telah diajukan.',
-        time: '2 jam lalu',
-        read: false,
-        type: 'payroll',
-    },
-];
+import {
+    DtpNotificationItem,
+    NOTIFICATIONS_UPDATED_EVENT,
+    fetchRoleNotifications,
+    markAllNotificationsRead,
+    markNotificationRead,
+} from '@/services/notificationService';
 
 interface TopHeaderProps {
     hideOnMobile?: boolean;
+    useBackOnMobile?: boolean;
     hideEntirely?: boolean;
     className?: string;
 }
 
-export default function TopHeader({ hideOnMobile = false, hideEntirely = false, className = '' }: TopHeaderProps) {
+export default function TopHeader({
+    hideOnMobile = false,
+    useBackOnMobile = false,
+    hideEntirely = false,
+    className = '',
+}: TopHeaderProps) {
     const { toggleSidebar, userRole } = useSidebar();
+    const pathname = usePathname();
     const [showNotifications, setShowNotifications] = useState(false);
-    const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+
+    const mobileBackTarget = useMemo(() => {
+        const isStudent = userRole === 'student';
+        if (pathname.startsWith('/users')) return { href: '/', title: 'Kelola Pengguna' };
+        if (pathname.startsWith('/planner')) return { href: '/', title: 'Kelola Bidang' };
+        if (pathname === '/materials') {
+            return {
+                href: '/',
+                title: userRole === 'admin' ? 'Kelola Materi' : isStudent ? 'Materi Belajar' : 'Materi Pembelajaran',
+            };
+        }
+        if (pathname.startsWith('/materials/')) return { href: '/materials', title: 'Detail Materi' };
+        if (pathname === '/logbook') return { href: '/', title: 'Logbook Harian' };
+        if (pathname === '/portfolio') return { href: '/', title: 'Portofolio Saya' };
+        if (pathname === '/jurnal') return { href: '/', title: 'Jurnal Mengajar' };
+        if (pathname === '/jurnal/history') return { href: '/', title: 'Riwayat Jurnal' };
+        if (pathname.startsWith('/jurnal/history/')) return { href: '/jurnal/history', title: 'Detail Jurnal' };
+        if (pathname.startsWith('/attendance')) return { href: '/', title: isStudent ? 'Presensi Saya' : 'Presensi Siswa' };
+        if (pathname === '/students') return { href: '/', title: userRole === 'admin' ? 'Pemetaan Siswa' : 'Pantauan Siswa' };
+        if (pathname.startsWith('/students/')) return { href: '/students', title: 'Detail Siswa' };
+        if (pathname === '/competition') return { href: '/', title: userRole === 'admin' ? 'Kelola Lomba' : 'Info Lomba' };
+        if (pathname.startsWith('/competition/')) return { href: '/competition', title: 'Detail Lomba' };
+        if (pathname.startsWith('/prestasi')) return { href: '/', title: isStudent ? 'Klaim Prestasi' : 'Prestasi Siswa' };
+        if (pathname === '/reports') return { href: '/', title: 'Laporan Bidang' };
+        if (pathname.startsWith('/reports/')) return { href: '/reports', title: 'Detail Laporan' };
+        if (pathname.startsWith('/payroll')) return { href: '/', title: userRole === 'admin' ? 'Honor Pengajar' : 'Honor Saya' };
+        if (pathname.startsWith('/settings')) return { href: '/', title: 'Profil & Akun' };
+        if (pathname.startsWith('/notifications')) return { href: '/', title: 'Notifikasi' };
+        if (pathname.startsWith('/portfolio/')) return { href: '/gallery', title: 'Detail Karya' };
+        if (pathname.startsWith('/gallery')) return { href: '/', title: 'Galeri Sekolah' };
+        if (pathname.startsWith('/schedule')) return { href: '/', title: isStudent ? 'Jadwal Saya' : 'Jadwal KBM' };
+        return { href: '/', title: userRole === 'admin' ? 'Menu Admin' : isStudent ? 'Menu Siswa' : 'Menu Pengajar' };
+    }, [pathname, userRole]);
+    const [notifications, setNotifications] = useState<DtpNotificationItem[]>([]);
     const [filterTab, setFilterTab] = useState<'all' | 'unread'>('all');
     const semesterLabel = useMemo(() => getCurrentSemesterLabel(), []);
+    const todayLabel = useMemo(
+        () =>
+            new Date().toLocaleDateString('id-ID', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+            }),
+        []
+    );
+
+    const currentRole = userRole || 'admin';
+
+    const syncNotifications = useCallback(async () => {
+        const list = await fetchRoleNotifications(currentRole);
+        setNotifications(list);
+    }, [currentRole]);
+
+    useEffect(() => {
+        if (hideEntirely) return;
+        let isMounted = true;
+
+        const runSync = async () => {
+            const list = await fetchRoleNotifications(currentRole);
+            if (isMounted) setNotifications(list);
+        };
+
+        void runSync();
+        window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, runSync);
+        return () => {
+            isMounted = false;
+            window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, runSync);
+        };
+    }, [currentRole, hideEntirely]);
 
     if (hideEntirely) return null;
 
-    const currentRole = userRole || 'admin';
-    const roleMeta = USER_ROLES[currentRole] || USER_ROLES.admin;
-
     const unreadCount = notifications.filter((n) => !n.read).length;
 
-    const markAllAsRead = () => {
-        setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    const handleMarkAllAsRead = () => {
+        const ids = notifications.map((n) => n.id);
+        markAllNotificationsRead(ids);
+        void syncNotifications();
     };
 
     const filteredNotifications =
@@ -63,42 +118,67 @@ export default function TopHeader({ hideOnMobile = false, hideEntirely = false, 
     return (
         <header
             className={clsx(
-                "sticky top-0 z-30 h-14 sm:h-16 w-full items-center justify-between border-b border-neutral-200/80 bg-white/85 backdrop-blur-md px-3.5 sm:px-6 2xl:px-8 shadow-2xs",
-                hideOnMobile ? "hidden sm:flex" : "flex",
+                'sticky top-0 z-30 h-14 sm:h-16 w-full items-center justify-between border-b border-neutral-200/80 bg-white px-3.5 sm:px-6 2xl:px-8 shadow-2xs',
+                hideOnMobile ? 'hidden md:flex' : 'flex',
                 className
             )}
         >
-            {/* Mobile Hamburger Button */}
-            <div className="flex items-center lg:hidden">
-                <button
-                    onClick={toggleSidebar}
-                    className="rounded-lg p-2 -ml-1 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 transition-colors cursor-pointer"
-                    aria-label="Buka menu navigasi"
-                >
-                    <Menu className="h-5 w-5" />
-                </button>
+            {/* Mobile Left Button: Mode Opsi B (hanya icon kembali + judul menu) atau Hamburger */}
+            <div className={clsx('flex items-center lg:hidden min-w-0', useBackOnMobile && 'flex-1 md:flex-initial')}>
+                {useBackOnMobile ? (
+                    <>
+                        <div className="md:hidden flex items-center gap-2.5 min-w-0">
+                            <Link
+                                href={mobileBackTarget.href}
+                                className="inline-flex items-center justify-center w-9 h-9 -ml-1.5 rounded-xl text-neutral-800 hover:bg-neutral-100 active:scale-95 transition-all shrink-0"
+                                aria-label={`Kembali dari ${mobileBackTarget.title}`}
+                            >
+                                <ArrowLeft className="h-5 w-5 text-neutral-900" />
+                            </Link>
+                            <h1 className="text-base font-extrabold text-neutral-900 tracking-tight truncate">
+                                {mobileBackTarget.title}
+                            </h1>
+                        </div>
+                        <button
+                            onClick={toggleSidebar}
+                            className="hidden md:inline-flex rounded-lg p-2 -ml-1 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 transition-colors cursor-pointer"
+                            aria-label="Buka menu navigasi"
+                        >
+                            <Menu className="h-5 w-5" />
+                        </button>
+                    </>
+                ) : (
+                    <button
+                        onClick={toggleSidebar}
+                        className="rounded-lg p-2 -ml-1 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 transition-colors cursor-pointer"
+                        aria-label="Buka menu navigasi"
+                    >
+                        <Menu className="h-5 w-5" />
+                    </button>
+                )}
             </div>
 
-            {/* Mobile Center Brand / Logo */}
-            <div className="flex items-center gap-1.5 lg:hidden select-none">
+            {/* Mobile Center Brand / Logo (disembunyikan saat mode Opsi B agar header mobile hanya icon kembali + judul menu) */}
+            <div
+                className={clsx(
+                    'items-center gap-1.5 lg:hidden select-none',
+                    useBackOnMobile ? 'hidden md:flex' : 'flex'
+                )}
+            >
                 <span className="w-2 h-2 rounded-full bg-[#D6001C]" />
                 <span className="text-xs font-black tracking-tight text-neutral-900 font-mono">DTP SYSTEM</span>
             </div>
 
-            {/* Desktop Left Spacer (Search bar removed per user request) */}
             <div className="hidden lg:block" />
 
-            {/* Right side controls: Compact on mobile, detailed on desktop */}
-            <div className="flex items-center gap-2 sm:gap-4">
-                {/* Teks Role & Status Sesi: Hidden on mobile for clean minimalist layout; visible on sm+ */}
+            <div className={clsx('items-center gap-2 sm:gap-4', useBackOnMobile ? 'hidden md:flex' : 'flex')}>
                 <div className="hidden sm:flex flex-col items-end text-right leading-tight select-none">
-                    <div className="flex items-center gap-1">
-                        <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400 font-bold">Role:</span>
-                        <span className="text-xs font-bold text-[#D6001C]">{roleMeta.label}</span>
-                    </div>
+                    <span className="text-xs font-semibold text-neutral-800">
+                        {todayLabel}
+                    </span>
                     <div className="flex items-center gap-1.5 mt-0.5">
                         <span className="h-1.5 w-1.5 rounded-full shrink-0 bg-emerald-500" />
-                        <span className="font-mono text-[11px] text-neutral-600 font-medium">
+                        <span className="font-mono text-[11px] text-neutral-500 font-medium">
                             {semesterLabel}
                         </span>
                     </div>
@@ -132,12 +212,11 @@ export default function TopHeader({ hideOnMobile = false, hideEntirely = false, 
                                 onClick={() => setShowNotifications(false)}
                             />
                             <div className="absolute right-0 top-11 sm:top-12 w-[calc(100vw-1.5rem)] max-w-sm sm:w-92 bg-white border border-neutral-200/90 rounded-2xl sm:rounded-3xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
-                                {/* Header */}
                                 <div className="p-4 border-b border-neutral-100 flex items-center justify-between bg-neutral-50/50">
                                     <div className="flex items-center gap-2">
                                         <h4 className="font-bold text-neutral-900 text-sm">Notifikasi DTP</h4>
                                         {unreadCount > 0 && (
-                                            <span className="text-[10px] font-bold font-mono bg-red-50 text-[#D6001C] border border-red-200/60 px-2 py-0.5 rounded-full">
+                                            <span className="text-[10px] font-bold font-mono bg-[#D6001C] text-white px-2 py-0.5 rounded-full">
                                                 {unreadCount} baru
                                             </span>
                                         )}
@@ -145,7 +224,7 @@ export default function TopHeader({ hideOnMobile = false, hideEntirely = false, 
                                     <div className="flex items-center gap-2">
                                         {unreadCount > 0 && (
                                             <button
-                                                onClick={markAllAsRead}
+                                                onClick={handleMarkAllAsRead}
                                                 className="text-xs font-semibold text-neutral-500 hover:text-[#D6001C] flex items-center gap-1 cursor-pointer"
                                                 title="Tandai semua dibaca"
                                             >
@@ -163,7 +242,6 @@ export default function TopHeader({ hideOnMobile = false, hideEntirely = false, 
                                     </div>
                                 </div>
 
-                                {/* Filter Tabs */}
                                 <div className="px-4 py-2 border-b border-neutral-100 flex items-center gap-2 bg-neutral-50/30">
                                     <button
                                         onClick={() => setFilterTab('all')}
@@ -187,18 +265,20 @@ export default function TopHeader({ hideOnMobile = false, hideEntirely = false, 
                                     </button>
                                 </div>
 
-                                {/* Notification List */}
                                 <div className="divide-y divide-neutral-100 max-h-72 overflow-y-auto">
                                     {filteredNotifications.length === 0 ? (
                                         <div className="p-8 text-center text-xs text-neutral-400">
-                                            Tidak ada notifikasi yang ditemukan
+                                            Belum ada notifikasi aktivitas baru
                                         </div>
                                     ) : (
                                         filteredNotifications.map((n) => (
                                             <Link
                                                 key={n.id}
-                                                href="/notifications"
-                                                onClick={() => setShowNotifications(false)}
+                                                href={n.href}
+                                                onClick={() => {
+                                                    markNotificationRead(n.id);
+                                                    setShowNotifications(false);
+                                                }}
                                                 className={`block p-3.5 hover:bg-neutral-50 cursor-pointer transition-colors ${
                                                     !n.read ? 'bg-red-50/30' : ''
                                                 }`}
@@ -210,8 +290,11 @@ export default function TopHeader({ hideOnMobile = false, hideEntirely = false, 
                                                         }`}
                                                     />
                                                     <div className="min-w-0 flex-1">
-                                                        <p className="text-xs text-neutral-800 leading-snug font-medium">
-                                                            {n.text}
+                                                        <p className="text-xs text-neutral-900 leading-snug font-semibold">
+                                                            {n.title}
+                                                        </p>
+                                                        <p className="text-[11px] text-neutral-600 leading-snug mt-0.5 line-clamp-2">
+                                                            {n.message}
                                                         </p>
                                                         <p className="text-[10px] text-neutral-400 font-mono mt-1">
                                                             {n.time}
@@ -223,7 +306,6 @@ export default function TopHeader({ hideOnMobile = false, hideEntirely = false, 
                                     )}
                                 </div>
 
-                                {/* Footer Link */}
                                 <div className="p-3 border-t border-neutral-100 text-center bg-neutral-50/50">
                                     <Link
                                         href="/notifications"

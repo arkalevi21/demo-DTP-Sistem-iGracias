@@ -1,16 +1,18 @@
-import { apiClient } from './apiClient';
+import { apiClient, authStorage } from './apiClient';
 import { extractArray, extractRecord, optStr, RawRecord, str } from '@/utils/apiHelpers';
 
 export interface LogbookEntryDTO {
     id: number | string;
     id_logbook?: string;
     siswa_id?: string;
+    materi_id?: string;
     tanggal: string;
     tanggal_kegiatan?: string;
     kegiatan: string;
     ringkasan_aktivitas?: string;
     kendala?: string;
     solusi?: string;
+    refleksi?: string;
     tindak_lanjut?: string;
     status_capaian?: string;
     status_verifikasi?: string;
@@ -27,10 +29,14 @@ function mapLogbookItem(item: RawRecord): LogbookEntryDTO {
         id: idStr,
         id_logbook: idStr,
         siswa_id: optStr(item.siswa_id),
+        materi_id: optStr(item.materi_id),
         tanggal,
         tanggal_kegiatan: tanggal,
         kegiatan,
         ringkasan_aktivitas: kegiatan,
+        kendala: optStr(item.kendala),
+        solusi: optStr(item.solusi),
+        refleksi: optStr(item.refleksi),
         status_capaian: optStr(item.status_capaian) || optStr(item.status_verifikasi) || 'Dalam Proses',
         status_verifikasi: optStr(item.status_capaian) || optStr(item.status_verifikasi) || 'menunggu',
         link_bukti_karya: optStr(item.link_bukti_karya) || optStr(item.link) || '',
@@ -48,11 +54,20 @@ function normalizeStatusCapaian(raw?: string): 'hijau' | 'kuning' | 'merah' {
 export const logbookService = {
     async getAll(): Promise<LogbookEntryDTO[]> {
         if (process.env.NEXT_PUBLIC_API_URL) {
+            const role = String(authStorage.getUser()?.role || '').toLowerCase();
+            const isStudent = role === 'student' || role === 'siswa';
+            const primaryEndpoint = isStudent ? '/logbook' : '/jurnal-asesmen';
+            const fallbackEndpoint = isStudent ? '/jurnal-asesmen' : '/logbook';
             try {
-                const res = await apiClient.get<unknown>('/logbook');
+                const res = await apiClient.get<unknown>(primaryEndpoint);
                 return extractArray(res).map(mapLogbookItem);
             } catch {
-                // fallback
+                try {
+                    const fallbackRes = await apiClient.get<unknown>(fallbackEndpoint);
+                    return extractArray(fallbackRes).map(mapLogbookItem);
+                } catch {
+                    // fallback
+                }
             }
         }
         return [];
@@ -72,19 +87,26 @@ export const logbookService = {
     },
 
     async store(payload: {
+        materi_id?: string | null;
         tanggal?: string;
         tanggal_kegiatan?: string;
         kegiatan?: string;
         ringkasan_aktivitas?: string;
         status_capaian?: string;
         link_bukti_karya?: string;
+        bukti_file?: File | null;
         kendala?: string;
         solusi?: string;
+        refleksi?: string;
     }): Promise<LogbookEntryDTO> {
         const todayLocalStr = new Date().toLocaleDateString('sv-SE');
         const payloadData = {
+            ...(payload.materi_id ? { materi_id: payload.materi_id } : {}),
             tanggal_kegiatan: payload.tanggal_kegiatan || payload.tanggal || todayLocalStr,
             ringkasan_aktivitas: payload.ringkasan_aktivitas || payload.kegiatan || '',
+            kendala: payload.kendala || null,
+            solusi: payload.solusi || null,
+            refleksi: payload.refleksi || null,
             status_capaian: normalizeStatusCapaian(payload.status_capaian),
             link_bukti_karya: payload.link_bukti_karya ? payload.link_bukti_karya.trim() : null,
             tanggal: payload.tanggal_kegiatan || payload.tanggal || todayLocalStr,
@@ -92,23 +114,31 @@ export const logbookService = {
         };
 
         if (process.env.NEXT_PUBLIC_API_URL) {
-            const res = await apiClient.post<unknown>('/logbook', payloadData);
+            let body: FormData | typeof payloadData = payloadData;
+            if (payload.bukti_file instanceof File) {
+                const fd = new FormData();
+                if (payload.materi_id) fd.append('materi_id', payload.materi_id);
+                fd.append('tanggal_kegiatan', payloadData.tanggal_kegiatan);
+                fd.append('ringkasan_aktivitas', payloadData.ringkasan_aktivitas);
+                fd.append('status_capaian', payloadData.status_capaian);
+                if (payloadData.kendala) fd.append('kendala', payloadData.kendala);
+                if (payloadData.solusi) fd.append('solusi', payloadData.solusi);
+                if (payloadData.refleksi) fd.append('refleksi', payloadData.refleksi);
+                if (payloadData.link_bukti_karya) fd.append('link_bukti_karya', payloadData.link_bukti_karya);
+                fd.append('bukti_file', payload.bukti_file);
+                body = fd;
+            }
+            const res = await apiClient.post<unknown>('/logbook', body);
             const data = extractRecord(res) || {};
-            const idStr = str(data.id_logbook ?? data.id ?? Date.now());
-            return {
-                id: idStr,
-                id_logbook: idStr,
-                tanggal: optStr(data.tanggal_kegiatan) || payloadData.tanggal_kegiatan,
-                kegiatan: optStr(data.ringkasan_aktivitas) || payloadData.ringkasan_aktivitas,
-                status_capaian: optStr(data.status_capaian) || payloadData.status_capaian,
-                link_bukti_karya: optStr(data.link_bukti_karya) ?? payloadData.link_bukti_karya,
-                created_at: optStr(data.created_at) || new Date().toISOString(),
-            };
+            return mapLogbookItem({ ...payloadData, ...data });
         }
 
         return {
             id: Date.now(),
             ...payloadData,
+            kendala: payloadData.kendala ?? undefined,
+            solusi: payloadData.solusi ?? undefined,
+            refleksi: payloadData.refleksi ?? undefined,
             status_verifikasi: 'menunggu',
             created_at: new Date().toISOString(),
         };
@@ -117,38 +147,57 @@ export const logbookService = {
     async update(
         id: string | number,
         payload: {
+            materi_id?: string | null;
             tanggal_kegiatan?: string;
             ringkasan_aktivitas?: string;
+            kendala?: string;
+            solusi?: string;
+            refleksi?: string;
             status_capaian?: string;
             link_bukti_karya?: string;
+            bukti_file?: File | null;
         }
     ): Promise<LogbookEntryDTO> {
         const todayLocalStr = new Date().toLocaleDateString('sv-SE');
         const payloadData = {
+            ...(payload.materi_id ? { materi_id: payload.materi_id } : {}),
             tanggal_kegiatan: payload.tanggal_kegiatan || todayLocalStr,
             ringkasan_aktivitas: payload.ringkasan_aktivitas || '',
+            kendala: payload.kendala || null,
+            solusi: payload.solusi || null,
+            refleksi: payload.refleksi || null,
             status_capaian: normalizeStatusCapaian(payload.status_capaian),
             link_bukti_karya: payload.link_bukti_karya ? payload.link_bukti_karya.trim() : null,
         };
 
         if (process.env.NEXT_PUBLIC_API_URL) {
-            const res = await apiClient.put<unknown>(`/logbook/${id}`, payloadData);
+            let res: unknown;
+            if (payload.bukti_file instanceof File) {
+                const fd = new FormData();
+                fd.append('_method', 'PUT');
+                if (payload.materi_id) fd.append('materi_id', payload.materi_id);
+                fd.append('tanggal_kegiatan', payloadData.tanggal_kegiatan);
+                fd.append('ringkasan_aktivitas', payloadData.ringkasan_aktivitas);
+                fd.append('status_capaian', payloadData.status_capaian);
+                if (payloadData.kendala) fd.append('kendala', payloadData.kendala);
+                if (payloadData.solusi) fd.append('solusi', payloadData.solusi);
+                if (payloadData.refleksi) fd.append('refleksi', payloadData.refleksi);
+                if (payloadData.link_bukti_karya) fd.append('link_bukti_karya', payloadData.link_bukti_karya);
+                fd.append('bukti_file', payload.bukti_file);
+                res = await apiClient.post<unknown>(`/logbook/${id}`, fd);
+            } else {
+                res = await apiClient.put<unknown>(`/logbook/${id}`, payloadData);
+            }
             const data = extractRecord(res) || {};
-            const idStr = str(data.id_logbook ?? data.id ?? id);
-            return {
-                id: idStr,
-                id_logbook: idStr,
-                tanggal: optStr(data.tanggal_kegiatan) || payloadData.tanggal_kegiatan,
-                kegiatan: optStr(data.ringkasan_aktivitas) || payloadData.ringkasan_aktivitas,
-                status_capaian: optStr(data.status_capaian) || payloadData.status_capaian,
-                link_bukti_karya: optStr(data.link_bukti_karya) ?? payloadData.link_bukti_karya,
-                created_at: optStr(data.created_at) || new Date().toISOString(),
-            };
+            return mapLogbookItem({ ...payloadData, ...data, id });
         }
 
         return {
             id,
             ...payloadData,
+            kendala: payloadData.kendala ?? undefined,
+            solusi: payloadData.solusi ?? undefined,
+            refleksi: payloadData.refleksi ?? undefined,
             tanggal: payloadData.tanggal_kegiatan,
             kegiatan: payloadData.ringkasan_aktivitas,
             status_verifikasi: 'menunggu',

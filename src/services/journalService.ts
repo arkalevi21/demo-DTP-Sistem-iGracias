@@ -1,6 +1,119 @@
-import { CreateJournalPayload, JournalEntry, JournalEvaluation, JournalPresensi } from '@/types';
+import {
+    CreateJournalPayload,
+    JournalEntry,
+    JournalEvaluation,
+    JournalFollowUpStatus,
+    JournalPresensi,
+    JournalStructuredMeta,
+} from '@/types';
 import { apiClient, getStorageUrl } from './apiClient';
 import { asRecord, extractArray, extractRecord, optStr, RawRecord, str } from '@/utils/apiHelpers';
+
+const JOURNAL_STRUCTURED_META_KEY = 'dtp_journal_structured_meta';
+const JOURNAL_REMINDERS_KEY = 'dtp_journal_reminders';
+
+export interface JournalReminderItem {
+    id: string;
+    subjectId?: string;
+    subjectName: string;
+    dateIso: string;
+    mentorId?: string;
+    mentorName?: string;
+    senderName?: string;
+    createdAt: string;
+}
+
+export function getJournalStructuredMetaMap(): Record<string, JournalStructuredMeta> {
+    if (typeof window === 'undefined') return {};
+    try {
+        const raw = localStorage.getItem(JOURNAL_STRUCTURED_META_KEY);
+        const parsed: unknown = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+            ? (parsed as Record<string, JournalStructuredMeta>)
+            : {};
+    } catch {
+        return {};
+    }
+}
+
+export function getJournalStructuredMeta(sesiId: string): JournalStructuredMeta | null {
+    if (!sesiId) return null;
+    const map = getJournalStructuredMetaMap();
+    return map[String(sesiId)] || null;
+}
+
+export function saveJournalStructuredMeta(
+    sesiId: string,
+    patch: JournalStructuredMeta
+): JournalStructuredMeta {
+    const key = String(sesiId);
+    const map = getJournalStructuredMetaMap();
+    const existing = map[key] || {};
+    const merged: JournalStructuredMeta = {
+        ...existing,
+        ...patch,
+    };
+    if (typeof window !== 'undefined') {
+        try {
+            map[key] = merged;
+            localStorage.setItem(JOURNAL_STRUCTURED_META_KEY, JSON.stringify(map));
+        } catch {
+            // abaikan error kuota storage
+        }
+    }
+    return merged;
+}
+
+export function getJournalReminders(): JournalReminderItem[] {
+    if (typeof window === 'undefined') return [];
+    try {
+        const raw = localStorage.getItem(JOURNAL_REMINDERS_KEY);
+        const parsed: unknown = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? (parsed as JournalReminderItem[]) : [];
+    } catch {
+        return [];
+    }
+}
+
+export function saveJournalReminder(item: Omit<JournalReminderItem, 'id' | 'createdAt'>): JournalReminderItem {
+    const list = getJournalReminders();
+    const dedupKey = `${item.subjectName.toLowerCase()}::${item.dateIso}`;
+    const existing = list.find(
+        (r) => `${r.subjectName.toLowerCase()}::${r.dateIso}` === dedupKey
+    );
+    if (existing) return existing;
+
+    const created: JournalReminderItem = {
+        ...item,
+        id: `jrem-${item.dateIso}-${Date.now()}`,
+        createdAt: new Date().toISOString(),
+    };
+    if (typeof window !== 'undefined') {
+        try {
+            localStorage.setItem(JOURNAL_REMINDERS_KEY, JSON.stringify([created, ...list].slice(0, 60)));
+            window.dispatchEvent(new Event('dtp:notifications-updated'));
+        } catch {
+            // abaikan
+        }
+    }
+    return created;
+}
+
+export function markJournalSlotFilledReminder(subjectName: string, dateIso: string): void {
+    if (typeof window === 'undefined') return;
+    const list = getJournalReminders();
+    const next = list.filter(
+        (r) => !(r.subjectName.toLowerCase() === subjectName.toLowerCase() && r.dateIso === dateIso)
+    );
+    if (next.length !== list.length) {
+        try {
+            localStorage.setItem(JOURNAL_REMINDERS_KEY, JSON.stringify(next));
+            window.dispatchEvent(new Event('dtp:notifications-updated'));
+        } catch {
+            // abaikan
+        }
+    }
+}
 
 function formatSessionDuration(startStr?: string, endStr?: string): string {
     if (!startStr || !endStr) return '-';
@@ -137,6 +250,8 @@ function mapSesiKelasToJournalEntry(sesi: RawRecord): JournalEntry {
             kelas: optStr(siswa.kelas) || 'XI DTP',
             status_kehadiran: rawStatus as 'hadir' | 'izin' | 'sakit' | 'alfa',
             attendance: attCode,
+            is_terlambat: Boolean(p.is_terlambat),
+            menit_terlambat: p.menit_terlambat !== undefined && p.menit_terlambat !== null ? Number(p.menit_terlambat) : null,
             catatan: optStr(p.catatan) ?? null,
         };
     });
@@ -165,6 +280,11 @@ function mapSesiKelasToJournalEntry(sesi: RawRecord): JournalEntry {
     const waktuSelesai = optStr(sesi.waktu_selesai);
     const sesiId = str(sesi.id_sesi ?? sesi.id);
     const fotoDok = optStr(sesi.foto_dokumentasi);
+    const localMeta = getJournalStructuredMeta(sesiId);
+    const theoryActivities = optStr(sesi.aktivitas_teori) || localMeta?.theoryActivities;
+    const practiceActivities = optStr(sesi.aktivitas_praktik) || localMeta?.practiceActivities;
+    const challenges = optStr(sesi.kendala_pembelajaran) || localMeta?.challenges;
+    const rawFollowUp = (optStr(sesi.status_tindak_lanjut) || localMeta?.followUpStatus) as JournalFollowUpStatus | undefined;
 
     return {
         id: sesiId,
@@ -177,6 +297,11 @@ function mapSesiKelasToJournalEntry(sesi: RawRecord): JournalEntry {
         topic: optStr(materi.judul_materi) || 'Sesi Pembelajaran DTP',
         notes: optStr(sesi.ringkasan_jurnal) || '',
         ringkasan_jurnal: optStr(sesi.ringkasan_jurnal) || '',
+        rekomendasi_berikutnya: optStr(sesi.rekomendasi_berikutnya) || '',
+        theoryActivities,
+        practiceActivities,
+        challenges,
+        followUpStatus: rawFollowUp || (optStr(sesi.rekomendasi_berikutnya) || challenges ? 'belum_ditindaklanjuti' : undefined),
         foto_dokumentasi: fotoDok ? getStorageUrl(fotoDok) : undefined,
         sessionType: 'regular',
         mentorId: optStr(sesi.pengajar_id) || '',
@@ -202,10 +327,28 @@ function mapSesiKelasToJournalEntry(sesi: RawRecord): JournalEntry {
         waktu_selesai: waktuSelesai,
         durasi: formatSessionDuration(waktuMulai, waktuSelesai),
         status_sesi: optStr(sesi.status_sesi),
+        status_validasi: optStr(sesi.status_validasi) || 'menunggu',
+        catatan_validasi: optStr(sesi.catatan_validasi) || undefined,
     };
 }
 
 export const journalService = {
+    async validateJournal(
+        id: string,
+        status_validasi: 'menunggu' | 'disetujui' | 'perlu_revisi',
+        catatan_validasi?: string
+    ): Promise<JournalEntry | null> {
+        if (process.env.NEXT_PUBLIC_API_URL) {
+            const res = await apiClient.post<unknown>(`/sesi-kelas/${id}/validasi`, {
+                status_validasi,
+                catatan_validasi: catatan_validasi || null,
+            });
+            const data = extractRecord(res);
+            return data ? mapSesiKelasToJournalEntry(data) : null;
+        }
+        return null;
+    },
+
     /**
      * Mengambil seluruh riwayat sesi mengajar & jurnal asesmen pengajar.
      * Route: GET /sesi-kelas/riwayat

@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import { useSidebar } from '@/components/SidebarContext';
 import Image from 'next/image';
 import {
@@ -18,8 +17,7 @@ import {
     Check,
     LogOut,
     X,
-    CheckCircle2,
-    ArrowLeft
+    CheckCircle2
 } from 'lucide-react';
 import clsx from 'clsx';
 import { authService } from '@/services/authService';
@@ -160,6 +158,7 @@ export default function SettingsPage() {
                 return;
             }
             setSelectedPhoto(file);
+            if (photoPreview) URL.revokeObjectURL(photoPreview);
             setPhotoPreview(URL.createObjectURL(file));
         }
     };
@@ -169,6 +168,7 @@ export default function SettingsPage() {
         e.preventDefault();
         const trimmedName = profileData.name.trim();
         const trimmedUsername = profileData.username.trim().toLowerCase();
+        const trimmedBio = profileData.bio.trim();
 
         if (!trimmedName || !trimmedUsername) {
             showToast('Nama lengkap dan username wajib diisi', 'error');
@@ -182,12 +182,14 @@ export default function SettingsPage() {
                 const formData = new FormData();
                 formData.append('nama_lengkap', trimmedName);
                 formData.append('username', trimmedUsername);
+                formData.append('bio', trimmedBio);
                 formData.append('foto_profil', selectedPhoto);
                 updated = await authService.updateProfile(formData);
             } else {
                 updated = await authService.updateProfile({
                     nama_lengkap: trimmedName,
                     username: trimmedUsername,
+                    bio: trimmedBio,
                 });
             }
 
@@ -200,6 +202,7 @@ export default function SettingsPage() {
                               name: u.nama_lengkap || u.name || prev.name,
                               nama_lengkap: u.nama_lengkap || prev.nama_lengkap,
                               username: u.username || prev.username,
+                              bio: u.bio ?? trimmedBio,
                               foto_profil: u.foto_profil ?? prev.foto_profil,
                               avatar: u.foto_profil || u.avatar || prev.avatar,
                           }
@@ -209,8 +212,11 @@ export default function SettingsPage() {
 
             showToast('Perubahan profil berhasil disimpan', 'success');
             await loadUserData();
+            setProfileData((prev) => ({ ...prev, bio: trimmedBio }));
             setSelectedPhoto(null);
+            if (photoPreview) URL.revokeObjectURL(photoPreview);
             setPhotoPreview(null);
+            if (fileInputRef.current) fileInputRef.current.value = '';
         } catch (err: unknown) {
             showToast((err instanceof Error ? err.message : '') || 'Gagal memperbarui profil pengguna', 'error');
         } finally {
@@ -307,21 +313,8 @@ export default function SettingsPage() {
 
     return (
         <div className="w-full max-w-[1680px] mx-auto space-y-5 sm:space-y-6 pb-20 pt-1">
-            {/* Tombol Navigasi Kembali ke Dashboard (Hanya untuk Siswa) */}
-            {userRole === 'student' && (
-                <div>
-                    <Link
-                        href="/"
-                        className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-600 hover:text-[#D6001C] transition-colors py-1 group cursor-pointer"
-                    >
-                        <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
-                        <span>Kembali ke Dashboard</span>
-                    </Link>
-                </div>
-            )}
-
-            {/* Header Judul Halaman */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2 border-b border-neutral-200/80">
+            {/* Header Judul Halaman (disembunyikan di mobile karena tampil di app bar TopHeader) */}
+            <div className="hidden md:flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2 border-b border-neutral-200/80">
                 <div>
                     <h1 className="text-xl sm:text-2xl font-extrabold text-neutral-900 tracking-tight">
                         Pengaturan Akun
@@ -343,7 +336,7 @@ export default function SettingsPage() {
             {toast && (
                 <div
                     className={clsx(
-                        'fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 duration-200 border bg-white',
+                        'fixed bottom-22 left-4 right-4 sm:left-auto sm:right-6 md:bottom-6 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 duration-200 border bg-white',
                         toast.type === 'error'
                             ? 'text-red-700 border-red-200 shadow-red-100'
                             : 'text-neutral-800 border-neutral-200 shadow-neutral-100'
@@ -457,26 +450,29 @@ export default function SettingsPage() {
                                 <p className="text-xs font-mono text-neutral-500 truncate">
                                     @{user?.username || 'username'}
                                 </p>
-                                <div className="mt-1.5">
-                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-[#D6001C] border border-red-200/80">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-[#D6001C]" />
-                                        <span>
-                                            {currentRole === 'admin' ? 'Super Admin' :
-                                             currentRole === 'industry_mentor' ? 'Pengajar Industri' :
-                                             currentRole === 'internal_mentor' ? 'Pengajar Internal' : 'Siswa DTP'}
-                                        </span>
+                                <div className="mt-1.5 flex items-center gap-1.5">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-[#D6001C] shrink-0" />
+                                    <span className="text-[11px] font-bold text-neutral-700">
+                                        {currentRole === 'admin' ? 'Super Admin' :
+                                         currentRole === 'industry_mentor' ? 'Pengajar Industri' :
+                                         currentRole === 'internal_mentor' ? 'Pengajar Internal' : 'Siswa DTP'}
                                     </span>
                                 </div>
                             </div>
                         </div>
 
                         {photoPreview && (
-                            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] flex items-center justify-between gap-2">
+                            <div className="p-2.5 rounded-xl bg-neutral-100 text-neutral-800 text-[11px] flex items-center justify-between gap-2">
                                 <span>Foto baru dipilih. Klik &ldquo;Simpan Perubahan&rdquo; untuk menerapkan.</span>
                                 <button
                                     type="button"
-                                    onClick={() => { setSelectedPhoto(null); setPhotoPreview(null); }}
-                                    className="p-1 hover:bg-amber-100 rounded text-amber-900 cursor-pointer"
+                                    onClick={() => {
+                                        if (photoPreview) URL.revokeObjectURL(photoPreview);
+                                        setSelectedPhoto(null);
+                                        setPhotoPreview(null);
+                                        if (fileInputRef.current) fileInputRef.current.value = '';
+                                    }}
+                                    className="p-1 hover:bg-neutral-200 rounded text-neutral-700 cursor-pointer"
                                 >
                                     <X className="w-3.5 h-3.5" />
                                 </button>
@@ -695,7 +691,8 @@ export default function SettingsPage() {
                                             <span className="text-neutral-500 text-[11px] font-medium block">Peran Sistem</span>
                                             <span className="font-bold text-neutral-900 text-sm block">
                                                 {currentRole === 'admin' ? 'Super Admin' :
-                                                 currentRole === 'industry_mentor' ? 'Pengajar Industri' : 'Pengajar Internal'}
+                                                 currentRole === 'industry_mentor' ? 'Pengajar Industri' :
+                                                 currentRole === 'internal_mentor' ? 'Pengajar Internal' : 'Siswa DTP'}
                                             </span>
                                         </div>
                                     )}

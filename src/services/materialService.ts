@@ -1,9 +1,37 @@
-import { ComprehensionScore, CreateMaterialPayload, Material, MaterialContentType, TeachingDay } from '@/types';
+import { ComprehensionScore, CreateMaterialPayload, Material, MaterialCompletedStudent, MaterialContentType, TeachingDay } from '@/types';
 import { apiClient, authStorage } from './apiClient';
 import { asRecord, extractArray, extractRecord, optStr, RawRecord, str } from '@/utils/apiHelpers';
 
 const MATERIAL_STORAGE_KEY = 'dtp_materials_data';
+const MATERIAL_MODE_STORAGE_KEY = 'dtp_material_modes';
 const DEFAULT_MATERIALS: Material[] = [];
+
+function getMaterialModeMap(): Record<string, 'teori' | 'praktik'> {
+    if (typeof window === 'undefined') return {};
+    try {
+        const raw = localStorage.getItem(MATERIAL_MODE_STORAGE_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw) as Record<string, unknown>;
+        const out: Record<string, 'teori' | 'praktik'> = {};
+        Object.entries(parsed).forEach(([k, v]) => {
+            if (v === 'teori' || v === 'praktik') out[k] = v;
+        });
+        return out;
+    } catch {
+        return {};
+    }
+}
+
+function saveMaterialMode(key: string, mode?: 'teori' | 'praktik'): void {
+    if (typeof window === 'undefined' || !key || !mode) return;
+    try {
+        const current = getMaterialModeMap();
+        current[key] = mode;
+        localStorage.setItem(MATERIAL_MODE_STORAGE_KEY, JSON.stringify(current));
+    } catch {
+        // ignore storage quota
+    }
+}
 
 function getLocalMaterials(): Material[] {
     if (typeof window === 'undefined') return DEFAULT_MATERIALS;
@@ -45,6 +73,28 @@ function mapBackendMaterial(m: RawRecord): Material {
     const descStr = optStr(m.deskripsi) || optStr(m.description) || '';
     const contentType = (optStr(lampiran.tipe_lampiran) || optStr(m.contentType) || 'pdf') as MaterialContentType;
 
+    const rawMode = (optStr(m.mode_pembelajaran) || optStr(m.jenis_materi) || optStr(m.learningMode) || '').toLowerCase();
+    const storedModes = getMaterialModeMap();
+    const learningMode: 'teori' | 'praktik' =
+        rawMode === 'teori' || rawMode === 'praktik'
+            ? rawMode
+            : storedModes[idStr] || storedModes[`${rawDate}:${titleStr.toLowerCase()}`] || (isIndustrial ? 'praktik' : 'teori');
+
+    const rawProgres = Array.isArray(m.progres_siswas) ? m.progres_siswas : [];
+    const completedStudents: MaterialCompletedStudent[] | undefined =
+        rawProgres.length > 0
+            ? rawProgres.map((item) => {
+                  const rec = asRecord(item);
+                  const siswa = asRecord(rec.siswa || rec.user);
+                  return {
+                      id: str(rec.siswa_id ?? rec.user_id ?? siswa.id_user ?? siswa.id),
+                      name: optStr(siswa.nama_lengkap) || optStr(siswa.name) || optStr(rec.nama_siswa) || 'Siswa DTP',
+                      class: optStr(siswa.kelas) || optStr(siswa.class),
+                      completedAt: optStr(rec.updated_at) || optStr(rec.created_at),
+                  };
+              })
+            : undefined;
+
     return {
         id: idStr,
         id_materi: idStr,
@@ -52,6 +102,11 @@ function mapBackendMaterial(m: RawRecord): Material {
         judul_materi: optStr(m.judul_materi) || optStr(m.title),
         description: descStr,
         deskripsi: descStr,
+        latihan_challenge: optStr(m.latihan_challenge) || '',
+        learningMode,
+        progres_siswas_count: Number(m.progres_siswas_count ?? completedStudents?.length ?? 0),
+        completedStudents,
+        is_completed_by_me: Boolean(m.is_completed_by_me),
         date: rawDate,
         tanggal_sesi: rawDate,
         dayOfWeek: (optStr(m.dayOfWeek) as TeachingDay) || calculatedDay,
@@ -127,13 +182,23 @@ export const materialService = {
                 if (payload.deskripsi || payload.description) {
                     formData.append('deskripsi', payload.deskripsi || payload.description);
                 }
+                if (payload.latihan_challenge) {
+                    formData.append('latihan_challenge', payload.latihan_challenge);
+                }
                 formData.append('is_visible', '1');
 
                 const hasFile = Boolean(payload.file);
                 const hasUrl = Boolean(payload.url || payload.contentUrl);
-                const tipeLampiran = hasFile ? 'file_berkas' : 'url_eksternal';
+                const tipeLampiran = hasFile
+                    ? 'file_berkas'
+                    : payload.tipe_lampiran === 'tautan_video'
+                    ? 'tautan_video'
+                    : 'url_eksternal';
 
                 formData.append('tipe_lampiran', tipeLampiran);
+                if (payload.learningMode) {
+                    formData.append('mode_pembelajaran', payload.learningMode);
+                }
                 formData.append(
                     'nama_lampiran',
                     payload.nama_lampiran || payload.judul_materi || payload.title || 'Lampiran Modul'
@@ -151,12 +216,20 @@ export const materialService = {
             const res = await apiClient.post<unknown>('/materi-pembelajaran/store', body);
             const m = extractRecord(res) || {};
             const mapped = mapBackendMaterial(m);
+            const chosenMode = !(payload instanceof FormData) ? payload.learningMode : undefined;
+            if (chosenMode) {
+                if (mapped.id) saveMaterialMode(mapped.id, chosenMode);
+                const rawTitle = !(payload instanceof FormData) ? payload.judul_materi || payload.title : '';
+                const rawDate = !(payload instanceof FormData) ? payload.tanggal_sesi || payload.date : '';
+                if (rawTitle && rawDate) saveMaterialMode(`${rawDate}:${rawTitle.toLowerCase()}`, chosenMode);
+            }
             return {
                 ...mapped,
                 title: mapped.title || (payload instanceof FormData ? String(payload.get('judul_materi')) : payload.title),
                 judul_materi: mapped.judul_materi || (payload instanceof FormData ? String(payload.get('judul_materi')) : payload.title),
                 dayOfWeek: !(payload instanceof FormData) && payload.dayOfWeek ? payload.dayOfWeek : mapped.dayOfWeek,
                 type: !(payload instanceof FormData) && payload.type ? payload.type : mapped.type,
+                learningMode: chosenMode || mapped.learningMode,
                 contentUrl: mapped.contentUrl || (!(payload instanceof FormData) ? payload.contentUrl || '' : ''),
                 contentType: mapped.contentType || (!(payload instanceof FormData) ? (payload.contentType as MaterialContentType) || 'pdf' : 'pdf'),
             };
@@ -189,13 +262,19 @@ export const materialService = {
         const fileEntry = isFd ? payload.get('file') : payload.file;
         const urlEntry = isFd ? String(payload.get('url') || '') : payload.url || payload.contentUrl || '';
 
+        const newId = `mat-${Date.now()}`;
+        const chosenMode = (!isFd ? payload.learningMode : (payload.get('mode_pembelajaran') as 'teori' | 'praktik' | null)) || (rawType === 'Industrial' ? 'praktik' : 'teori');
+        saveMaterialMode(newId, chosenMode);
+        const rawTipeLampiran = isFd ? String(payload.get('tipe_lampiran') || '') : String(payload.tipe_lampiran || '');
+
         const newMaterial: Material = {
-            id: `mat-${Date.now()}`,
-            id_materi: `mat-${Date.now()}`,
+            id: newId,
+            id_materi: newId,
             title: rawTitle,
             judul_materi: rawTitle,
             description: rawDesc,
             deskripsi: rawDesc,
+            learningMode: chosenMode,
             date: rawDate,
             tanggal_sesi: rawDate,
             dayOfWeek: rawDay,
@@ -205,7 +284,11 @@ export const materialService = {
             subject: rawSubject,
             bidang_id: isFd ? (payload.get('bidang_id') ? String(payload.get('bidang_id')) : undefined) : payload.bidang_id,
             contentUrl: urlEntry || '#',
-            contentType: fileEntry ? 'pdf' : 'link',
+            contentType: fileEntry
+                ? 'file_berkas'
+                : rawTipeLampiran === 'tautan_video'
+                ? 'tautan_video'
+                : 'link',
             fileName: fileEntry instanceof File ? fileEntry.name : undefined,
             linkUrl: urlEntry || undefined,
             is_visible: 1,
@@ -225,11 +308,22 @@ export const materialService = {
             let body: FormData;
             if (payload instanceof FormData) {
                 body = payload;
+                const modeFd = payload.get('mode_pembelajaran');
+                if (modeFd === 'teori' || modeFd === 'praktik') {
+                    saveMaterialMode(id, modeFd);
+                }
             } else {
                 const formData = new FormData();
                 formData.append('judul_materi', payload.judul_materi || payload.title || 'Materi');
                 if (payload.deskripsi || payload.description) {
                     formData.append('deskripsi', payload.deskripsi || payload.description || '');
+                }
+                if (payload.latihan_challenge !== undefined) {
+                    formData.append('latihan_challenge', payload.latihan_challenge || '');
+                }
+                if (payload.learningMode) {
+                    formData.append('mode_pembelajaran', payload.learningMode);
+                    saveMaterialMode(id, payload.learningMode);
                 }
                 if (payload.is_visible !== undefined) {
                     formData.append('is_visible', payload.is_visible ? '1' : '0');
@@ -249,11 +343,19 @@ export const materialService = {
         const locals = getLocalMaterials();
         const patchData: Partial<Material> =
             payload instanceof FormData
-                ? {}
+                ? (() => {
+                      const modeFd = payload.get('mode_pembelajaran');
+                      if (modeFd === 'teori' || modeFd === 'praktik') {
+                          saveMaterialMode(id, modeFd);
+                          return { learningMode: modeFd };
+                      }
+                      return {};
+                  })()
                 : {
                       ...(payload.title ? { title: payload.title, judul_materi: payload.title } : {}),
                       ...(payload.description ? { description: payload.description, deskripsi: payload.description } : {}),
                       ...(payload.date ? { date: payload.date, tanggal_sesi: payload.date } : {}),
+                      ...(payload.learningMode ? { learningMode: payload.learningMode } : {}),
                   };
         const updated = locals.map((m) => (m.id === id || m.id_materi === id ? { ...m, ...patchData } : m));
         if (typeof window !== 'undefined') {
@@ -274,7 +376,7 @@ export const materialService = {
         }
     },
 
-    async submitComprehensionScore(materialId: string, score: number, studentName = 'Arka Levi'): Promise<ComprehensionScore> {
+    async submitComprehensionScore(materialId: string, score: number, studentName = 'Siswa DTP'): Promise<ComprehensionScore> {
         return {
             id: `score-${Date.now()}`,
             materialId,
@@ -284,5 +386,23 @@ export const materialService = {
             score,
             submittedAt: new Date().toISOString(),
         };
-    }
+    },
+
+    async toggleCompleted(
+        id: string,
+        status_selesai?: boolean
+    ): Promise<{ is_completed_by_me: boolean; progres_siswas_count: number }> {
+        if (process.env.NEXT_PUBLIC_API_URL) {
+            const res = await apiClient.post<unknown>(
+                `/materi-pembelajaran/${id}/tandai-selesai`,
+                status_selesai !== undefined ? { status_selesai } : {}
+            );
+            const data = extractRecord(res) || {};
+            return {
+                is_completed_by_me: Boolean(data.is_completed_by_me),
+                progres_siswas_count: Number(data.progres_siswas_count ?? 0),
+            };
+        }
+        return { is_completed_by_me: Boolean(status_selesai ?? true), progres_siswas_count: 1 };
+    },
 };

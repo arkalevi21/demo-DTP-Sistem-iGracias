@@ -1,5 +1,5 @@
 import { Project, ProjectComment, DtpPortofolioShowcase } from '@/types';
-import { apiClient, getStorageUrl } from './apiClient';
+import { apiClient, apiFetch, authStorage, getStorageUrl } from './apiClient';
 import { asRecord, extractArray, extractRecord, optStr, RawRecord, str } from '@/utils/apiHelpers';
 
 export interface KomentarDTO {
@@ -49,7 +49,26 @@ function mapComment(raw: unknown, idx: number): ProjectComment {
     };
 }
 
-function mapPortfolioProject(p: RawRecord, defaultSubject = 'Bidang Keahlian'): Project {
+function parseOptionalBool(val: unknown): boolean | undefined {
+    if (typeof val === 'boolean') return val;
+    if (typeof val === 'number') {
+        if (val === 1) return true;
+        if (val === 0) return false;
+        return undefined;
+    }
+    if (typeof val === 'string') {
+        const lower = val.trim().toLowerCase();
+        if (lower === 'true' || lower === '1' || lower === 'liked') return true;
+        if (lower === 'false' || lower === '0' || lower === 'unliked') return false;
+    }
+    return undefined;
+}
+
+function mapPortfolioProject(
+    p: RawRecord,
+    defaultSubject = 'Bidang Keahlian',
+    currentUserId = ''
+): Project {
     const siswa = asRecord(p.siswa);
     const user = asRecord(p.user);
     const bidang = asRecord(p.bidang);
@@ -69,8 +88,52 @@ function mapPortfolioProject(p: RawRecord, defaultSubject = 'Bidang Keahlian'): 
         : [];
     const comments = rawComments.map((c, idx) => mapComment(c, idx));
 
+    const likesArray = Array.isArray(p.likes) ? p.likes : null;
+    const likedUserIds = likesArray
+        ? likesArray
+              .map((entry) => {
+                  const rec = asRecord(entry);
+                  const nestedUser = asRecord(rec.user);
+                  return str(rec.user_id ?? rec.siswa_id ?? nestedUser.id_user ?? nestedUser.id);
+              })
+              .filter(Boolean)
+        : undefined;
+
+    const rawLikesCount =
+        p.total_likes ??
+        p.likes_count ??
+        p.jumlah_like ??
+        (likesArray ? likesArray.length : p.likes);
+    const parsedLikes = Number(rawLikesCount ?? 0);
+    const totalLikes = Number.isFinite(parsedLikes) ? Math.max(0, Math.floor(parsedLikes)) : 0;
+
+    const explicitLiked = parseOptionalBool(
+        p.is_liked ??
+            p.is_liked_by_me ??
+            p.liked_by_me ??
+            p.user_liked ??
+            p.has_liked ??
+            p.sudah_like ??
+            p.liked ??
+            p.isLiked
+    );
+
+    const effectiveUid =
+        currentUserId ||
+        String(authStorage.getUser()?.id_user || authStorage.getUser()?.id || '');
+
+    let isLiked: boolean | undefined = explicitLiked;
+    if (isLiked === undefined && likedUserIds && likedUserIds.length > 0 && effectiveUid) {
+        isLiked = likedUserIds.includes(effectiveUid);
+    } else if (isLiked === undefined && totalLikes === 0) {
+        isLiked = false;
+    }
+
     const thumb = optStr(p.gambar_thumbnail);
     const linkKarya = optStr(p.link_karya);
+    const linkDemo = optStr(p.link_demo) || optStr(links.demo);
+    const linkGithub = optStr(p.link_github) || optStr(links.github);
+    const isGithubPrimary = Boolean(linkKarya && linkKarya.toLowerCase().includes('github.com'));
     const idVal = optStr(p.id_portofolio) || optStr(p.id) || '';
 
     return {
@@ -85,26 +148,28 @@ function mapPortfolioProject(p: RawRecord, defaultSubject = 'Bidang Keahlian'): 
         image: thumb ? getStorageUrl(thumb) : optStr(p.image) || '',
         tags: tags.length > 0 ? tags : ['Portofolio'],
         links: {
-            github: linkKarya || optStr(links.github),
-            demo: linkKarya || optStr(links.demo),
+            github: linkGithub || (isGithubPrimary ? linkKarya : ''),
+            demo: linkDemo || (!isGithubPrimary ? linkKarya : ''),
             figma: optStr(links.figma),
-            link_karya: linkKarya,
+            link_karya: linkKarya || linkDemo || linkGithub,
         },
-        likes: Number(p.total_likes ?? p.likes_count ?? p.likes ?? 0),
+        likes: totalLikes,
         views: Number(p.views_count ?? p.views ?? 0),
+        isLiked,
+        likedUserIds,
         comments,
         createdAt: optStr(p.created_at) || optStr(p.createdAt),
     };
 }
 
 export const galleryService = {
-    async getAll(tagFilter?: string): Promise<Project[]> {
+    async getAll(tagFilter?: string, currentUserId?: string): Promise<Project[]> {
         if (process.env.NEXT_PUBLIC_API_URL) {
             try {
                 const query = tagFilter && tagFilter !== 'Semua' ? `?tag=${encodeURIComponent(tagFilter)}` : '';
-                const res = await apiClient.get<unknown>(`/portofolio${query}`);
+                const res = await apiFetch<unknown>(`/portofolio${query}`, { cache: 'no-store' });
                 const list = extractArray(res);
-                return list.map((p) => mapPortfolioProject(p));
+                return list.map((p) => mapPortfolioProject(p, 'Bidang Keahlian', currentUserId));
             } catch {
                 // fallback
             }
@@ -112,13 +177,13 @@ export const galleryService = {
         return [];
     },
 
-    async getById(id: number | string): Promise<Project | null> {
+    async getById(id: number | string, currentUserId?: string): Promise<Project | null> {
         if (process.env.NEXT_PUBLIC_API_URL) {
             try {
-                const res = await apiClient.get<unknown>(`/portofolio/${id}`);
+                const res = await apiFetch<unknown>(`/portofolio/${id}`, { cache: 'no-store' });
                 const p = extractRecord(res);
                 if (!p) return null;
-                return mapPortfolioProject(p, 'Teknik Telekomunikasi');
+                return mapPortfolioProject(p, 'Teknik Telekomunikasi', currentUserId);
             } catch {
                 // fallback
             }
@@ -150,17 +215,28 @@ export const galleryService = {
         return true;
     },
 
-    async toggleLike(id: number | string): Promise<number> {
+    async toggleLike(id: number | string): Promise<{ totalLikes?: number; isLiked?: boolean }> {
         if (process.env.NEXT_PUBLIC_API_URL) {
-            try {
-                const res = await apiClient.post<RawRecord>(`/portofolio/${id}/like`);
-                const data = asRecord(res.data);
-                return Number(data.total_likes ?? data.likes_count ?? data.likes ?? 0);
-            } catch {
-                // fallback
-            }
+            const res = await apiClient.post<unknown>(`/portofolio/${id}/like`);
+            const data = extractRecord(res) || asRecord(res);
+            const rawCount = data.total_likes ?? data.likes_count ?? data.jumlah_like ?? (!Array.isArray(data.likes) ? data.likes : undefined);
+            const parsedCount = rawCount !== undefined ? Number(rawCount) : NaN;
+            const totalLikes = Number.isFinite(parsedCount) ? Math.max(0, Math.floor(parsedCount)) : undefined;
+            const isLiked = parseOptionalBool(
+                data.is_liked ??
+                    data.is_liked_by_me ??
+                    data.liked_by_me ??
+                    data.user_liked ??
+                    data.has_liked ??
+                    data.sudah_like ??
+                    data.liked ??
+                    data.isLiked ??
+                    data.status ??
+                    data.action
+            );
+            return { totalLikes, isLiked };
         }
-        return 0;
+        return {};
     },
 
     async addKomentar(id: number | string, text: string): Promise<KomentarDTO> {

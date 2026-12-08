@@ -9,19 +9,23 @@ import {
     Briefcase, BookOpen, Award, Loader2,
     ExternalLink, Github,
     Check, Trophy, HelpCircle,
-    ChevronRight
+    ChevronRight, Heart, MessageSquare
 } from 'lucide-react';
 import clsx from 'clsx';
 import { studentService } from '@/services/studentService';
+import { userService } from '@/services/userService';
 import { competitionService, KlaimPrestasiDTO } from '@/services/competitionService';
 import { galleryService } from '@/services/galleryService';
 import { journalService } from '@/services/journalService';
 import { attendanceService } from '@/services/attendanceService';
 import { logbookService } from '@/services/logbookService';
+import { useSidebar } from '@/components/SidebarContext';
 import { analyzeStudent } from '@/utils/studentLogic';
 import { Student, Project, JournalEntry } from '@/types';
 import { getSafeAvatarUrl, getSafeImageUrl } from '@/utils/imageHelper';
+import { getSafeExternalUrl } from '@/utils/urlHelper';
 import { asRecord, extractArray, optStr, str } from '@/utils/apiHelpers';
+import { getArtifactMeta, parseStructuredReflection } from '@/components/features/logbook/types';
 
 interface StudentJournalLog {
     journalId: string;
@@ -29,6 +33,7 @@ interface StudentJournalLog {
     subject: string;
     topic: string;
     mentorName: string;
+    mentorTrack?: 'Rabu • Guru Internal' | 'Kamis • Mentor Industri' | 'Sesi KBM';
     sessionType?: string;
     attendance?: string;
     understanding?: 'green' | 'yellow' | 'red';
@@ -47,6 +52,7 @@ interface StudentLogbookLog {
 }
 
 interface MonthlyAttendance {
+    monthKey?: string;
     month: string;
     value: number;
     label: string;
@@ -54,22 +60,43 @@ interface MonthlyAttendance {
     hadir: number;
 }
 
+function matchesStudentSemester(
+    rawDate: string | undefined,
+    semester: 'all' | 'ganjil' | 'genap'
+): boolean {
+    if (semester === 'all' || !rawDate) return true;
+    const match = String(rawDate).match(/(\d{4})-(\d{2})/);
+    const m = match ? Number(match[2]) : new Date(rawDate).getMonth() + 1;
+    if (!m || Number.isNaN(m)) return true;
+    return semester === 'ganjil' ? m >= 7 : m <= 6;
+}
+
 export default function StudentDetailPage() {
     const params = useParams();
+    const { userRole } = useSidebar();
     const studentId = params.id as string;
+    const canEditCatatan = userRole === 'admin' || userRole === 'internal_mentor' || userRole === 'industry_mentor';
+
     const [student, setStudent] = useState<Student | null>(null);
     const [studentProjects, setStudentProjects] = useState<Project[]>([]);
     const [studentPrestasi, setStudentPrestasi] = useState<KlaimPrestasiDTO[]>([]);
     const [studentJournals, setStudentJournals] = useState<StudentJournalLog[]>([]);
     const [studentLogbooks, setStudentLogbooks] = useState<StudentLogbookLog[]>([]);
     const [monthlyTrend, setMonthlyTrend] = useState<MonthlyAttendance[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
+    const [isLoading, setIsLoading] = useState<boolean>(Boolean(studentId));
     const [activeTab, setActiveTab] = useState<'overview' | 'logbook' | 'journal' | 'portfolio' | 'competitions'>('overview');
+    const [selectedSemester, setSelectedSemester] = useState<'all' | 'ganjil' | 'genap'>('all');
+
+    const [catatanPerkembangan, setCatatanPerkembangan] = useState('');
+    const [rekomendasiPengembangan, setRekomendasiPengembangan] = useState('');
+    const [tindakLanjutPendampingan, setTindakLanjutPendampingan] = useState('');
+    const [isSavingCatatan, setIsSavingCatatan] = useState(false);
+    const [catatanMsg, setCatatanMsg] = useState<string | null>(null);
 
     useEffect(() => {
+        if (!studentId) return;
         let isMounted = true;
-        if (studentId) {
-            Promise.all([
+        Promise.all([
                 studentService.getById(studentId),
                 galleryService.getAll().catch(() => [] as Project[]),
                 competitionService.getPrestasiList().catch(() => [] as KlaimPrestasiDTO[]),
@@ -120,6 +147,7 @@ export default function StudentDetailPage() {
                         const mg = monthGroups[k];
                         const pct = mg.total > 0 ? Math.round((mg.hadir / mg.total) * 100) : 0;
                         return {
+                            monthKey: k,
                             month: mg.name,
                             value: pct,
                             label: `${pct}%`,
@@ -129,13 +157,12 @@ export default function StudentDetailPage() {
                     });
                     setMonthlyTrend(trend);
 
-                    setStudent(sData ? { ...sData, attendance: resolvedAttendance } : null);
                     const userProjects = (allProjects || []).filter(p => String(p.studentId) === String(studentId));
                     setStudentProjects(userProjects);
                     const userPrestasi = (allPrestasi || []).filter(pr => String(pr.siswa_id) === String(studentId));
                     setStudentPrestasi(userPrestasi);
 
-                    // Ekstrak asesmen jurnal spesifik untuk siswa ini
+                    // Ekstrak sesi & asesmen KBM spesifik untuk siswa ini
                     const matchingJournals: StudentJournalLog[] = [];
                     const sId = String(studentId);
                     (allJournals || []).forEach(j => {
@@ -143,14 +170,14 @@ export default function StudentDetailPage() {
                             (e) => String(e.studentId || e.siswa_id) === sId ||
                                 (sData && e.studentName?.toLowerCase() === sData.name.toLowerCase())
                         );
-                        const pRec = j.presensi?.find(
+                        const presensiEntry = j.presensi?.find(
                             (p) => String(p.siswa_id) === sId ||
                                 (sData && p.studentName?.toLowerCase() === sData.name.toLowerCase())
                         );
 
-                        if (ev || pRec) {
+                        if (ev || presensiEntry) {
                             const evExt = ev as (typeof ev & { status_kehadiran?: string; attendance?: string }) | undefined;
-                            const rawStatus = String(pRec?.status_kehadiran || evExt?.status_kehadiran || evExt?.attendance || 'hadir').toLowerCase();
+                            const rawStatus = String(presensiEntry?.status_kehadiran || evExt?.status_kehadiran || evExt?.attendance || 'hadir').toLowerCase();
                             const attCode = (rawStatus === 'izin' || rawStatus === 'i') ? 'I' :
                                             (rawStatus === 'sakit' || rawStatus === 's') ? 'S' :
                                             (rawStatus === 'alfa' || rawStatus === 'alpa' || rawStatus === 'a') ? 'A' : 'H';
@@ -166,8 +193,21 @@ export default function StudentDetailPage() {
                                 flagColor = 'yellow';
                             }
 
-                            const noteText = ev?.note || ev?.komentar || pRec?.catatan || j.notes || '';
-                            const jExt = j as JournalEntry & { pengajar?: { nama_lengkap?: string }; nama_pengajar?: string };
+                            const noteText = ev?.note || ev?.komentar || presensiEntry?.catatan || j.notes || '';
+                            const jExt = j as JournalEntry & {
+                                pengajar?: { nama_lengkap?: string; role?: string };
+                                nama_pengajar?: string;
+                                waktu_mulai?: string;
+                            };
+                            const rawRole = String(jExt.pengajar?.role || '').toLowerCase();
+                            const rawDate = jExt.waktu_mulai || j.date || '';
+                            const parsedDay = rawDate ? new Date(rawDate).getDay() : -1;
+                            const mentorTrack: StudentJournalLog['mentorTrack'] =
+                                rawRole.includes('industri') || parsedDay === 4
+                                    ? 'Kamis • Mentor Industri'
+                                    : rawRole.includes('internal') || parsedDay === 3
+                                    ? 'Rabu • Guru Internal'
+                                    : 'Sesi KBM';
 
                             matchingJournals.push({
                                 journalId: j.id,
@@ -175,6 +215,7 @@ export default function StudentDetailPage() {
                                 subject: j.subject,
                                 topic: j.topic,
                                 mentorName: j.mentorName || jExt.pengajar?.nama_lengkap || jExt.nama_pengajar || 'Pengajar',
+                                mentorTrack,
                                 sessionType: j.sessionType,
                                 attendance: attCode,
                                 understanding: flagColor,
@@ -186,21 +227,7 @@ export default function StudentDetailPage() {
                         }
                     });
 
-                    // Sinkronisasi data akumulasi jurnal pemahaman (green, yellow, red) dengan data riil sesi
-                    let resolvedJournal = sData?.journal || { green: 0, yellow: 0, red: 0 };
-                    if (matchingJournals.length > 0) {
-                        let gCount = 0;
-                        let yCount = 0;
-                        let rCount = 0;
-                        matchingJournals.forEach(m => {
-                            if (m.understanding === 'green') gCount++;
-                            else if (m.understanding === 'red') rCount++;
-                            else yCount++;
-                        });
-                        resolvedJournal = { green: gCount, yellow: yCount, red: rCount };
-                    }
-
-                    // Ekstrak data logbook mandiri siswa (H / K / M)
+                    // Ekstrak data logbook mandiri siswa (H / K / M) tanpa tertukar dengan asesmen pengajar
                     const logbooksRaw = extractArray(logbookData);
                     const matchingLogbooks: StudentLogbookLog[] = logbooksRaw
                         .filter((lb) => str(lb.siswa_id ?? lb.student_id ?? lb.user_id) === sId)
@@ -213,12 +240,40 @@ export default function StudentDetailPage() {
                         }));
                     setStudentLogbooks(matchingLogbooks);
 
-                    setStudent(sData ? { ...sData, attendance: resolvedAttendance, journal: resolvedJournal } : null);
+                    const resolvedLogbookCounts = matchingLogbooks.length > 0
+                        ? matchingLogbooks.reduce(
+                            (acc, lb) => {
+                                if (lb.status === 'hijau' || lb.status === 'green') acc.green += 1;
+                                else if (lb.status === 'merah' || lb.status === 'red') acc.red += 1;
+                                else acc.yellow += 1;
+                                return acc;
+                            },
+                            { green: 0, yellow: 0, red: 0 }
+                        )
+                        : (sData?.logbook || { green: 0, yellow: 0, red: 0 });
+
+                    setStudent(
+                        sData
+                            ? {
+                                  ...sData,
+                                  attendance: resolvedAttendance,
+                                  logbook: resolvedLogbookCounts,
+                                  projectCount: userProjects.length,
+                              }
+                            : null
+                    );
+                    setCatatanPerkembangan(sData?.catatan_perkembangan || '');
+                    setRekomendasiPengembangan(sData?.rekomendasi_pengembangan || '');
+                    setTindakLanjutPendampingan(sData?.tindak_lanjut_pendampingan || '');
                     setStudentJournals(matchingJournals);
                     setIsLoading(false);
                 }
+            }).catch(() => {
+                if (isMounted) {
+                    setStudent(null);
+                    setIsLoading(false);
+                }
             });
-        }
         return () => { isMounted = false; };
     }, [studentId]);
 
@@ -234,11 +289,11 @@ export default function StudentDetailPage() {
     if (!student) {
         return (
             <div className="w-full max-w-[1680px] mx-auto py-20 text-center">
-                <div className="h-14 w-14 rounded-full bg-red-50 text-[#D6001C] flex items-center justify-center mx-auto mb-3 border border-red-200">
+                <div className="h-14 w-14 rounded-full bg-white text-[#D6001C] flex items-center justify-center mx-auto mb-3 border border-red-300">
                     <AlertTriangle className="h-6 w-6" />
                 </div>
                 <h2 className="text-lg font-bold text-neutral-900 mb-1">Siswa Tidak Ditemukan</h2>
-                <p className="text-xs text-neutral-500 mb-5">ID siswa &ldquo;{studentId}&rdquo; tidak terdaftar pada basis data DTP.</p>
+                <p className="text-xs text-neutral-500 mb-5">ID siswa &ldquo;{studentId}&rdquo; tidak terdaftar atau belum dapat diakses oleh akun Anda.</p>
                 <Link
                     href="/students"
                     className="inline-flex items-center gap-1.5 px-4 py-2 bg-neutral-900 hover:bg-black text-white text-xs font-semibold rounded-xl transition-all shadow-2xs"
@@ -250,19 +305,104 @@ export default function StudentDetailPage() {
         );
     }
 
+    const scopedStudentJournals = studentJournals.filter((j) =>
+        matchesStudentSemester(j.date, selectedSemester)
+    );
+    const scopedStudentLogbooks = studentLogbooks.filter((lb) =>
+        matchesStudentSemester(lb.date, selectedSemester)
+    );
+    const scopedMonthlyTrend = monthlyTrend.filter((m) =>
+        matchesStudentSemester(m.monthKey, selectedSemester)
+    );
+    const scopedStudentPrestasi = studentPrestasi.filter((pr) =>
+        matchesStudentSemester(pr.created_at, selectedSemester)
+    );
+
     const analysis = analyzeStudent(student);
-    const journalData = student.journal || { green: 0, yellow: 0, red: 0 };
-    const totalJournal = journalData.green + journalData.yellow + journalData.red;
-    const greenPct = totalJournal > 0 ? Math.round((journalData.green / totalJournal) * 100) : 0;
+    const baseAssessment = student.assessment || { tercapai: 0, proses: 0, pendampingan: 0 };
+    const assessmentStats =
+        selectedSemester === 'all'
+            ? baseAssessment
+            : scopedStudentJournals.reduce(
+                  (acc, j) => {
+                      if (j.understanding === 'green' || j.capaian === 'tercapai') acc.tercapai += 1;
+                      else if (j.understanding === 'red' || j.capaian === 'pendampingan') acc.pendampingan += 1;
+                      else acc.proses += 1;
+                      return acc;
+                  },
+                  { tercapai: 0, proses: 0, pendampingan: 0 }
+              );
+    const totalAssessment = assessmentStats.tercapai + assessmentStats.proses + assessmentStats.pendampingan;
+    const assessmentPassPct = totalAssessment > 0 ? Math.round((assessmentStats.tercapai / totalAssessment) * 100) : 0;
+
+    const baseLogbookStats = student.logbook || { green: 0, yellow: 0, red: 0 };
+    const logbookStats =
+        selectedSemester === 'all'
+            ? baseLogbookStats
+            : scopedStudentLogbooks.reduce(
+                  (acc, lb) => {
+                      if (lb.status === 'hijau' || lb.status === 'green') acc.green += 1;
+                      else if (lb.status === 'merah' || lb.status === 'red') acc.red += 1;
+                      else acc.yellow += 1;
+                      return acc;
+                  },
+                  { green: 0, yellow: 0, red: 0 }
+              );
+    const totalLogbook = logbookStats.green + logbookStats.yellow + logbookStats.red;
+    const logbookGreenPct = totalLogbook > 0 ? Math.round((logbookStats.green / totalLogbook) * 100) : 0;
+
+    const scopedAttendancePct = (() => {
+        if (selectedSemester === 'all') return student.attendance ?? null;
+        if (scopedMonthlyTrend.length > 0) {
+            const totalSesi = scopedMonthlyTrend.reduce((acc, m) => acc + m.total, 0);
+            const totalHadir = scopedMonthlyTrend.reduce((acc, m) => acc + m.hadir, 0);
+            return totalSesi > 0 ? Math.round((totalHadir / totalSesi) * 100) : null;
+        }
+        if (scopedStudentJournals.length > 0) {
+            const hadirCount = scopedStudentJournals.filter((j) => j.attendance === 'H').length;
+            return Math.round((hadirCount / scopedStudentJournals.length) * 100);
+        }
+        return null;
+    })();
+
+    const handleSaveCatatanPerkembangan = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!student) return;
+        setIsSavingCatatan(true);
+        setCatatanMsg(null);
+        try {
+            const updated = await userService.updateCatatanPerkembangan(student.id, {
+                catatan_perkembangan: catatanPerkembangan.trim(),
+                rekomendasi_pengembangan: rekomendasiPengembangan.trim(),
+                tindak_lanjut_pendampingan: tindakLanjutPendampingan.trim(),
+            });
+            setStudent((prev) =>
+                prev
+                    ? {
+                          ...prev,
+                          catatan_perkembangan: updated?.catatan_perkembangan ?? catatanPerkembangan.trim(),
+                          rekomendasi_pengembangan: updated?.rekomendasi_pengembangan ?? rekomendasiPengembangan.trim(),
+                          tindak_lanjut_pendampingan: updated?.tindak_lanjut_pendampingan ?? tindakLanjutPendampingan.trim(),
+                          updated_by_mentor: updated?.updated_by_mentor ?? prev.updated_by_mentor,
+                      }
+                    : null
+            );
+            setCatatanMsg('Catatan & tindak lanjut berhasil disimpan.');
+        } catch {
+            setCatatanMsg('Gagal menyimpan catatan perkembangan siswa.');
+        } finally {
+            setIsSavingCatatan(false);
+        }
+    };
 
     const catStyles: Record<string, { bg: string; text: string; border: string; icon: typeof TrendingUp; iconColor: string; label: string }> = {
-        Fast: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: TrendingUp, iconColor: 'text-emerald-600', label: 'Fast Learner' },
-        fast: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: TrendingUp, iconColor: 'text-emerald-600', label: 'Fast Learner' },
-        Middle: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: Clock, iconColor: 'text-amber-600', label: 'Middle Learner' },
-        middle: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: Clock, iconColor: 'text-amber-600', label: 'Middle Learner' },
-        Slow: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: AlertTriangle, iconColor: 'text-red-600', label: 'Slow Learner (Butuh Pendampingan)' },
-        slow: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: AlertTriangle, iconColor: 'text-red-600', label: 'Slow Learner (Butuh Pendampingan)' },
-        belum_dipetakan: { bg: 'bg-neutral-100', text: 'text-neutral-600', border: 'border-neutral-200', icon: HelpCircle, iconColor: 'text-neutral-500', label: 'Belum Dipetakan' },
+        Fast: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: TrendingUp, iconColor: 'text-emerald-600', label: 'Advanced' },
+        fast: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: TrendingUp, iconColor: 'text-emerald-600', label: 'Advanced' },
+        Middle: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: Clock, iconColor: 'text-amber-600', label: 'On Track' },
+        middle: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: Clock, iconColor: 'text-amber-600', label: 'On Track' },
+        Slow: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: AlertTriangle, iconColor: 'text-red-600', label: 'Needs Support' },
+        slow: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: AlertTriangle, iconColor: 'text-red-600', label: 'Needs Support' },
+        belum_dipetakan: { bg: 'bg-neutral-100', text: 'text-neutral-600', border: 'border-neutral-200', icon: HelpCircle, iconColor: 'text-neutral-500', label: 'Not Yet Assessed' },
     };
     const style = catStyles[analysis.category] || catStyles.Middle;
     const CatIcon = style.icon;
@@ -271,55 +411,55 @@ export default function StudentDetailPage() {
         {
             title: 'Kehadiran Sesi Belajar',
             threshold: '≥ 90%',
-            current: student.attendance !== null && student.attendance !== undefined ? `${student.attendance}%` : '—',
-            met: student.attendance !== null && student.attendance !== undefined && student.attendance >= 90,
+            current: scopedAttendancePct !== null ? `${scopedAttendancePct}%` : '—',
+            met: scopedAttendancePct !== null && scopedAttendancePct >= 90,
         },
         {
-            title: 'Pemahaman Materi',
-            threshold: '≥ 80%',
-            current: totalJournal > 0 ? `${greenPct}%` : '—',
-            met: totalJournal > 0 && greenPct >= 80,
+            title: 'Capaian Asesmen KBM',
+            threshold: '≥ 80% Tercapai',
+            current: totalAssessment > 0 ? `${assessmentPassPct}% (${assessmentStats.tercapai}/${totalAssessment})` : '—',
+            met: totalAssessment > 0 && assessmentPassPct >= 80,
         },
         {
-            title: 'Rata-rata Nilai Praktik',
-            threshold: '≥ 85.0',
-            current: student.avgScore !== null && student.avgScore !== undefined ? student.avgScore.toFixed(1) : '—',
-            met: student.avgScore !== null && student.avgScore !== undefined && student.avgScore >= 85,
+            title: 'Konsistensi Logbook Mandiri',
+            threshold: '≥ 75% Hijau',
+            current: totalLogbook > 0 ? `${logbookGreenPct}% (${logbookStats.green}/${totalLogbook})` : '—',
+            met: totalLogbook > 0 && logbookGreenPct >= 75,
         },
         {
             title: 'Portofolio Karya',
             threshold: '≥ 2 Karya',
-            current: `${studentProjects.length || student.projectCount || 0} Karya`,
-            met: (studentProjects.length || student.projectCount || 0) >= 2,
+            current: `${studentProjects.length} Karya`,
+            met: studentProjects.length >= 2,
         },
     ];
+    const metCriteriaCount = criteriaList.filter((c) => c.met).length;
 
     const tabs = [
         { key: 'overview' as const, label: 'Kualifikasi & Profil', count: null },
-        { key: 'logbook' as const, label: 'Logbook Siswa (H/K/M)', count: studentLogbooks.length },
-        { key: 'journal' as const, label: 'Asesmen KBM (T/P/P)', count: studentJournals.length || totalJournal },
-        { key: 'portfolio' as const, label: 'Karya Portofolio', count: studentProjects.length || student.projectCount || 0 },
-        { key: 'competitions' as const, label: 'Prestasi & Lomba', count: studentPrestasi.length },
+        { key: 'logbook' as const, label: 'Logbook Siswa (H/K/M)', count: scopedStudentLogbooks.length },
+        { key: 'journal' as const, label: 'Asesmen KBM (T/P/P)', count: scopedStudentJournals.length },
+        { key: 'portfolio' as const, label: 'Karya Portofolio', count: studentProjects.length },
+        { key: 'competitions' as const, label: 'Prestasi & Lomba', count: scopedStudentPrestasi.length },
     ];
 
     return (
         <div className="w-full max-w-[1680px] mx-auto space-y-3 sm:space-y-5 pb-16">
-            {/* ── BREADCRUMB & BACK ACTION ── */}
-            <div className="flex items-center justify-between gap-2 pt-0.5 sm:pt-1">
+            {/* ── BREADCRUMB & BACK ACTION (disembunyikan di mobile karena sudah ada di header) ── */}
+            <div className="hidden md:flex items-center justify-between gap-2 pt-0.5 sm:pt-1">
                 <Link
                     href="/students"
                     className="inline-flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-semibold text-neutral-600 hover:text-neutral-900 transition-colors"
                 >
                     <ArrowLeft className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Kembali ke Pemetaan Siswa DTP</span>
-                    <span className="sm:hidden inline">Kembali</span>
+                    <span>Kembali ke Pemetaan Siswa DTP</span>
                 </Link>
-                <div className="flex items-center gap-1.5 sm:gap-2">
+                <div className="hidden sm:flex items-center gap-1.5 sm:gap-2">
                     <span className="text-[10px] sm:text-[11px] font-mono font-medium text-neutral-500 bg-neutral-100 px-2 py-0.5 rounded border border-neutral-200/80">
                         NISN: {student.nomor_induk || student.identifier || '-'}
                     </span>
-                    <span className="text-neutral-300 hidden sm:inline">•</span>
-                    <span className="text-[11px] text-neutral-500 font-medium hidden sm:inline">SMK Telkom Sidoarjo</span>
+                    <span className="text-neutral-300">•</span>
+                    <span className="text-[11px] text-neutral-500 font-medium">SMK Telkom Sidoarjo</span>
                 </div>
             </div>
 
@@ -350,7 +490,7 @@ export default function StudentDetailPage() {
                                 {analysis.isReadyToHire && (
                                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-semibold bg-neutral-900 text-white shadow-2xs">
                                         <Check className="h-2.5 w-2.5 stroke-[3]" />
-                                        <span>Ready to Hire</span>
+                                        <span>Siap Kerja</span>
                                     </span>
                                 )}
                             </div>
@@ -366,18 +506,18 @@ export default function StudentDetailPage() {
                         </div>
                     </div>
 
-                    {/* Right: Kualifikasi & Asesmen Pembelajaran (Desktop View) */}
+                    {/* Right: Pemetaan & Asesmen Pengajar (Desktop View) */}
                     <div className="hidden lg:flex items-center gap-6 shrink-0">
                         <div className="text-right">
                             <span className="text-[10px] uppercase font-bold text-neutral-400 tracking-wider block">
-                                Kualifikasi DTP
+                                Pemetaan Mentor
                             </span>
                             <span className="inline-flex items-center gap-1.5 mt-1 text-sm font-bold text-neutral-900">
-                                <span className={clsx("w-2 h-2 rounded-full shrink-0", analysis.isReadyToHire ? "bg-emerald-500" : "bg-amber-500")} />
-                                <span>{analysis.isReadyToHire ? 'Ready to Hire' : 'Dalam Pembinaan'}</span>
+                                <span className={clsx("w-2 h-2 rounded-full shrink-0", analysis.isReadyToHire ? "bg-emerald-500" : analysis.category === 'Slow' ? "bg-[#D6001C]" : "bg-amber-500")} />
+                                <span>{analysis.isReadyToHire ? 'Siap Kerja' : analysis.category === 'belum_dipetakan' ? 'Belum Dipetakan' : 'Dalam Pembinaan'}</span>
                             </span>
                             <span className="text-[11px] text-neutral-500 block mt-0.5">
-                                {analysis.isReadyToHire ? 'Standar Industri Terpenuhi' : 'Progres Target Kurikulum'}
+                                {analysis.reason}
                             </span>
                         </div>
 
@@ -385,115 +525,149 @@ export default function StudentDetailPage() {
 
                         <div className="text-left">
                             <span className="text-[10px] uppercase font-bold text-neutral-400 tracking-wider block">
-                                Pemahaman Jurnal
+                                Asesmen KBM
                             </span>
                             <div className="flex items-baseline gap-1 mt-0.5 font-mono">
                                 <span className="text-2xl font-black text-neutral-900">
-                                    {totalJournal > 0 ? `${greenPct}%` : '—'}
+                                    {totalAssessment > 0 ? `${assessmentPassPct}%` : '—'}
                                 </span>
-                                {totalJournal > 0 && <span className="text-xs text-neutral-400">Tuntas</span>}
+                                {totalAssessment > 0 && <span className="text-xs text-neutral-400">Tercapai</span>}
                             </div>
                             <span className="text-[11px] font-semibold text-neutral-600 block mt-0.5">
-                                {totalJournal > 0 ? `${journalData.green} dari ${totalJournal} Sesi Praktik` : 'Belum Ada Jurnal'}
+                                {totalAssessment > 0 ? `${assessmentStats.tercapai} dari ${totalAssessment} Asesmen` : 'Belum Ada Asesmen'}
                             </span>
                         </div>
                     </div>
                 </div>
 
                 {/* Callout Analisis Evaluasi (Compact on Mobile & Desktop) */}
-                <div className="mt-2.5 px-3 py-2 rounded-lg bg-neutral-50 border border-neutral-200/70 text-[11px] sm:text-xs text-neutral-600 flex items-start gap-2">
-                    <span className="font-bold text-neutral-900 shrink-0">Catatan Evaluasi:</span>
-                    <span className="leading-relaxed line-clamp-2 sm:line-clamp-none">{analysis.reason}</span>
+                <div className="mt-2.5 px-3 py-2 rounded-lg bg-neutral-50 border border-neutral-200/70 text-[11px] sm:text-xs text-neutral-600 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-start gap-2 min-w-0">
+                        <span className="font-bold text-neutral-900 shrink-0">Status Pemetaan:</span>
+                        <span className="leading-relaxed line-clamp-2 sm:line-clamp-none">{analysis.reason}</span>
+                    </div>
+                    <span className="font-mono text-[11px] font-semibold text-neutral-700 shrink-0">
+                        {metCriteriaCount}/{criteriaList.length} indikator siap industri
+                    </span>
+                </div>
+            </div>
+
+            {/* ── SWITCHER SEMESTER RIWAYAT PERKEMBANGAN ── */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <span className="text-xs font-semibold text-neutral-600">
+                    Periode Perkembangan:
+                </span>
+                <div className="inline-flex items-center p-0.5 bg-neutral-100 border border-neutral-200 rounded-xl">
+                    {(
+                        [
+                            { key: 'all', label: 'Semua Semester' },
+                            { key: 'ganjil', label: 'Sem. Ganjil (Jul–Des)' },
+                            { key: 'genap', label: 'Sem. Genap (Jan–Jun)' },
+                        ] as const
+                    ).map((opt) => (
+                        <button
+                            key={opt.key}
+                            type="button"
+                            onClick={() => setSelectedSemester(opt.key)}
+                            className={clsx(
+                                'h-8.5 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap',
+                                selectedSemester === opt.key
+                                    ? 'bg-white text-neutral-900 shadow-2xs font-bold'
+                                    : 'text-neutral-600 hover:text-neutral-900'
+                            )}
+                        >
+                            {opt.label}
+                        </button>
+                    ))}
                 </div>
             </div>
 
             {/* ── 4 KPI METRICS: Compact Flush Edge-to-Edge Strip ── */}
-            <div className="-mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-4 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-2 sm:py-3 mt-2 sm:mt-3">
+            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-2 sm:py-3 mt-2 sm:mt-3">
                 <div className="grid grid-cols-4 divide-x divide-neutral-200/80 text-center">
                     {/* 1. Presensi */}
                     <div className="px-1 sm:px-3 first:pl-0">
-                        <span className="text-[9px] sm:text-[11px] font-bold text-neutral-400 uppercase tracking-wider block truncate">
+                        <span className="text-[10px] sm:text-[11px] font-bold text-neutral-500 uppercase tracking-wider block truncate">
                             Presensi
                         </span>
                         <div className="mt-0.5 flex items-baseline justify-center gap-0.5">
                             <span className="text-sm sm:text-2xl font-black font-mono text-neutral-900 tracking-tight">
-                                {student.attendance !== null && student.attendance !== undefined ? `${student.attendance}%` : '—'}
+                                {scopedAttendancePct !== null ? `${scopedAttendancePct}%` : '—'}
                             </span>
                         </div>
-                        <p className="text-[9px] sm:text-[11px] text-neutral-500 truncate mt-0.5">
-                            {student.attendance !== null && student.attendance !== undefined
-                                ? (student.attendance >= 90 ? 'Target ≥90%' : 'Bimbingan')
+                        <p className="hidden sm:block text-[11px] text-neutral-500 truncate mt-0.5">
+                            {scopedAttendancePct !== null
+                                ? (scopedAttendancePct >= 90 ? 'Target ≥90%' : 'Bimbingan')
                                 : 'Belum Ada'}
                         </p>
                     </div>
 
-                    {/* 2. Rata-rata Nilai */}
+                    {/* 2. Asesmen KBM (T / P / P) */}
                     <div className="px-1 sm:px-3">
-                        <span className="text-[9px] sm:text-[11px] font-bold text-neutral-400 uppercase tracking-wider block truncate">
-                            Rata Nilai
+                        <span className="text-[10px] sm:text-[11px] font-bold text-neutral-500 uppercase tracking-wider block truncate">
+                            Asesmen
                         </span>
-                        <div className="mt-0.5 flex items-baseline justify-center gap-0.5">
-                            <span className="text-sm sm:text-2xl font-black font-mono text-neutral-900 tracking-tight">
-                                {student.avgScore !== null && student.avgScore !== undefined ? student.avgScore.toFixed(1) : '—'}
+                        <div className="mt-0.5 flex items-baseline justify-center gap-1 font-mono">
+                            <span className="text-xs sm:text-lg font-black text-emerald-700">
+                                {assessmentStats.tercapai}
+                            </span>
+                            <span className="text-neutral-300 text-xs">/</span>
+                            <span className="text-xs sm:text-lg font-black text-neutral-600">
+                                {assessmentStats.proses}
+                            </span>
+                            <span className="text-neutral-300 text-xs">/</span>
+                            <span className="text-xs sm:text-lg font-black text-[#D6001C]">
+                                {assessmentStats.pendampingan}
                             </span>
                         </div>
-                        <p className="text-[9px] sm:text-[11px] text-neutral-500 truncate mt-0.5">
-                            {student.avgScore !== null && student.avgScore !== undefined
-                                ? (student.avgScore >= 85 ? 'Kompeten' : 'Standar')
-                                : 'Belum Nilai'}
+                        <p className="hidden sm:block text-[11px] text-neutral-500 truncate mt-0.5">
+                            Evaluasi Pengajar
                         </p>
                     </div>
 
                     {/* 3. Logbook Siswa (H / K / M) */}
                     <div className="px-1 sm:px-3">
-                        <span className="text-[9px] sm:text-[11px] font-bold text-neutral-400 uppercase tracking-wider block truncate">
-                            Logbook (H/K/M)
+                        <span className="text-[10px] sm:text-[11px] font-bold text-neutral-500 uppercase tracking-wider block truncate">
+                            Logbook
                         </span>
                         <div className="mt-0.5 flex items-baseline justify-center gap-1 font-mono">
                             <span className="text-xs sm:text-lg font-black text-emerald-700">
-                                {student.logbook?.green ?? student.journal?.green ?? 0}
+                                {logbookStats.green}
                             </span>
                             <span className="text-neutral-300 text-xs">/</span>
                             <span className="text-xs sm:text-lg font-black text-amber-600">
-                                {student.logbook?.yellow ?? student.journal?.yellow ?? 0}
+                                {logbookStats.yellow}
                             </span>
                             <span className="text-neutral-300 text-xs">/</span>
                             <span className="text-xs sm:text-lg font-black text-[#D6001C]">
-                                {student.logbook?.red ?? student.journal?.red ?? 0}
+                                {logbookStats.red}
                             </span>
                         </div>
-                        <p className="text-[9px] sm:text-[11px] text-neutral-500 truncate mt-0.5">
+                        <p className="hidden sm:block text-[11px] text-neutral-500 truncate mt-0.5">
                             Refleksi Mandiri
                         </p>
                     </div>
 
-                    {/* 4. Asesmen KBM (T / P / P) */}
+                    {/* 4. Portofolio & Prestasi */}
                     <div className="px-1 sm:px-3 last:pr-0">
-                        <span className="text-[9px] sm:text-[11px] font-bold text-neutral-400 uppercase tracking-wider block truncate">
-                            Asesmen (T/P/P)
+                        <span className="text-[10px] sm:text-[11px] font-bold text-neutral-500 uppercase tracking-wider block truncate">
+                            Portofolio
                         </span>
                         <div className="mt-0.5 flex items-baseline justify-center gap-1 font-mono">
-                            <span className="text-xs sm:text-lg font-black text-emerald-700">
-                                {student.assessment?.tercapai ?? 0}
+                            <span className="text-sm sm:text-2xl font-black text-neutral-900 tracking-tight">
+                                {studentProjects.length}
                             </span>
-                            <span className="text-neutral-300 text-xs">/</span>
-                            <span className="text-xs sm:text-lg font-black text-neutral-600">
-                                {student.assessment?.proses ?? 0}
-                            </span>
-                            <span className="text-neutral-300 text-xs">/</span>
-                            <span className="text-xs sm:text-lg font-black text-[#D6001C]">
-                                {student.assessment?.pendampingan ?? 0}
-                            </span>
+                            <span className="hidden sm:inline text-xs font-semibold text-neutral-400">Karya</span>
                         </div>
-                        <p className="text-[9px] sm:text-[11px] text-neutral-500 truncate mt-0.5">
-                            Evaluasi Pengajar
+                        <p className="hidden sm:block text-[11px] text-neutral-500 truncate mt-0.5">
+                            {scopedStudentPrestasi.length > 0 ? `${scopedStudentPrestasi.length} Prestasi` : 'Target ≥2 Karya'}
                         </p>
                     </div>
                 </div>
             </div>
 
             {/* ── TABS NAVIGATION: Flush Edge-to-Edge with Numeric Counter Chips ── */}
-            <div className="-mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-0 border-b border-neutral-200/80 bg-white overflow-x-auto no-scrollbar flex items-center !mt-0">
+            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-0 border-b border-neutral-200/80 bg-white overflow-x-auto no-scrollbar flex items-center !mt-0">
                 {tabs.map(tab => (
                     <button
                         key={tab.key}
@@ -527,11 +701,16 @@ export default function StudentDetailPage() {
                         <div className="space-y-2.5">
                             <div className="flex items-center justify-between">
                                 <h3 className="font-bold text-xs sm:text-sm text-neutral-900">
-                                    Matriks Kualifikasi Kesiapan Industri
+                                    Matriks Indikator Kesiapan Industri
                                 </h3>
-                                <span className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-semibold text-neutral-700 bg-white border border-neutral-200 px-2 py-0.5 rounded">
-                                    <span className={clsx("w-1.5 h-1.5 rounded-full", analysis.isReadyToHire ? "bg-emerald-500" : "bg-neutral-400")} />
-                                    {analysis.isReadyToHire ? 'Kualifikasi Terpenuhi' : 'Dalam Pembinaan'}
+                                <span className={clsx(
+                                    "inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded",
+                                    metCriteriaCount === criteriaList.length
+                                        ? "bg-emerald-600 text-white"
+                                        : "bg-white border border-neutral-200 text-neutral-700"
+                                )}>
+                                    <span className={clsx("w-1.5 h-1.5 rounded-full", metCriteriaCount === criteriaList.length ? "bg-white/90" : "bg-neutral-400")} />
+                                    {metCriteriaCount}/{criteriaList.length} Terpenuhi
                                 </span>
                             </div>
 
@@ -552,10 +731,10 @@ export default function StudentDetailPage() {
                                                 {crit.current}
                                             </span>
                                             <span className={clsx(
-                                                "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold bg-white border shadow-2xs",
-                                                crit.met ? "border-emerald-300 text-emerald-700" : "border-neutral-300 text-neutral-600"
+                                                "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold shadow-2xs",
+                                                crit.met ? "bg-emerald-600 text-white" : "bg-white border border-neutral-300 text-neutral-600"
                                             )}>
-                                                <span className={clsx("w-1.5 h-1.5 rounded-full", crit.met ? "bg-emerald-500" : "bg-neutral-400")} />
+                                                <span className={clsx("w-1.5 h-1.5 rounded-full", crit.met ? "bg-white/90" : "bg-neutral-400")} />
                                                 {crit.met ? 'Lolos' : 'Belum Memenuhi'}
                                             </span>
                                         </div>
@@ -588,6 +767,92 @@ export default function StudentDetailPage() {
                                 </div>
                             </div>
                         </div>
+
+                        {/* 3. Catatan Perkembangan, Rekomendasi & Tindak Lanjut Pendampingan */}
+                        <div className="space-y-2.5 pt-2">
+                            <div className="flex items-center justify-between gap-2">
+                                <div>
+                                    <h3 className="font-bold text-xs sm:text-sm text-neutral-900">
+                                        Catatan Perkembangan &amp; Tindak Lanjut Pendampingan
+                                    </h3>
+                                    <p className="text-[10px] text-neutral-400">
+                                        {student.updated_by_mentor
+                                            ? `Terakhir diperbarui oleh ${student.updated_by_mentor}`
+                                            : 'Catatan kolaboratif guru internal & mentor industri'}
+                                    </p>
+                                </div>
+                            </div>
+
+                            {canEditCatatan ? (
+                                <form onSubmit={handleSaveCatatanPerkembangan} className="space-y-3 bg-white rounded-xl border border-neutral-200/90 p-3.5 sm:p-4">
+                                    <div>
+                                        <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                                            Catatan Perkembangan Kompetensi
+                                        </label>
+                                        <textarea
+                                            rows={2}
+                                            value={catatanPerkembangan}
+                                            onChange={(e) => setCatatanPerkembangan(e.target.value)}
+                                            placeholder="Ringkasan perkembangan siswa..."
+                                            className="w-full p-2.5 rounded-lg border border-neutral-200 text-base sm:text-xs text-neutral-800 focus:outline-none focus:border-neutral-900 resize-none"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                                            Rekomendasi Pengembangan &amp; Peminatan
+                                        </label>
+                                        <textarea
+                                            rows={2}
+                                            value={rekomendasiPengembangan}
+                                            onChange={(e) => setRekomendasiPengembangan(e.target.value)}
+                                            placeholder="Rekomendasi lomba atau fokus keahlian..."
+                                            className="w-full p-2.5 rounded-lg border border-neutral-200 text-base sm:text-xs text-neutral-800 focus:outline-none focus:border-neutral-900 resize-none"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                                            Rencana Tindak Lanjut Pendampingan
+                                        </label>
+                                        <textarea
+                                            rows={2}
+                                            value={tindakLanjutPendampingan}
+                                            onChange={(e) => setTindakLanjutPendampingan(e.target.value)}
+                                            placeholder="Langkah pendampingan sesi berikutnya..."
+                                            className="w-full p-2.5 rounded-lg border border-neutral-200 text-base sm:text-xs text-neutral-800 focus:outline-none focus:border-neutral-900 resize-none"
+                                        />
+                                    </div>
+                                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                        {catatanMsg ? (
+                                            <span className="text-[11px] font-semibold text-neutral-700">{catatanMsg}</span>
+                                        ) : (
+                                            <span className="text-[10px] text-neutral-400">Tersimpan langsung ke profil siswa</span>
+                                        )}
+                                        <button
+                                            type="submit"
+                                            disabled={isSavingCatatan}
+                                            className="h-8 px-3.5 rounded-lg bg-neutral-900 hover:bg-black text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                                        >
+                                            {isSavingCatatan ? 'Menyimpan...' : 'Simpan Catatan'}
+                                        </button>
+                                    </div>
+                                </form>
+                            ) : (
+                                <div className="space-y-2 bg-neutral-50/70 rounded-xl border border-neutral-200/80 p-3.5 text-xs">
+                                    <div>
+                                        <span className="text-[10px] font-bold uppercase text-neutral-400 block">Catatan Perkembangan</span>
+                                        <p className="text-neutral-800 mt-0.5">{student.catatan_perkembangan || 'Belum ada catatan perkembangan.'}</p>
+                                    </div>
+                                    <div>
+                                        <span className="text-[10px] font-bold uppercase text-neutral-400 block">Rekomendasi Pengembangan</span>
+                                        <p className="text-neutral-800 mt-0.5">{student.rekomendasi_pengembangan || 'Belum ada rekomendasi.'}</p>
+                                    </div>
+                                    <div>
+                                        <span className="text-[10px] font-bold uppercase text-neutral-400 block">Tindak Lanjut Pendampingan</span>
+                                        <p className="text-neutral-800 mt-0.5">{student.tindak_lanjut_pendampingan || 'Belum ada rencana tindak lanjut.'}</p>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
                     </div>
 
                     {/* Right: Charts & Breakdown (lg:col-span-5) */}
@@ -602,7 +867,7 @@ export default function StudentDetailPage() {
                                     <p className="text-[10px] text-neutral-400">Penilaian capaian kompetensi oleh guru saat KBM</p>
                                 </div>
                                 <span className="text-[10px] font-mono font-bold text-neutral-700 bg-neutral-100 px-2 py-0.5 rounded">
-                                    {(student.assessment?.tercapai ?? 0) + (student.assessment?.proses ?? 0) + (student.assessment?.pendampingan ?? 0)} Sesi
+                                    {totalAssessment} Sesi
                                 </span>
                             </div>
 
@@ -614,7 +879,7 @@ export default function StudentDetailPage() {
                                         <span className="text-neutral-800 font-medium">Tercapai (Kompeten Mandiri)</span>
                                     </div>
                                     <span className="font-mono font-bold text-neutral-900 shrink-0">
-                                        {student.assessment?.tercapai ?? 0} Sesi
+                                        {assessmentStats.tercapai} Sesi
                                     </span>
                                 </div>
 
@@ -624,7 +889,7 @@ export default function StudentDetailPage() {
                                         <span className="text-neutral-800 font-medium">Dalam Proses</span>
                                     </div>
                                     <span className="font-mono font-bold text-neutral-900 shrink-0">
-                                        {student.assessment?.proses ?? 0} Sesi
+                                        {assessmentStats.proses} Sesi
                                     </span>
                                 </div>
 
@@ -634,7 +899,7 @@ export default function StudentDetailPage() {
                                         <span className="text-neutral-800 font-medium">Perlu Pendampingan</span>
                                     </div>
                                     <span className="font-mono font-bold text-[#D6001C] shrink-0">
-                                        {student.assessment?.pendampingan ?? 0} Sesi
+                                        {assessmentStats.pendampingan} Sesi
                                     </span>
                                 </div>
                             </div>
@@ -650,7 +915,7 @@ export default function StudentDetailPage() {
                                     <p className="text-[10px] text-neutral-400">Refleksi capaian belajar yang diinput siswa secara mandiri</p>
                                 </div>
                                 <span className="text-[10px] font-mono font-bold text-neutral-700 bg-neutral-100 px-2 py-0.5 rounded">
-                                    {(student.logbook?.green ?? 0) + (student.logbook?.yellow ?? 0) + (student.logbook?.red ?? 0)} Entri
+                                    {totalLogbook} Entri
                                 </span>
                             </div>
 
@@ -662,17 +927,17 @@ export default function StudentDetailPage() {
                                         <span className="text-neutral-800 font-medium">Hijau (Tuntas &amp; Paham Mandiri)</span>
                                     </div>
                                     <span className="font-mono font-bold text-neutral-900 shrink-0">
-                                        {student.logbook?.green ?? 0} Logbook
+                                        {logbookStats.green} Logbook
                                     </span>
                                 </div>
 
                                 <div className="flex items-center justify-between py-1.5">
                                     <div className="flex items-center gap-2">
                                         <span className="h-2 w-2 rounded-full bg-amber-400 shrink-0" />
-                                        <span className="text-neutral-800 font-medium">Kuning (Butuh Bimbingan/Review)</span>
+                                        <span className="text-neutral-800 font-medium">Kuning (Butuh Bimbingan/Tinjau Ulang)</span>
                                     </div>
                                     <span className="font-mono font-bold text-neutral-900 shrink-0">
-                                        {student.logbook?.yellow ?? 0} Logbook
+                                        {logbookStats.yellow} Logbook
                                     </span>
                                 </div>
 
@@ -682,7 +947,7 @@ export default function StudentDetailPage() {
                                         <span className="text-neutral-800 font-medium">Merah (Kendala Berat)</span>
                                     </div>
                                     <span className="font-mono font-bold text-[#D6001C] shrink-0">
-                                        {student.logbook?.red ?? 0} Logbook
+                                        {logbookStats.red} Logbook
                                     </span>
                                 </div>
                             </div>
@@ -694,21 +959,21 @@ export default function StudentDetailPage() {
                                 <h3 className="font-bold text-xs sm:text-sm text-neutral-900">
                                     Tren Kehadiran Bulanan
                                 </h3>
-                                {monthlyTrend.length > 0 && (
+                                {scopedMonthlyTrend.length > 0 && (
                                     <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-neutral-700 bg-white border border-neutral-200 px-2 py-0.5 rounded">
                                         <span className={clsx(
                                             "w-1.5 h-1.5 rounded-full",
-                                            (student.attendance ?? 0) >= 90 ? "bg-emerald-500" : "bg-amber-500"
+                                            (scopedAttendancePct ?? 0) >= 90 ? "bg-emerald-500" : "bg-amber-500"
                                         )} />
-                                        {(student.attendance ?? 0) >= 90 ? 'Konsisten (≥90%)' : 'Perlu Pendampingan'}
+                                        {(scopedAttendancePct ?? 0) >= 90 ? 'Konsisten (≥90%)' : 'Perlu Pendampingan'}
                                     </span>
                                 )}
                             </div>
 
                             {/* Bar Chart Bars */}
-                            {monthlyTrend.length > 0 ? (
+                            {scopedMonthlyTrend.length > 0 ? (
                                 <div className="flex items-end justify-between gap-2 sm:gap-3 pt-2 pb-1 h-28 sm:h-32 px-1 border-b border-neutral-100">
-                                    {monthlyTrend.map((m, idx) => {
+                                    {scopedMonthlyTrend.map((m, idx) => {
                                         const isTargetMet = m.value >= 90;
                                         return (
                                             <div key={idx} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
@@ -740,7 +1005,7 @@ export default function StudentDetailPage() {
                             <div className="flex items-center justify-between text-[11px] text-neutral-500 pt-0.5">
                                 <span>Rata-rata Kehadiran</span>
                                 <span className="font-mono font-bold text-neutral-900">
-                                    {student.attendance !== null && student.attendance !== undefined ? `${student.attendance}%` : '—'}
+                                    {scopedAttendancePct !== null ? `${scopedAttendancePct}%` : '—'}
                                 </span>
                             </div>
                         </div>
@@ -754,50 +1019,92 @@ export default function StudentDetailPage() {
                     <div className="flex items-center justify-between pb-1">
                         <div>
                             <h3 className="text-xs sm:text-sm font-bold text-neutral-900">
-                                Logbook Mandiri Siswa ({studentLogbooks.length})
+                                Logbook Mandiri Siswa ({scopedStudentLogbooks.length})
                             </h3>
                             <p className="text-[10px] sm:text-xs text-neutral-500 mt-0.5">
-                                Riwayat refleksi mandiri, aktivitas belajar harian, dan tautan bukti karya yang diunggah siswa via aplikasi DTP.
+                                Riwayat refleksi mandiri, solusi, dan bukti praktik siswa.
                             </p>
                         </div>
                     </div>
 
-                    {studentLogbooks.length > 0 ? (
-                        <div className="space-y-2.5">
-                            {studentLogbooks.map((lb) => {
+                    {scopedStudentLogbooks.length > 0 ? (
+                        <div className="-mx-3.5 sm:mx-0 bg-white border-y sm:border border-neutral-200/90 sm:rounded-2xl divide-y divide-neutral-100">
+                            {scopedStudentLogbooks.map((lb) => {
                                 const isGreen = lb.status === 'hijau' || lb.status === 'green';
                                 const isRed = lb.status === 'merah' || lb.status === 'red';
+                                const parsed = parseStructuredReflection(lb.activity);
+                                const artifact = getArtifactMeta(lb.link);
                                 return (
-                                    <div key={lb.id_logbook} className="bg-white rounded-xl border border-neutral-200/90 p-3.5 sm:p-4 shadow-2xs space-y-2">
-                                        <div className="flex items-center justify-between gap-2">
-                                            <span className="font-mono text-xs font-bold text-neutral-700">{lb.date}</span>
+                                    <div key={lb.id_logbook} className="px-4 py-3.5 sm:px-5 sm:py-4 space-y-2">
+                                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                                            <span className="font-mono text-xs font-bold text-neutral-700">{lb.date || '-'}</span>
                                             <span className={clsx(
-                                                "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold font-mono uppercase tracking-wider border shadow-2xs",
-                                                isGreen ? "bg-emerald-50 text-emerald-700 border-emerald-300" :
-                                                isRed ? "bg-red-50 text-[#D6001C] border-red-300" :
-                                                "bg-amber-50 text-amber-700 border-amber-300"
+                                                "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold font-mono uppercase tracking-wider bg-white border",
+                                                isGreen ? "text-emerald-700 border-emerald-300" :
+                                                isRed ? "text-[#D6001C] border-red-300" :
+                                                "text-amber-700 border-amber-300"
                                             )}>
                                                 <span className={clsx(
                                                     "w-1.5 h-1.5 rounded-full",
-                                                    isGreen ? "bg-emerald-500" : isRed ? "bg-red-500" : "bg-amber-500"
+                                                    isGreen ? "bg-emerald-600" : isRed ? "bg-[#D6001C]" : "bg-amber-600"
                                                 )} />
                                                 {isGreen ? 'Hijau (Tuntas Mandiri)' : isRed ? 'Merah (Kendala Berat)' : 'Kuning (Butuh Bimbingan)'}
                                             </span>
                                         </div>
-                                        <p className="text-xs sm:text-sm text-neutral-800 leading-relaxed font-normal">
-                                            {lb.activity}
+                                        <p className="text-xs sm:text-sm text-neutral-800 leading-relaxed font-normal whitespace-pre-line">
+                                            {parsed.capaian || lb.activity || '-'}
                                         </p>
+                                        {(parsed.kendala || parsed.solusi || parsed.refleksi) && (
+                                            <div className="pl-3 border-l-2 border-neutral-200 space-y-1.5 text-[11px] sm:text-xs">
+                                                {parsed.kendala && (
+                                                    <div>
+                                                        <span className="font-bold text-neutral-800">Kendala: </span>
+                                                        <span className="text-neutral-700 whitespace-pre-line">{parsed.kendala}</span>
+                                                    </div>
+                                                )}
+                                                {parsed.solusi && (
+                                                    <div>
+                                                        <span className="font-bold text-neutral-800">Solusi: </span>
+                                                        <span className="text-neutral-700 whitespace-pre-line">{parsed.solusi}</span>
+                                                    </div>
+                                                )}
+                                                {parsed.refleksi && (
+                                                    <div>
+                                                        <span className="font-bold text-neutral-800">Refleksi: </span>
+                                                        <span className="text-neutral-700 whitespace-pre-line">{parsed.refleksi}</span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
                                         {lb.link && (
-                                            <div className="pt-1">
-                                                <a
-                                                    href={lb.link}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="inline-flex items-center gap-1.5 text-xs text-[#D6001C] hover:underline font-mono font-medium"
-                                                >
-                                                    <ExternalLink className="w-3.5 h-3.5" />
-                                                    <span>Bukti Karya: {lb.link}</span>
-                                                </a>
+                                            <div className="pt-1 flex flex-wrap items-center gap-2">
+                                                {artifact && (
+                                                    <span className={clsx(
+                                                        "inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold border",
+                                                        artifact.color
+                                                    )}>
+                                                        {artifact.label}
+                                                    </span>
+                                                )}
+                                                {artifact?.isFile ? (
+                                                    <a
+                                                        href={lb.link?.startsWith('data:') ? lb.link : (getSafeExternalUrl(lb.link) ?? undefined)}
+                                                        download={artifact.fileName}
+                                                        className="inline-flex items-center gap-1 text-xs text-[#D6001C] hover:underline font-semibold"
+                                                    >
+                                                        <span>Unduh {artifact.fileName}</span>
+                                                    </a>
+                                                ) : getSafeExternalUrl(lb.link) ? (
+                                                    <a
+                                                        href={getSafeExternalUrl(lb.link)!}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="inline-flex items-start gap-1.5 text-xs text-[#D6001C] hover:underline font-mono font-medium break-all"
+                                                    >
+                                                        <ExternalLink className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                                                        <span>{lb.link}</span>
+                                                    </a>
+                                                ) : null}
                                             </div>
                                         )}
                                     </div>
@@ -809,7 +1116,7 @@ export default function StudentDetailPage() {
                             <BookOpen className="h-8 w-8 text-neutral-300 mx-auto mb-2" />
                             <h4 className="text-xs sm:text-sm font-bold text-neutral-800">Belum Ada Entri Logbook</h4>
                             <p className="text-xs text-neutral-500 mt-1 max-w-md mx-auto">
-                                Siswa belum mencatatkan logbook mandiri pada aplikasi DTP.
+                                Siswa belum mencatatkan logbook pada periode ini.
                             </p>
                         </div>
                     )}
@@ -822,7 +1129,7 @@ export default function StudentDetailPage() {
                     <div className="flex items-center justify-between pb-1">
                         <div>
                             <h3 className="text-xs sm:text-sm font-bold text-neutral-900">
-                                Asesmen KBM Pengajar ({studentJournals.length})
+                                Asesmen KBM Pengajar ({scopedStudentJournals.length})
                             </h3>
                             <p className="text-[10px] sm:text-xs text-neutral-500 mt-0.5">
                                 Daftar evaluasi objektif dan penilaian capaian kompetensi oleh pengajar pada setiap sesi KBM.
@@ -830,40 +1137,54 @@ export default function StudentDetailPage() {
                         </div>
                     </div>
 
-                    {studentJournals.length > 0 ? (
+                    {scopedStudentJournals.length > 0 ? (
                         <>
                             {/* Mobile Feed View (block md:hidden, Edge-to-Edge Clean List) */}
-                            <div className="block md:hidden -mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-4 sm:px-6 lg:px-7 2xl:px-9 divide-y divide-neutral-100 border-t border-b border-neutral-200/80 bg-white">
-                                {studentJournals.map((log, index) => (
+                            <div className="block md:hidden -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 divide-y divide-neutral-100 border-t border-b border-neutral-200/80 bg-white">
+                                {scopedStudentJournals.map((log, index) => (
                                     <div key={index} className="py-3 space-y-1.5">
                                         <div className="flex items-center justify-between text-[11px]">
                                             <span className="font-mono text-neutral-500 text-[10px]">{log.date}</span>
                                             <div className="flex items-center gap-1.5">
                                                 <span className={clsx(
-                                                    "px-1.5 py-0.5 rounded text-[9px] font-bold font-mono border bg-white shadow-2xs",
-                                                    log.attendance === 'H' ? "text-emerald-700 border-emerald-300" :
-                                                    log.attendance === 'I' ? "text-blue-700 border-blue-300" :
-                                                    log.attendance === 'S' ? "text-amber-700 border-amber-300" : "text-[#D6001C] border-red-300"
+                                                    "px-1.5 py-0.5 rounded text-[9px] font-bold font-mono text-white shadow-2xs",
+                                                    log.attendance === 'H' ? "bg-emerald-600" :
+                                                    log.attendance === 'I' ? "bg-blue-600" :
+                                                    log.attendance === 'S' ? "bg-amber-600" : "bg-[#D6001C]"
                                                 )}>
                                                     {log.attendance || 'H'}
                                                 </span>
                                                 <span className={clsx(
-                                                    "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-semibold bg-white border shadow-2xs",
-                                                    log.understanding === 'green' ? "border-emerald-300 text-emerald-700" :
-                                                    log.understanding === 'yellow' ? "border-amber-300 text-amber-700" : "border-red-300 text-[#D6001C]"
+                                                    "inline-flex items-center gap-1.5 text-[10px] font-semibold",
+                                                    log.understanding === 'green' ? "text-emerald-700" :
+                                                    log.understanding === 'yellow' ? "text-amber-700" : "text-[#D6001C]"
                                                 )}>
                                                     <span className={clsx(
                                                         "w-1.5 h-1.5 rounded-full",
                                                         log.understanding === 'green' ? "bg-emerald-500" :
-                                                        log.understanding === 'yellow' ? "bg-amber-400" : "bg-red-500"
+                                                        log.understanding === 'yellow' ? "bg-amber-500" : "bg-[#D6001C]"
                                                     )} />
-                                                    {log.understanding === 'green' ? 'Paham' : log.understanding === 'yellow' ? 'Review' : 'Kritis'}
+                                                    {log.understanding === 'green' ? 'Paham' : log.understanding === 'yellow' ? 'Tinjau' : 'Kritis'}
                                                 </span>
                                             </div>
                                         </div>
                                         <div>
                                             <h4 className="text-xs font-bold text-neutral-900">{log.topic}</h4>
-                                            <p className="text-[10px] text-neutral-500 mt-0.5 font-medium">{log.subject} • {log.mentorName}</p>
+                                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                                <span className="text-[10px] text-neutral-500 font-medium">{log.subject} • {log.mentorName}</span>
+                                                {log.mentorTrack && (
+                                                    <span className={clsx(
+                                                        "text-[10px] font-semibold",
+                                                        log.mentorTrack.startsWith('Kamis')
+                                                            ? 'text-[#A30015]'
+                                                            : log.mentorTrack.startsWith('Rabu')
+                                                            ? 'text-blue-700'
+                                                            : 'text-neutral-600'
+                                                    )}>
+                                                        {log.mentorTrack}
+                                                    </span>
+                                                )}
+                                            </div>
                                         </div>
                                         {log.note && (
                                             <p className="text-[11px] text-neutral-600 leading-relaxed pt-0.5">
@@ -881,7 +1202,7 @@ export default function StudentDetailPage() {
                                                 {log.needsRecovery && (
                                                     <span className="inline-flex items-center gap-1 text-[9px] font-semibold text-neutral-800 bg-white px-2 py-0.5 rounded border border-neutral-200 shadow-2xs">
                                                         <span className="w-1 h-1 rounded-full bg-red-500" />
-                                                        Butuh Recovery
+                                                        Perlu Pendampingan
                                                     </span>
                                                 )}
                                             </div>
@@ -904,7 +1225,7 @@ export default function StudentDetailPage() {
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-neutral-100 bg-white">
-                                        {studentJournals.map((log, index) => (
+                                        {scopedStudentJournals.map((log, index) => (
                                             <tr key={index} className="hover:bg-neutral-50/70 transition-colors">
                                                 <td className="py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 font-mono text-neutral-700 whitespace-nowrap">
                                                     {log.date}
@@ -914,31 +1235,43 @@ export default function StudentDetailPage() {
                                                     <p className="text-[11px] text-neutral-400 font-medium">{log.subject}</p>
                                                 </td>
                                                 <td className="py-3 px-3 font-medium text-neutral-700 whitespace-nowrap">
-                                                    {log.mentorName}
+                                                    <div>{log.mentorName}</div>
+                                                    {log.mentorTrack && (
+                                                        <span className={clsx(
+                                                            "inline-block mt-0.5 text-[10px] font-semibold",
+                                                            log.mentorTrack.startsWith('Kamis')
+                                                                ? 'text-[#A30015]'
+                                                                : log.mentorTrack.startsWith('Rabu')
+                                                                ? 'text-blue-700'
+                                                                : 'text-neutral-600'
+                                                        )}>
+                                                            {log.mentorTrack}
+                                                        </span>
+                                                    )}
                                                 </td>
                                                 <td className="py-3 px-3 text-center">
                                                     <span className={clsx(
-                                                        "px-2 py-0.5 rounded-md font-bold font-mono text-[11px] border bg-white shadow-2xs",
-                                                        log.attendance === 'H' ? "text-emerald-700 border-emerald-300" :
-                                                        log.attendance === 'I' ? "text-blue-700 border-blue-300" :
-                                                        log.attendance === 'S' ? "text-amber-700 border-amber-300" : "text-[#D6001C] border-red-300"
+                                                        "px-2 py-0.5 rounded-md font-bold font-mono text-[11px] text-white shadow-2xs",
+                                                        log.attendance === 'H' ? "bg-emerald-600" :
+                                                        log.attendance === 'I' ? "bg-blue-600" :
+                                                        log.attendance === 'S' ? "bg-amber-600" : "bg-[#D6001C]"
                                                     )}>
                                                         {log.attendance || 'H'}
                                                     </span>
                                                 </td>
                                                 <td className="py-3 px-3 text-center whitespace-nowrap">
                                                     <span className={clsx(
-                                                        "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-white border shadow-2xs",
-                                                        log.understanding === 'green' ? "border-emerald-300 text-emerald-700" :
-                                                        log.understanding === 'yellow' ? "border-amber-300 text-amber-700" : "border-red-300 text-[#D6001C]"
+                                                        "inline-flex items-center gap-1.5 text-xs font-semibold",
+                                                        log.understanding === 'green' ? "text-emerald-700" :
+                                                        log.understanding === 'yellow' ? "text-amber-700" : "text-[#D6001C]"
                                                     )}>
                                                         <span className={clsx(
                                                             "w-1.5 h-1.5 rounded-full",
                                                             log.understanding === 'green' ? "bg-emerald-500" :
-                                                            log.understanding === 'yellow' ? "bg-amber-400" : "bg-red-500"
+                                                            log.understanding === 'yellow' ? "bg-amber-500" : "bg-[#D6001C]"
                                                         )} />
-                                                        {log.understanding === 'green' ? 'Paham (Hijau)' :
-                                                         log.understanding === 'yellow' ? 'Review (Kuning)' : 'Kritis (Merah)'}
+                                                        {log.understanding === 'green' ? 'Paham' :
+                                                         log.understanding === 'yellow' ? 'Tinjau' : 'Kritis'}
                                                     </span>
                                                 </td>
                                                 <td className="py-3 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-neutral-600 max-w-sm">
@@ -965,9 +1298,9 @@ export default function StudentDetailPage() {
                     ) : (
                         <div className="py-12 text-center bg-white rounded-xl sm:rounded-2xl border border-neutral-200/90 p-6 sm:p-8 shadow-2xs">
                             <BookOpen className="h-8 w-8 sm:h-10 sm:w-10 text-neutral-300 mx-auto mb-2 sm:mb-3" />
-                            <h4 className="text-xs sm:text-sm font-bold text-neutral-800">Akumulasi Jurnal Asesmen</h4>
+                            <h4 className="text-xs sm:text-sm font-bold text-neutral-800">Belum Ada Riwayat Asesmen KBM</h4>
                             <p className="text-[11px] sm:text-xs text-neutral-500 mt-1 max-w-md mx-auto leading-relaxed">
-                                Siswa memiliki catatan <strong>{journalData.green} Hijau</strong>, <strong>{journalData.yellow} Kuning</strong>, dan <strong>{journalData.red} Merah</strong> dari total {totalJournal} asesmen yang telah terekam pada master database DTP.
+                                Pengajar belum mengisi presensi maupun penilaian capaian kompetensi untuk siswa ini pada sesi kelas.
                             </p>
                         </div>
                     )}
@@ -991,7 +1324,7 @@ export default function StudentDetailPage() {
                     {studentProjects.length > 0 ? (
                         <>
                             {/* Mobile Feed View */}
-                            <div className="block md:hidden -mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-4 sm:px-6 lg:px-7 2xl:px-9 divide-y divide-neutral-100 border-t border-b border-neutral-200/80 bg-white">
+                            <div className="block md:hidden -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 divide-y divide-neutral-100 border-t border-b border-neutral-200/80 bg-white">
                                 {studentProjects.map((project) => (
                                     <div key={project.id} className="py-3 space-y-2">
                                         <div className="flex items-start gap-3">
@@ -1032,9 +1365,9 @@ export default function StudentDetailPage() {
                                         </div>
                                         <div className="flex items-center justify-between text-xs pt-1">
                                             <div className="flex items-center gap-2">
-                                                {project.links?.demo && (
+                                                {getSafeExternalUrl(project.links?.demo) && (
                                                     <a
-                                                        href={project.links.demo}
+                                                        href={getSafeExternalUrl(project.links?.demo)!}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
                                                         className="inline-flex items-center gap-1 text-[11px] text-[#D6001C] font-semibold bg-white px-2 py-0.5 rounded border border-neutral-200 shadow-2xs"
@@ -1043,9 +1376,9 @@ export default function StudentDetailPage() {
                                                         <ExternalLink className="w-3 h-3" />
                                                     </a>
                                                 )}
-                                                {project.links?.github && (
+                                                {getSafeExternalUrl(project.links?.github) && (
                                                     <a
-                                                        href={project.links.github}
+                                                        href={getSafeExternalUrl(project.links?.github)!}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
                                                         className="inline-flex items-center gap-1 text-[11px] text-neutral-700 font-semibold bg-white px-2 py-0.5 rounded border border-neutral-200 shadow-2xs"
@@ -1075,7 +1408,7 @@ export default function StudentDetailPage() {
                                             <th className="py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 font-semibold text-neutral-600 min-w-[260px]">Karya &amp; Proyek Siswa</th>
                                             <th className="py-3 px-3 font-semibold text-neutral-600 min-w-[180px]">Kategori &amp; Teknologi</th>
                                             <th className="py-3 px-3 font-semibold text-neutral-600 min-w-[150px]">Tautan &amp; Repositori</th>
-                                            <th className="py-3 px-3 text-center font-semibold text-neutral-600 min-w-[130px]">Status Validasi</th>
+                                            <th className="py-3 px-3 text-center font-semibold text-neutral-600 min-w-[130px]">Apresiasi</th>
                                             <th className="py-3 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-right font-semibold text-neutral-600 min-w-[90px]">Aksi</th>
                                         </tr>
                                     </thead>
@@ -1122,9 +1455,9 @@ export default function StudentDetailPage() {
                                                 </td>
                                                 <td className="py-3 px-3 whitespace-nowrap">
                                                     <div className="flex items-center gap-2">
-                                                        {project.links?.demo ? (
+                                                        {getSafeExternalUrl(project.links?.demo) ? (
                                                             <a
-                                                                href={project.links.demo}
+                                                                href={getSafeExternalUrl(project.links?.demo)!}
                                                                 target="_blank"
                                                                 rel="noopener noreferrer"
                                                                 className="inline-flex items-center gap-1 text-[11px] text-[#D6001C] hover:underline font-semibold bg-white px-2 py-0.5 rounded-md border border-neutral-200 shadow-2xs"
@@ -1133,9 +1466,9 @@ export default function StudentDetailPage() {
                                                                 <ExternalLink className="w-3 h-3" />
                                                             </a>
                                                         ) : null}
-                                                        {project.links?.github ? (
+                                                        {getSafeExternalUrl(project.links?.github) ? (
                                                             <a
-                                                                href={project.links.github}
+                                                                href={getSafeExternalUrl(project.links?.github)!}
                                                                 target="_blank"
                                                                 rel="noopener noreferrer"
                                                                 className="inline-flex items-center gap-1 text-[11px] text-neutral-700 hover:text-black font-semibold bg-white px-2 py-0.5 rounded-md border border-neutral-200 shadow-2xs"
@@ -1150,10 +1483,16 @@ export default function StudentDetailPage() {
                                                     </div>
                                                 </td>
                                                 <td className="py-3 px-3 text-center whitespace-nowrap">
-                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-white border border-emerald-300 text-emerald-700 shadow-2xs">
-                                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                                                        <span>DTP Gallery</span>
-                                                    </span>
+                                                    <div className="inline-flex items-center gap-3 text-[11px] font-mono text-neutral-700">
+                                                        <span className="inline-flex items-center gap-1">
+                                                            <Heart className="w-3.5 h-3.5 text-[#D6001C]" />
+                                                            <span>{project.likes ?? 0}</span>
+                                                        </span>
+                                                        <span className="inline-flex items-center gap-1">
+                                                            <MessageSquare className="w-3.5 h-3.5 text-neutral-500" />
+                                                            <span>{project.comments?.length ?? 0}</span>
+                                                        </span>
+                                                    </div>
                                                 </td>
                                                 <td className="py-3 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-right whitespace-nowrap">
                                                     <Link
@@ -1188,7 +1527,7 @@ export default function StudentDetailPage() {
                     <div className="flex items-center justify-between pb-1">
                         <div>
                             <h3 className="text-xs sm:text-sm font-bold text-neutral-900">
-                                Rekam Jejak Prestasi &amp; Kompetisi ({studentPrestasi.length})
+                                Rekam Jejak Prestasi &amp; Kompetisi ({scopedStudentPrestasi.length})
                             </h3>
                             <p className="text-[10px] sm:text-xs text-neutral-500 mt-0.5">
                                 Riwayat kejuaraan LKS, Hackathon, dan sertifikasi keahlian yang telah diklaim.
@@ -1196,11 +1535,11 @@ export default function StudentDetailPage() {
                         </div>
                     </div>
 
-                    {studentPrestasi.length > 0 ? (
+                    {scopedStudentPrestasi.length > 0 ? (
                         <>
                             {/* Mobile Feed View */}
-                            <div className="block md:hidden -mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-4 sm:px-6 lg:px-7 2xl:px-9 divide-y divide-neutral-100 border-t border-b border-neutral-200/80 bg-white">
-                                {studentPrestasi.map((comp) => (
+                            <div className="block md:hidden -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 divide-y divide-neutral-100 border-t border-b border-neutral-200/80 bg-white">
+                                {scopedStudentPrestasi.map((comp) => (
                                     <div key={comp.id_riwayat || comp.id} className="py-3 space-y-1.5">
                                         <div className="flex items-center justify-between gap-2">
                                             <h4 className="text-xs font-bold text-neutral-900 truncate">
@@ -1212,16 +1551,15 @@ export default function StudentDetailPage() {
                                         </div>
                                         <div className="flex items-center gap-2 text-[11px] text-neutral-500">
                                             <span>Tingkat: <strong className="text-neutral-700">{comp.tingkat_lomba || comp.tingkat || 'Nasional'}</strong></span>
-                                            <span>•</span>
-                                            <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
-                                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                                                <span>Terverifikasi</span>
+                                            <span>—</span>
+                                            <span className="font-medium text-neutral-700">
+                                                {comp.lomba_id ? 'Info Lomba DTP' : 'Klaim Mandiri'}
                                             </span>
                                         </div>
-                                        {(comp.file_sertifikat || comp.bukti_sertifikat) && (
+                                        {getSafeExternalUrl(comp.file_sertifikat || comp.bukti_sertifikat) && (
                                             <div className="pt-1">
                                                 <a
-                                                    href={comp.file_sertifikat || comp.bukti_sertifikat || '#'}
+                                                    href={getSafeExternalUrl(comp.file_sertifikat || comp.bukti_sertifikat)!}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
                                                     className="inline-flex items-center gap-1.5 text-[11px] text-[#D6001C] hover:underline font-semibold bg-white px-2.5 py-1 rounded-md border border-neutral-200 shadow-2xs"
@@ -1244,12 +1582,12 @@ export default function StudentDetailPage() {
                                             <th className="py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 font-semibold text-neutral-600 min-w-[240px]">Kejuaraan &amp; Kompetisi</th>
                                             <th className="py-3 px-3 font-semibold text-neutral-600 min-w-[130px]">Tingkat Lomba</th>
                                             <th className="py-3 px-3 text-center font-semibold text-neutral-600 min-w-[140px]">Capaian Prestasi</th>
-                                            <th className="py-3 px-3 text-center font-semibold text-neutral-600 min-w-[130px]">Status Verifikasi</th>
+                                            <th className="py-3 px-3 text-center font-semibold text-neutral-600 min-w-[130px]">Sumber Klaim</th>
                                             <th className="py-3 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-right font-semibold text-neutral-600 min-w-[140px]">Berkas Sertifikat</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-neutral-100 bg-white">
-                                        {studentPrestasi.map((comp) => (
+                                        {scopedStudentPrestasi.map((comp) => (
                                             <tr key={comp.id_riwayat || comp.id} className="hover:bg-neutral-50/70 transition-colors">
                                                 <td className="py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3">
                                                     <div className="flex items-center gap-3">
@@ -1277,15 +1615,14 @@ export default function StudentDetailPage() {
                                                     </span>
                                                 </td>
                                                 <td className="py-3 px-3 text-center whitespace-nowrap">
-                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-white border border-emerald-300 text-emerald-700 shadow-2xs">
-                                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                                                        <span>Terverifikasi</span>
+                                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-neutral-100 text-neutral-700">
+                                                        {comp.lomba_id ? 'Info Lomba DTP' : 'Klaim Mandiri'}
                                                     </span>
                                                 </td>
                                                 <td className="py-3 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-right whitespace-nowrap">
-                                                    {(comp.file_sertifikat || comp.bukti_sertifikat) ? (
+                                                    {getSafeExternalUrl(comp.file_sertifikat || comp.bukti_sertifikat) ? (
                                                         <a
-                                                            href={comp.file_sertifikat || comp.bukti_sertifikat || '#'}
+                                                            href={getSafeExternalUrl(comp.file_sertifikat || comp.bukti_sertifikat)!}
                                                             target="_blank"
                                                             rel="noopener noreferrer"
                                                             className="inline-flex items-center gap-1.5 text-[11px] text-neutral-800 hover:text-[#D6001C] font-semibold bg-white px-2.5 py-1 rounded-lg border border-neutral-200 shadow-2xs transition-colors"

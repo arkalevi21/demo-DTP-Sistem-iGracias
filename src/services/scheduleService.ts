@@ -36,14 +36,19 @@ export const scheduleService = {
                         u.role === 'internal_mentor' ||
                         u.role === 'industry_mentor'
                     )
-                    .map((u) => ({
-                        id: str(u.id_user ?? u.id),
-                        name: optStr(u.nama_lengkap) || optStr(u.name) || 'Mentor',
-                        role: (u.role === 'pengajar_industri' || u.role === 'industry_mentor') ? 'Industri' : 'Internal',
-                        type: (u.role === 'pengajar_industri' || u.role === 'industry_mentor') ? 'industry' : 'internal',
-                        company: optStr(u.instansi) || (u.role === 'pengajar_industri' ? 'Industri Partner' : 'SMK Telkom'),
-                        avatar: optStr(u.foto_profil) || optStr(u.avatar) || '',
-                    }));
+                    .map((u) => {
+                        const bidangObj = asRecord(u.bidang);
+                        return {
+                            id: str(u.id_user ?? u.id),
+                            name: optStr(u.nama_lengkap) || optStr(u.name) || 'Mentor',
+                            role: (u.role === 'pengajar_industri' || u.role === 'industry_mentor') ? 'Industri' : 'Internal',
+                            type: (u.role === 'pengajar_industri' || u.role === 'industry_mentor') ? 'industry' : 'internal',
+                            bidang_id: optStr(u.bidang_id) || optStr(bidangObj.id_bidang) || null,
+                            subject: optStr(bidangObj.nama_bidang) || optStr(u.subject),
+                            company: optStr(u.mitra) || optStr(u.instansi) || (u.role === 'pengajar_industri' ? 'Industri Partner' : 'SMK Telkom'),
+                            avatar: optStr(u.foto_profil) || optStr(u.avatar) || '',
+                        };
+                    });
             } catch {
                 // fallback
             }

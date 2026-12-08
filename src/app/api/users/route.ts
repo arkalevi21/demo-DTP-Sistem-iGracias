@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
 import { demoApiStore, DemoUserStoreItem } from '@/lib/demoApiStore';
+import { guardLocalApiRoute } from '@/lib/apiDemoGuard';
 
 // GET /api/users
 export async function GET(request: Request) {
+    const blocked = guardLocalApiRoute(request, { requireAdmin: true });
+    if (blocked) return blocked;
     const { searchParams } = new URL(request.url);
     const role = searchParams.get('role');
 
@@ -20,6 +23,8 @@ export async function GET(request: Request) {
 
 // POST /api/users
 export async function POST(request: Request) {
+    const blocked = guardLocalApiRoute(request, { requireAdmin: true });
+    if (blocked) return blocked;
     try {
         const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
         const name = typeof body.name === 'string' ? body.name.trim() : '';

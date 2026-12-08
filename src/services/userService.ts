@@ -57,6 +57,11 @@ function mapBackendUser(u: RawRecord, fallback?: Partial<AppUserDTO>): AppUserDT
         bidang_id: optStr(u.bidang_id) ?? fallback?.bidang_id ?? null,
         class: optStr(u.kelas) || optStr(u.class) || fallback?.class || fallback?.kelas || '',
         kelas: optStr(u.kelas) || optStr(u.class) || fallback?.kelas || fallback?.class || '',
+        angkatan: optStr(u.angkatan) || fallback?.angkatan || '',
+        catatan_perkembangan: optStr(u.catatan_perkembangan) || fallback?.catatan_perkembangan,
+        rekomendasi_pengembangan: optStr(u.rekomendasi_pengembangan) || fallback?.rekomendasi_pengembangan,
+        tindak_lanjut_pendampingan: optStr(u.tindak_lanjut_pendampingan) || fallback?.tindak_lanjut_pendampingan,
+        updated_by_mentor: optStr(u.updated_by_mentor) || fallback?.updated_by_mentor,
         subject: rawSubject,
         foto_profil: fotoProfil,
         avatar: fotoProfil || fallback?.avatar || '',
@@ -191,6 +196,7 @@ export const userService = {
                 bank: isIndustry ? data.bank || null : null,
                 no_rekening: isIndustry ? data.no_rekening || data.nomor_rekening || null : null,
                 kelas: isStudent ? data.class || data.kelas || null : null,
+                angkatan: isStudent ? data.angkatan || null : null,
                 class: isStudent ? data.class || data.kelas || null : null,
                 status: data.status || 'active',
                 password: data.password || 'password123',
@@ -266,6 +272,7 @@ export const userService = {
                 bank: isIndustry ? (data.bank !== undefined ? data.bank : existingUser?.bank ?? null) : null,
                 no_rekening: isIndustry ? (data.no_rekening !== undefined ? data.no_rekening : existingUser?.no_rekening ?? null) : null,
                 kelas: isStudent ? data.class || data.kelas || existingUser?.class || null : null,
+                angkatan: isStudent ? (data.angkatan !== undefined ? data.angkatan || null : existingUser?.angkatan ?? null) : null,
                 status: data.status ?? existingUser?.status ?? 'active',
                 foto_profil: data.avatar || existingUser?.avatar,
                 _method: 'PUT',
@@ -297,6 +304,42 @@ export const userService = {
         const updatedList = localData.map((u) => (u.id === id || u.id_user === id ? merged : u));
         saveLocalUsers(updatedList);
         return merged;
+    },
+
+    async updateCatatanPerkembangan(
+        id: string,
+        data: {
+            catatan_perkembangan?: string;
+            rekomendasi_pengembangan?: string;
+            tindak_lanjut_pendampingan?: string;
+            kategori_mapping?: string;
+            semester?: string;
+            tahun_ajaran?: string;
+            kekuatan_kompetensi?: string;
+            area_penguatan?: string;
+        }
+    ): Promise<AppUserDTO | null> {
+        if (process.env.NEXT_PUBLIC_API_URL) {
+            const res = await apiFetch<RawRecord>(`/users/${id}/catatan-perkembangan`, {
+                method: 'PUT',
+                body: JSON.stringify(data),
+            });
+            const resData = extractRecord(res, 'user');
+            return resData ? mapBackendUser(resData) : null;
+        }
+        return null;
+    },
+
+    async getPerkembanganRiwayat(id: string): Promise<RawRecord[]> {
+        if (process.env.NEXT_PUBLIC_API_URL) {
+            try {
+                const res = await apiFetch<unknown>(`/users/${id}/perkembangan-riwayat`);
+                return extractArray(res);
+            } catch {
+                return [];
+            }
+        }
+        return [];
     },
 
     /**
@@ -368,7 +411,7 @@ export const userService = {
             const username = cols[1] || `user_${Date.now()}_${idx}`;
             const email = cols[2] || `${username}@dtp.sch.id`;
             const kelas = cols[3] || 'XI DTP 1';
-            const subject = cols[4] || 'Jaringan Akses';
+            const subject = cols[4] || '';
 
             const newUser: AppUserDTO = {
                 id: `local-import-${Date.now()}-${idx}`,
@@ -398,9 +441,159 @@ export const userService = {
     },
 
     /**
+     * Impor data siswa dari berkas Excel (.xlsx / .xls) maupun CSV menggunakan parser workbook terstandar.
+     */
+    async importSpreadsheetFile(
+        file: File,
+        subjects: Array<{ id: string; name: string }> = [],
+        options?: {
+            defaultRole?: 'auto' | 'student' | 'internal_mentor' | 'industry_mentor';
+        }
+    ): Promise<BulkImportResult> {
+        const localData = getLocalUsers();
+        const roleParamMap: Record<string, string> = {
+            auto: 'auto',
+            student: 'siswa',
+            internal_mentor: 'pengajar_internal',
+            industry_mentor: 'pengajar_industri',
+        };
+        const defaultRoleParam = roleParamMap[options?.defaultRole || 'auto'] || 'auto';
+
+        if (process.env.NEXT_PUBLIC_API_URL) {
+            const formData = new FormData();
+            formData.append('default_role', defaultRoleParam);
+            const lowerName = file.name.toLowerCase();
+            if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) {
+                const { parseSpreadsheetBuffer } = await import('@/utils/excelExport');
+                const { buildCsvContent } = await import('@/utils/csvExport');
+                const buffer = new Uint8Array(await file.arrayBuffer());
+                const rows = await parseSpreadsheetBuffer(buffer);
+                if (rows.length <= 1) {
+                    throw new ApiValidationError(
+                        'Berkas Excel kosong atau tidak memiliki baris data.',
+                        { file: ['Berkas tidak memuat baris data valid'] },
+                        422,
+                        'AF3.6_EMPTY'
+                    );
+                }
+                const [firstRow, ...restRows] = rows;
+                const csvPayload = buildCsvContent(firstRow, restRows, false);
+                const csvBlob = new Blob([csvPayload], { type: 'text/csv;charset=utf-8;' });
+                formData.append('file', csvBlob, 'import_users.csv');
+            } else {
+                formData.append('file', file, file.name);
+            }
+
+            const res = await apiFetch<{
+                imported_count: number;
+                skipped_count?: number;
+                detected_role?: string;
+                auto_created_bidangs?: string[];
+                users: AppUserDTO[];
+                errors?: string[];
+            }>(
+                '/users/import',
+                {
+                    method: 'POST',
+                    body: formData,
+                }
+            );
+            const dataObj = extractRecord(res);
+            const count = Number(dataObj?.imported_count ?? res.data?.imported_count ?? 0);
+            const skippedCount = Number(dataObj?.skipped_count ?? res.data?.skipped_count ?? 0);
+            const detectedRole = optStr(dataObj?.detected_role ?? res.data?.detected_role);
+            const autoCreatedBidangs = Array.isArray(dataObj?.auto_created_bidangs)
+                ? (dataObj.auto_created_bidangs as string[])
+                : Array.isArray(res.data?.auto_created_bidangs)
+                ? res.data.auto_created_bidangs
+                : [];
+            const errors = Array.isArray(dataObj?.errors)
+                ? (dataObj.errors as string[])
+                : Array.isArray(res.data?.errors)
+                ? res.data.errors
+                : [];
+            const users = Array.isArray(dataObj?.users)
+                ? (dataObj.users as AppUserDTO[])
+                : Array.isArray(res.data?.users)
+                ? res.data.users
+                : [];
+            return {
+                importedCount: count,
+                skippedCount,
+                detectedRole,
+                autoCreatedBidangs,
+                users,
+                errors,
+            };
+        }
+
+        const { parseSpreadsheetBuffer } = await import('@/utils/excelExport');
+        const buffer = new Uint8Array(await file.arrayBuffer());
+        const rows = await parseSpreadsheetBuffer(buffer);
+
+        if (rows.length <= 1) {
+            throw new ApiValidationError(
+                'Berkas Excel/CSV kosong atau tidak memiliki baris data siswa.',
+                { file: ['Berkas tidak memuat baris data valid'] },
+                422,
+                'AF3.6_EMPTY'
+            );
+        }
+
+        const dataRows = rows.slice(1);
+        const newUsers: AppUserDTO[] = [];
+
+        dataRows.forEach((cols, idx) => {
+            const nama_lengkap = (cols[0] || '').trim();
+            if (!nama_lengkap) return;
+            const username = (cols[1] || '').trim() || `user_${Date.now()}_${idx}`;
+            const email = (cols[2] || '').trim() || `${username}@student.smktelkom-sda.sch.id`;
+            const kelas = (cols[3] || '').trim() || 'XI DTP 1';
+            const rawSubject = (cols[4] || '').trim();
+            const matchedSubject = subjects.find(
+                (s) => s.name.trim().toLowerCase() === rawSubject.toLowerCase()
+            );
+
+            newUsers.push({
+                id: `local-import-${Date.now()}-${idx}`,
+                id_user: `local-import-${Date.now()}-${idx}`,
+                name: nama_lengkap,
+                nama_lengkap,
+                username,
+                identifier: username,
+                email,
+                avatar: '',
+                role: 'student',
+                bidang_id: matchedSubject?.id || null,
+                class: kelas,
+                kelas,
+                subject: matchedSubject?.name || rawSubject || '-',
+                status: 'active',
+                created_at: new Date().toISOString(),
+            });
+        });
+
+        if (newUsers.length === 0) {
+            throw new ApiValidationError(
+                'Tidak ditemukan baris siswa dengan kolom Nama Lengkap yang valid.',
+                { file: ['Data nama lengkap kosong'] },
+                422,
+                'AF3.6_EMPTY'
+            );
+        }
+
+        saveLocalUsers([...localData, ...newUsers]);
+
+        return {
+            importedCount: newUsers.length,
+            users: newUsers,
+        };
+    },
+
+    /**
      * Template CSV untuk import pengguna / siswa
      */
     generateCsvTemplate(): string {
-        return 'nama_lengkap,username,email,kelas,bidang\nJohn Doe,12345678,john@dtp.sch.id,XI DTP 1,Fiber Optic';
+        return 'NOMOR INDUK,KELAS,BIDANG DTP,NAMA\n1445/202.065,XI SIJA 1,Software Developer,Budi Santoso\n1518/1152.067,XI TJAT 2,Artificial Intelligence (AI) Specialist,Siti Rahma';
     },
 };

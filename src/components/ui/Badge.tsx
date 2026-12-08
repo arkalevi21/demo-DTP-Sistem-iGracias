@@ -21,13 +21,13 @@ export const Badge: React.FC<BadgeProps> = ({
     };
 
     const variantStyles = {
-        primary: 'bg-brand-red/10 text-brand-red border border-brand-red/20',
-        secondary: 'bg-purple-50 text-purple-700 border border-purple-200',
-        success: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
-        warning: 'bg-amber-50 text-amber-800 border border-amber-200',
-        danger: 'bg-red-50 text-red-700 border border-red-200',
-        info: 'bg-blue-50 text-blue-700 border border-blue-200',
-        neutral: 'bg-neutral-100 text-neutral-700 border border-neutral-200',
+        primary: 'bg-white text-brand-red border border-brand-red/30',
+        secondary: 'bg-white text-purple-700 border border-purple-300',
+        success: 'bg-white text-emerald-700 border border-emerald-300',
+        warning: 'bg-white text-amber-800 border border-amber-300',
+        danger: 'bg-white text-red-700 border border-red-300',
+        info: 'bg-white text-blue-700 border border-blue-300',
+        neutral: 'bg-white text-neutral-700 border border-neutral-300',
     };
 
     const dotColors = {
@@ -43,7 +43,7 @@ export const Badge: React.FC<BadgeProps> = ({
     return (
         <span
             className={clsx(
-                'inline-flex items-center font-medium rounded-full select-none',
+                'inline-flex items-center font-medium rounded-full select-none whitespace-nowrap shrink-0',
                 sizeStyles[size],
                 variantStyles[variant],
                 className

@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server';
 import { demoApiStore } from '@/lib/demoApiStore';
+import { guardLocalApiRoute } from '@/lib/apiDemoGuard';
 
 // PUT /api/users/[id]
 export async function PUT(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
 ) {
+    const blocked = guardLocalApiRoute(request, { requireAdmin: true });
+    if (blocked) return blocked;
     try {
         const { id } = await params;
         const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
@@ -63,9 +66,11 @@ export async function PUT(
 
 // DELETE /api/users/[id]
 export async function DELETE(
-    _request: Request,
+    request: Request,
     { params }: { params: Promise<{ id: string }> }
 ) {
+    const blocked = guardLocalApiRoute(request, { requireAdmin: true });
+    if (blocked) return blocked;
     const { id } = await params;
     demoApiStore.users = demoApiStore.users.filter((u) => u.id !== id);
     return NextResponse.json({

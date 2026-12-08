@@ -18,32 +18,25 @@ import {
     Link as LinkIcon,
     Award,
     Search,
+    Sparkles,
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import clsx from 'clsx';
 import { useSidebar } from '@/components/SidebarContext';
 import { competitionService } from '@/services/competitionService';
+import { authService, authStorage } from '@/services/authService';
+import { subjectService } from '@/services/subjectService';
+import { getSafeImageUrl } from '@/utils/imageHelper';
+import { getSafeExternalUrl } from '@/utils/urlHelper';
 import { Competition } from '@/types';
 import { EmptyState } from '@/components/ui/EmptyState';
-
-export const TINGKAT_OPTIONS = [
-    { value: 'sekolah', label: 'Tingkat Sekolah' },
-    { value: 'kabupaten_kota', label: 'Kota / Kabupaten' },
-    { value: 'provinsi', label: 'Tingkat Provinsi' },
-    { value: 'nasional', label: 'Tingkat Nasional' },
-    { value: 'internasional', label: 'Tingkat Internasional' },
-];
-
-export function formatTingkat(val?: string): string {
-    if (!val) return 'Nasional';
-    const s = val.toLowerCase();
-    if (s.includes('kab') || s.includes('kota')) return 'Kota / Kabupaten';
-    if (s.includes('sek')) return 'Sekolah';
-    if (s.includes('prov')) return 'Provinsi';
-    if (s.includes('inter')) return 'Internasional';
-    return 'Nasional';
-}
+import {
+    formatTingkatLabel as formatTingkat,
+    normalizeTingkatKey,
+    prioritizeCompetitionsByBidang,
+    TINGKAT_OPTIONS,
+} from '@/utils/competitionHelpers';
 
 interface LombaFormData {
     judul_lomba: string;
@@ -73,6 +66,8 @@ export default function CompetitionPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'closed'>('all');
+    const [userBidang, setUserBidang] = useState<{ id: string; name: string; code?: string } | null>(null);
+    const [onlyRelevantBidang, setOnlyRelevantBidang] = useState(false);
 
     // Modal state for Lomba CRUD
     const [modalState, setModalState] = useState<{
@@ -103,8 +98,47 @@ export default function CompetitionPage() {
     const loadData = async () => {
         setIsLoading(true);
         try {
-            const lombaData = await competitionService.getAll();
+            const [lombaData, currentUser, subjects] = await Promise.all([
+                competitionService.getAll(),
+                authService.getCurrentUser().catch(() => authStorage.getUser()),
+                subjectService.getAll().catch(() => []),
+            ]);
             setChallenges(lombaData || []);
+
+            const effectiveUser = currentUser || authStorage.getUser();
+            if (effectiveUser) {
+                const userIdStr = String(effectiveUser.id_user ?? effectiveUser.id ?? '');
+                const userBidangIdStr = effectiveUser.bidang_id ? String(effectiveUser.bidang_id) : '';
+                const matchedSubject = (subjects || []).find((s) => {
+                    const sId = String(s.id_bidang ?? s.id ?? '');
+                    if (userBidangIdStr && sId === userBidangIdStr) return true;
+                    if (
+                        (effectiveUser.role === 'internal_mentor' || effectiveUser.role === 'industry_mentor') &&
+                        Array.isArray(s.pengajar) &&
+                        s.pengajar.some((p) => String(p.id_user ?? p.id ?? '') === userIdStr)
+                    ) {
+                        return true;
+                    }
+                    return userIdStr !== '' && String(s.mentorId ?? '') === userIdStr;
+                });
+
+                const resolvedName =
+                    matchedSubject?.nama_bidang ||
+                    matchedSubject?.name ||
+                    (effectiveUser.subject && effectiveUser.subject !== 'Bidang Keahlian'
+                        ? effectiveUser.subject
+                        : '');
+
+                if (resolvedName) {
+                    setUserBidang({
+                        id: String(matchedSubject?.id_bidang ?? matchedSubject?.id ?? userBidangIdStr),
+                        name: resolvedName,
+                        code: matchedSubject?.kode_bidang || matchedSubject?.code || '',
+                    });
+                } else {
+                    setUserBidang(null);
+                }
+            }
         } catch {
             setChallenges([]);
         } finally {
@@ -125,9 +159,22 @@ export default function CompetitionPage() {
         return d.getTime() >= Date.now();
     };
 
+    // Prioritaskan kompetisi sesuai bidang pengguna lebih dulu
+    const prioritizedChallenges = useMemo(
+        () => prioritizeCompetitionsByBidang(challenges, userBidang?.name, userBidang?.code),
+        [challenges, userBidang]
+    );
+
+    const relevantBidangCount = useMemo(
+        () => prioritizedChallenges.filter((c) => c.isRelevantBidang).length,
+        [prioritizedChallenges]
+    );
+
     // Filtered challenges
     const filteredChallenges = useMemo(() => {
-        return challenges.filter((c) => {
+        return prioritizedChallenges.filter((c) => {
+            if (onlyRelevantBidang && !c.isRelevantBidang) return false;
+
             const matchesSearch =
                 (c.title || c.judul_lomba || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
                 (c.description || c.deskripsi || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -140,9 +187,23 @@ export default function CompetitionPage() {
             if (statusFilter === 'closed') return !active;
             return true;
         });
-    }, [challenges, searchQuery, statusFilter]);
+    }, [prioritizedChallenges, searchQuery, statusFilter, onlyRelevantBidang]);
 
     // Open Modal Handlers
+    const [filePreviewUrl, setFilePreviewUrl] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!lombaForm.poster_file) {
+            setFilePreviewUrl(null);
+            return;
+        }
+        const url = URL.createObjectURL(lombaForm.poster_file);
+        setFilePreviewUrl(url);
+        return () => URL.revokeObjectURL(url);
+    }, [lombaForm.poster_file]);
+
+    const effectivePosterPreview = filePreviewUrl || getSafeImageUrl(lombaForm.poster_url);
+
     const openCreateModal = () => {
         setLombaForm(initialLombaForm);
         setFormError(null);
@@ -155,7 +216,7 @@ export default function CompetitionPage() {
 
         setLombaForm({
             judul_lomba: c.title || c.judul_lomba || '',
-            tingkat_lomba: c.tingkat_lomba || c.level?.toLowerCase() || 'nasional',
+            tingkat_lomba: normalizeTingkatKey(c.tingkat_lomba || c.level),
             deskripsi: c.description || c.deskripsi || '',
             tanggal_deadline: cleanDeadline,
             link_pendaftaran: c.link_pendaftaran || '',
@@ -237,9 +298,28 @@ export default function CompetitionPage() {
             setModalState({ isOpen: false, mode: 'create' });
             await loadData();
         } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : 'Terjadi kesalahan saat menyimpan informasi lomba';
-            setFormError(msg);
-            showToast(msg, 'error');
+            const rawMsg = err instanceof Error ? err.message : 'Terjadi kesalahan saat menyimpan informasi lomba';
+            const lower = rawMsg.toLowerCase();
+            let friendlyMsg = rawMsg;
+
+            if (lower.includes('sqlstate[22001]') || lower.includes('data too long') || lower.includes('1406')) {
+                if (lower.includes('poster_url')) {
+                    friendlyMsg = 'URL poster terlalu panjang untuk batas kolom server. Perpendek URL atau unggah file gambar poster langsung.';
+                } else if (lower.includes('link_pendaftaran')) {
+                    friendlyMsg = 'Tautan pendaftaran terlalu panjang untuk batas kolom server. Gunakan URL yang lebih ringkas.';
+                } else if (lower.includes('judul_lomba')) {
+                    friendlyMsg = 'Judul lomba terlalu panjang. Mohon ringkas judul lomba.';
+                } else if (lower.includes('deskripsi')) {
+                    friendlyMsg = 'Deskripsi lomba melebihi batas panjang karakter server. Mohon ringkas deskripsi.';
+                } else {
+                    friendlyMsg = 'Ada isian teks/URL yang terlalu panjang untuk disimpan ke server. Mohon periksa kembali input Anda.';
+                }
+            } else if (lower.includes('sqlstate')) {
+                friendlyMsg = 'Gagal menyimpan data ke server. Periksa kembali isian formulir Anda.';
+            }
+
+            setFormError(friendlyMsg);
+            showToast(friendlyMsg, 'error');
         } finally {
             setIsSaving(false);
         }
@@ -286,7 +366,7 @@ export default function CompetitionPage() {
             {toast && (
                 <div
                     className={clsx(
-                        'fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl text-xs font-semibold shadow-xl border animate-in slide-in-from-bottom-2 duration-200',
+                        'fixed bottom-22 left-4 right-4 sm:left-auto sm:right-6 md:bottom-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl text-xs font-semibold shadow-xl border animate-in slide-in-from-bottom-2 duration-200',
                         toast.type === 'success'
                             ? 'bg-neutral-900 text-white border-neutral-800'
                             : 'bg-[#D6001C] text-white border-red-700'
@@ -301,9 +381,9 @@ export default function CompetitionPage() {
                 </div>
             )}
 
-            {/* Header: Clean & Integrated */}
+            {/* Header: Clean & Integrated (judul disembunyikan di mobile karena tampil di app bar) */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pt-0.5 sm:pt-1 pb-1.5 sm:pb-3">
-                <div>
+                <div className="hidden md:block">
                     <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-neutral-900 tracking-tight">
                         {isAdmin ? 'Kelola Info Lomba' : 'Info Kompetisi & Lomba'}
                     </h1>
@@ -333,7 +413,7 @@ export default function CompetitionPage() {
             </div>
 
             {/* Edge-to-Edge Flat Seamless Metric Strip (Ultra Compact on Mobile: 1 Baris Horizontal, Divide-X) */}
-            <div className="-mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-2 sm:py-3.5 mt-1 sm:mt-1.5 !mb-0 select-none">
+            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-2 sm:py-3.5 mt-1 sm:mt-1.5 !mb-0 select-none">
                 <div className="grid grid-cols-3 divide-x divide-neutral-200">
                     <div className="px-2 sm:px-4 first:pl-0">
                         <div className="flex items-center justify-between">
@@ -341,7 +421,7 @@ export default function CompetitionPage() {
                                 <span className="sm:hidden">Total</span>
                                 <span className="hidden sm:inline">Total Kompetisi</span>
                             </span>
-                            <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-500 sm:text-neutral-600 shrink-0 hidden xs:block" />
+                            <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-500 sm:text-neutral-600 shrink-0 hidden sm:block" />
                         </div>
                         <div className="mt-0.5 sm:mt-1 flex items-baseline">
                             <span className="text-base sm:text-2xl lg:text-3xl font-black font-mono text-neutral-900 tracking-tight">
@@ -358,7 +438,7 @@ export default function CompetitionPage() {
                                 <span className="sm:hidden">Aktif</span>
                                 <span className="hidden sm:inline">Pendaftaran Aktif</span>
                             </span>
-                            <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-500 sm:text-neutral-600 shrink-0 hidden xs:block" />
+                            <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-500 sm:text-neutral-600 shrink-0 hidden sm:block" />
                         </div>
                         <div className="mt-0.5 sm:mt-1 flex items-baseline">
                             <span className="text-base sm:text-2xl lg:text-3xl font-black font-mono text-neutral-900 tracking-tight">
@@ -375,13 +455,13 @@ export default function CompetitionPage() {
                                 <span className="sm:hidden">Nasional</span>
                                 <span className="hidden sm:inline">Nasional &amp; Internasional</span>
                             </span>
-                            <Medal className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-500 sm:text-neutral-600 shrink-0 hidden xs:block" />
+                            <Medal className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-500 sm:text-neutral-600 shrink-0 hidden sm:block" />
                         </div>
                         <div className="mt-0.5 sm:mt-1 flex items-baseline">
                             <span className="text-base sm:text-2xl lg:text-3xl font-black font-mono text-neutral-900 tracking-tight">
                                 {nationalCount}
                             </span>
-                            <span className="text-[10px] sm:text-xs text-neutral-500 ml-1 sm:ml-1.5 font-medium">Event</span>
+                            <span className="text-[10px] sm:text-xs text-neutral-500 ml-1 sm:ml-1.5 font-medium">Lomba</span>
                         </div>
                         <p className="hidden sm:block text-[11px] text-neutral-500 mt-0.5">Tingkat provinsi, nasional &amp; global</p>
                     </div>
@@ -389,9 +469,9 @@ export default function CompetitionPage() {
             </div>
 
             {/* -- SEARCH & FILTER BAR: Flush Edge-to-Edge (Nempel dengan Kotak-Kotak) -- */}
-            <div className="-mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 border-b border-neutral-200/80 bg-white flex items-stretch justify-between !mt-0">
+            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 border-b border-neutral-200/80 bg-white flex items-stretch justify-between !mt-0">
                 {/* Left: Input Pencarian Luas & Lapang */}
-                <div className="relative flex-1 min-w-0 flex items-center pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-2 sm:pr-3 py-2 sm:py-2.5">
+                <div className="relative flex-1 min-w-0 flex items-center pl-3.5 sm:pl-6 lg:pl-7 2xl:pl-9 pr-2 sm:pr-3 py-2 sm:py-2.5">
                     <Search className="h-3.5 w-3.5 text-neutral-400 shrink-0 pointer-events-none" />
                     <input
                         type="text"
@@ -452,6 +532,39 @@ export default function CompetitionPage() {
                 </div>
             </div>
 
+            {/* Strip Relevansi Bidang Pengguna (Aktif jika akun terhubung ke bidang kompetensi DTP) */}
+            {userBidang && (
+                <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2 border-b border-neutral-200/80 bg-neutral-50/70 flex items-center justify-between gap-2 !mt-0">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                        <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span className="text-[11px] sm:text-xs text-neutral-600 truncate">
+                            Bidang: <strong className="text-neutral-900 font-semibold">{userBidang.name}</strong>
+                            <span className="hidden sm:inline text-neutral-400"> • Lomba relevan diprioritaskan di atas</span>
+                        </span>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setOnlyRelevantBidang((prev) => !prev)}
+                        className={clsx(
+                            'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer shrink-0',
+                            onlyRelevantBidang
+                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                                : 'bg-white text-neutral-700 border-neutral-200 hover:border-emerald-400 hover:text-emerald-700'
+                        )}
+                    >
+                        <span>Sesuai Bidang</span>
+                        <span
+                            className={clsx(
+                                'px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold',
+                                onlyRelevantBidang ? 'bg-white/20 text-white' : 'bg-neutral-100 text-neutral-700'
+                            )}
+                        >
+                            {relevantBidangCount}
+                        </span>
+                    </button>
+                </div>
+            )}
+
             {/* -- CARD GRID: Langsung nempel di bawah bar filter, compact dan rapi pada mobile -- */}
             <div className="pt-3 sm:pt-4">
                 {filteredChallenges.length === 0 ? (
@@ -459,131 +572,258 @@ export default function CompetitionPage() {
                         icon={Trophy}
                         title="Belum Ada Info Lomba"
                         description={
-                            searchQuery || statusFilter !== 'all'
+                            onlyRelevantBidang
+                                ? `Belum ada info lomba yang cocok dengan bidang ${userBidang?.name || 'Anda'}. Matikan filter "Sesuai Bidang" untuk melihat semua kompetisi.`
+                                : searchQuery || statusFilter !== 'all'
                                 ? 'Tidak ada kompetisi yang cocok dengan kriteria pencarian.'
                                 : isAdmin
                                 ? 'Tambahkan informasi kompetisi baru melalui tombol "Tambah Info Lomba".'
-                                : 'Belum ada pengumuman lomba aktif saat ini dari pengajar atau admin.'
+                                : 'Belum ada informasi lomba aktif saat ini dari pengajar atau admin.'
                         }
                     />
                 ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4.5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4.5">
                         {filteredChallenges.map((c) => {
                             const active = isDeadlineActive(c.deadline || c.tanggal_deadline);
+                            const posterSrc = getSafeImageUrl(c.image || c.poster_url);
+                            const detailHref = `/competition/${c.id || c.id_lomba}`;
+                            const descText = (c.description || c.deskripsi || '').trim();
 
                             return (
                                 <div
                                     key={c.id || c.id_lomba}
-                                    className="bg-white rounded-xl sm:rounded-2xl border border-neutral-200/90 overflow-hidden shadow-2xs hover:border-neutral-300 transition-all flex flex-col justify-between group"
+                                    className={clsx(
+                                        'bg-white rounded-xl sm:rounded-2xl border overflow-hidden shadow-2xs transition-all flex flex-col justify-between group',
+                                        c.isRelevantBidang
+                                            ? 'border-emerald-300/90 ring-1 ring-emerald-500/10 hover:border-emerald-400'
+                                            : 'border-neutral-200/90 hover:border-neutral-300'
+                                    )}
                                 >
-                                    <div>
-                                        {/* Poster Container: Compact h-32 on mobile, aspect-video on desktop */}
-                                        <div className="relative h-32 sm:h-auto sm:aspect-video w-full bg-neutral-100 overflow-hidden">
-                                            {c.image ? (
+                                    {/* ── MOBILE HORIZONTAL CARD (Poster Portrait di Kiri, Info di Kanan) ── */}
+                                    <div className="flex md:hidden p-3.5 gap-3.5">
+                                        <Link
+                                            href={detailHref}
+                                            className="relative w-24 aspect-[3/4] rounded-xl bg-neutral-50 border border-neutral-200/80 overflow-hidden shrink-0"
+                                        >
+                                            {posterSrc ? (
                                                 <Image
-                                                    src={c.image}
+                                                    src={posterSrc}
                                                     alt={c.title}
                                                     fill
-                                                    className="object-cover group-hover:scale-105 transition-transform duration-300"
+                                                    unoptimized
+                                                    className="object-cover object-top"
                                                 />
                                             ) : (
-                                                <div className="w-full h-full flex flex-col items-center justify-center text-neutral-400 gap-1 bg-neutral-50">
-                                                    <Trophy className="w-6 h-6 sm:w-8 sm:h-8 text-neutral-300" />
-                                                    <span className="text-[10px] sm:text-[11px] font-semibold">Poster Kompetisi</span>
+                                                <div className="w-full h-full flex flex-col items-center justify-center text-neutral-400 gap-1">
+                                                    <Trophy className="w-5 h-5 text-neutral-300" />
+                                                    <span className="text-[10px] font-semibold">Poster</span>
                                                 </div>
                                             )}
+                                        </Link>
 
-                                            {/* Tingkat Lomba Pill */}
-                                            <div className="absolute top-2 sm:top-3 left-2 sm:left-3">
-                                                <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-neutral-900/80 text-white backdrop-blur-md shadow-2xs">
-                                                    {formatTingkat(c.level || c.tingkat_lomba)}
-                                                </span>
+                                        <div className="flex-1 min-w-0 flex flex-col justify-between gap-2">
+                                            <div className="space-y-1.5">
+                                                <div className="flex items-start justify-between gap-1.5">
+                                                    <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                                                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-neutral-900 text-white whitespace-nowrap">
+                                                            {formatTingkat(c.level || c.tingkat_lomba)}
+                                                        </span>
+                                                        {c.isRelevantBidang && (
+                                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-emerald-700 border border-emerald-300 whitespace-nowrap">
+                                                                <Sparkles className="w-2.5 h-2.5" />
+                                                                <span>Sesuai Bidang</span>
+                                                            </span>
+                                                        )}
+                                                    </div>
+
+                                                    {isAdmin && (
+                                                        <div className="flex items-center gap-0.5 shrink-0 -mr-1 -mt-0.5">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openEditModal(c)}
+                                                                className="p-1.5 text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer"
+                                                                title="Edit Info Lomba"
+                                                                aria-label="Edit Info Lomba"
+                                                            >
+                                                                <Edit2 className="w-3.5 h-3.5" />
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openDeleteModal(c)}
+                                                                className="p-1.5 text-neutral-400 hover:text-[#D6001C] hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer"
+                                                                title="Hapus Info Lomba"
+                                                                aria-label="Hapus Info Lomba"
+                                                            >
+                                                                <Trash2 className="w-3.5 h-3.5" />
+                                                            </button>
+                                                        </div>
+                                                    )}
+                                                </div>
+
+                                                <Link href={detailHref} className="block">
+                                                    <h3 className="font-bold text-neutral-900 text-sm leading-snug line-clamp-2">
+                                                        {c.title}
+                                                    </h3>
+                                                </Link>
+
+                                                {descText && (
+                                                    <p className="text-xs text-neutral-500 line-clamp-2 leading-relaxed">
+                                                        {descText}
+                                                    </p>
+                                                )}
                                             </div>
 
-                                            {/* Admin Action Buttons (Edit & Delete) */}
-                                            {isAdmin && (
-                                                <div className="absolute top-2 sm:top-3 right-2 sm:right-3 flex items-center gap-1 bg-white/95 backdrop-blur-md rounded-lg sm:rounded-xl p-1 shadow-xs border border-neutral-200/80">
-                                                    <button
-                                                        type="button"
-                                                        onClick={(e) => {
-                                                            e.preventDefault();
-                                                            openEditModal(c);
-                                                        }}
-                                                        className="p-1 sm:p-1.5 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-md sm:rounded-lg transition-colors cursor-pointer"
-                                                        title="Edit Info Lomba"
-                                                        aria-label="Edit Info Lomba"
-                                                    >
-                                                        <Edit2 className="w-3.5 h-3.5" />
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={(e) => {
-                                                            e.preventDefault();
-                                                            openDeleteModal(c);
-                                                        }}
-                                                        className="p-1 sm:p-1.5 text-neutral-400 hover:text-[#D6001C] hover:bg-red-50 rounded-md sm:rounded-lg transition-colors cursor-pointer"
-                                                        title="Hapus Info Lomba"
-                                                        aria-label="Hapus Info Lomba"
-                                                    >
-                                                        <Trash2 className="w-3.5 h-3.5" />
-                                                    </button>
-                                                </div>
-                                            )}
-                                        </div>
-
-                                        {/* Card Content: Compact padding and typography on mobile */}
-                                        <div className="p-3 sm:p-5">
-                                            <h3 className="font-bold text-neutral-900 text-xs sm:text-base mb-1 line-clamp-1">
-                                                {c.title}
-                                            </h3>
-                                            <p className="text-[11px] sm:text-xs text-neutral-500 line-clamp-2 leading-relaxed mb-2.5 sm:mb-3">
-                                                {c.description ||
-                                                    'Kompetisi resmi bagi siswa DTP untuk menguji kompetensi digital.'}
-                                            </p>
-                                            <div className="flex items-center justify-between text-[10px] sm:text-[11px] pt-2 sm:pt-2.5 border-t border-neutral-100">
-                                                <div className="flex items-center gap-1.5">
-                                                    <span
-                                                        className={clsx(
-                                                            'w-1.5 h-1.5 rounded-full',
-                                                            active ? 'bg-emerald-500' : 'bg-neutral-400'
-                                                        )}
-                                                    />
-                                                    <span
-                                                        className={clsx(
-                                                            'font-semibold',
-                                                            active ? 'text-emerald-700' : 'text-neutral-500'
-                                                        )}
-                                                    >
-                                                        {active ? 'Pendaftaran Dibuka' : 'Ditutup'}
+                                            <div className="space-y-2 pt-1">
+                                                <div className="flex items-center justify-between gap-2 text-xs">
+                                                    <span className={clsx('inline-flex items-center gap-1.5 font-semibold', active ? 'text-emerald-700' : 'text-neutral-500')}>
+                                                        <span className={clsx('w-1.5 h-1.5 rounded-full', active ? 'bg-emerald-500' : 'bg-neutral-400')} />
+                                                        <span>{active ? 'Dibuka' : 'Ditutup'}</span>
+                                                    </span>
+                                                    <span className="font-mono font-semibold text-neutral-700 truncate">
+                                                        {c.deadline ? `s.d. ${c.deadline}` : 'Fleksibel'}
                                                     </span>
                                                 </div>
-                                                <span className="font-mono font-bold text-neutral-800">
-                                                    {c.deadline ? `s.d. ${c.deadline}` : 'Fleksibel'}
-                                                </span>
+
+                                                <div className="flex items-center gap-1.5">
+                                                    <Link
+                                                        href={detailHref}
+                                                        className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-3 bg-neutral-100 hover:bg-neutral-900 hover:text-white text-neutral-800 text-xs font-semibold rounded-lg transition-all cursor-pointer"
+                                                    >
+                                                        <span>Rincian</span>
+                                                        <ArrowRight className="h-3.5 w-3.5" />
+                                                    </Link>
+                                                    {getSafeExternalUrl(c.link_pendaftaran) && (
+                                                        <a
+                                                            href={getSafeExternalUrl(c.link_pendaftaran)!}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="p-1.5 bg-white border border-neutral-200 hover:border-neutral-900 text-neutral-700 hover:text-neutral-900 rounded-lg transition-colors cursor-pointer"
+                                                            title="Buka Tautan Registrasi Eksternal"
+                                                        >
+                                                            <ExternalLink className="h-3.5 w-3.5" />
+                                                        </a>
+                                                    )}
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
 
-                                    {/* Card Bottom Actions */}
-                                    <div className="p-3 sm:p-5 pt-0 flex items-center gap-1.5 sm:gap-2">
-                                        <Link
-                                            href={`/competition/${c.id || c.id_lomba}`}
-                                            className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 sm:py-2 bg-neutral-100 hover:bg-neutral-900 hover:text-white text-neutral-800 text-[11px] sm:text-xs font-semibold rounded-lg sm:rounded-xl transition-all cursor-pointer"
-                                        >
-                                            <span>Rincian &amp; Pendaftaran</span>
-                                            <ArrowRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                                        </Link>
-                                        {c.link_pendaftaran && (
-                                            <a
-                                                href={c.link_pendaftaran}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="p-1.5 sm:p-2 bg-white border border-neutral-200 hover:border-neutral-900 text-neutral-700 hover:text-neutral-900 rounded-lg sm:rounded-xl transition-colors cursor-pointer"
-                                                title="Buka Tautan Registrasi Eksternal"
+                                    {/* ── DESKTOP VERTICAL CARD (Poster Full-Bleed aspect-[4/5] object-cover) ── */}
+                                    <div className="hidden md:flex md:flex-col md:justify-between md:h-full">
+                                        <div>
+                                            <div className="relative aspect-[4/5] w-full bg-neutral-100 border-b border-neutral-100 overflow-hidden">
+                                                {posterSrc ? (
+                                                    <Image
+                                                        src={posterSrc}
+                                                        alt={c.title}
+                                                        fill
+                                                        unoptimized
+                                                        className="object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
+                                                    />
+                                                ) : (
+                                                    <div className="w-full h-full flex flex-col items-center justify-center text-neutral-400 gap-1.5">
+                                                        <Trophy className="w-9 h-9 text-neutral-300" />
+                                                        <span className="text-xs font-semibold">Poster Kompetisi</span>
+                                                    </div>
+                                                )}
+
+                                                {/* Tingkat Lomba & Relevansi Bidang Pills */}
+                                                <div className="absolute top-3 left-3 right-16 flex items-center gap-1.5 flex-wrap">
+                                                    <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-neutral-900 text-white shadow-2xs">
+                                                        {formatTingkat(c.level || c.tingkat_lomba)}
+                                                    </span>
+                                                    {c.isRelevantBidang && (
+                                                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-700 text-white shadow-2xs">
+                                                            <Sparkles className="w-3 h-3" />
+                                                            <span>Sesuai Bidang</span>
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                {/* Admin Action Buttons (Edit & Delete) */}
+                                                {isAdmin && (
+                                                    <div className="absolute top-3 right-3 flex items-center gap-1 bg-white rounded-xl p-1 shadow-xs border border-neutral-200/80">
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.preventDefault();
+                                                                openEditModal(c);
+                                                            }}
+                                                            className="p-1.5 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer"
+                                                            title="Edit Info Lomba"
+                                                            aria-label="Edit Info Lomba"
+                                                        >
+                                                            <Edit2 className="w-3.5 h-3.5" />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.preventDefault();
+                                                                openDeleteModal(c);
+                                                            }}
+                                                            className="p-1.5 text-neutral-400 hover:text-[#D6001C] hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer"
+                                                            title="Hapus Info Lomba"
+                                                            aria-label="Hapus Info Lomba"
+                                                        >
+                                                            <Trash2 className="w-3.5 h-3.5" />
+                                                        </button>
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            <div className="p-4">
+                                                <h3 className="font-bold text-neutral-900 text-sm lg:text-base mb-1 line-clamp-1">
+                                                    {c.title}
+                                                </h3>
+                                                {descText && (
+                                                    <p className="text-xs text-neutral-500 line-clamp-2 leading-relaxed mb-2.5">
+                                                        {descText}
+                                                    </p>
+                                                )}
+                                                <div className="flex items-center justify-between text-xs pt-2 border-t border-neutral-100 mt-2">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span
+                                                            className={clsx(
+                                                                'w-1.5 h-1.5 rounded-full',
+                                                                active ? 'bg-emerald-500' : 'bg-neutral-400'
+                                                            )}
+                                                        />
+                                                        <span
+                                                            className={clsx(
+                                                                'font-semibold',
+                                                                active ? 'text-emerald-700' : 'text-neutral-500'
+                                                            )}
+                                                        >
+                                                            {active ? 'Pendaftaran Dibuka' : 'Ditutup'}
+                                                        </span>
+                                                    </div>
+                                                    <span className="font-mono font-bold text-neutral-800">
+                                                        {c.deadline ? `s.d. ${c.deadline}` : 'Fleksibel'}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div className="p-4 pt-0 flex items-center gap-2">
+                                            <Link
+                                                href={detailHref}
+                                                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 bg-neutral-100 hover:bg-neutral-900 hover:text-white text-neutral-800 text-xs font-semibold rounded-xl transition-all cursor-pointer"
                                             >
-                                                <ExternalLink className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                                            </a>
-                                        )}
+                                                <span>Rincian &amp; Pendaftaran</span>
+                                                <ArrowRight className="h-3.5 w-3.5" />
+                                            </Link>
+                                            {getSafeExternalUrl(c.link_pendaftaran) && (
+                                                <a
+                                                    href={getSafeExternalUrl(c.link_pendaftaran)!}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="p-2 bg-white border border-neutral-200 hover:border-neutral-900 text-neutral-700 hover:text-neutral-900 rounded-xl transition-colors cursor-pointer"
+                                                    title="Buka Tautan Registrasi Eksternal"
+                                                >
+                                                    <ExternalLink className="h-4 w-4" />
+                                                </a>
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
                             );
@@ -595,7 +835,7 @@ export default function CompetitionPage() {
             {/* Modal Tambah / Edit Lomba (Admin) */}
             {modalState.isOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-                    <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-neutral-200 animate-in zoom-in-95 duration-150">
+                    <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-neutral-200 animate-in zoom-in-95 duration-150">
                         <div className="flex items-center justify-between pb-3 border-b border-neutral-100 mb-4">
                             <div>
                                 <h3 className="font-bold text-base text-neutral-900">
@@ -620,9 +860,9 @@ export default function CompetitionPage() {
                         </div>
 
                         {formError && (
-                            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl flex items-center gap-2 text-xs text-[#D6001C]">
-                                <AlertTriangle className="h-4 w-4 shrink-0" />
-                                <span>{formError}</span>
+                            <div className="mb-4 p-3 bg-white border border-red-300 rounded-xl flex items-start gap-2 text-xs text-[#D6001C]">
+                                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                                <span className="min-w-0 flex-1 break-words leading-relaxed">{formError}</span>
                             </div>
                         )}
 
@@ -708,50 +948,63 @@ export default function CompetitionPage() {
                                 </div>
                             </div>
 
-                            {/* Upload Poster File / URL */}
+                            {/* Upload Poster File / URL + Live Preview */}
                             <div>
                                 <label className="font-semibold text-neutral-700 block mb-1">Poster Lomba (Berkas Gambar / URL)</label>
-                                <div className="space-y-2">
-                                    <div className="flex items-center gap-2">
-                                        <label className="flex-1 flex items-center justify-center gap-2 h-9 px-3 border border-dashed border-neutral-300 hover:border-neutral-900 rounded-xl bg-neutral-50/50 hover:bg-neutral-100/60 cursor-pointer transition-colors">
-                                            <UploadCloud className="w-4 h-4 text-neutral-500" />
-                                            <span className="text-xs text-neutral-600 truncate">
-                                                {lombaForm.poster_file
-                                                    ? lombaForm.poster_file.name
-                                                    : 'Unggah file gambar poster'}
-                                            </span>
-                                            <input
-                                                type="file"
-                                                accept="image/*"
-                                                className="hidden"
-                                                onChange={(e) => {
-                                                    const file = e.target.files?.[0] || null;
-                                                    setLombaForm({ ...lombaForm, poster_file: file });
-                                                }}
+                                <div className="flex items-start gap-3">
+                                    {effectivePosterPreview && (
+                                        <div className="relative w-16 aspect-[3/4] rounded-lg border border-neutral-200 bg-neutral-50 overflow-hidden shrink-0">
+                                            <Image
+                                                src={effectivePosterPreview}
+                                                alt="Preview poster"
+                                                fill
+                                                unoptimized
+                                                className="object-contain"
                                             />
-                                        </label>
-                                        {lombaForm.poster_file && (
-                                            <button
-                                                type="button"
-                                                onClick={() => setLombaForm({ ...lombaForm, poster_file: null })}
-                                                className="p-2 text-neutral-400 hover:text-red-600 transition-colors"
-                                                title="Hapus file"
-                                            >
-                                                <X className="w-4 h-4" />
-                                            </button>
+                                        </div>
+                                    )}
+                                    <div className="flex-1 min-w-0 space-y-2">
+                                        <div className="flex items-center gap-2">
+                                            <label className="flex-1 flex items-center justify-center gap-2 h-9 px-3 border border-dashed border-neutral-300 hover:border-neutral-900 rounded-xl bg-neutral-50/50 hover:bg-neutral-100/60 cursor-pointer transition-colors">
+                                                <UploadCloud className="w-4 h-4 text-neutral-500 shrink-0" />
+                                                <span className="text-xs text-neutral-600 truncate">
+                                                    {lombaForm.poster_file
+                                                        ? lombaForm.poster_file.name
+                                                        : 'Unggah file gambar poster'}
+                                                </span>
+                                                <input
+                                                    type="file"
+                                                    accept="image/*"
+                                                    className="hidden"
+                                                    onChange={(e) => {
+                                                        const file = e.target.files?.[0] || null;
+                                                        setLombaForm({ ...lombaForm, poster_file: file });
+                                                    }}
+                                                />
+                                            </label>
+                                            {lombaForm.poster_file && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setLombaForm({ ...lombaForm, poster_file: null })}
+                                                    className="p-2 text-neutral-400 hover:text-red-600 transition-colors cursor-pointer"
+                                                    title="Hapus file"
+                                                >
+                                                    <X className="w-4 h-4" />
+                                                </button>
+                                            )}
+                                        </div>
+                                        {!lombaForm.poster_file && (
+                                            <input
+                                                type="text"
+                                                value={lombaForm.poster_url}
+                                                onChange={(e) =>
+                                                    setLombaForm({ ...lombaForm, poster_url: e.target.value })
+                                                }
+                                                className="w-full h-8 px-3 bg-white border border-neutral-200 rounded-xl outline-none focus:border-neutral-900 text-[11px] text-neutral-900 shadow-2xs transition-colors"
+                                                placeholder="Atau tempel URL gambar poster eksternal..."
+                                            />
                                         )}
                                     </div>
-                                    {!lombaForm.poster_file && (
-                                        <input
-                                            type="text"
-                                            value={lombaForm.poster_url}
-                                            onChange={(e) =>
-                                                setLombaForm({ ...lombaForm, poster_url: e.target.value })
-                                            }
-                                            className="w-full h-8 px-3 bg-white border border-neutral-200 rounded-xl outline-none focus:border-neutral-900 text-[11px] text-neutral-900 shadow-2xs transition-colors"
-                                            placeholder="Atau tempel URL gambar poster eksternal..."
-                                        />
-                                    )}
                                 </div>
                             </div>
 

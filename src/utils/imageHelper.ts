@@ -82,3 +82,19 @@ export function getSafeImageUrl(url?: string | null, fallback: string = ''): str
 
     return fallback;
 }
+
+/**
+ * Mengembalikan true untuk URL inline (data:/blob:), localhost/127.0.0.1, atau SVG avatar dinamis
+ * agar tidak memicu kegagalan loader /_next/image, sementara URL storage/CDN jarak jauh tetap dioptimasi Next.js.
+ */
+export function shouldBypassImageOptimization(url?: string | null): boolean {
+    if (!url) return true;
+    const s = url.trim().toLowerCase();
+    return (
+        s.startsWith('data:') ||
+        s.startsWith('blob:') ||
+        s.includes('ui-avatars.com') ||
+        s.includes('://localhost') ||
+        s.includes('://127.0.0.1')
+    );
+}

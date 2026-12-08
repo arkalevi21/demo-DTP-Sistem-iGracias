@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
+import { guardLocalApiRoute } from '@/lib/apiDemoGuard';
 
 export async function GET(request: Request) {
+  const blocked = guardLocalApiRoute(request);
+  if (blocked) return blocked;
   const { searchParams } = new URL(request.url);
   const forceExpired = searchParams.get('force_expired') === 'true';
 

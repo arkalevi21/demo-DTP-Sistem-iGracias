@@ -32,21 +32,21 @@ describe('analyzeStudent', () => {
     it('honors explicit kategori_mapping values from backend', () => {
         assert.deepEqual(analyzeStudent(makeStudent({ kategori_mapping: 'fast' })), {
             category: 'Fast',
-            reason: 'Fast Learner (Ready to Hire)',
+            reason: 'Cepat (Siap Kerja di Industri)',
             isReadyToHire: true,
             readinessScore: 100,
         });
 
         assert.deepEqual(analyzeStudent(makeStudent({ kategori_mapping: 'middle' })), {
             category: 'Middle',
-            reason: 'Middle Learner (Progres Belajar Sesuai Kurikulum)',
+            reason: 'Sesuai Target Kurikulum',
             isReadyToHire: false,
             readinessScore: 70,
         });
 
         assert.deepEqual(analyzeStudent(makeStudent({ kategori_mapping: 'slow' })), {
             category: 'Slow',
-            reason: 'Slow Learner (Memerlukan Pendampingan Belajar)',
+            reason: 'Perlu Pendampingan Belajar',
             isReadyToHire: false,
             readinessScore: 40,
         });

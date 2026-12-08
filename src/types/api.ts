@@ -66,6 +66,8 @@ export interface SubjectDTO {
     name: string; // alias nama_bidang
     deskripsi?: string;
     description: string; // alias deskripsi
+    target_kompetensi?: string;
+    kuota_siswa?: number;
     mentorId?: string | null;
     studentIds: string[];
     pengajar?: Array<{
@@ -131,9 +133,15 @@ export interface AppUserDTO {
     nama_mitra?: string;
     class?: string;
     kelas?: string;
+    angkatan?: string;
     subject?: string;
     status: 'active' | 'inactive';
+    catatan_perkembangan?: string;
+    rekomendasi_pengembangan?: string;
+    tindak_lanjut_pendampingan?: string;
+    updated_by_mentor?: string;
     bio?: string;
+    skills?: string[];
     password?: string;
     created_at?: string;
     updated_at?: string;
@@ -142,6 +150,9 @@ export interface AppUserDTO {
 
 export interface BulkImportResult {
     importedCount: number;
+    skippedCount?: number;
+    detectedRole?: string;
+    autoCreatedBidangs?: string[];
     users: AppUserDTO[];
     errors?: string[];
 }

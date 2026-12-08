@@ -150,16 +150,16 @@ function LoginFormContent() {
                 <div className="relative z-10 mt-auto mb-7 max-w-2xl space-y-3.5">
                     <div className="flex items-center gap-3">
                         <span className="text-xs font-bold uppercase tracking-[0.14em] text-red-300">
-                            Portal Resmi DTP &amp; Kurikulum Industri
+                            Portal DTP &amp; Kelas Industri
                         </span>
                     </div>
 
                     <h1 className="text-3xl xl:text-[36px] 2xl:text-[40px] font-extrabold tracking-tight text-white leading-[1.14] [text-shadow:0_2px_16px_rgba(0,0,0,0.35)]">
-                        Integrasi Pembelajaran &amp; Kolaborasi Industri Berstandar Internasional
+                        Pembelajaran Praktik Vokasi Terhubung dengan Industri
                     </h1>
 
                     <p className="text-sm xl:text-[15px] text-neutral-200 leading-relaxed max-w-xl">
-                        Sistem manajemen presensi, silabus mingguan, asesmen jurnal, dan portofolio prestasi talenta muda digital SMK Telkom Sidoarjo.
+                        Sistem presensi, materi mingguan, jurnal kelas, dan portofolio siswa SMK Telkom Sidoarjo.
                     </p>
                 </div>
 
@@ -186,6 +186,7 @@ function LoginFormContent() {
                                 alt="SMK Telkom Sidoarjo"
                                 fill
                                 priority
+                                sizes="(max-width: 640px) 176px, 208px"
                                 className="object-contain object-left"
                             />
                         </div>

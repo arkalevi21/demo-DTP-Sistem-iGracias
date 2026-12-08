@@ -3,6 +3,7 @@ import { apiFetch, ApiValidationError } from './apiClient';
 import { extractArray, extractRecord, optStr, RawRecord, str } from '@/utils/apiHelpers';
 
 const TRASH_STORAGE_KEY = 'dtp_trashed_subjects_v1';
+let isRemoteTrashUnsupported = false;
 
 function getLocalTrash(): SubjectDTO[] {
     if (typeof window === 'undefined') return [];
@@ -45,6 +46,11 @@ function mapSubject(item: RawRecord, fallback?: { name?: string; code?: string; 
         nama_bidang: name,
         description,
         deskripsi: description,
+        target_kompetensi: optStr(item.target_kompetensi) || '',
+        kuota_siswa:
+            item.kuota_siswa !== undefined && item.kuota_siswa !== null && Number(item.kuota_siswa) > 0
+                ? Number(item.kuota_siswa)
+                : undefined,
         mentorId: optStr(item.mentorId) || optStr(item.mentor_id) || optStr(item.user_id) || fallback?.mentorId || null,
         studentIds: rawStudentIds,
         pengajar: rawPengajar,
@@ -76,13 +82,26 @@ export const subjectService = {
         }
     },
 
-    async create(data: { name: string; code: string; description?: string; mentorId?: string | null }): Promise<SubjectDTO> {
+    async create(data: {
+        name: string;
+        code: string;
+        description?: string;
+        target_kompetensi?: string;
+        kuota_siswa?: number;
+        mentorId?: string | null;
+        internal_mentor_ids?: string[];
+        industry_mentor_ids?: string[];
+    }): Promise<SubjectDTO> {
         this.validateSubject(data.name);
 
         const payload = {
             kode_bidang: data.code.trim().toUpperCase(),
             nama_bidang: data.name.trim(),
             deskripsi: (data.description || '').trim(),
+            target_kompetensi: (data.target_kompetensi || '').trim() || null,
+            ...(data.kuota_siswa !== undefined ? { kuota_siswa: data.kuota_siswa } : {}),
+            ...(data.internal_mentor_ids !== undefined ? { internal_mentor_ids: data.internal_mentor_ids } : {}),
+            ...(data.industry_mentor_ids !== undefined ? { industry_mentor_ids: data.industry_mentor_ids } : {}),
             code: data.code.trim().toUpperCase(),
             name: data.name.trim(),
             description: (data.description || '').trim(),
@@ -99,7 +118,16 @@ export const subjectService = {
 
     async update(
         id: string,
-        data: { name: string; code: string; description?: string; mentorId?: string | null }
+        data: {
+            name: string;
+            code: string;
+            description?: string;
+            target_kompetensi?: string;
+            kuota_siswa?: number;
+            mentorId?: string | null;
+            internal_mentor_ids?: string[];
+            industry_mentor_ids?: string[];
+        }
     ): Promise<SubjectDTO> {
         this.validateSubject(data.name);
 
@@ -107,6 +135,10 @@ export const subjectService = {
             kode_bidang: data.code.trim().toUpperCase(),
             nama_bidang: data.name.trim(),
             deskripsi: (data.description || '').trim(),
+            target_kompetensi: (data.target_kompetensi || '').trim() || null,
+            ...(data.kuota_siswa !== undefined ? { kuota_siswa: data.kuota_siswa } : {}),
+            ...(data.internal_mentor_ids !== undefined ? { internal_mentor_ids: data.internal_mentor_ids } : {}),
+            ...(data.industry_mentor_ids !== undefined ? { industry_mentor_ids: data.industry_mentor_ids } : {}),
             code: data.code.trim().toUpperCase(),
             name: data.name.trim(),
             description: (data.description || '').trim(),
@@ -124,11 +156,13 @@ export const subjectService = {
     async delete(id: string, subjectToTrash?: SubjectDTO): Promise<void> {
         try {
             await apiFetch(`/bidang-kompetensi/delete/${id}`, { method: 'DELETE' });
-        } catch {
+        } catch (err) {
             try {
                 await apiFetch(`/subjects/${id}`, { method: 'DELETE' });
-            } catch {
-                // Ignore jika offline
+            } catch (fallbackErr) {
+                if (process.env.NEXT_PUBLIC_API_URL) {
+                    throw fallbackErr instanceof Error ? fallbackErr : err;
+                }
             }
         }
 
@@ -142,7 +176,14 @@ export const subjectService = {
         }
     },
 
+    getLocalTrashOnly(): SubjectDTO[] {
+        return getLocalTrash();
+    },
+
     async getTrash(): Promise<SubjectDTO[]> {
+        if (isRemoteTrashUnsupported) {
+            return getLocalTrash();
+        }
         try {
             const res = await apiFetch<unknown>('/bidang-kompetensi/trash');
             const rawList = extractArray(res);
@@ -152,8 +193,10 @@ export const subjectService = {
                     deleted_at: optStr(item.deleted_at) || new Date().toISOString(),
                 }));
             }
-        } catch {
-            // Gunakan local trash
+        } catch (err: unknown) {
+            if (err instanceof ApiValidationError && (err.status === 404 || err.status === 405)) {
+                isRemoteTrashUnsupported = true;
+            }
         }
         return getLocalTrash();
     },
@@ -169,18 +212,24 @@ export const subjectService = {
                 saveLocalTrash(trash.filter((s) => s.id !== id));
                 return { ...mapSubject(item), deleted_at: null };
             }
-        } catch {
+        } catch (err) {
             if (target) {
                 try {
-                    await this.create({
+                    const created = await this.create({
                         name: target.name,
                         code: target.code,
                         description: target.description,
                         mentorId: target.mentorId,
                     });
-                } catch {
-                    // Ignore duplicate
+                    saveLocalTrash(trash.filter((s) => s.id !== id));
+                    return { ...created, deleted_at: null };
+                } catch (createErr) {
+                    if (process.env.NEXT_PUBLIC_API_URL) {
+                        throw createErr instanceof Error ? createErr : err;
+                    }
                 }
+            } else if (process.env.NEXT_PUBLIC_API_URL) {
+                throw err;
             }
         }
 
@@ -209,5 +258,17 @@ export const subjectService = {
             }
         }
         return results;
+    },
+
+    async initOfficial(): Promise<SubjectDTO[]> {
+        if (process.env.NEXT_PUBLIC_API_URL) {
+            const res = await apiFetch<unknown>('/bidang-kompetensi/init-official', {
+                method: 'POST',
+                body: JSON.stringify({}),
+            });
+            const list = extractArray(res);
+            return list.map((item) => mapSubject(item as RawRecord));
+        }
+        return this.getAll();
     },
 };

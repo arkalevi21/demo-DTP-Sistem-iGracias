@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
 import { DEMO_USERS } from '@/lib/demoUsers';
+import { guardLocalApiRoute } from '@/lib/apiDemoGuard';
 
 export async function POST(request: Request) {
+  const blocked = guardLocalApiRoute(request);
+  if (blocked) return blocked;
   try {
     const body = await request.json().catch(() => ({}));
     const username = typeof body.username === 'string' ? body.username.trim() : '';
@@ -79,6 +82,7 @@ export async function POST(request: Request) {
     // Simpan token di cookie httpOnly untuk keamanan sesi demo
     response.cookies.set('dtp_auth_token', mockJwt, {
       httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
       maxAge: 3600,
       path: '/',
       sameSite: 'lax',

@@ -9,6 +9,8 @@ export interface KlaimPrestasiDTO {
     siswa_name?: string;
     siswa_username?: string;
     siswa_class?: string;
+    siswa_bidang_id?: string | null;
+    siswa_bidang_name?: string;
     siswa?: RawRecord;
     lomba_id?: string | null;
     nama_lomba?: string;
@@ -104,6 +106,16 @@ export const competitionService = {
                     const certFile = optStr(item.file_sertifikat) || optStr(item.bukti_sertifikat) || null;
                     const certUrl = certFile ? getStorageUrl(certFile) : null;
                     const siswa = asRecord(item.siswa);
+                    const siswaBidang = asRecord(siswa.bidang_kompetensi ?? siswa.bidang);
+                    const siswaBidangId =
+                        optStr(siswa.bidang_id) ??
+                        optStr(siswaBidang.id_bidang) ??
+                        optStr(siswaBidang.id) ??
+                        null;
+                    const siswaBidangName =
+                        optStr(siswaBidang.nama_bidang) ||
+                        optStr(siswaBidang.name) ||
+                        '';
                     const infoLomba = asRecord(item.info_lomba);
                     const lomba = asRecord(item.lomba);
                     const idStr = str(item.id_riwayat ?? item.id);
@@ -115,6 +127,8 @@ export const competitionService = {
                         siswa_name: optStr(siswa.nama_lengkap) || optStr(siswa.name) || 'Siswa DTP',
                         siswa_username: optStr(siswa.username) || '',
                         siswa_class: optStr(siswa.kelas) || optStr(siswa.class) || '',
+                        siswa_bidang_id: siswaBidangId,
+                        siswa_bidang_name: siswaBidangName,
                         lomba_id: optStr(item.lomba_id) ?? null,
                         nama_lomba:
                             optStr(item.nama_lomba_kustom) ||

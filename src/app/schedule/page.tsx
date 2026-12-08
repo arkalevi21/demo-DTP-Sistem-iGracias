@@ -5,65 +5,123 @@ import Link from 'next/link';
 import {
     ChevronLeft,
     ChevronRight,
+    ChevronDown,
     Loader2,
     FileText,
     Plus,
     Activity,
-    ArrowLeft,
     Download,
     Eye,
     X,
-    BookOpen
+    BookOpen,
+    ExternalLink,
+    Check,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { useSidebar } from '@/components/SidebarContext';
 import { materialService } from '@/services/materialService';
 import { journalService } from '@/services/journalService';
+import { subjectService } from '@/services/subjectService';
 import { sesiBelajarService, SesiKelasStatus } from '@/services/sesiBelajarService';
 import { authService } from '@/services/authService';
 import { logbookService, LogbookEntryDTO } from '@/services/logbookService';
-import { getStorageUrl } from '@/services/apiClient';
-import { Material, JournalEntry } from '@/types';
+import { apiClient, authStorage, getStorageUrl } from '@/services/apiClient';
+import { generateMonthOptions } from '@/utils/dateHelpers';
+import { Material, JournalEntry, SubjectDTO } from '@/types';
 
 const MONTH_NAMES_ID = [
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
 ];
 
 const DAY_NAMES_SHORT = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
+interface ScheduleAdjustment {
+    id?: string;
+    timeRange?: string;
+    note?: string;
+}
+
+const SCHEDULE_ADJUSTMENTS_KEY = 'dtp_schedule_adjustments';
+
+function loadScheduleAdjustments(): Record<string, ScheduleAdjustment> {
+    if (typeof window === 'undefined') return {};
+    try {
+        const raw = localStorage.getItem(SCHEDULE_ADJUSTMENTS_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw) as Record<string, ScheduleAdjustment>;
+        return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+        return {};
+    }
+}
+
 interface ScheduleSessionItem {
-    id: string | number;
+    id: string;
     num: number;
     isoDate: string;
     dayOfWeek: number; // 3 = Rabu, 4 = Kamis
     dayName: 'Rabu' | 'Kamis';
     formattedDate: string;
     timeRange: string;
-    room: string;
     sessionType: 'Internal' | 'Industrial';
     topic: string;
     hasRealTopic: boolean;
+    subjectId?: string;
     subject: string;
     mentor: string;
     hasMaterial: boolean;
-    material?: Material | null;
-    materialId?: string | number;
+    material: Material | null;
+    materialId?: string;
     hasJournal: boolean;
-    journalId?: string | number;
+    journalId?: string;
     hasStudentLogbook: boolean;
     studentLogbookStatus?: string;
-    status: 'active' | 'completed' | 'scheduled_ready' | 'scheduled_pending' | 'today_upcoming' | 'today_ready';
+    adjustment?: ScheduleAdjustment;
+    status: 'active' | 'completed' | 'missed' | 'scheduled_ready' | 'scheduled_pending' | 'today_upcoming' | 'today_ready';
     statusLabel: string;
     statusDotColor: string;
+    statusTextColor: string;
     isPast: boolean;
     isToday: boolean;
+}
+
+function formatClockRange(startStr?: string, endStr?: string): string {
+    const parseClock = (raw?: string): string | null => {
+        if (!raw) return null;
+        const d = new Date(raw);
+        if (isNaN(d.getTime())) return null;
+        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    };
+
+    const startClock = parseClock(startStr);
+    const endClock = parseClock(endStr);
+    if (startClock && endClock) return `${startClock}–${endClock}`;
+    if (startClock) return `Mulai ${startClock}`;
+    return '13:00–15:30';
+}
+
+function getPreviewKind(url: string): 'image' | 'pdf' | 'external' {
+    const clean = url.split('?')[0].toLowerCase();
+    if (/\.(png|jpe?g|webp|gif|svg)$/.test(clean) || url.startsWith('data:image/')) {
+        return 'image';
+    }
+    if (
+        clean.includes('youtube.com') ||
+        clean.includes('youtu.be') ||
+        clean.includes('github.com') ||
+        clean.includes('figma.com') ||
+        clean.includes('drive.google.com') ||
+        /\.(docx?|pptx?|xlsx?|zip|rar)$/.test(clean)
+    ) {
+        return 'external';
+    }
+    return 'pdf';
 }
 
 export default function SchedulePage() {
     const { userRole } = useSidebar();
 
-    // Data Akun Pengguna Aktif
     const [currentUser, setCurrentUser] = useState<(import('@/types').AppUserDTO & {
         bidang_kompetensi?: { nama_bidang?: string };
         bidang?: { nama_bidang?: string };
@@ -71,25 +129,56 @@ export default function SchedulePage() {
     }) | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
-    // Filter Kalender: Bulan & Tahun
+    // Filter Kalender
     const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
     const [selectedMonth, setSelectedMonth] = useState<number>(() => new Date().getMonth());
-    const [selectedDateIso, setSelectedDateIso] = useState<string>('');
+    const [highlightedDateIso, setHighlightedDateIso] = useState<string>('');
+    const [isMonthDropdownOpen, setIsMonthDropdownOpen] = useState(false);
+    const mobilePickerRef = useRef<HTMLDivElement>(null);
+    const desktopPickerRef = useRef<HTMLDivElement>(null);
 
-    // Modal & Sheet States
+    const monthOptions = useMemo(() => generateMonthOptions(12, 6), []);
+    const activeMonthCode = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}`;
+
+    useEffect(() => {
+        if (!isMonthDropdownOpen) return;
+        const handleOutside = (e: MouseEvent) => {
+            const target = e.target as Node;
+            const inMobile = mobilePickerRef.current?.contains(target);
+            const inDesktop = desktopPickerRef.current?.contains(target);
+            if (!inMobile && !inDesktop) {
+                setIsMonthDropdownOpen(false);
+            }
+        };
+        const handleEscape = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setIsMonthDropdownOpen(false);
+        };
+        document.addEventListener('mousedown', handleOutside);
+        document.addEventListener('keydown', handleEscape);
+        return () => {
+            document.removeEventListener('mousedown', handleOutside);
+            document.removeEventListener('keydown', handleEscape);
+        };
+    }, [isMonthDropdownOpen]);
+
+    // Modal & Bottom Sheet States
     const [activeDetailSlot, setActiveDetailSlot] = useState<ScheduleSessionItem | null>(null);
     const [previewMaterial, setPreviewMaterial] = useState<Material | null>(null);
+    const [adjustments, setAdjustments] = useState<Record<string, ScheduleAdjustment>>(() => loadScheduleAdjustments());
+    const [isEditingSchedule, setIsEditingSchedule] = useState(false);
+    const [adjTimeRange, setAdjTimeRange] = useState('');
+    const [adjNote, setAdjNote] = useState('');
 
-    // Filter Khusus Admin (3 = Rabu, 4 = Kamis, 'all' = Semua)
-    const [adminSelectedDay, setAdminSelectedDay] = useState<3 | 4 | 'all'>(3);
+    // Filter Hari (Semua / Rabu / Kamis) & Bidang Admin
+    const [selectedDayFilter, setSelectedDayFilter] = useState<3 | 4 | 'all'>('all');
+    const [adminSelectedBidang, setAdminSelectedBidang] = useState<string>('all');
 
-    // State Koleksi Data Riil
+    // Data dari API
     const [materials, setMaterials] = useState<Material[]>([]);
     const [journals, setJournals] = useState<JournalEntry[]>([]);
+    const [subjects, setSubjects] = useState<SubjectDTO[]>([]);
     const [logbooks, setLogbooks] = useState<LogbookEntryDTO[]>([]);
     const [todayStatus, setTodayStatus] = useState<SesiKelasStatus | null>(null);
-
-    const dateStripRef = useRef<HTMLDivElement>(null);
 
     // Identifikasi Peran
     const isInternalTeacher = userRole === 'internal_mentor' || currentUser?.role === 'internal_mentor';
@@ -99,69 +188,70 @@ export default function SchedulePage() {
 
     const studentBidang = currentUser?.subject || currentUser?.bidang_kompetensi?.nama_bidang || currentUser?.bidang?.nama_bidang || '';
 
-    // Tanggal Hari Ini (ISO sv-SE: YYYY-MM-DD)
     const today = useMemo(() => new Date(), []);
     const todayIso = useMemo(() => today.toLocaleDateString('sv-SE'), [today]);
 
-    // Deteksi Otomatis Jadwal Siswa (Rabu / Kamis)
-    const studentScheduleDay = useMemo((): 'Rabu' | 'Kamis' => {
-        if (!isStudent) return 'Rabu';
-        if (typeof window !== 'undefined') {
-            const saved = localStorage.getItem('dtp_student_schedule_day');
-            if (saved === 'Rabu' || saved === 'Kamis') return saved;
-        }
-        if (currentUser) {
-            const rawDay = (currentUser.jadwal_hari || currentUser.teaching_day || currentUser.tipe_sesi || '').toLowerCase();
-            if (rawDay.includes('kamis') || rawDay.includes('industri')) return 'Kamis';
-            if (rawDay.includes('rabu') || rawDay.includes('internal')) return 'Rabu';
-        }
-        if (materials.length > 0) {
-            const bidangId = currentUser?.bidang_id || currentUser?.siswa?.bidang_id;
-            const studentMats = bidangId ? materials.filter(m => m.bidang_id === bidangId) : materials;
-            const thuCount = studentMats.filter(m => m.dayOfWeek === 'Kamis' || m.type === 'Industrial').length;
-            const wedCount = studentMats.filter(m => m.dayOfWeek === 'Rabu' || m.type === 'Internal').length;
-            if (thuCount > wedCount) return 'Kamis';
-        }
-        return 'Rabu';
-    }, [isStudent, currentUser, materials]);
-
-    // Hari Aktif KBM Berdasarkan Peran
-    const activeDaysToInclude = useMemo((): number[] => {
-        if (isInternalTeacher) return [3];
-        if (isIndustryMentor) return [4];
-        if (isAdmin) {
-            if (adminSelectedDay === 3) return [3];
-            if (adminSelectedDay === 4) return [4];
-            return [3, 4];
-        }
-        if (isStudent) {
-            return studentScheduleDay === 'Kamis' ? [4] : [3];
-        }
-        return [3, 4];
-    }, [isInternalTeacher, isIndustryMentor, isAdmin, isStudent, adminSelectedDay, studentScheduleDay]);
-
-    // Muat data terpadu dari backend
+    // Muat data sesuai role (menghindari endpoint 403)
     useEffect(() => {
         let isMounted = true;
+        const cachedUser = authStorage.getUser();
+        const roleLower = String(cachedUser?.role || userRole || '').toLowerCase();
+        const isMentorRole =
+            roleLower === 'internal_mentor' ||
+            roleLower === 'industry_mentor' ||
+            roleLower === 'pengajar_internal' ||
+            roleLower === 'pengajar_industri';
+        const isStudentRole = roleLower === 'student' || roleLower === 'siswa';
 
         const fetchData = async () => {
             setIsLoading(true);
             try {
-                const [userRes, matRes, jourRes, todayRes, lbRes] = await Promise.all([
-                    authService.getCurrentUser().catch(() => null),
+                const [userRes, matRes, jourRes, todayRes, lbRes, subRes] = await Promise.all([
+                    authService.getCurrentUser().catch(() => cachedUser),
                     materialService.getAll().catch(() => [] as Material[]),
                     journalService.getAll().catch(() => [] as JournalEntry[]),
-                    sesiBelajarService.statusHariIni().catch(() => null),
-                    logbookService.getAll().catch(() => [] as LogbookEntryDTO[]),
+                    isMentorRole ? sesiBelajarService.statusHariIni().catch(() => null) : Promise.resolve(null),
+                    isStudentRole ? logbookService.getAll().catch(() => [] as LogbookEntryDTO[]) : Promise.resolve([] as LogbookEntryDTO[]),
+                    subjectService.getAll().catch(() => [] as SubjectDTO[]),
                 ]);
 
                 if (!isMounted) return;
 
-                setCurrentUser(userRes);
+                setCurrentUser(userRes || cachedUser);
                 setMaterials(matRes || []);
                 setJournals(jourRes || []);
                 setTodayStatus(todayRes);
                 setLogbooks(lbRes || []);
+                setSubjects(subRes || []);
+
+                if (process.env.NEXT_PUBLIC_API_URL) {
+                    try {
+                        const adjRes = await apiClient.get<{ data?: Array<Record<string, unknown>> }>('/jadwal-penyesuaian');
+                        const adjRows = Array.isArray(adjRes?.data) ? adjRes.data : [];
+                        if (adjRows.length > 0) {
+                            const remoteMap: Record<string, ScheduleAdjustment> = {};
+                            adjRows.forEach((row) => {
+                                const tanggal = String(row.tanggal ?? '').split('T')[0];
+                                const bidangId = String(row.bidang_id ?? 'all');
+                                if (!tanggal) return;
+                                remoteMap[`${tanggal}:${bidangId}`] = {
+                                    id: row.id_penyesuaian ? String(row.id_penyesuaian) : undefined,
+                                    timeRange: row.time_range ? String(row.time_range) : undefined,
+                                    note: row.note ? String(row.note) : undefined,
+                                };
+                            });
+                            setAdjustments((prev) => {
+                                const merged = { ...prev, ...remoteMap };
+                                if (typeof window !== 'undefined') {
+                                    localStorage.setItem(SCHEDULE_ADJUSTMENTS_KEY, JSON.stringify(merged));
+                                }
+                                return merged;
+                            });
+                        }
+                    } catch {
+                        // fallback ke cache lokal
+                    }
+                }
             } finally {
                 if (isMounted) setIsLoading(false);
             }
@@ -171,24 +261,67 @@ export default function SchedulePage() {
         return () => {
             isMounted = false;
         };
-    }, []);
+    }, [userRole]);
+
+    // Hari Aktif KBM Berdasarkan Filter (Mendukung Lintas Hari Rabu & Kamis)
+    const activeDaysToInclude = useMemo((): number[] => {
+        if (selectedDayFilter === 3) return [3];
+        if (selectedDayFilter === 4) return [4];
+        return [3, 4];
+    }, [selectedDayFilter]);
+
+    // Resolusi Bidang yang Ditampilkan untuk Role Aktif
+    const scopedSubjects = useMemo((): SubjectDTO[] => {
+        const currentUid = String(currentUser?.id_user || currentUser?.id || '');
+        const userBidangId = String(currentUser?.bidang_id || currentUser?.siswa?.bidang_id || '');
+
+        if (isAdmin) {
+            if (adminSelectedBidang !== 'all') {
+                return subjects.filter((s) => String(s.id) === adminSelectedBidang);
+            }
+            return subjects;
+        }
+
+        if (userBidangId) {
+            const byId = subjects.filter((s) => String(s.id) === userBidangId);
+            if (byId.length > 0) return byId;
+        }
+
+        if (currentUid && (isInternalTeacher || isIndustryMentor)) {
+            const byMentor = subjects.filter(
+                (s) =>
+                    String(s.mentorId || '') === currentUid ||
+                    Boolean(s.pengajar?.some((p) => String(p.id_user || p.id || '') === currentUid))
+            );
+            if (byMentor.length > 0) return byMentor;
+        }
+
+        if (studentBidang) {
+            const byName = subjects.filter((s) => s.name.toLowerCase() === studentBidang.toLowerCase());
+            if (byName.length > 0) return byName;
+        }
+
+        return [];
+    }, [isAdmin, adminSelectedBidang, subjects, currentUser, isInternalTeacher, isIndustryMentor, studentBidang]);
 
     // Navigasi Bulan
     const handlePrevMonth = () => {
+        setHighlightedDateIso('');
         if (selectedMonth === 0) {
             setSelectedMonth(11);
-            setSelectedYear(prev => prev - 1);
+            setSelectedYear((prev) => prev - 1);
         } else {
-            setSelectedMonth(prev => prev - 1);
+            setSelectedMonth((prev) => prev - 1);
         }
     };
 
     const handleNextMonth = () => {
+        setHighlightedDateIso('');
         if (selectedMonth === 11) {
             setSelectedMonth(0);
-            setSelectedYear(prev => prev + 1);
+            setSelectedYear((prev) => prev + 1);
         } else {
-            setSelectedMonth(prev => prev + 1);
+            setSelectedMonth((prev) => prev + 1);
         }
     };
 
@@ -196,72 +329,103 @@ export default function SchedulePage() {
         const now = new Date();
         setSelectedYear(now.getFullYear());
         setSelectedMonth(now.getMonth());
-        setSelectedDateIso(now.toLocaleDateString('sv-SE'));
+        setHighlightedDateIso('');
+        setIsMonthDropdownOpen(false);
+    };
+
+    const handleSelectMonthCode = (code: string) => {
+        const [yStr, mStr] = code.split('-');
+        const y = Number(yStr);
+        const m = Number(mStr);
+        if (!Number.isNaN(y) && !Number.isNaN(m) && m >= 1 && m <= 12) {
+            setSelectedYear(y);
+            setSelectedMonth(m - 1);
+            setHighlightedDateIso('');
+        }
+        setIsMonthDropdownOpen(false);
     };
 
     const isCurrentMonthActive = useMemo(() => {
         return selectedYear === today.getFullYear() && selectedMonth === today.getMonth();
     }, [selectedYear, selectedMonth, today]);
 
-    // Modul Relevan Berdasarkan Peran & Bidang
-    const relevantMaterials = useMemo(() => {
-        let list = materials;
-        if (isInternalTeacher) {
-            list = list.filter(m => m.type === 'Internal' || m.dayOfWeek === 'Rabu');
-        } else if (isIndustryMentor) {
-            list = list.filter(m => m.type === 'Industrial' || m.dayOfWeek === 'Kamis');
-        } else if (isStudent) {
-            const bidangId = currentUser?.bidang_id || currentUser?.siswa?.bidang_id;
-            if (bidangId) list = list.filter(m => m.bidang_id === bidangId);
-            list = list.filter(m => (studentScheduleDay === 'Rabu' ? (m.type === 'Internal' || m.dayOfWeek === 'Rabu') : (m.type === 'Industrial' || m.dayOfWeek === 'Kamis')));
-        }
-        return list;
-    }, [materials, isInternalTeacher, isIndustryMentor, isStudent, currentUser, studentScheduleDay]);
-
     // Kompilasi Seluruh Sesi Bulanan
     const monthlySlots = useMemo((): ScheduleSessionItem[] => {
         const slots: ScheduleSessionItem[] = [];
         const totalDays = new Date(selectedYear, selectedMonth + 1, 0).getDate();
+        const currentUid = String(currentUser?.id_user || currentUser?.id || '');
+        const userBidangId = String(currentUser?.bidang_id || currentUser?.siswa?.bidang_id || '');
         let slotCounter = 1;
+
+        const targetBidangs: Array<SubjectDTO | null> =
+            scopedSubjects.length > 0 ? scopedSubjects : [null];
 
         for (let d = 1; d <= totalDays; d++) {
             const dt = new Date(selectedYear, selectedMonth, d);
-            const dayOfWeek = dt.getDay(); // 0 = Min, 3 = Rab, 4 = Kam
+            const dayOfWeek = dt.getDay();
+            if (!activeDaysToInclude.includes(dayOfWeek)) continue;
 
-            if (activeDaysToInclude.includes(dayOfWeek)) {
-                const yyyy = dt.getFullYear();
-                const mm = String(dt.getMonth() + 1).padStart(2, '0');
-                const dd = String(dt.getDate()).padStart(2, '0');
-                const isoDate = `${yyyy}-${mm}-${dd}`;
-                const dayName: 'Rabu' | 'Kamis' = dayOfWeek === 3 ? 'Rabu' : 'Kamis';
-                const sessionType: 'Internal' | 'Industrial' = dayOfWeek === 3 ? 'Internal' : 'Industrial';
+            const yyyy = dt.getFullYear();
+            const mm = String(dt.getMonth() + 1).padStart(2, '0');
+            const dd = String(dt.getDate()).padStart(2, '0');
+            const isoDate = `${yyyy}-${mm}-${dd}`;
+            const dayName: 'Rabu' | 'Kamis' = dayOfWeek === 3 ? 'Rabu' : 'Kamis';
+            const sessionType: 'Internal' | 'Industrial' = dayOfWeek === 3 ? 'Internal' : 'Industrial';
 
-                const formattedDate = dt.toLocaleDateString('id-ID', {
-                    weekday: 'long',
-                    day: 'numeric',
-                    month: 'short',
-                    year: 'numeric'
-                });
+            const formattedDate = dt.toLocaleDateString('id-ID', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+            });
 
-                // Cek jurnal pengajar di backend
-                const matchedJournal = journals.find(j => {
-                    if (!j.date) return false;
-                    const jDate = String(j.date).split('T')[0];
-                    return jDate === isoDate;
-                });
+            const isToday = isoDate === todayIso;
+            const isPast = isoDate < todayIso;
 
-                // Cek modul pembelajaran di backend
-                const matchedMaterial = relevantMaterials.find(m => {
+            for (const sub of targetBidangs) {
+                const targetBidangId = sub ? String(sub.id) : userBidangId;
+                const targetBidangName = sub?.name || studentBidang || 'Bidang Keahlian DTP';
+
+                const matchedMaterial = materials.find((m) => {
                     if (!m.date && !m.tanggal_sesi) return false;
                     const mDate = String(m.date || m.tanggal_sesi).split('T')[0];
-                    return mDate === isoDate;
+                    if (mDate !== isoDate) return false;
+                    const matchesDayType =
+                        sessionType === 'Internal'
+                            ? m.type === 'Internal' || m.dayOfWeek === 'Rabu'
+                            : m.type === 'Industrial' || m.dayOfWeek === 'Kamis';
+                    if (!matchesDayType) return false;
+                    if (targetBidangId && m.bidang_id) {
+                        return String(m.bidang_id) === targetBidangId;
+                    }
+                    return sub ? m.subject.toLowerCase() === sub.name.toLowerCase() : true;
                 });
 
-                // Cek pengisian logbook mandiri siswa
-                const matchedLogbook = logbooks.find(lb => {
-                    const lbDate = (lb.tanggal_kegiatan || lb.tanggal || '').split('T')[0];
-                    return lbDate === isoDate;
+                const matchedJournal = journals.find((j) => {
+                    if (!j.date) return false;
+                    const jDate = String(j.date).split('T')[0];
+                    if (jDate !== isoDate) return false;
+                    if (targetBidangId && j.subjectId) {
+                        return String(j.subjectId) === targetBidangId;
+                    }
+                    if (sub && j.subject) {
+                        return j.subject.toLowerCase() === sub.name.toLowerCase();
+                    }
+                    if (matchedMaterial?.bidang_id && j.subjectId) {
+                        return String(j.subjectId) === String(matchedMaterial.bidang_id);
+                    }
+                    return targetBidangs.length === 1;
                 });
+
+                const matchedLogbook = isStudent
+                    ? logbooks.find((lb) => {
+                          const lbDate = (lb.tanggal_kegiatan || lb.tanggal || '').split('T')[0];
+                          if (lbDate !== isoDate) return false;
+                          const lbExt = lb as LogbookEntryDTO & { student_id?: string | number; user_id?: string | number };
+                          const lbUid = String(lb.siswa_id ?? lbExt.student_id ?? lbExt.user_id ?? '');
+                          return !currentUid || !lbUid || lbUid === currentUid;
+                      })
+                    : undefined;
 
                 const hasJournal = Boolean(matchedJournal);
                 const hasMaterial = Boolean(matchedMaterial);
@@ -270,92 +434,109 @@ export default function SchedulePage() {
                 const materialId = matchedMaterial?.id;
 
                 const hasRealTopic = Boolean(matchedJournal?.topic || matchedMaterial?.title);
-                const topic = matchedJournal?.topic || matchedMaterial?.title || 'Praktikum Sesi Lab DTP';
+                const topic = matchedJournal?.topic || matchedMaterial?.title || 'Belum ada materi';
 
-                const subject = matchedJournal?.subject || matchedMaterial?.subject || studentBidang || (sessionType === 'Internal' ? 'Teknik Jaringan Akses' : 'Praktik Industri Mitra');
+                const subjectPengajar = sub?.pengajar || [];
+                const masterInternalMentor = subjectPengajar.find(
+                    (p) => p.role === 'pengajar_internal' || p.role === 'internal_mentor'
+                )?.nama_lengkap;
+                const masterIndustryMentor = subjectPengajar.find(
+                    (p) => p.role === 'pengajar_industri' || p.role === 'industry_mentor'
+                )?.nama_lengkap;
 
                 let mentor = matchedJournal?.mentorName || matchedMaterial?.teacherName;
                 if (!mentor) {
-                    if (isInternalTeacher) {
-                        mentor = currentUser?.nama_lengkap || currentUser?.name || 'Pengajar Internal DTP';
-                    } else if (isIndustryMentor) {
-                        mentor = currentUser?.nama_lengkap || currentUser?.name || 'Mentor Industri DTP';
+                    if (isInternalTeacher && sessionType === 'Internal') {
+                        mentor = currentUser?.nama_lengkap || currentUser?.name || masterInternalMentor || 'Guru Internal';
+                    } else if (isIndustryMentor && sessionType === 'Industrial') {
+                        mentor = currentUser?.nama_lengkap || currentUser?.name || masterIndustryMentor || 'Mentor Industri';
+                    } else if (sessionType === 'Internal') {
+                        mentor = masterInternalMentor || 'Guru Internal';
                     } else {
-                        mentor = sessionType === 'Internal' ? 'Pengajar Internal DTP' : 'Mentor Industri Mitra';
+                        mentor = masterIndustryMentor || 'Mentor Industri';
                     }
                 }
-                const finalMentor = mentor || 'Instruktur DTP Telkom';
-
-                const isToday = isoDate === todayIso;
-                const isPast = isoDate < todayIso;
 
                 let status: ScheduleSessionItem['status'] = 'scheduled_pending';
-                let statusLabel = 'Menunggu Modul';
+                let statusLabel = 'Menunggu';
                 let statusDotColor = 'bg-amber-500';
+                let statusTextColor = 'text-amber-700';
 
                 if (isToday) {
+                    const nowHour = today.getHours();
+                    const nowMinute = today.getMinutes();
+                    const beforeStart = nowHour < 7 || (nowHour === 7 && nowMinute < 30);
+
                     if (todayStatus?.is_active) {
                         status = 'active';
-                        statusLabel = 'Sedang Berlangsung';
+                        statusLabel = 'Berlangsung';
                         statusDotColor = 'bg-emerald-500 animate-pulse';
-                    } else if (hasStudentLogbook) {
+                        statusTextColor = 'text-emerald-700';
+                    } else if (hasJournal || (isStudent && hasStudentLogbook)) {
                         status = 'completed';
-                        statusLabel = 'Logbook Terisi';
-                        statusDotColor = 'bg-emerald-600';
+                        statusLabel = 'Selesai';
+                        statusDotColor = 'bg-emerald-500';
+                        statusTextColor = 'text-emerald-700';
                     } else if (todayStatus?.can_check_in || hasMaterial) {
                         status = 'today_ready';
-                        statusLabel = 'Hari Ini • Sesi Siap';
+                        statusLabel = 'Siap';
                         statusDotColor = 'bg-blue-600';
+                        statusTextColor = 'text-blue-700';
                     } else {
                         status = 'today_upcoming';
-                        statusLabel = 'Hari Ini • Buka 07:30';
+                        statusLabel = beforeStart ? '13:00' : 'Menunggu';
                         statusDotColor = 'bg-amber-500';
+                        statusTextColor = 'text-amber-700';
                     }
                 } else if (isPast) {
-                    // Status sesi telah lewat: Menggunakan style netral seperti "Menunggu Modul", dengan dot hijau
-                    status = 'completed';
-                    statusLabel = isStudent && hasStudentLogbook
-                        ? 'Tuntas Dikerjakan'
-                        : hasJournal
-                        ? 'Selesai Diajarkan'
-                        : 'Sesi Telah Lewat';
-                    statusDotColor = 'bg-emerald-500';
-                } else {
-                    if (hasMaterial) {
-                        status = 'scheduled_ready';
-                        statusLabel = 'Modul Tersedia';
-                        statusDotColor = 'bg-blue-600';
+                    if (hasJournal || (isStudent && hasStudentLogbook)) {
+                        status = 'completed';
+                        statusLabel = 'Selesai';
+                        statusDotColor = 'bg-emerald-500';
+                        statusTextColor = 'text-emerald-700';
                     } else {
-                        status = 'scheduled_pending';
-                        statusLabel = 'Menunggu Modul';
-                        statusDotColor = 'bg-amber-500';
+                        status = 'missed';
+                        statusLabel = isStudent ? 'Terlewat' : 'Tanpa Jurnal';
+                        statusDotColor = 'bg-neutral-400';
+                        statusTextColor = 'text-neutral-500';
                     }
+                } else if (hasMaterial) {
+                    status = 'scheduled_ready';
+                    statusLabel = 'Modul Siap';
+                    statusDotColor = 'bg-blue-600';
+                    statusTextColor = 'text-blue-700';
                 }
 
+                const adjKey = `${isoDate}:${targetBidangId || 'all'}`;
+                const slotAdj = adjustments[adjKey] || adjustments[`${isoDate}:all`];
+                const timeRange = slotAdj?.timeRange || formatClockRange(matchedJournal?.waktu_mulai, matchedJournal?.waktu_selesai);
+
                 slots.push({
-                    id: journalId || materialId || `slot-${isoDate}-${dayOfWeek}`,
+                    id: String(journalId || materialId || `slot-${isoDate}-${dayOfWeek}-${targetBidangId || 'all'}`),
                     num: slotCounter++,
                     isoDate,
                     dayOfWeek,
                     dayName,
                     formattedDate,
-                    timeRange: '07:30 - 15:30 WIB',
-                    room: 'Lab DTP',
+                    timeRange,
                     sessionType,
                     topic,
                     hasRealTopic,
-                    subject,
-                    mentor: finalMentor,
+                    subjectId: targetBidangId || undefined,
+                    subject: matchedJournal?.subject || matchedMaterial?.subject || targetBidangName,
+                    mentor: mentor || 'Pengajar DTP',
                     hasMaterial,
                     material: matchedMaterial || null,
-                    materialId,
+                    materialId: materialId ? String(materialId) : undefined,
                     hasJournal,
-                    journalId,
+                    journalId: journalId ? String(journalId) : undefined,
                     hasStudentLogbook,
                     studentLogbookStatus: matchedLogbook?.status_capaian,
+                    adjustment: slotAdj,
                     status,
                     statusLabel,
                     statusDotColor,
+                    statusTextColor,
                     isPast,
                     isToday,
                 });
@@ -367,87 +548,228 @@ export default function SchedulePage() {
         selectedYear,
         selectedMonth,
         activeDaysToInclude,
+        scopedSubjects,
+        materials,
         journals,
-        relevantMaterials,
         logbooks,
+        adjustments,
+        today,
         todayIso,
         todayStatus,
         studentBidang,
         isInternalTeacher,
         isIndustryMentor,
         isStudent,
-        currentUser
+        currentUser,
     ]);
 
-    // Sesi Fokus Terdekat (Smart Anchor)
-    const nearestSession = useMemo(() => {
-        const active = monthlySlots.find(s => s.status === 'active');
-        if (active) return active;
+    // Daftar tanggal unik yang memiliki KBM di bulan terpilih (untuk Mobile Pill Selector)
+    const kbmDateGroups = useMemo(() => {
+        const map = new Map<
+            string,
+            {
+                isoDate: string;
+                dayNum: string;
+                dayShort: string;
+                isToday: boolean;
+                dotColor: string;
+                slots: ScheduleSessionItem[];
+            }
+        >();
 
-        const todaySlot = monthlySlots.find(s => s.isoDate === todayIso);
-        if (todaySlot) return todaySlot;
-
-        const upcoming = monthlySlots.find(s => s.isoDate > todayIso);
-        if (upcoming) return upcoming;
-
-        return monthlySlots[0] || null;
-    }, [monthlySlots, todayIso]);
-
-    // Hitung Mundur Menuju Sesi Terdekat
-    const countdownInfo = useMemo(() => {
-        if (!nearestSession) return null;
-        if (nearestSession.isToday) return { label: 'Hari Ini', isUrgent: true };
-
-        const targetDate = new Date(nearestSession.isoDate);
-        const diffDays = Math.ceil((targetDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-
-        if (diffDays === 1) return { label: 'Besok', isUrgent: true };
-        if (diffDays > 1) return { label: `${diffDays} hari lagi`, isUrgent: false };
-        return { label: 'Telah lewat', isUrgent: false };
-    }, [nearestSession, today]);
-
-    // Tanggal-tanggal di Bulan Terpilih untuk Strip Horizontal Mobile
-    const monthCalendarDays = useMemo(() => {
-        const totalDays = new Date(selectedYear, selectedMonth + 1, 0).getDate();
-        const days = [];
-        for (let d = 1; d <= totalDays; d++) {
-            const dt = new Date(selectedYear, selectedMonth, d);
-            const dow = dt.getDay();
-            const yyyy = dt.getFullYear();
-            const mm = String(dt.getMonth() + 1).padStart(2, '0');
-            const dd = String(d).padStart(2, '0');
-            const iso = `${yyyy}-${mm}-${dd}`;
-            const hasKbm = activeDaysToInclude.includes(dow);
-            days.push({
-                dayNum: d,
-                dow,
-                dowName: DAY_NAMES_SHORT[dow],
-                iso,
-                isToday: iso === todayIso,
-                hasKbm,
-                slot: hasKbm ? monthlySlots.find(s => s.isoDate === iso) : undefined,
-            });
-        }
-        return days;
-    }, [selectedYear, selectedMonth, activeDaysToInclude, todayIso, monthlySlots]);
-
-    // Statistik Ringkas Bulanan
-    const stats = useMemo(() => {
-        const total = monthlySlots.length;
-        const completed = monthlySlots.filter(s => s.isPast || s.status === 'completed').length;
-        const readyMaterials = monthlySlots.filter(s => s.hasMaterial).length;
-        return { total, completed, readyMaterials };
-    }, [monthlySlots]);
-
-    // Scroll otomatis strip horizontal ke tanggal hari ini
-    useEffect(() => {
-        if (dateStripRef.current && isCurrentMonthActive) {
-            const todayElement = dateStripRef.current.querySelector('[data-is-today="true"]');
-            if (todayElement) {
-                todayElement.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        for (const slot of monthlySlots) {
+            const existing = map.get(slot.isoDate);
+            if (!existing) {
+                map.set(slot.isoDate, {
+                    isoDate: slot.isoDate,
+                    dayNum: slot.isoDate.split('-')[2] || '01',
+                    dayShort: slot.dayName.slice(0, 3),
+                    isToday: slot.isToday,
+                    dotColor: slot.statusDotColor,
+                    slots: [slot],
+                });
+            } else {
+                existing.slots.push(slot);
             }
         }
-    }, [isCurrentMonthActive]);
+        return Array.from(map.values());
+    }, [monthlySlots]);
+
+    // Filter linimasa ketika pengguna mengetuk tanggal tertentu (opsional toggle)
+    const visibleSlots = useMemo(() => {
+        if (!highlightedDateIso) return monthlySlots;
+        const filtered = monthlySlots.filter((s) => s.isoDate === highlightedDateIso);
+        return filtered.length > 0 ? filtered : monthlySlots;
+    }, [monthlySlots, highlightedDateIso]);
+
+    // Ringkasan Bulan
+    const stats = useMemo(() => {
+        const total = monthlySlots.length;
+        const completed = monthlySlots.filter((s) => s.hasJournal || (isStudent && s.hasStudentLogbook)).length;
+        const remaining = Math.max(0, total - completed);
+        const readyMaterials = monthlySlots.filter((s) => s.hasMaterial).length;
+        return { total, completed, remaining, readyMaterials };
+    }, [monthlySlots, isStudent]);
+
+    const handleOpenDetailSlot = (slot: ScheduleSessionItem) => {
+        setActiveDetailSlot(slot);
+        setIsEditingSchedule(false);
+        setAdjTimeRange(slot.adjustment?.timeRange || slot.timeRange);
+        setAdjNote(slot.adjustment?.note || '');
+    };
+
+    const handleSaveScheduleAdjustment = async (slot: ScheduleSessionItem) => {
+        const key = `${slot.isoDate}:${slot.subjectId || 'all'}`;
+        let savedId = adjustments[key]?.id;
+        if (process.env.NEXT_PUBLIC_API_URL && slot.subjectId) {
+            try {
+                const res = await apiClient.post<{ id_penyesuaian?: string }>('/jadwal-penyesuaian', {
+                    bidang_id: slot.subjectId,
+                    tanggal: slot.isoDate,
+                    time_range: adjTimeRange.trim() || null,
+                    note: adjNote.trim() || null,
+                });
+                savedId = res?.data?.id_penyesuaian || savedId;
+            } catch {
+                // fallback ke cache lokal
+            }
+        }
+        const next: Record<string, ScheduleAdjustment> = {
+            ...adjustments,
+            [key]: {
+                id: savedId,
+                timeRange: adjTimeRange.trim() || undefined,
+                note: adjNote.trim() || undefined,
+            },
+        };
+        setAdjustments(next);
+        if (typeof window !== 'undefined') {
+            localStorage.setItem(SCHEDULE_ADJUSTMENTS_KEY, JSON.stringify(next));
+        }
+        setIsEditingSchedule(false);
+        setActiveDetailSlot((prev) =>
+            prev
+                ? {
+                      ...prev,
+                      timeRange: adjTimeRange.trim() || prev.timeRange,
+                      adjustment: next[key],
+                  }
+                : null
+        );
+    };
+
+    const handleClearScheduleAdjustment = async (slot: ScheduleSessionItem) => {
+        const key = `${slot.isoDate}:${slot.subjectId || 'all'}`;
+        const existingId = adjustments[key]?.id;
+        if (process.env.NEXT_PUBLIC_API_URL && existingId) {
+            try {
+                await apiClient.delete(`/jadwal-penyesuaian/${existingId}`);
+            } catch {
+                // abaikan jika gagal
+            }
+        }
+        const next = { ...adjustments };
+        delete next[key];
+        setAdjustments(next);
+        if (typeof window !== 'undefined') {
+            localStorage.setItem(SCHEDULE_ADJUSTMENTS_KEY, JSON.stringify(next));
+        }
+        setIsEditingSchedule(false);
+        setActiveDetailSlot(null);
+    };
+
+    // Pengajar bidang aktif (untuk non-admin / single bidang)
+    const activeBidangTeachers = useMemo(() => {
+        if (scopedSubjects.length !== 1) return null;
+        const matched = scopedSubjects[0];
+        const pengajar = matched.pengajar || [];
+        return {
+            bidangName: matched.name,
+            internal: pengajar.find((p) => p.role === 'pengajar_internal' || p.role === 'internal_mentor')?.nama_lengkap || null,
+            industry: pengajar.find((p) => p.role === 'pengajar_industri' || p.role === 'industry_mentor')?.nama_lengkap || null,
+        };
+    }, [scopedSubjects]);
+
+    const showBidangTag = isAdmin && adminSelectedBidang === 'all' && scopedSubjects.length > 1;
+
+    const handleToggleDateFilter = (iso: string) => {
+        setHighlightedDateIso((prev) => (prev === iso ? '' : iso));
+    };
+
+    const renderMonthStepper = (align: 'left' | 'right', containerRef: React.RefObject<HTMLDivElement | null>) => (
+        <div ref={containerRef} className="relative inline-flex items-center">
+            <div className="inline-flex items-center bg-white border border-neutral-200 rounded-xl p-0.5 shadow-2xs h-10 sm:h-9">
+                <button
+                    type="button"
+                    onClick={handlePrevMonth}
+                    className="w-8 h-8 sm:w-7 sm:h-7 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer flex items-center justify-center"
+                    title="Bulan sebelumnya"
+                >
+                    <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setIsMonthDropdownOpen((prev) => !prev)}
+                    className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 min-w-[136px] h-8 sm:h-7 rounded-lg text-[13px] sm:text-xs font-bold text-neutral-800 font-mono hover:bg-neutral-50 transition-colors cursor-pointer"
+                    title="Pilih bulan langsung"
+                >
+                    <span className="truncate">
+                        {MONTH_NAMES_ID[selectedMonth]} {selectedYear}
+                    </span>
+                    <ChevronDown
+                        className={clsx(
+                            'w-3.5 h-3.5 text-neutral-500 transition-transform shrink-0',
+                            isMonthDropdownOpen && 'rotate-180'
+                        )}
+                    />
+                </button>
+                <button
+                    type="button"
+                    onClick={handleNextMonth}
+                    className="w-8 h-8 sm:w-7 sm:h-7 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer flex items-center justify-center"
+                    title="Bulan berikutnya"
+                >
+                    <ChevronRight className="w-4 h-4" />
+                </button>
+            </div>
+
+            {isMonthDropdownOpen && (
+                <div
+                    className={clsx(
+                        'absolute top-full mt-1.5 z-40 w-56 max-h-64 overflow-y-auto rounded-xl bg-white border border-neutral-200 shadow-lg py-1 animate-in fade-in duration-100',
+                        align === 'left' ? 'left-0' : 'right-0'
+                    )}
+                >
+                    {monthOptions.map((opt) => {
+                        const isSelected = opt.code === activeMonthCode;
+                        return (
+                            <button
+                                key={opt.code}
+                                type="button"
+                                onClick={() => handleSelectMonthCode(opt.code)}
+                                className={clsx(
+                                    'w-full px-3 py-2 text-left text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer',
+                                    isSelected
+                                        ? 'bg-neutral-100 text-neutral-900 font-bold'
+                                        : 'text-neutral-700 hover:bg-neutral-50'
+                                )}
+                            >
+                                <span className="truncate font-mono">{opt.label}</span>
+                                <span className="flex items-center gap-1.5 shrink-0">
+                                    {opt.isCurrent && (
+                                        <span className="text-[11px] font-semibold text-[#D6001C]">
+                                            Kini
+                                        </span>
+                                    )}
+                                    {isSelected && <Check className="w-3.5 h-3.5 text-neutral-900" />}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
+        </div>
+    );
 
     if (isLoading) {
         return (
@@ -459,729 +781,892 @@ export default function SchedulePage() {
     }
 
     return (
-        <div className="w-full max-w-[1680px] mx-auto space-y-4 sm:space-y-6 pb-20 sm:pb-16">
-            {/* ── 1. UNIFIED APP HEADER (DESKTOP & MOBILE) ── */}
+        <div className="w-full max-w-[1680px] mx-auto space-y-4 sm:space-y-5 pb-24 sm:pb-16">
+            {/* ── 1. HEADER & NAVIGASI BULAN ── */}
             <div className="pt-1">
-                {/* Mobile Native Topbar */}
-                <div className="flex sm:hidden items-center justify-between min-h-[44px] gap-2 pb-1.5 border-b border-neutral-100">
-                    {isStudent && (
-                        <Link
-                            href="/"
-                            className="w-9 h-9 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 flex items-center justify-center transition-colors active:scale-95 shrink-0"
-                            title="Kembali"
+                {/* Mobile Header Bar (Unified Month Stepper Dropdown) */}
+                <div className="flex sm:hidden items-center justify-between gap-2 pb-2.5 border-b border-neutral-200/80">
+                    {renderMonthStepper('left', mobilePickerRef)}
+
+                    {!isCurrentMonthActive ? (
+                        <button
+                            type="button"
+                            onClick={handleResetCurrentMonth}
+                            className="h-9 px-2.5 rounded-lg text-xs font-bold text-[#D6001C] hover:bg-neutral-100 transition-colors cursor-pointer shrink-0"
                         >
-                            <ArrowLeft className="w-4.5 h-4.5" />
-                        </Link>
+                            Bulan Ini
+                        </button>
+                    ) : (
+                        <span className="text-xs font-mono font-medium text-neutral-500 shrink-0">
+                            {stats.total} Pertemuan
+                        </span>
                     )}
-
-                    <div className={clsx("flex-1 min-w-0", isStudent ? "text-center" : "text-left")}>
-                        <h1 className="text-base font-extrabold text-neutral-900 tracking-tight truncate">
-                            Jadwal KBM DTP
-                        </h1>
-                        <p className="text-[11px] font-medium text-neutral-500 truncate">
-                            {MONTH_NAMES_ID[selectedMonth]} {selectedYear}
-                        </p>
-                    </div>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                        <button
-                            type="button"
-                            onClick={handlePrevMonth}
-                            className="w-8 h-8 rounded-lg bg-neutral-50 hover:bg-neutral-100 text-neutral-700 flex items-center justify-center transition-colors cursor-pointer"
-                            title="Bulan sebelumnya"
-                        >
-                            <ChevronLeft className="w-4 h-4" />
-                        </button>
-                        <button
-                            type="button"
-                            onClick={handleNextMonth}
-                            className="w-8 h-8 rounded-lg bg-neutral-50 hover:bg-neutral-100 text-neutral-700 flex items-center justify-center transition-colors cursor-pointer"
-                            title="Bulan berikutnya"
-                        >
-                            <ChevronRight className="w-4 h-4" />
-                        </button>
-                    </div>
                 </div>
 
-                {/* Desktop Topbar */}
+                {/* Desktop & Tablet Topbar */}
                 <div className="hidden sm:flex flex-row items-center justify-between gap-4 py-2 border-b border-neutral-200/80">
-                    <div className="flex items-center gap-3">
-                        <h1 className="text-2xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
-                            Jadwal KBM Praktikum
+                    <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+                        <h1 className="text-xl sm:text-2xl font-extrabold text-neutral-900 tracking-tight">
+                            {isStudent ? 'Jadwal Saya' : 'Jadwal Mengajar & KBM'}
                         </h1>
                         {!isStudent && (
-                            <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-neutral-100 text-neutral-700 border border-neutral-200/80">
-                                {isInternalTeacher && 'Pengajar Internal • Jadwal Rabu'}
-                                {isIndustryMentor && 'Mentor Industri • Jadwal Kamis'}
-                                {isAdmin && 'Monitoring KBM DTP'}
+                            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-neutral-100 text-neutral-700 shrink-0">
+                                {isInternalTeacher && 'Pengajar Internal (Rabu)'}
+                                {isIndustryMentor && 'Mentor Industri (Kamis)'}
+                                {isAdmin && 'Monitoring Semua Bidang'}
                             </span>
                         )}
                     </div>
 
-                    {/* Month Picker Controls */}
-                    <div className="flex items-center gap-2">
-                        <div className="inline-flex items-center bg-white border border-neutral-200 rounded-xl p-0.5 shadow-2xs h-9">
-                            <button
-                                type="button"
-                                onClick={handlePrevMonth}
-                                className="p-1.5 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer"
-                                title="Bulan sebelumnya"
-                            >
-                                <ChevronLeft className="w-4 h-4" />
-                            </button>
-                            <span className="px-3 text-xs font-bold text-neutral-800 font-mono whitespace-nowrap min-w-[130px] text-center">
-                                {MONTH_NAMES_ID[selectedMonth]} {selectedYear}
-                            </span>
-                            <button
-                                type="button"
-                                onClick={handleNextMonth}
-                                className="p-1.5 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer"
-                                title="Bulan berikutnya"
-                            >
-                                <ChevronRight className="w-4 h-4" />
-                            </button>
-                        </div>
-
+                    <div className="flex items-center gap-2.5 shrink-0">
                         {!isCurrentMonthActive && (
                             <button
                                 type="button"
                                 onClick={handleResetCurrentMonth}
-                                className="px-3 h-9 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-bold text-neutral-700 shadow-2xs transition-colors cursor-pointer"
+                                className="px-2.5 h-9 rounded-lg text-xs font-bold text-[#D6001C] hover:bg-neutral-100 transition-colors cursor-pointer"
                             >
                                 Bulan Ini
                             </button>
                         )}
+                        {renderMonthStepper('right', desktopPickerRef)}
                     </div>
                 </div>
             </div>
 
-            {/* Filter Hari Khusus Admin */}
-            {isAdmin && (
-                <div className="flex items-center gap-2 border-b border-neutral-100 pb-2 overflow-x-auto no-scrollbar">
-                    <span className="text-xs font-semibold text-neutral-500 mr-1 shrink-0">Tampilkan Jadwal:</span>
-                    <button
-                        type="button"
-                        onClick={() => setAdminSelectedDay(3)}
-                        className={clsx(
-                            'px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer shrink-0',
-                            adminSelectedDay === 3 ? 'bg-neutral-900 text-white shadow-2xs' : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
-                        )}
-                    >
-                        Sesi Rabu (Internal)
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setAdminSelectedDay(4)}
-                        className={clsx(
-                            'px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer shrink-0',
-                            adminSelectedDay === 4 ? 'bg-neutral-900 text-white shadow-2xs' : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
-                        )}
-                    >
-                        Sesi Kamis (Industri)
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setAdminSelectedDay('all')}
-                        className={clsx(
-                            'px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer shrink-0',
-                            adminSelectedDay === 'all' ? 'bg-neutral-900 text-white shadow-2xs' : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
-                        )}
-                    >
-                        Semua Sesi
-                    </button>
-                </div>
-            )}
-
-            {/* ── 2. MOBILE NATIVE VIEW: DATE STRIP & CONTINUOUS LIST ── */}
-            <div className="block sm:hidden space-y-3">
-                {/* Horizontal Native Date Strip */}
-                <div
-                    ref={dateStripRef}
-                    className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 px-0.5 border-b border-neutral-100"
-                >
-                    {monthCalendarDays.map((d) => {
-                        const isSelected = selectedDateIso === d.iso;
-                        return (
-                            <button
-                                key={d.iso}
-                                type="button"
-                                data-is-today={d.isToday ? 'true' : undefined}
-                                onClick={() => {
-                                    setSelectedDateIso(d.iso);
-                                    if (d.slot) {
-                                        setActiveDetailSlot(d.slot);
-                                    }
-                                }}
-                                className={clsx(
-                                    "flex flex-col items-center justify-center min-w-[42px] py-2 rounded-xl transition-all cursor-pointer relative shrink-0",
-                                    d.isToday
-                                        ? "bg-neutral-900 text-white"
-                                        : isSelected
-                                        ? "bg-neutral-200/80 text-neutral-900 font-bold"
-                                        : "hover:bg-neutral-100 text-neutral-700"
-                                )}
-                            >
-                                <span className={clsx(
-                                    "text-[10px] font-medium uppercase tracking-tight",
-                                    d.isToday ? "text-neutral-300" : "text-neutral-400"
-                                )}>
-                                    {d.dowName}
-                                </span>
-                                <span className="text-sm font-bold font-mono mt-0.5">
-                                    {d.dayNum}
-                                </span>
-
-                                {/* KBM Dot Indicator */}
-                                {d.hasKbm && (
-                                    <span className={clsx(
-                                        "w-1 h-1 rounded-full mt-1",
-                                        d.isToday ? "bg-[#D6001C]" : "bg-neutral-900"
-                                    )} />
-                                )}
-                            </button>
-                        );
-                    })}
+            {/* ── FILTER LINTAS HARI (Semua / Rabu / Kamis + Bidang Admin) ── */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-1">
+                <div className="inline-flex items-center bg-neutral-100 p-1 rounded-xl gap-1 overflow-x-auto">
+                    {[
+                        { key: 'all' as const, label: 'Semua (Rabu & Kamis)' },
+                        { key: 3 as const, label: 'Rabu (Internal)' },
+                        { key: 4 as const, label: 'Kamis (Industri)' },
+                    ].map((item) => (
+                        <button
+                            key={String(item.key)}
+                            type="button"
+                            onClick={() => setSelectedDayFilter(item.key)}
+                            className={clsx(
+                                'min-h-[38px] sm:min-h-[34px] px-3 py-2 sm:py-1.5 rounded-lg text-[13px] sm:text-xs font-bold transition-all cursor-pointer whitespace-nowrap',
+                                selectedDayFilter === item.key
+                                    ? 'bg-neutral-900 text-white shadow-2xs'
+                                    : 'text-neutral-600 hover:text-neutral-900'
+                            )}
+                        >
+                            {item.label}
+                        </button>
+                    ))}
                 </div>
 
-                {/* Sesi Terdekat Glance Bar (Minimalist Banner Native) */}
-                {nearestSession && (
-                    <div
-                        onClick={() => setActiveDetailSlot(nearestSession)}
-                        className="px-3.5 py-2.5 rounded-xl bg-neutral-50 border border-neutral-200 flex items-center justify-between gap-3 cursor-pointer active:bg-neutral-100 transition-colors"
+                {isAdmin && subjects.length > 0 && (
+                    <select
+                        value={adminSelectedBidang}
+                        onChange={(e) => setAdminSelectedBidang(e.target.value)}
+                        aria-label="Filter Bidang Kompetensi"
+                        className="w-full sm:w-auto h-10 sm:h-9 px-3 rounded-xl border border-neutral-200 bg-white text-base sm:text-xs font-semibold text-neutral-800 focus:outline-none focus:border-neutral-900 cursor-pointer"
                     >
-                        <div className="min-w-0 flex items-center gap-2.5">
-                            <span className="w-2 h-2 rounded-full bg-[#D6001C] shrink-0" />
-                            <div className="truncate">
-                                <span className="text-[11px] font-bold text-neutral-900 mr-2 truncate">
-                                    {nearestSession.isToday ? 'Sesi Hari Ini' : `Sesi ${nearestSession.dayName}`}:
-                                </span>
-                                <span className="text-[11px] text-neutral-600 truncate">
-                                    {nearestSession.topic}
-                                </span>
-                            </div>
-                        </div>
+                        <option value="all">Semua Bidang ({subjects.length})</option>
+                        {subjects.map((sub) => (
+                            <option key={sub.id} value={String(sub.id)}>
+                                {sub.name}
+                            </option>
+                        ))}
+                    </select>
+                )}
+            </div>
 
-                        <span className="text-[10px] font-mono font-bold text-[#D6001C] shrink-0 bg-white px-2 py-0.5 rounded border border-neutral-200">
-                            {countdownInfo?.label}
+            {/* ── 2. MOBILE & TABLET VIEW (0px–1023px): FLAT AGENDA LIST ── */}
+            <div className="block lg:hidden space-y-3">
+                {/* Strip Ringkas Progres Flat */}
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-neutral-50/70 border border-neutral-200/80 text-xs">
+                    <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                        <span className="font-bold text-emerald-700 font-mono whitespace-nowrap">
+                            {stats.completed} Selesai
+                        </span>
+                        <span className="text-neutral-300">·</span>
+                        <span className="font-semibold text-neutral-700 font-mono whitespace-nowrap">
+                            {stats.remaining} Belum
+                        </span>
+                        <span className="text-neutral-300">·</span>
+                        <span className="text-neutral-600 font-mono whitespace-nowrap">
+                            {stats.readyMaterials} Modul
                         </span>
                     </div>
-                )}
+                    {highlightedDateIso ? (
+                        <button
+                            type="button"
+                            onClick={() => setHighlightedDateIso('')}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-neutral-200 text-xs font-semibold text-neutral-700 cursor-pointer"
+                        >
+                            <span>{highlightedDateIso}</span>
+                            <X className="w-3.5 h-3.5" />
+                        </button>
+                    ) : activeBidangTeachers ? (
+                        <span className="text-xs font-medium text-neutral-600 truncate">
+                            {activeBidangTeachers.bidangName}
+                        </span>
+                    ) : null}
+                </div>
 
-                {/* Continuous Native List View (Non-Card Grouped Agenda) */}
-                <div className="divide-y divide-neutral-100 border-t border-b border-neutral-100">
-                    {monthlySlots.length === 0 ? (
-                        <div className="py-12 text-center text-xs text-neutral-400">
-                            Tidak ada jadwal sesi KBM pada bulan ini.
+                {/* Daftar Agenda Flat */}
+                <div className="divide-y divide-neutral-200/80 border-t border-b border-neutral-200/80 bg-white">
+                    {visibleSlots.length === 0 ? (
+                        <div className="py-12 text-center text-sm text-neutral-500">
+                            Tidak ada jadwal sesi pada bulan ini.
                         </div>
                     ) : (
-                        monthlySlots.map((slot) => {
-                            const dateParts = slot.isoDate.split('-');
-                            const dayNum = dateParts[2] || '01';
-
+                        visibleSlots.map((slot) => {
+                            const dayNum = slot.isoDate.split('-')[2] || '01';
                             return (
                                 <div
                                     key={slot.id}
-                                    onClick={() => setActiveDetailSlot(slot)}
-                                    className={clsx(
-                                        "flex items-center gap-3.5 py-3 px-1 transition-colors active:bg-neutral-50 cursor-pointer",
-                                        slot.isToday ? "bg-red-50/20" : ""
-                                    )}
+                                    onClick={() => handleOpenDetailSlot(slot)}
+                                    className="flex items-center gap-3.5 min-h-[88px] py-4.5 sm:py-5 px-1 sm:px-2.5 transition-colors active:bg-neutral-50 hover:bg-neutral-50/60 cursor-pointer"
                                 >
-                                    {/* Date Column (Left Anchor) */}
-                                    <div className="w-10 text-center shrink-0">
-                                        <span className={clsx(
-                                            "text-lg font-black font-mono block leading-none",
-                                            slot.isToday ? "text-[#D6001C]" : "text-neutral-900"
-                                        )}>
+                                    {/* Kolom Tanggal */}
+                                    <div className="w-11 sm:w-12 text-center shrink-0">
+                                        <span
+                                            className={clsx(
+                                                'text-lg sm:text-xl font-black font-mono block leading-none',
+                                                slot.isToday ? 'text-[#D6001C]' : 'text-neutral-900'
+                                            )}
+                                        >
                                             {dayNum}
                                         </span>
-                                        <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-tight block mt-0.5">
+                                        <span className="text-[11px] font-bold text-neutral-500 uppercase tracking-wide block mt-1">
                                             {slot.dayName.slice(0, 3)}
                                         </span>
                                     </div>
 
-                                    {/* Vertical Hairline Bar */}
-                                    <div className={clsx(
-                                        "w-0.5 h-10 rounded-full shrink-0",
-                                        slot.isToday
-                                            ? "bg-[#D6001C]"
-                                            : slot.status === 'completed'
-                                            ? "bg-emerald-500"
-                                            : "bg-neutral-200"
-                                    )} />
+                                    {/* Garis Status Vertikal */}
+                                    <div
+                                        className={clsx(
+                                            'w-[3px] self-stretch rounded-full shrink-0 my-0.5',
+                                            slot.isToday
+                                                ? 'bg-[#D6001C]'
+                                                : slot.status === 'completed'
+                                                ? 'bg-emerald-500'
+                                                : slot.status === 'scheduled_ready' || slot.status === 'today_ready'
+                                                ? 'bg-blue-500'
+                                                : 'bg-neutral-200'
+                                        )}
+                                    />
 
-                                    {/* Information Body */}
-                                    <div className="flex-1 min-w-0 space-y-0.5">
-                                        <div className="flex items-center gap-1.5 flex-wrap">
-                                            <span className="text-[10px] font-mono font-bold text-neutral-400">
-                                                Sesi {String(slot.num).padStart(2, '0')}
-                                            </span>
-                                            <span className="text-neutral-300">•</span>
-                                            <span className="text-[10px] font-mono text-neutral-500">
-                                                07:30 - 15:30 WIB
-                                            </span>
-                                            {/* Status Badge: Tampilan netral untuk Sesi Telah Lewat dengan dot hijau */}
-                                            <span className={clsx(
-                                                "ml-auto text-[10px] font-semibold px-2 py-0.5 rounded-full border inline-flex items-center gap-1",
-                                                slot.isToday
-                                                    ? "bg-red-50 text-[#D6001C] border-red-200 font-bold"
-                                                    : "bg-neutral-50 text-neutral-700 border-neutral-200"
-                                            )}>
-                                                <span className={clsx('w-1.5 h-1.5 rounded-full shrink-0', slot.statusDotColor)} />
-                                                <span>{slot.statusLabel}</span>
-                                            </span>
-                                        </div>
+                                    {/* Isi Agenda */}
+                                    <div className="flex-1 min-w-0 space-y-1.5">
+                                        <span className="text-xs font-mono text-neutral-500 block truncate">
+                                            Sesi {String(slot.num).padStart(2, '0')} · {slot.timeRange}
+                                        </span>
 
-                                        <h3 className="text-xs font-bold text-neutral-900 leading-snug truncate">
+                                        <h3
+                                            className={clsx(
+                                                'text-[15px] sm:text-base leading-snug line-clamp-2',
+                                                slot.hasRealTopic ? 'font-bold text-neutral-900' : 'font-medium text-neutral-400'
+                                            )}
+                                        >
                                             {slot.topic}
                                         </h3>
 
-                                        <p className="text-[11px] text-neutral-500 truncate">
-                                            {slot.mentor} • {slot.room}
-                                        </p>
+                                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-neutral-500">
+                                            {showBidangTag && (
+                                                <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-neutral-100 text-neutral-700">
+                                                    {slot.subject}
+                                                </span>
+                                            )}
+                                            {slot.hasRealTopic && (
+                                                <>
+                                                    <span className="truncate font-medium text-neutral-700">{slot.mentor}</span>
+                                                    <span className="text-neutral-300">·</span>
+                                                </>
+                                            )}
+                                            {slot.adjustment && (
+                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-white border border-amber-300 text-amber-700 text-[11px] font-semibold">
+                                                    Penyesuaian Jadwal{slot.adjustment.note ? `: ${slot.adjustment.note}` : ''}
+                                                </span>
+                                            )}
+                                        </div>
                                     </div>
 
-                                    {/* Chevron Right */}
-                                    <ChevronRight className="w-4 h-4 text-neutral-400 shrink-0" />
+                                    {/* Sisi Kanan: Status sejajar horizontal dengan tombol > */}
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                        <span
+                                            className={clsx(
+                                                'text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap',
+                                                slot.statusTextColor
+                                            )}
+                                        >
+                                            <span className={clsx('w-1.5 h-1.5 rounded-full shrink-0', slot.statusDotColor)} />
+                                            {slot.statusLabel}
+                                        </span>
+                                        <ChevronRight className="w-4 h-4 text-neutral-400 shrink-0" />
+                                    </div>
                                 </div>
                             );
                         })
                     )}
                 </div>
-            </div>
 
-            {/* ── 3. DESKTOP DUAL-PANE VIEW (AGENDA KIRI 65% + KALENDER KANAN 35%) ── */}
-            <div className="hidden sm:grid grid-cols-12 gap-5 items-start">
-                {/* ── SISI KIRI (8 KOLOM / 65%): AGENDA LINIMASA SESI TERSTRUKTUR ── */}
-                <div className="col-span-8 space-y-4">
-                    {/* Ringkasan Strip Sesi */}
-                    <div className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-neutral-200/90 shadow-2xs text-xs">
-                        <div className="flex items-center gap-4">
-                            <div className="flex items-center gap-1.5">
-                                <span className="font-bold text-neutral-400 uppercase text-[10px] tracking-wider">Total:</span>
-                                <span className="font-mono font-bold text-neutral-900">{stats.total} Sesi</span>
-                            </div>
-                            <span className="text-neutral-200">•</span>
-                            <div className="flex items-center gap-1.5">
-                                <span className="font-bold text-neutral-400 uppercase text-[10px] tracking-wider">Selesai:</span>
-                                <span className="font-mono font-bold text-emerald-700">{stats.completed} Pertemuan</span>
-                            </div>
-                            <span className="text-neutral-200">•</span>
-                            <div className="flex items-center gap-1.5">
-                                <span className="font-bold text-neutral-400 uppercase text-[10px] tracking-wider">Modul Siap:</span>
-                                <span className="font-mono font-bold text-neutral-800">{stats.readyMaterials} Modul</span>
-                            </div>
-                        </div>
-
-                        <div className="flex items-center gap-3 text-[11px] text-neutral-500 font-medium">
-                            <span className="flex items-center gap-1.5">
-                                <span className="w-2 h-2 rounded-full bg-emerald-500" /> Selesai
-                            </span>
-                            <span className="flex items-center gap-1.5">
-                                <span className="w-2 h-2 rounded-full bg-blue-500" /> Modul Siap
-                            </span>
-                            <span className="flex items-center gap-1.5">
-                                <span className="w-2 h-2 rounded-full bg-amber-500" /> Menunggu Modul
-                            </span>
+                {/* Tim Pengajar Bidang (Tablet & Mobile Ringkas) */}
+                {activeBidangTeachers && (activeBidangTeachers.internal || activeBidangTeachers.industry) && (
+                    <div className="px-3.5 py-3 rounded-xl bg-neutral-50/70 border border-neutral-200/80 space-y-1.5 text-xs">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block">
+                            Tim Pengajar {activeBidangTeachers.bidangName}
+                        </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                            {activeBidangTeachers.internal && (
+                                <div className="flex items-center justify-between sm:justify-start gap-2">
+                                    <span className="text-neutral-500">Internal (Rabu):</span>
+                                    <span className="font-semibold text-neutral-900 truncate">{activeBidangTeachers.internal}</span>
+                                </div>
+                            )}
+                            {activeBidangTeachers.industry && (
+                                <div className="flex items-center justify-between sm:justify-start gap-2">
+                                    <span className="text-neutral-500">Industri (Kamis):</span>
+                                    <span className="font-semibold text-neutral-900 truncate">{activeBidangTeachers.industry}</span>
+                                </div>
+                            )}
                         </div>
                     </div>
+                )}
+            </div>
 
-                    {/* Linimasa Sesi Terstruktur */}
-                    <div className="bg-white rounded-2xl border border-neutral-200/90 shadow-2xs overflow-hidden">
-                        <div className="px-5 py-3 border-b border-neutral-100 bg-neutral-50/70 flex items-center justify-between">
-                            <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-700 font-mono">
+            {/* ── 3. DESKTOP DUAL-PANE VIEW (lg+: LINIMASA 8 KOLOM + KALENDER 4 KOLOM) ── */}
+            <div className="hidden lg:grid lg:grid-cols-12 gap-6 items-start">
+                {/* Sisi Kiri (8 Kolom): Ringkasan Flat & Linimasa */}
+                <div className="col-span-8 space-y-4">
+                    {/* Bar Ringkasan Flat Bersih */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-neutral-50/60 border border-neutral-200/80 text-[13px]">
+                        <div className="flex flex-wrap items-center gap-4">
+                            <div className="flex items-center gap-1.5">
+                                <span className="font-mono font-bold text-emerald-700">{stats.completed}</span>
+                                <span className="text-neutral-500 text-xs">Terlaksana</span>
+                            </div>
+                            <div className="h-3.5 w-px bg-neutral-200" />
+                            <div className="flex items-center gap-1.5">
+                                <span className="font-mono font-bold text-neutral-900">{stats.remaining}</span>
+                                <span className="text-neutral-500 text-xs">Belum Terlaksana</span>
+                            </div>
+                            <div className="h-3.5 w-px bg-neutral-200" />
+                            <div className="flex items-center gap-1.5">
+                                <span className="font-mono font-bold text-neutral-900">{stats.readyMaterials}</span>
+                                <span className="text-xs font-medium text-neutral-500">Modul Siap</span>
+                            </div>
+                            {activeBidangTeachers && (
+                                <>
+                                    <div className="h-3.5 w-px bg-neutral-200" />
+                                    <span className="text-xs font-semibold text-neutral-800">
+                                        {activeBidangTeachers.bidangName}
+                                    </span>
+                                </>
+                            )}
+                        </div>
+
+                        {highlightedDateIso && (
+                            <button
+                                type="button"
+                                onClick={() => setHighlightedDateIso('')}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-neutral-200 hover:bg-neutral-100 text-xs font-semibold text-neutral-700 cursor-pointer"
+                            >
+                                <span>Filter: {highlightedDateIso}</span>
+                                <X className="w-3.5 h-3.5" />
+                            </button>
+                        )}
+                    </div>
+
+                    {/* Linimasa Sesi Praktikum */}
+                    <div className="bg-white rounded-2xl border border-neutral-200/80 overflow-hidden">
+                        <div className="px-5 py-3 border-b border-neutral-200/80 bg-neutral-50/60 flex items-center justify-between">
+                            <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-700">
                                 Linimasa Sesi Praktikum
                             </h2>
-                            <span className="text-[11px] text-neutral-500 font-mono">
-                                {monthlySlots.length} Pertemuan
+                            <span className="text-xs text-neutral-500 font-mono">
+                                {visibleSlots.length} Pertemuan
                             </span>
                         </div>
 
-                        {monthlySlots.length === 0 ? (
-                            <div className="p-12 text-center text-xs text-neutral-400">
-                                Tidak ada jadwal sesi praktikum pada bulan ini.
+                        {visibleSlots.length === 0 ? (
+                            <div className="p-12 text-center text-sm text-neutral-500">
+                                Tidak ada jadwal sesi praktikum pada periode/filter ini.
                             </div>
                         ) : (
-                            <div className="divide-y divide-neutral-100">
-                                {monthlySlots.map((slot) => {
-                                    return (
-                                        <div
-                                            key={slot.id}
-                                            className={clsx(
-                                                "p-4 flex items-center justify-between gap-4 transition-colors hover:bg-neutral-50/60",
-                                                slot.isToday ? "bg-red-50/20" : ""
-                                            )}
-                                        >
-                                            {/* Sisi Kiri: Tanggal & Sesi */}
-                                            <div className="flex items-start gap-4 min-w-0 flex-1">
-                                                <div className={clsx(
-                                                    "w-12 h-12 rounded-xl flex flex-col items-center justify-center shrink-0 border text-center font-mono",
+                            <div className="divide-y divide-neutral-200/70">
+                                {visibleSlots.map((slot) => (
+                                    <div
+                                        key={slot.id}
+                                        id={`slot-${slot.id}`}
+                                        className="relative px-5 py-4 grid grid-cols-[minmax(0,1fr)_140px_auto] items-center gap-4 transition-colors hover:bg-neutral-50/60"
+                                    >
+                                        {slot.isToday && (
+                                            <span className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full bg-[#D6001C]" />
+                                        )}
+
+                                        {/* Kiri: Kotak Tanggal + Judul & 1 Baris Metadata */}
+                                        <div className="flex items-start gap-4 min-w-0">
+                                            <div
+                                                className={clsx(
+                                                    'w-12 h-12 rounded-xl flex flex-col items-center justify-center shrink-0 border text-center font-mono',
                                                     slot.isToday
-                                                        ? "bg-neutral-900 text-white border-neutral-900 shadow-2xs"
-                                                        : "bg-neutral-50 text-neutral-800 border-neutral-200/80"
-                                                )}>
-                                                    <span className="text-base font-extrabold leading-none">
-                                                        {slot.isoDate.split('-')[2]}
-                                                    </span>
-                                                    <span className="text-[9px] font-bold uppercase tracking-tight block mt-0.5 opacity-80">
-                                                        {slot.dayName.slice(0, 3)}
-                                                    </span>
-                                                </div>
+                                                        ? 'bg-[#D6001C] text-white border-[#D6001C]'
+                                                        : 'bg-neutral-50 text-neutral-900 border-neutral-200/80'
+                                                )}
+                                            >
+                                                <span className="text-lg font-extrabold leading-none">
+                                                    {slot.isoDate.split('-')[2]}
+                                                </span>
+                                                <span className="text-[11px] font-bold uppercase tracking-wide block mt-0.5 opacity-85">
+                                                    {slot.dayName.slice(0, 3)}
+                                                </span>
+                                            </div>
 
-                                                <div className="min-w-0 space-y-1">
-                                                    <div className="flex items-center gap-2 flex-wrap">
-                                                        <span className="text-xs font-bold font-mono text-neutral-500">
-                                                            Sesi {String(slot.num).padStart(2, '0')}
-                                                        </span>
-                                                        <span className="text-neutral-300">•</span>
-                                                        <span className="text-xs font-mono text-neutral-500">
-                                                            07:30 - 15:30 WIB
-                                                        </span>
-                                                        {/* Status Badge: Tampilan netral untuk Sesi Telah Lewat dengan dot hijau */}
-                                                        <span className={clsx(
-                                                            "text-[10px] font-semibold px-2 py-0.5 rounded-full border inline-flex items-center gap-1",
-                                                            slot.isToday
-                                                                ? "bg-red-50 text-[#D6001C] border-red-200 font-bold"
-                                                                : "bg-neutral-50 text-neutral-700 border-neutral-200"
-                                                        )}>
-                                                            <span className={clsx('w-1.5 h-1.5 rounded-full shrink-0', slot.statusDotColor)} />
-                                                            <span>{slot.statusLabel}</span>
-                                                        </span>
-                                                    </div>
-
-                                                    <h3 className="text-sm font-bold text-neutral-900 leading-snug truncate">
+                                            <div className="min-w-0 space-y-1 flex-1 pt-0.5">
+                                                <div className="flex items-center gap-2 min-w-0">
+                                                    <h3
+                                                        className={clsx(
+                                                            'text-[15px] leading-snug line-clamp-2',
+                                                            slot.hasRealTopic
+                                                                ? 'font-bold text-neutral-900'
+                                                                : 'font-medium text-neutral-400'
+                                                        )}
+                                                    >
                                                         {slot.topic}
                                                     </h3>
+                                                    {showBidangTag && (
+                                                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-neutral-100 text-neutral-700 shrink-0">
+                                                            {slot.subject}
+                                                        </span>
+                                                    )}
+                                                    {slot.adjustment && (
+                                                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white border border-amber-300 text-amber-700 shrink-0">
+                                                            Penyesuaian Jadwal
+                                                        </span>
+                                                    )}
+                                                </div>
 
-                                                    <div className="flex items-center gap-2 text-xs text-neutral-500">
-                                                        <span className="font-semibold text-neutral-800">{slot.mentor}</span>
-                                                        <span>•</span>
-                                                        <span>{slot.room}</span>
-                                                    </div>
+                                                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-neutral-600">
+                                                    <span className="font-mono font-semibold text-neutral-700">
+                                                        Sesi {String(slot.num).padStart(2, '0')}
+                                                    </span>
+                                                    <span className="text-neutral-300">·</span>
+                                                    <span className="font-mono text-neutral-500">
+                                                        {slot.timeRange}
+                                                    </span>
+                                                    {slot.hasRealTopic && (
+                                                        <>
+                                                            <span className="text-neutral-300">·</span>
+                                                            <span className="text-neutral-700 font-medium truncate max-w-[200px]">
+                                                                {slot.mentor}
+                                                            </span>
+                                                        </>
+                                                    )}
                                                 </div>
                                             </div>
-
-                                            {/* Sisi Kanan: Aksi Cepat Kontekstual */}
-                                            <div className="shrink-0 flex items-center gap-2">
-                                                {slot.isToday ? (
-                                                    <Link
-                                                        href={isStudent ? '/logbook' : '/jurnal'}
-                                                        className="h-8.5 px-3.5 rounded-xl bg-[#D6001C] hover:bg-[#B50018] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
-                                                    >
-                                                        <Activity className="w-3.5 h-3.5" />
-                                                        <span>{isStudent ? 'Buka Logbook' : 'Masuk Sesi Kelas'}</span>
-                                                    </Link>
-                                                ) : slot.hasMaterial ? (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setPreviewMaterial(slot.material || null)}
-                                                        className="h-8.5 px-3 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
-                                                    >
-                                                        <Eye className="w-3.5 h-3.5 text-neutral-500" />
-                                                        <span>Pratinjau Modul</span>
-                                                    </button>
-                                                ) : !isStudent ? (
-                                                    <Link
-                                                        href={`/materials?date=${slot.isoDate}`}
-                                                        className="h-8.5 px-3 rounded-xl border border-[#D6001C]/30 bg-white hover:bg-neutral-50 text-[#D6001C] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
-                                                    >
-                                                        <Plus className="w-3.5 h-3.5" />
-                                                        <span>Unggah Modul</span>
-                                                    </Link>
-                                                ) : (
-                                                    <span className="text-xs text-neutral-400 font-mono">
-                                                        Modul disiapkan
-                                                    </span>
-                                                )}
-                                            </div>
                                         </div>
-                                    );
-                                })}
+
+                                        {/* Tengah: Kolom Status Lurus Vertikal */}
+                                        <div className="flex items-center">
+                                            <span className={clsx('text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap', slot.statusTextColor)}>
+                                                <span className={clsx('w-1.5 h-1.5 rounded-full shrink-0', slot.statusDotColor)} />
+                                                {slot.statusLabel}
+                                            </span>
+                                        </div>
+
+                                        {/* Kanan: Aksi Kontekstual */}
+                                        <div className="shrink-0 flex items-center justify-end gap-2">
+                                            {slot.hasJournal && slot.journalId && !isStudent && (
+                                                <Link
+                                                    href={`/jurnal/history/${slot.journalId}`}
+                                                    className="h-9 px-3 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                                                >
+                                                    <FileText className="w-3.5 h-3.5 text-neutral-400" />
+                                                    <span>Jurnal</span>
+                                                </Link>
+                                            )}
+
+                                            {slot.hasMaterial && slot.material && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPreviewMaterial(slot.material)}
+                                                    className="h-9 px-3 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                                                >
+                                                    <Eye className="w-3.5 h-3.5 text-neutral-400" />
+                                                    <span>Modul</span>
+                                                </button>
+                                            )}
+
+                                            {slot.isToday ? (
+                                                <Link
+                                                    href={isStudent ? '/logbook' : isAdmin ? '/jurnal/history' : `/jurnal?date=${slot.isoDate}`}
+                                                    className="h-9 px-3.5 rounded-xl bg-[#D6001C] hover:bg-[#B50018] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+                                                >
+                                                    <Activity className="w-3.5 h-3.5" />
+                                                    <span>{isStudent ? 'Buka Logbook' : isAdmin ? 'Pantau' : 'Masuk Sesi'}</span>
+                                                </Link>
+                                            ) : !slot.hasJournal && !isStudent && !isAdmin ? (
+                                                <div className="flex items-center gap-1.5">
+                                                    <Link
+                                                        href={`/jurnal?date=${slot.isoDate}`}
+                                                        className="h-9 px-3 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                                                    >
+                                                        <FileText className="w-3.5 h-3.5 text-neutral-500" />
+                                                        <span>Isi Jurnal</span>
+                                                    </Link>
+                                                    {!slot.hasMaterial && !slot.isPast && (
+                                                        <Link
+                                                            href={`/materials?date=${slot.isoDate}`}
+                                                            className="h-9 px-3 rounded-xl text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                                                        >
+                                                            <Plus className="w-3.5 h-3.5" />
+                                                            <span>Modul</span>
+                                                        </Link>
+                                                    )}
+                                                </div>
+                                            ) : null}
+                                            <button
+                                                type="button"
+                                                onClick={() => handleOpenDetailSlot(slot)}
+                                                className="h-9 px-2.5 rounded-xl text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 text-xs font-semibold inline-flex items-center cursor-pointer"
+                                                title="Detail & Penyesuaian Jadwal"
+                                            >
+                                                Detail
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))}
                             </div>
                         )}
                     </div>
                 </div>
 
-                {/* ── SISI KANAN (4 KOLOM / 35%): MINI CALENDAR WIDGET & FOCUS CARD ── */}
-                <div className="col-span-4 space-y-4">
-                    {/* Kartu Sesi Terdekat (Smart Focus Hero) */}
-                    {nearestSession && (
-                        <div className="p-4 sm:p-5 rounded-2xl bg-neutral-900 text-white shadow-xs space-y-3 border border-neutral-800">
-                            <div className="flex items-center justify-between">
-                                <span className="text-[10px] font-mono uppercase font-bold tracking-widest text-[#D6001C] bg-white/10 px-2 py-0.5 rounded">
-                                    {nearestSession.isToday ? 'SESI HARI INI' : 'SESI BERIKUTNYA'}
+                {/* Sisi Kanan (4 Kolom Sticky): Kalender & Pengajar Bidang Terintegrasi */}
+                <div className="col-span-4 lg:sticky lg:top-6">
+                    <div className="p-4 rounded-2xl bg-white border border-neutral-200/80 space-y-4">
+                        <div className="space-y-3">
+                            <div className="flex items-center justify-between pb-2.5 border-b border-neutral-100">
+                                <span className="text-[13px] font-bold text-neutral-900">
+                                    Kalender Sesi
                                 </span>
-                                <span className="text-xs font-mono text-white/70">
-                                    {countdownInfo?.label}
+                                <span className="text-xs font-mono text-neutral-500">
+                                    {selectedDayFilter === 3
+                                        ? 'Setiap Rabu'
+                                        : selectedDayFilter === 4
+                                          ? 'Setiap Kamis'
+                                          : isStudent
+                                            ? 'Rabu & Kamis'
+                                            : 'Klik tanggal KBM'}
                                 </span>
                             </div>
 
-                            <div className="space-y-1">
-                                <h3 className="text-base font-extrabold text-white leading-snug">
-                                    {nearestSession.topic}
-                                </h3>
-                                <p className="text-xs text-white/70">
-                                    {nearestSession.formattedDate} • {nearestSession.mentor} • {nearestSession.room}
-                                </p>
+                            <div className="grid grid-cols-7 text-center text-[11px] font-bold text-neutral-500 font-mono">
+                                {DAY_NAMES_SHORT.map((day) => (
+                                    <div key={day} className="py-1">
+                                        {day}
+                                    </div>
+                                ))}
                             </div>
 
-                            <div className="pt-1">
-                                {isStudent ? (
-                                    <Link
-                                        href="/logbook"
-                                        className="w-full h-9 rounded-xl bg-[#D6001C] hover:bg-[#B50018] text-white text-xs font-bold inline-flex items-center justify-center gap-2 shadow-2xs transition-colors cursor-pointer"
-                                    >
-                                        <Activity className="w-3.5 h-3.5" />
-                                        <span>Buka Sesi &amp; Logbook</span>
-                                    </Link>
-                                ) : (
-                                    <Link
-                                        href="/jurnal"
-                                        className="w-full h-9 rounded-xl bg-[#D6001C] hover:bg-[#B50018] text-white text-xs font-bold inline-flex items-center justify-center gap-2 shadow-2xs transition-colors cursor-pointer"
-                                    >
-                                        <Activity className="w-3.5 h-3.5" />
-                                        <span>Buka Kelas Hari Ini</span>
-                                    </Link>
+                            <div className="grid grid-cols-7 text-center gap-y-1">
+                                {(() => {
+                                    const firstDay = new Date(selectedYear, selectedMonth, 1).getDay();
+                                    const daysInMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
+                                    const blanks = Array.from({ length: firstDay });
+                                    const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+
+                                    return (
+                                        <>
+                                            {blanks.map((_, i) => (
+                                                <div key={`blank-${i}`} className="py-1 text-transparent text-xs">
+                                                    -
+                                                </div>
+                                            ))}
+                                            {days.map((dayNum) => {
+                                                const dt = new Date(selectedYear, selectedMonth, dayNum);
+                                                const yyyy = dt.getFullYear();
+                                                const mm = String(dt.getMonth() + 1).padStart(2, '0');
+                                                const dd = String(dayNum).padStart(2, '0');
+                                                const iso = `${yyyy}-${mm}-${dd}`;
+                                                const isToday = iso === todayIso;
+                                                const matchingGroup = kbmDateGroups.find((g) => g.isoDate === iso);
+                                                const hasKbm = Boolean(matchingGroup);
+                                                const isSelected = highlightedDateIso === iso;
+
+                                                return (
+                                                    <button
+                                                        key={dayNum}
+                                                        type="button"
+                                                        disabled={!hasKbm}
+                                                        onClick={() => hasKbm && handleToggleDateFilter(iso)}
+                                                        className={clsx(
+                                                            'py-1 text-xs font-mono flex flex-col items-center justify-center rounded-lg transition-colors',
+                                                            hasKbm ? 'cursor-pointer hover:bg-neutral-100 text-neutral-900 font-semibold' : 'cursor-default text-neutral-400',
+                                                            isSelected && 'bg-neutral-900 text-white hover:bg-neutral-800',
+                                                            isToday && !isSelected && 'font-extrabold text-[#D6001C]'
+                                                        )}
+                                                    >
+                                                        <span
+                                                            className={clsx(
+                                                                'w-7 h-7 flex items-center justify-center rounded-full',
+                                                                isToday && !isSelected ? 'bg-[#D6001C] text-white' : ''
+                                                            )}
+                                                        >
+                                                            {dayNum}
+                                                        </span>
+                                                        {matchingGroup && (
+                                                            <span
+                                                                className={clsx(
+                                                                    'w-1.5 h-1.5 rounded-full mt-0.5',
+                                                                    isSelected ? 'bg-white' : matchingGroup.dotColor
+                                                                )}
+                                                            />
+                                                        )}
+                                                    </button>
+                                                );
+                                            })}
+                                        </>
+                                    );
+                                })()}
+                            </div>
+
+                            {/* Legenda Ringkas di Footer Kalender */}
+                            <div className="pt-2.5 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-600">
+                                <span className="inline-flex items-center gap-1.5">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Selesai
+                                </span>
+                                <span className="inline-flex items-center gap-1.5">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-blue-600" /> Modul Siap
+                                </span>
+                                <span className="inline-flex items-center gap-1.5">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> Menunggu
+                                </span>
+                                <span className="inline-flex items-center gap-1.5">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-neutral-400" /> {isStudent ? 'Terlewat' : 'Tanpa Jurnal'}
+                                </span>
+                            </div>
+                        </div>
+
+                        {/* Tim Pengajar Bidang Terintegrasi */}
+                        {activeBidangTeachers && (activeBidangTeachers.internal || activeBidangTeachers.industry) && (
+                            <div className="pt-3.5 border-t border-neutral-100 space-y-2 text-xs">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block">
+                                    Tim Pengajar Bidang
+                                </span>
+                                {activeBidangTeachers.internal && (
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-neutral-500 shrink-0">Guru Internal (Rabu)</span>
+                                        <span className="font-semibold text-neutral-900 truncate">{activeBidangTeachers.internal}</span>
+                                    </div>
+                                )}
+                                {activeBidangTeachers.industry && (
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-neutral-500 shrink-0">Mentor Industri (Kamis)</span>
+                                        <span className="font-semibold text-neutral-900 truncate">{activeBidangTeachers.industry}</span>
+                                    </div>
                                 )}
                             </div>
-                        </div>
-                    )}
-
-                    {/* Mini Calendar Widget Desktop */}
-                    <div className="p-4 rounded-2xl bg-white border border-neutral-200/90 shadow-2xs space-y-3">
-                        <div className="flex items-center justify-between pb-2 border-b border-neutral-100">
-                            <span className="text-xs font-bold text-neutral-800">
-                                Kalender Sesi
-                            </span>
-                            <span className="text-[11px] font-mono text-neutral-400">
-                                {isStudent ? `Setiap ${studentScheduleDay}` : 'KBM DTP'}
-                            </span>
-                        </div>
-
-                        {/* 7-Day Header */}
-                        <div className="grid grid-cols-7 text-center text-[10px] font-bold text-neutral-400 font-mono">
-                            {DAY_NAMES_SHORT.map((day) => (
-                                <div key={day} className="py-1">
-                                    {day}
-                                </div>
-                            ))}
-                        </div>
-
-                        {/* Grid Matrix Tanggal */}
-                        <div className="grid grid-cols-7 text-center gap-y-1">
-                            {(() => {
-                                const firstDay = new Date(selectedYear, selectedMonth, 1).getDay();
-                                const daysInMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
-                                const blanks = Array.from({ length: firstDay });
-                                const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
-
-                                return (
-                                    <>
-                                        {blanks.map((_, i) => (
-                                            <div key={`blank-${i}`} className="py-1 text-transparent text-xs">
-                                                -
-                                            </div>
-                                        ))}
-                                        {days.map((dayNum) => {
-                                            const dt = new Date(selectedYear, selectedMonth, dayNum);
-                                            const dow = dt.getDay();
-                                            const yyyy = dt.getFullYear();
-                                            const mm = String(dt.getMonth() + 1).padStart(2, '0');
-                                            const dd = String(dayNum).padStart(2, '0');
-                                            const iso = `${yyyy}-${mm}-${dd}`;
-                                            const isToday = iso === todayIso;
-                                            const hasKbm = activeDaysToInclude.includes(dow);
-
-                                            return (
-                                                <div
-                                                    key={dayNum}
-                                                    className={clsx(
-                                                        "py-1 text-xs font-mono flex flex-col items-center justify-center relative",
-                                                        isToday
-                                                            ? "font-extrabold text-[#D6001C]"
-                                                            : hasKbm
-                                                            ? "font-bold text-neutral-900"
-                                                            : "text-neutral-500"
-                                                    )}
-                                                >
-                                                    <span className={clsx(
-                                                        "w-6 h-6 flex items-center justify-center rounded-full",
-                                                        isToday ? "bg-[#D6001C] text-white" : ""
-                                                    )}>
-                                                        {dayNum}
-                                                    </span>
-                                                    {hasKbm && !isToday && (
-                                                        <span className="w-1 h-1 rounded-full bg-neutral-900 mt-0.5" />
-                                                    )}
-                                                </div>
-                                            );
-                                        })}
-                                    </>
-                                );
-                            })()}
-                        </div>
+                        )}
                     </div>
                 </div>
             </div>
 
             {/* ── MODAL: PRATINJAU MODUL PEMBELAJARAN ── */}
-            {previewMaterial && (
-                <div
-                    className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5"
-                    onClick={() => setPreviewMaterial(null)}
-                >
-                    <div
-                        className="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-neutral-200 animate-in fade-in zoom-in-95 duration-150"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="p-4 border-b border-neutral-200 flex items-center justify-between gap-3 bg-neutral-50/80">
-                            <div className="min-w-0">
-                                <h3 className="text-sm sm:text-base font-bold text-neutral-900 truncate">
-                                    {previewMaterial.title}
-                                </h3>
-                                <p className="text-[11px] text-neutral-500">
-                                    {previewMaterial.teacherName} • {previewMaterial.subject}
-                                </p>
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                                {previewMaterial.contentUrl && (
-                                    <a
-                                        href={getStorageUrl(previewMaterial.contentUrl)}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="h-8 px-3 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
-                                    >
-                                        <Download className="w-3.5 h-3.5" />
-                                        <span className="hidden sm:inline">Unduh Modul</span>
-                                    </a>
-                                )}
-                                <button
-                                    type="button"
-                                    onClick={() => setPreviewMaterial(null)}
-                                    className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-200 transition-colors cursor-pointer"
-                                    title="Tutup"
-                                >
-                                    <X className="w-4 h-4" />
-                                </button>
-                            </div>
-                        </div>
+            {previewMaterial && (() => {
+                const resolvedUrl = previewMaterial.contentUrl ? getStorageUrl(previewMaterial.contentUrl) : '';
+                const previewKind = resolvedUrl ? getPreviewKind(resolvedUrl) : 'external';
 
-                        <div className="flex-1 bg-neutral-100 p-2 sm:p-4 min-h-[400px] flex items-center justify-center overflow-auto">
-                            {previewMaterial.contentUrl ? (
-                                <iframe
-                                    src={getStorageUrl(previewMaterial.contentUrl)}
-                                    className="w-full h-full min-h-[500px] rounded-lg border border-neutral-300 bg-white"
-                                    title="Pratinjau Modul"
-                                />
-                            ) : (
-                                <div className="text-center p-8 space-y-2">
-                                    <FileText className="w-8 h-8 text-neutral-400 mx-auto" />
-                                    <p className="text-xs text-neutral-600">Dokumen modul belum terlampir.</p>
+                return (
+                    <div
+                        className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5"
+                        onClick={() => setPreviewMaterial(null)}
+                    >
+                        <div
+                            className="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-neutral-200 animate-in fade-in zoom-in-95 duration-150"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className="p-4 border-b border-neutral-200 flex items-center justify-between gap-3 bg-neutral-50/80">
+                                <div className="min-w-0">
+                                    <h3 className="text-sm sm:text-base font-bold text-neutral-900 truncate">
+                                        {previewMaterial.title}
+                                    </h3>
+                                    <p className="text-xs text-neutral-500 truncate mt-0.5">
+                                        {previewMaterial.teacherName} — {previewMaterial.subject}
+                                    </p>
                                 </div>
-                            )}
+                                <div className="flex items-center gap-2 shrink-0">
+                                    {previewMaterial.id && (
+                                        <Link
+                                            href={`/materials/${previewMaterial.id}`}
+                                            className="h-9 px-3 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                                        >
+                                            <BookOpen className="w-3.5 h-3.5 text-neutral-500" />
+                                            <span className="hidden sm:inline">Detail Materi</span>
+                                        </Link>
+                                    )}
+                                    {resolvedUrl && (
+                                        <>
+                                            <a
+                                                href={resolvedUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="h-9 px-3 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                                            >
+                                                <ExternalLink className="w-3.5 h-3.5" />
+                                                <span className="hidden sm:inline">Buka Tab Baru</span>
+                                            </a>
+                                            <a
+                                                href={resolvedUrl}
+                                                download
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="h-9 px-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                                            >
+                                                <Download className="w-3.5 h-3.5" />
+                                                <span className="hidden sm:inline">Unduh</span>
+                                            </a>
+                                        </>
+                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => setPreviewMaterial(null)}
+                                        className="w-9 h-9 rounded-xl text-neutral-500 hover:text-neutral-900 hover:bg-neutral-200 flex items-center justify-center transition-colors cursor-pointer"
+                                        title="Tutup"
+                                    >
+                                        <X className="w-4 h-4" />
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="flex-1 bg-neutral-100 p-3 sm:p-4 min-h-[360px] flex items-center justify-center overflow-auto">
+                                {!resolvedUrl ? (
+                                    <div className="text-center p-8 space-y-2">
+                                        <FileText className="w-8 h-8 text-neutral-400 mx-auto" />
+                                        <p className="text-sm text-neutral-600">Dokumen modul belum terlampir.</p>
+                                    </div>
+                                ) : previewKind === 'image' ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                        src={resolvedUrl}
+                                        alt={previewMaterial.title}
+                                        className="max-w-full max-h-[65vh] rounded-lg border border-neutral-200 bg-white object-contain"
+                                    />
+                                ) : previewKind === 'external' ? (
+                                    <div className="bg-white rounded-2xl border border-neutral-200 p-6 sm:p-8 text-center max-w-md space-y-3 shadow-2xs">
+                                        <FileText className="w-9 h-9 text-neutral-500 mx-auto" />
+                                        <div className="space-y-1">
+                                            <p className="text-sm sm:text-base font-bold text-neutral-900">Materi Tautan / Dokumen Eksternal</p>
+                                            <p className="text-xs text-neutral-500 break-all">{resolvedUrl}</p>
+                                        </div>
+                                        <a
+                                            href={resolvedUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-neutral-900 hover:bg-black text-white text-xs font-bold transition-colors"
+                                        >
+                                            <ExternalLink className="w-3.5 h-3.5" />
+                                            <span>Buka Materi Sekarang</span>
+                                        </a>
+                                    </div>
+                                ) : (
+                                    <iframe
+                                        src={resolvedUrl}
+                                        className="w-full h-full min-h-[360px] sm:min-h-[500px] rounded-lg border border-neutral-300 bg-white"
+                                        title="Pratinjau Modul"
+                                    />
+                                )}
+                            </div>
                         </div>
                     </div>
-                </div>
-            )}
+                );
+            })()}
 
-            {/* ── BOTTOM SHEET DETAIL SESI (MOBILE NATIVE FEEL) ── */}
+            {/* ── DETAIL & PENYESUAIAN SESI (RESPONSIF MOBILE, TABLET & DESKTOP) ── */}
             {activeDetailSlot && (
                 <div
-                    className="fixed inset-0 z-50 bg-black/60 backdrop-blur-2xs flex items-end sm:hidden animate-in fade-in duration-200"
+                    className="fixed inset-0 z-50 bg-black/60 backdrop-blur-2xs flex items-end sm:items-center justify-center sm:p-4 animate-in fade-in duration-200"
                     onClick={() => setActiveDetailSlot(null)}
                 >
                     <div
-                        className="w-full bg-white rounded-t-3xl p-5 space-y-4 max-h-[85vh] overflow-y-auto shadow-2xl animate-in slide-in-from-bottom duration-250 border-t border-neutral-200"
+                        className="w-full max-w-2xl sm:max-w-lg mx-auto bg-white rounded-t-3xl sm:rounded-2xl p-5 space-y-4 max-h-[88vh] overflow-y-auto shadow-2xl animate-in slide-in-from-bottom sm:zoom-in-95 duration-200 border-t sm:border border-neutral-200"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        {/* Pull Bar Handle */}
                         <div className="w-12 h-1.5 bg-neutral-200 rounded-full mx-auto" />
 
-                        {/* Header Detail Sesi */}
-                        <div className="flex items-start justify-between gap-3 border-b border-neutral-100 pb-3">
-                            <div className="space-y-0.5 min-w-0">
-                                <div className="flex items-center gap-2">
+                        <div className="flex items-start justify-between gap-3 border-b border-neutral-100 pb-3.5">
+                            <div className="space-y-1.5 min-w-0">
+                                <div className="flex items-center gap-2.5 flex-wrap">
                                     <span className="text-xs font-mono font-bold text-neutral-500">
                                         Sesi {String(activeDetailSlot.num).padStart(2, '0')}
                                     </span>
-                                    {/* Status Badge: Tampilan netral untuk Sesi Telah Lewat dengan dot hijau */}
-                                    <span className={clsx(
-                                        "text-[10px] font-semibold px-2 py-0.5 rounded-full border inline-flex items-center gap-1",
-                                        activeDetailSlot.isToday
-                                            ? "bg-red-50 text-[#D6001C] border-red-200 font-bold"
-                                            : "bg-neutral-50 text-neutral-700 border-neutral-200"
-                                    )}>
+                                    <span className={clsx('text-xs font-semibold inline-flex items-center gap-1.5', activeDetailSlot.statusTextColor)}>
                                         <span className={clsx('w-1.5 h-1.5 rounded-full shrink-0', activeDetailSlot.statusDotColor)} />
-                                        <span>{activeDetailSlot.statusLabel}</span>
+                                        {activeDetailSlot.statusLabel}
                                     </span>
                                 </div>
-                                <h3 className="text-base font-extrabold text-neutral-900 leading-snug">
+                                <h3 className={clsx('text-base sm:text-lg font-extrabold leading-snug', activeDetailSlot.hasRealTopic ? 'text-neutral-900' : 'text-neutral-500 italic')}>
                                     {activeDetailSlot.topic}
                                 </h3>
-                                <p className="text-xs text-neutral-500">
-                                    {activeDetailSlot.formattedDate} • 07:30 - 15:30 WIB
+                                <p className="text-[13px] text-neutral-600">
+                                    {activeDetailSlot.formattedDate} · {activeDetailSlot.timeRange}
                                 </p>
                             </div>
 
                             <button
                                 type="button"
                                 onClick={() => setActiveDetailSlot(null)}
-                                className="p-1.5 rounded-full text-neutral-400 hover:text-neutral-700 bg-neutral-100 cursor-pointer shrink-0"
+                                className="w-9 h-9 rounded-full text-neutral-500 hover:text-neutral-900 bg-neutral-100 flex items-center justify-center cursor-pointer shrink-0"
+                                aria-label="Tutup detail sesi"
                             >
                                 <X className="w-4 h-4" />
                             </button>
                         </div>
 
-                        {/* Metadata Ringkas */}
-                        <div className="space-y-2 text-xs">
-                            <div className="flex items-center justify-between p-2.5 rounded-xl bg-neutral-50 border border-neutral-100">
-                                <span className="text-neutral-500">Pengajar:</span>
-                                <span className="font-bold text-neutral-900">{activeDetailSlot.mentor}</span>
+                        <div className="divide-y divide-neutral-100 border-y border-neutral-100 text-[13px]">
+                            <div className="flex items-center justify-between gap-4 py-3">
+                                <span className="text-neutral-500 shrink-0">Bidang</span>
+                                <span className="font-semibold text-neutral-900 text-right">{activeDetailSlot.subject}</span>
                             </div>
-                            <div className="flex items-center justify-between p-2.5 rounded-xl bg-neutral-50 border border-neutral-100">
-                                <span className="text-neutral-500">Ruangan:</span>
-                                <span className="font-medium text-neutral-800">{activeDetailSlot.room}</span>
+                            <div className="flex items-center justify-between gap-4 py-3">
+                                <span className="text-neutral-500 shrink-0">Pengajar</span>
+                                <span className="font-semibold text-neutral-900 text-right">{activeDetailSlot.mentor}</span>
                             </div>
+                            {activeDetailSlot.adjustment?.note && (
+                                <div className="flex items-center justify-between gap-4 py-3">
+                                    <span className="text-neutral-500 shrink-0">Penyesuaian</span>
+                                    <span className="font-semibold text-amber-700 text-right">{activeDetailSlot.adjustment.note}</span>
+                                </div>
+                            )}
                         </div>
 
-                        {/* Tombol Aksi Langsung */}
-                        <div className="pt-2 space-y-2">
+                        {!isStudent && isEditingSchedule && (
+                            <div className="p-3.5 bg-neutral-50 rounded-xl border border-neutral-200 space-y-2.5 text-xs">
+                                <p className="font-bold text-neutral-800">Ubah / Catat Penyesuaian Jadwal</p>
+                                <input
+                                    type="text"
+                                    placeholder="Jam (cth: 09:00 - 15:00 WIB)"
+                                    value={adjTimeRange}
+                                    onChange={(e) => setAdjTimeRange(e.target.value)}
+                                    className="w-full h-10 sm:h-9 px-3 rounded-lg border border-neutral-300 bg-white text-base sm:text-xs font-mono"
+                                />
+                                <input
+                                    type="text"
+                                    placeholder="Keterangan penyesuaian (opsional)..."
+                                    value={adjNote}
+                                    onChange={(e) => setAdjNote(e.target.value)}
+                                    className="w-full h-10 sm:h-9 px-3 rounded-lg border border-neutral-300 bg-white text-base sm:text-xs"
+                                />
+                                <div className="flex items-center gap-2 pt-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => handleSaveScheduleAdjustment(activeDetailSlot)}
+                                        className="flex-1 h-10 sm:h-9 rounded-lg bg-neutral-900 text-white text-xs font-bold cursor-pointer"
+                                    >
+                                        Simpan Perubahan
+                                    </button>
+                                    {activeDetailSlot.adjustment && (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleClearScheduleAdjustment(activeDetailSlot)}
+                                            className="h-10 sm:h-9 px-3 rounded-lg border border-red-300 bg-white text-[#D6001C] text-xs font-semibold cursor-pointer"
+                                        >
+                                            Reset
+                                        </button>
+                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsEditingSchedule(false)}
+                                        className="h-10 sm:h-9 px-3 rounded-lg bg-neutral-200 text-neutral-700 text-xs font-semibold cursor-pointer"
+                                    >
+                                        Batal
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="pt-1 space-y-2.5">
                             {activeDetailSlot.isToday ? (
                                 <Link
-                                    href={isStudent ? '/logbook' : '/jurnal'}
-                                    className="w-full h-11 rounded-xl bg-[#D6001C] active:scale-[0.99] text-white text-xs font-bold inline-flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                                    href={isStudent ? '/logbook' : isAdmin ? '/jurnal/history' : `/jurnal?date=${activeDetailSlot.isoDate}`}
+                                    className="w-full h-11 rounded-xl bg-[#D6001C] active:scale-[0.99] text-white text-[13px] font-bold inline-flex items-center justify-center gap-2 shadow-xs"
                                 >
                                     <Activity className="w-4 h-4" />
-                                    <span>{isStudent ? 'Buka Sesi & Isi Logbook' : 'Masuk Kelas Presensi'}</span>
+                                    <span>{isStudent ? 'Buka Sesi & Isi Logbook' : isAdmin ? 'Pantau Jurnal Kelas' : 'Masuk Kelas Presensi'}</span>
                                 </Link>
-                            ) : isStudent && activeDetailSlot.isPast ? (
+                            ) : !activeDetailSlot.hasJournal && !isStudent && !isAdmin ? (
+                                <Link
+                                    href={`/jurnal?date=${activeDetailSlot.isoDate}`}
+                                    className="w-full h-11 rounded-xl bg-neutral-900 active:scale-[0.99] text-white text-[13px] font-bold inline-flex items-center justify-center gap-2 shadow-xs"
+                                >
+                                    <FileText className="w-4 h-4" />
+                                    <span>Buka &amp; Isi Jurnal Sesi Ini</span>
+                                </Link>
+                            ) : null}
+
+                            {!isStudent && !isEditingSchedule && (
+                                <button
+                                    type="button"
+                                    onClick={() => setIsEditingSchedule(true)}
+                                    className="w-full h-10 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-[13px] font-semibold cursor-pointer"
+                                >
+                                    Sesuaikan Jadwal Sesi
+                                </button>
+                            )}
+
+                            {activeDetailSlot.hasJournal && activeDetailSlot.journalId && !isStudent && (
+                                <Link
+                                    href={`/jurnal/history/${activeDetailSlot.journalId}`}
+                                    className="w-full h-11 rounded-xl bg-neutral-900 active:scale-[0.99] text-white text-[13px] font-bold inline-flex items-center justify-center gap-2 shadow-xs"
+                                >
+                                    <FileText className="w-4 h-4" />
+                                    <span>Lihat Detail Jurnal</span>
+                                </Link>
+                            )}
+
+                            {!activeDetailSlot.isToday && isStudent && activeDetailSlot.isPast && (
                                 <Link
                                     href="/logbook"
-                                    className="w-full h-10 rounded-xl bg-neutral-900 active:scale-[0.99] text-white text-xs font-bold inline-flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                                    className="w-full h-11 rounded-xl bg-neutral-900 active:scale-[0.99] text-white text-[13px] font-bold inline-flex items-center justify-center gap-2 shadow-xs"
                                 >
                                     <BookOpen className="w-4 h-4" />
                                     <span>Lihat Catatan Logbook</span>
                                 </Link>
-                            ) : null}
+                            )}
 
                             {activeDetailSlot.hasMaterial && activeDetailSlot.material && (
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setPreviewMaterial(activeDetailSlot.material || null);
-                                        setActiveDetailSlot(null);
-                                    }}
-                                    className="w-full h-10 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-bold inline-flex items-center justify-center gap-2 shadow-2xs cursor-pointer"
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setPreviewMaterial(activeDetailSlot.material);
+                                            setActiveDetailSlot(null);
+                                        }}
+                                        className="w-full h-11 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 text-[13px] font-bold inline-flex items-center justify-center gap-2 shadow-2xs cursor-pointer"
+                                    >
+                                        <Eye className="w-4 h-4 text-neutral-500" />
+                                        <span>Pratinjau Modul</span>
+                                    </button>
+                                    {activeDetailSlot.materialId && (
+                                        <Link
+                                            href={`/materials/${activeDetailSlot.materialId}`}
+                                            className="w-full h-11 rounded-xl bg-neutral-100 hover:bg-neutral-200 border border-neutral-200 text-neutral-800 text-[13px] font-bold inline-flex items-center justify-center gap-2"
+                                        >
+                                            <BookOpen className="w-4 h-4 text-neutral-600" />
+                                            <span>Buka Halaman Materi</span>
+                                        </Link>
+                                    )}
+                                </div>
+                            )}
+
+                            {!activeDetailSlot.hasMaterial && !isStudent && !activeDetailSlot.isPast && (
+                                <Link
+                                    href={`/materials?date=${activeDetailSlot.isoDate}`}
+                                    className="w-full h-11 rounded-xl border border-[#D6001C]/40 bg-white text-[#D6001C] text-[13px] font-bold inline-flex items-center justify-center gap-2"
                                 >
-                                    <Eye className="w-4 h-4 text-neutral-500" />
-                                    <span>Pratinjau Modul Materi</span>
-                                </button>
+                                    <Plus className="w-4 h-4" />
+                                    <span>Unggah Modul Sesi</span>
+                                </Link>
                             )}
 
                             <button
                                 type="button"
                                 onClick={() => setActiveDetailSlot(null)}
-                                className="w-full h-9 rounded-xl text-neutral-500 text-xs font-semibold hover:bg-neutral-100 transition-colors cursor-pointer"
+                                className="w-full h-10 rounded-xl text-neutral-500 text-[13px] font-semibold hover:bg-neutral-100 transition-colors cursor-pointer"
                             >
                                 Tutup
                             </button>

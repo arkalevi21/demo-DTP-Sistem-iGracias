@@ -9,6 +9,7 @@ import { studentService } from '@/services/studentService';
 import { galleryService } from '@/services/galleryService';
 import { Student, Project } from '@/types';
 import { getSafeAvatarUrl, getSafeImageUrl } from '@/utils/imageHelper';
+import { getSafeExternalUrl } from '@/utils/urlHelper';
 
 export default function PortfolioPublicPage() {
     const params = useParams();
@@ -185,9 +186,9 @@ export default function PortfolioPublicPage() {
                                         </div>
 
                                         <div className="flex items-center gap-1">
-                                            {project.links?.github && (
+                                            {getSafeExternalUrl(project.links?.github) && (
                                                 <a
-                                                    href={project.links.github}
+                                                    href={getSafeExternalUrl(project.links?.github)!}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
                                                     className="p-1 hover:text-neutral-900 transition-colors"
@@ -196,9 +197,9 @@ export default function PortfolioPublicPage() {
                                                     <Github className="w-3.5 h-3.5" />
                                                 </a>
                                             )}
-                                            {project.links?.figma && (
+                                            {getSafeExternalUrl(project.links?.figma) && (
                                                 <a
-                                                    href={project.links.figma}
+                                                    href={getSafeExternalUrl(project.links?.figma)!}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
                                                     className="p-1 hover:text-neutral-900 transition-colors"
@@ -207,9 +208,9 @@ export default function PortfolioPublicPage() {
                                                     <Figma className="w-3.5 h-3.5" />
                                                 </a>
                                             )}
-                                            {(project.links?.demo || project.links?.link_karya) && (
+                                            {getSafeExternalUrl(project.links?.demo || project.links?.link_karya) && (
                                                 <a
-                                                    href={project.links.demo || project.links.link_karya}
+                                                    href={getSafeExternalUrl(project.links?.demo || project.links?.link_karya)!}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
                                                     className="p-1 hover:text-[#D6001C] transition-colors"

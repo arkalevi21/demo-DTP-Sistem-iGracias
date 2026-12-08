@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
 import { demoApiStore, DemoSubjectStoreItem } from '@/lib/demoApiStore';
+import { guardLocalApiRoute } from '@/lib/apiDemoGuard';
 
 // GET /api/subjects
-export async function GET() {
+export async function GET(request: Request) {
+    const blocked = guardLocalApiRoute(request, { requireAuth: true });
+    if (blocked) return blocked;
     const activeSubjects = demoApiStore.subjects.filter((s) => !s.deleted_at);
     return NextResponse.json({
         success: true,
@@ -13,6 +16,8 @@ export async function GET() {
 
 // POST /api/subjects
 export async function POST(request: Request) {
+    const blocked = guardLocalApiRoute(request, { requireAdmin: true });
+    if (blocked) return blocked;
     try {
         const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
         const name =

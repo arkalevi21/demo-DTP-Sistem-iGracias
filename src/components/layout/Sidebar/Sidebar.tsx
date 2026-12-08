@@ -26,7 +26,7 @@ export default function Sidebar() {
             {/* Mobile backdrop */}
             <div
                 className={clsx(
-                    'fixed inset-0 z-30 bg-black/50 backdrop-blur-xs transition-opacity duration-300 lg:hidden',
+                    'fixed inset-0 z-30 bg-black/50 transition-opacity duration-300 lg:hidden',
                     isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
                 )}
                 onClick={closeSidebar}

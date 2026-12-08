@@ -1,25 +1,32 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import clsx from 'clsx';
 import {
-    Users,
-    GraduationCap,
-    Layers,
+    AlertCircle,
+    ArrowRight,
+    Award,
     Banknote,
+    BarChart3,
+    Bell,
     BookOpen,
-    FileText,
+    Calendar,
+    CheckCircle2,
+    CheckSquare,
+    ChevronRight,
+    ClipboardCheck,
+    Clock,
+    DollarSign,
+    GraduationCap,
+    History,
+    Layers,
     Loader2,
     Search,
-    Clock,
-    ChevronRight,
-    Check,
-    ArrowUpRight,
-    UserPlus,
-    FolderPlus,
-    FileSpreadsheet,
+    UserCheck,
+    UserCog,
+    Users,
 } from 'lucide-react';
 import { authService } from '@/services/authService';
 import { authStorage } from '@/services/apiClient';
@@ -29,216 +36,164 @@ import { subjectService } from '@/services/subjectService';
 import { materialService } from '@/services/materialService';
 import { payrollService } from '@/services/payrollService';
 import { journalService } from '@/services/journalService';
+import { competitionService, KlaimPrestasiDTO } from '@/services/competitionService';
 import { formatRupiah } from '@/utils/formatters';
 import { getSafeAvatarUrl } from '@/utils/imageHelper';
-import { SubjectDTO, AppUserDTO } from '@/types/api';
-import { Student, Material, PayrollItem, JournalEntry } from '@/types';
+import { getAcademicYearOptions, matchesAcademicPeriodDate } from '@/utils/dateHelpers';
+import type { AppUserDTO, Competition, JournalEntry, Material, PayrollItem, Student, SubjectDTO } from '@/types';
+import {
+    AdminBidangRow,
+    buildAdminBidangMatrix,
+    buildAdminNearestAgendas,
+    buildAdminTodoList,
+    computeJournalMonthSummary,
+    getJournalWeekdayFromEntry,
+    matchesSubjectRecord,
+} from './admin/adminDashboardHelpers';
+import {
+    buildMentorAttendanceRecords,
+    getManualMentorAttendanceLogs,
+} from '@/components/features/attendance/mentorAttendanceHelpers';
+import { AdminBidangDetailSheet } from './admin/AdminBidangDetailSheet';
 
-interface SubjectMatrixRow {
-    id: string;
-    code: string;
-    name: string;
-    mentorName: string;
-    mentorRole?: string;
-    studentsCount: number;
-    materialsCount: number;
-    completionStatus: 'ready' | 'needs_students' | 'needs_mentor' | 'active';
-}
+const MOBILE_APP_MENU = [
+    { href: '/users', label: 'Akun', icon: UserCog },
+    { href: '/planner', label: 'Bidang', icon: Layers },
+    { href: '/payroll', label: 'Honor', icon: DollarSign },
+    { href: '/jurnal/history', label: 'Jurnal', icon: History },
+    { href: '/attendance', label: 'Presensi', icon: CheckSquare },
+    { href: '/students', label: 'Siswa', icon: Users },
+    { href: '/materials', label: 'Materi', icon: BookOpen },
+    { href: '/reports', label: 'Laporan', icon: BarChart3 },
+];
 
-interface ActivityItem {
-    initials: string;
-    name: string;
-    time: string;
-    subject: string;
-    type: 'journal' | 'material' | 'payroll';
-}
+const BIDANG_STATUS_META: Record<
+    AdminBidangRow['status'],
+    { label: string; classes: string; dot: string }
+> = {
+    ready: {
+        label: 'Siap',
+        classes: 'text-emerald-700',
+        dot: 'bg-emerald-600',
+    },
+    needs_mentor: {
+        label: 'Butuh Pengajar',
+        classes: 'text-[#D6001C]',
+        dot: 'bg-[#D6001C]',
+    },
+    needs_material: {
+        label: 'Belum Ada Modul',
+        classes: 'text-amber-700',
+        dot: 'bg-amber-500',
+    },
+    needs_students: {
+        label: 'Belum Ada Siswa',
+        classes: 'text-neutral-600',
+        dot: 'bg-neutral-400',
+    },
+    active: {
+        label: 'Aktif',
+        classes: 'text-neutral-700',
+        dot: 'bg-neutral-600',
+    },
+};
 
 export const AdminDashboard: React.FC = () => {
     const [loading, setLoading] = useState(true);
-    const [searchQuery, setSearchQuery] = useState('');
-    const [selectedTab, setSelectedTab] = useState<'all' | 'with-students' | 'ready'>('all');
-
     const [currentUser, setCurrentUser] = useState<AppUserDTO | null>(null);
-    const [formattedDate, setFormattedDate] = useState<string>('');
-    const [dayOfWeek, setDayOfWeek] = useState<number>(0);
+    const [students, setStudents] = useState<Student[]>([]);
+    const [users, setUsers] = useState<AppUserDTO[]>([]);
+    const [subjects, setSubjects] = useState<SubjectDTO[]>([]);
+    const [materials, setMaterials] = useState<Material[]>([]);
+    const [payrolls, setPayrolls] = useState<PayrollItem[]>([]);
+    const [journals, setJournals] = useState<JournalEntry[]>([]);
+    const [competitions, setCompetitions] = useState<Competition[]>([]);
+    const [prestasiList, setPrestasiList] = useState<KlaimPrestasiDTO[]>([]);
 
+    const [searchQuery, setSearchQuery] = useState('');
+    const [selectedTab, setSelectedTab] = useState<'all' | 'ready' | 'attention'>('all');
+    const [selectedAcademicYear, setSelectedAcademicYear] = useState<string>('all');
+    const [selectedSemester, setSelectedSemester] = useState<'all' | 'ganjil' | 'genap'>('all');
+    const [selectedAngkatan, setSelectedAngkatan] = useState<string>('all');
+    const [selectedBidang, setSelectedBidang] = useState<string>('all');
+    const [selectedBidangSheet, setSelectedBidangSheet] = useState<AdminBidangRow | null>(null);
+
+    const now = useMemo(() => new Date(), []);
+    const dayOfWeek = now.getDay();
     const isWednesday = dayOfWeek === 3;
     const isThursday = dayOfWeek === 4;
+    const todayIso = useMemo(() => now.toLocaleDateString('sv-SE'), [now]);
+    const monthPrefix = useMemo(() => todayIso.slice(0, 7), [todayIso]);
 
-    const [stats, setStats] = useState({
-        totalStudents: 0,
-        fastCount: 0,
-        middleCount: 0,
-        slowCount: 0,
-        unmappedCount: 0,
-        totalMentors: 0,
-        internalMentors: 0,
-        industryMentors: 0,
-        totalSubjects: 0,
-        totalMaterials: 0,
-        totalPayrollAmount: 0,
-        pendingPayrollCount: 0,
-        validatedPayrollCount: 0,
-        paidPayrollCount: 0,
-    });
-
-    const [subjectMatrix, setSubjectMatrix] = useState<SubjectMatrixRow[]>([]);
-    const [recentActivities, setRecentActivities] = useState<ActivityItem[]>([]);
+    const compactMobileDate = useMemo(
+        () =>
+            now.toLocaleDateString('id-ID', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+            }),
+        [now]
+    );
 
     useEffect(() => {
         let isMounted = true;
         const localUser = authStorage.getUser();
         if (localUser) setCurrentUser(localUser);
 
-        // Simulasi Hari KBM: Ditetapkan ke hari Rabu (Sesi Internal)
-        const now = new Date();
-        const diff = 3 - now.getDay();
-        now.setDate(now.getDate() + diff);
-        setDayOfWeek(3);
-        setFormattedDate(
-            now.toLocaleDateString('id-ID', {
-                weekday: 'long',
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric',
-            })
-        );
-
         async function fetchDashboardData() {
             setLoading(true);
             try {
-                const [students, users, subjects, materials, payrolls, journals, liveUser] = await Promise.all([
+                const [
+                    stList,
+                    uList,
+                    subList,
+                    matList,
+                    payList,
+                    jList,
+                    compList,
+                    presList,
+                    liveUser,
+                ] = await Promise.all([
                     studentService.getAll().catch(() => [] as Student[]),
                     userService.getAll().catch(() => [] as AppUserDTO[]),
                     subjectService.getAll().catch(() => [] as SubjectDTO[]),
                     materialService.getAll().catch(() => [] as Material[]),
                     payrollService.getPayrollList().catch(() => [] as PayrollItem[]),
-                    journalService.getAll().catch(() => []),
+                    journalService.getAll().catch(() => [] as JournalEntry[]),
+                    competitionService.getAll().catch(() => [] as Competition[]),
+                    competitionService.getPrestasiList().catch(() => [] as KlaimPrestasiDTO[]),
                     authService.getCurrentUser().catch(() => null),
                 ]);
 
                 if (!isMounted) return;
                 if (liveUser) setCurrentUser(liveUser);
 
-                const studentList = (students || []).filter(
-                    (s: Student) => !s.role || s.role === 'student' || s.role === 'siswa'
+                const inactiveIds = new Set(
+                    (uList || [])
+                        .filter((u) => {
+                            const st = String(u.status || '').toLowerCase();
+                            return st === 'inactive' || st === 'nonaktif';
+                        })
+                        .map((u) => String(u.id_user || u.id || ''))
+                        .filter(Boolean)
                 );
-                const totalStudents = studentList.length;
-                const fastCount = studentList.filter((s) => s.kategori_mapping === 'fast').length;
-                const middleCount = studentList.filter((s) => s.kategori_mapping === 'middle').length;
-                const slowCount = studentList.filter((s) => s.kategori_mapping === 'slow').length;
-                const unmappedCount = studentList.filter(
-                    (s) => !s.kategori_mapping || s.kategori_mapping === 'belum_dipetakan'
-                ).length;
 
-                const internalMentors = users.filter((u) => u.role === 'internal_mentor').length;
-                const industryMentors = users.filter((u) => u.role === 'industry_mentor').length;
-                const totalMentors = internalMentors + industryMentors;
-                const totalSubjects = subjects.length;
-                const totalMaterials = materials.length;
-
-                const totalPayrollAmount = payrolls.reduce(
-                    (acc, p) => acc + (Number(p.total_honor) || Number(p.total) || Number(p.honor) || 0),
-                    0
-                );
-                const pendingPayrollCount = payrolls.filter(
-                    (p) => (p.status || 'pending').toLowerCase() === 'pending'
-                ).length;
-                const validatedPayrollCount = payrolls.filter((p) => {
-                    const s = (p.status || '').toLowerCase();
-                    return s === 'validated' || s === 'diverifikasi' || s === 'approved';
-                }).length;
-                const paidPayrollCount = payrolls.filter((p) => {
-                    const s = (p.status || '').toLowerCase();
-                    return s === 'paid' || s === 'dibayar';
-                }).length;
-
-                setStats({
-                    totalStudents,
-                    fastCount,
-                    middleCount,
-                    slowCount,
-                    unmappedCount,
-                    totalMentors,
-                    internalMentors,
-                    industryMentors,
-                    totalSubjects,
-                    totalMaterials,
-                    totalPayrollAmount,
-                    pendingPayrollCount,
-                    validatedPayrollCount,
-                    paidPayrollCount,
+                const onlyStudents = (stList || []).filter((s) => {
+                    const isStudentRole =
+                        !s.role || s.role === 'student' || (s.role as string) === 'siswa';
+                    if (!isStudentRole) return false;
+                    const sid = String(s.id_user || s.id || '');
+                    return !sid || !inactiveIds.has(sid);
                 });
 
-                const matrix: SubjectMatrixRow[] = subjects.map((sub) => {
-                    const assignedStudents = studentList.filter(
-                        (s) => s.bidang_id === sub.id || s.subject?.toLowerCase() === sub.name?.toLowerCase()
-                    ).length;
-                    const assignedMaterials = materials.filter(
-                        (m) => m.bidang_id === sub.id || m.subject?.toLowerCase() === sub.name?.toLowerCase()
-                    ).length;
-                    const bidangMaterial = materials.find((m) => m.bidang_id === sub.id);
-                    const picUser = bidangMaterial?.pembuat_id
-                        ? users.find((u) => u.id === bidangMaterial.pembuat_id)
-                        : users.find((u) => u.bidang_id === sub.id);
-                    const mentorName = picUser?.name || bidangMaterial?.teacherName || 'Belum Ditugaskan';
-                    let completionStatus: 'ready' | 'needs_students' | 'needs_mentor' | 'active' = 'active';
-                    if (!picUser && !bidangMaterial?.teacherName) completionStatus = 'needs_mentor';
-                    else if (assignedStudents === 0) completionStatus = 'needs_students';
-                    else if (assignedMaterials > 0 && assignedStudents > 0) completionStatus = 'ready';
-                    return {
-                        id: sub.id,
-                        code: sub.code || 'DTP',
-                        name: sub.name,
-                        mentorName,
-                        mentorRole:
-                            picUser?.role === 'industry_mentor'
-                                ? 'Industri'
-                                : picUser?.role === 'internal_mentor'
-                                ? 'Internal'
-                                : undefined,
-                        studentsCount: assignedStudents,
-                        materialsCount: assignedMaterials,
-                        completionStatus,
-                    };
-                });
-                setSubjectMatrix(matrix);
-
-                const activities: ActivityItem[] = (journals as JournalEntry[]).slice(0, 5).map((j: JournalEntry) => {
-                    const name = j.mentorName || 'Pengajar DTP';
-                    const initials = name
-                        .split(' ')
-                        .map((n: string) => n[0])
-                        .slice(0, 2)
-                        .join('')
-                        .toUpperCase();
-                    return {
-                        initials: initials || 'DT',
-                        name: `${name} — "${j.topic || 'Sesi Pembelajaran'}"`,
-                        time: j.date || 'Hari ini',
-                        subject: j.subject || 'DTP',
-                        type: 'journal',
-                    };
-                });
-                if (activities.length === 0 && materials.length > 0) {
-                    materials.slice(0, 4).forEach((m) => {
-                        const name = m.teacherName || 'Pengajar';
-                        const initials = name
-                            .split(' ')
-                            .map((n: string) => n[0])
-                            .slice(0, 2)
-                            .join('')
-                            .toUpperCase();
-                        activities.push({
-                            initials: initials || 'MD',
-                            name: `${name} — "${m.title}"`,
-                            time: m.date || 'Tersimpan',
-                            subject: m.subject || 'DTP',
-                            type: 'material',
-                        });
-                    });
-                }
-                setRecentActivities(activities);
+                setStudents(onlyStudents);
+                setUsers(uList || []);
+                setSubjects(subList || []);
+                setMaterials(matList || []);
+                setPayrolls(payList || []);
+                setJournals(jList || []);
+                setCompetitions(compList || []);
+                setPrestasiList(presList || []);
             } finally {
                 if (isMounted) setLoading(false);
             }
@@ -250,723 +205,1219 @@ export const AdminDashboard: React.FC = () => {
         };
     }, []);
 
+    const adminName = currentUser?.nama_lengkap || currentUser?.name || 'Administrator DTP';
+
+    const selectedBidangSubject = useMemo(
+        () =>
+            selectedBidang === 'all'
+                ? null
+                : subjects.find((sub) => String(sub.id) === selectedBidang) || null,
+        [subjects, selectedBidang]
+    );
+
+    const scopedSubjects = useMemo(
+        () => (selectedBidangSubject ? [selectedBidangSubject] : subjects),
+        [subjects, selectedBidangSubject]
+    );
+
+    const scopedUsers = useMemo(
+        () =>
+            users.filter((u) => {
+                const st = String(u.status || '').toLowerCase();
+                if (st === 'inactive' || st === 'nonaktif') return false;
+                if (!selectedBidangSubject) return true;
+                return matchesSubjectRecord(u.bidang_id, u.subject, selectedBidangSubject);
+            }),
+        [users, selectedBidangSubject]
+    );
+
+    const internalMentorsCount = useMemo(
+        () => scopedUsers.filter((u) => u.role === 'internal_mentor').length,
+        [scopedUsers]
+    );
+    const industryMentorsCount = useMemo(
+        () => scopedUsers.filter((u) => u.role === 'industry_mentor').length,
+        [scopedUsers]
+    );
+
+    const availableAngkatans = useMemo(() => {
+        const set = new Set<string>();
+        students.forEach((s) => {
+            if (s.angkatan && s.angkatan.trim()) set.add(s.angkatan.trim());
+        });
+        return Array.from(set).sort((a, b) => b.localeCompare(a));
+    }, [students]);
+
+    const scopedStudents = useMemo(
+        () =>
+            students.filter((s) => {
+                if (selectedAngkatan !== 'all' && (s.angkatan || '').trim() !== selectedAngkatan) {
+                    return false;
+                }
+                if (
+                    selectedBidangSubject &&
+                    !matchesSubjectRecord(s.bidang_id, s.subject, selectedBidangSubject)
+                ) {
+                    return false;
+                }
+                return true;
+            }),
+        [students, selectedAngkatan, selectedBidangSubject]
+    );
+
+    const studentMapping = useMemo(() => {
+        const fast = scopedStudents.filter((s) => s.kategori_mapping === 'fast').length;
+        const middle = scopedStudents.filter((s) => s.kategori_mapping === 'middle').length;
+        const slow = scopedStudents.filter((s) => s.kategori_mapping === 'slow').length;
+        const unmapped = scopedStudents.filter(
+            (s) => !s.kategori_mapping || s.kategori_mapping === 'belum_dipetakan'
+        ).length;
+        return { total: scopedStudents.length, fast, middle, slow, unmapped };
+    }, [scopedStudents]);
+
+    const avgGlobalAttendance = useMemo(() => {
+        const withAtt = scopedStudents.filter(
+            (s) => typeof s.attendance === 'number' && !isNaN(s.attendance)
+        );
+        if (withAtt.length === 0) return null;
+        return Math.round(
+            withAtt.reduce((acc, s) => acc + (s.attendance as number), 0) / withAtt.length
+        );
+    }, [scopedStudents]);
+
+    const availableAcademicYears = useMemo(
+        () =>
+            getAcademicYearOptions([
+                ...journals.map((j) => j.waktu_mulai || j.date),
+                ...materials.map((m) => m.date || m.tanggal_sesi),
+            ]),
+        [journals, materials]
+    );
+
+    const scopedJournals = useMemo(
+        () =>
+            journals.filter((j) => {
+                if (!matchesAcademicPeriodDate(j.waktu_mulai || j.date, selectedAcademicYear, selectedSemester)) {
+                    return false;
+                }
+                if (
+                    selectedBidangSubject &&
+                    !matchesSubjectRecord(j.subjectId, j.subject, selectedBidangSubject)
+                ) {
+                    return false;
+                }
+                return true;
+            }),
+        [journals, selectedAcademicYear, selectedSemester, selectedBidangSubject]
+    );
+
+    const scopedMaterials = useMemo(
+        () =>
+            materials.filter((m) => {
+                if (!matchesAcademicPeriodDate(m.date || m.tanggal_sesi, selectedAcademicYear, selectedSemester)) {
+                    return false;
+                }
+                if (
+                    selectedBidangSubject &&
+                    !matchesSubjectRecord(m.bidang_id, m.subject, selectedBidangSubject)
+                ) {
+                    return false;
+                }
+                return true;
+            }),
+        [materials, selectedAcademicYear, selectedSemester, selectedBidangSubject]
+    );
+
+    const bidangMatrix = useMemo(
+        () =>
+            buildAdminBidangMatrix({
+                subjects: scopedSubjects,
+                students: scopedStudents,
+                users,
+                materials: scopedMaterials,
+                journals: scopedJournals,
+            }),
+        [scopedSubjects, scopedStudents, users, scopedMaterials, scopedJournals]
+    );
+
+    const readyBidangCount = useMemo(
+        () => bidangMatrix.filter((b) => b.status === 'ready').length,
+        [bidangMatrix]
+    );
+
+    const todoList = useMemo(() => {
+        const base = buildAdminTodoList({
+            matrix: bidangMatrix,
+            payrolls,
+            students: scopedStudents,
+            prestasiList,
+        });
+        const pendingValidationCount = scopedJournals.filter(
+            (j) => j.status_sesi === 'selesai' && (!j.status_validasi || j.status_validasi === 'menunggu')
+        ).length;
+        if (pendingValidationCount > 0) {
+            base.unshift({
+                id: 'jurnal-validasi',
+                title: 'Jurnal Menunggu Validasi Admin',
+                description: `${pendingValidationCount} jurnal sesi KBM menunggu pemeriksaan & validasi koordinator`,
+                count: pendingValidationCount,
+                severity: 'warning',
+                href: '/jurnal/history',
+                ctaLabel: 'Validasi Jurnal',
+            });
+        }
+        return base;
+    }, [bidangMatrix, payrolls, scopedStudents, prestasiList, scopedJournals]);
+
+    const urgentTodosCount = useMemo(
+        () => todoList.filter((t) => t.severity === 'urgent' || t.severity === 'warning').length,
+        [todoList]
+    );
+
+    const nearestAgendas = useMemo(
+        () =>
+            buildAdminNearestAgendas({
+                materials: scopedMaterials,
+                competitions,
+                todayIso,
+            }),
+        [scopedMaterials, competitions, todayIso]
+    );
+
+    const journalSummary = useMemo(
+        () => computeJournalMonthSummary({ journals: scopedJournals, monthPrefix }),
+        [scopedJournals, monthPrefix]
+    );
+
+    const mentorAttendanceSummary = useMemo(
+        () =>
+            buildMentorAttendanceRecords({
+                users: scopedUsers,
+                journals: scopedJournals,
+                payrolls,
+                manualLogs: getManualMentorAttendanceLogs(),
+                periodMode: selectedSemester === 'all' ? 'monthly' : 'semester',
+                monthCode: monthPrefix,
+                selectedBidangName: selectedBidangSubject?.name,
+            }),
+        [scopedUsers, scopedJournals, payrolls, selectedSemester, monthPrefix, selectedBidangSubject]
+    );
+
+    const payrollStats = useMemo(() => {
+        const totalAmount = payrolls.reduce(
+            (acc, p) => acc + (Number(p.total_honor) || Number(p.total) || Number(p.honor) || 0),
+            0
+        );
+        const pendingCount = payrolls.filter(
+            (p) => (p.status || 'pending').toLowerCase() === 'pending'
+        ).length;
+        const paidCount = payrolls.filter((p) => {
+            const s = (p.status || '').toLowerCase();
+            return s === 'paid' || s === 'dibayar';
+        }).length;
+        return { totalAmount, pendingCount, paidCount };
+    }, [payrolls]);
+
     const filteredMatrix = useMemo(() => {
-        return subjectMatrix.filter((row) => {
-            const matchesSearch =
-                row.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                row.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                row.mentorName.toLowerCase().includes(searchQuery.toLowerCase());
-            if (!matchesSearch) return false;
-            if (selectedTab === 'with-students') return row.studentsCount > 0;
-            if (selectedTab === 'ready') return row.materialsCount > 0 && row.studentsCount > 0;
+        const q = searchQuery.toLowerCase().trim();
+        return bidangMatrix.filter((row) => {
+            const matchSearch =
+                !q ||
+                row.name.toLowerCase().includes(q) ||
+                row.code.toLowerCase().includes(q) ||
+                (row.internalMentorName || '').toLowerCase().includes(q) ||
+                (row.industryMentorName || '').toLowerCase().includes(q);
+            if (!matchSearch) return false;
+            if (selectedTab === 'ready') return row.status === 'ready';
+            if (selectedTab === 'attention') {
+                return row.status === 'needs_mentor' || row.status === 'needs_material';
+            }
             return true;
         });
-    }, [subjectMatrix, searchQuery, selectedTab]);
+    }, [bidangMatrix, searchQuery, selectedTab]);
 
-    const totalMappedBase = stats.totalStudents || 1;
-    const fastPercent = Math.round((stats.fastCount / totalMappedBase) * 100);
-    const middlePercent = Math.round((stats.middleCount / totalMappedBase) * 100);
-    const slowPercent = Math.round((stats.slowCount / totalMappedBase) * 100);
-    const unmappedPercent = Math.max(0, 100 - (fastPercent + middlePercent + slowPercent));
-
-    const readySubjectsCount = subjectMatrix.filter((s) => s.completionStatus === 'ready').length;
-    const readinessRate = subjectMatrix.length > 0 ? Math.round((readySubjectsCount / subjectMatrix.length) * 100) : 85;
-
-    const adminName = currentUser?.nama_lengkap || currentUser?.name || 'Administrator DTP';
+    const recentJournals = useMemo(() => scopedJournals.slice(0, 4), [scopedJournals]);
 
     if (loading) {
         return (
             <div className="w-full max-w-[1680px] mx-auto py-24 flex flex-col items-center justify-center gap-3">
                 <Loader2 className="w-7 h-7 text-[#D6001C] animate-spin" />
-                <p className="text-xs text-neutral-500 font-medium">Memuat data pusat kendali DTP...</p>
+                <p className="text-sm text-neutral-600 font-medium">Memuat pusat kendali admin...</p>
             </div>
         );
     }
 
+    const primaryAction = todoList[0]
+        ? { href: todoList[0].href, label: todoList[0].ctaLabel + ' Sekarang' }
+        : { href: '/jurnal/history', label: 'Pantau Jurnal KBM' };
+
+    const mapBase = studentMapping.total || 1;
+    const fastPct = Math.round((studentMapping.fast / mapBase) * 100);
+    const middlePct = Math.round((studentMapping.middle / mapBase) * 100);
+    const slowPct = Math.round((studentMapping.slow / mapBase) * 100);
+
     return (
-        <div className="w-full max-w-[1680px] mx-auto px-3.5 sm:px-6 lg:px-7 2xl:px-8 pt-3.5 sm:pt-6 space-y-3.5 sm:space-y-6 pb-16 sm:pb-20">
-            {/* ── 1. HEADER: Native Compact Top Section (Sejajar di Ujung Kanan) ── */}
-            <div className="flex items-start justify-between gap-2.5 sm:gap-4 pb-2.5 sm:pb-3 border-b border-neutral-200/70">
-                <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-                    <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-full bg-neutral-100 overflow-hidden relative shrink-0 border border-neutral-200/80 shadow-2xs">
-                        <Image
-                            src={getSafeAvatarUrl(currentUser?.foto_profil, adminName)}
-                            alt={adminName}
-                            fill
-                            className="object-cover"
-                        />
-                    </div>
-                    <div className="min-w-0">
-                        <h1 className="text-xs sm:text-2xl font-bold text-neutral-900 tracking-tight truncate leading-tight">
-                            Halo, {adminName}
-                        </h1>
-                        <p className="text-[10px] sm:text-sm text-neutral-500 font-medium truncate mt-0.5">
-                            Administrator Sistem • Pusat Kendali DTP
-                        </p>
-                    </div>
-                </div>
+        <div className="w-full text-neutral-900">
+            <AdminBidangDetailSheet
+                bidang={selectedBidangSheet}
+                onClose={() => setSelectedBidangSheet(null)}
+            />
 
-                <div className="flex flex-col items-end text-right space-y-0.5 shrink-0">
-                    <span className="text-[8px] sm:text-[10px] font-bold uppercase tracking-wider text-neutral-400 block font-mono">
-                        Siklus Operasional DTP
-                    </span>
-                    <span className="text-[10px] sm:text-sm font-semibold text-neutral-800 block">
-                        {formattedDate || 'Kamis, 14 November 2026'}
-                    </span>
-                    <div className="pt-0.5">
-                        {isWednesday ? (
-                            <span className="inline-flex items-center gap-1 sm:gap-1.5 h-6 sm:h-auto px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg sm:rounded-xl bg-neutral-900 text-white text-[9px] sm:text-xs font-semibold shadow-2xs">
-                                <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#D6001C] animate-pulse" />
-                                <span className="sm:hidden">Sesi Internal</span>
-                                <span className="hidden sm:inline">Sesi Guru Internal (Hari Ini)</span>
-                            </span>
-                        ) : isThursday ? (
-                            <span className="inline-flex items-center gap-1 sm:gap-1.5 h-6 sm:h-auto px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg sm:rounded-xl bg-emerald-600 text-white text-[9px] sm:text-xs font-semibold shadow-2xs">
-                                <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-white animate-pulse" />
-                                <span className="sm:hidden">Sesi Industri</span>
-                                <span className="hidden sm:inline">Sesi Praktisi Industri (Hari Ini)</span>
-                            </span>
-                        ) : (
-                            <span className="text-[9px] sm:text-xs font-medium text-neutral-400 block">
-                                Rabu (Internal) • Kamis (Industri)
-                            </span>
-                        )}
-                    </div>
-                </div>
-            </div>
+            {/* ── MOBILE NATIVE HERO BANNER (Telkom Red seragam dengan Siswa & Pengajar, tanpa double header) ── */}
+            <div className="md:hidden relative w-full bg-gradient-to-r from-[#D6001C] via-[#ED1C24] to-[#C00018] text-white rounded-b-[28px] pt-5 pb-16 px-4 shadow-sm overflow-hidden">
+                <div className="absolute -bottom-10 -right-10 w-44 h-44 rounded-full bg-white/10 blur-xl pointer-events-none" />
+                <div className="absolute top-0 right-1/4 w-32 h-32 rounded-full bg-black/5 blur-lg pointer-events-none" />
 
-            {/* ── 2. METRICS KPI STRIP (Compact & Uniform 2x2 on Mobile, 4-col on Desktop) ── */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
-                {/* Metric 1: Siswa Aktif */}
-                <Link
-                    href="/students"
-                    className="bg-white rounded-2xl border border-neutral-200/80 p-2.5 sm:p-5 shadow-2xs flex flex-col justify-between space-y-1 sm:space-y-2 hover:border-neutral-300 transition-all group"
-                >
-                    <div className="flex items-center justify-between">
-                        <span className="text-[10px] sm:text-xs font-semibold text-neutral-500 truncate">
-                            <span className="sm:hidden">Siswa Aktif</span>
-                            <span className="hidden sm:inline">Total Siswa Aktif</span>
-                        </span>
-                        <Users className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-neutral-700 group-hover:text-[#D6001C] transition-colors shrink-0" />
-                    </div>
-                    <div>
-                        <h3 className="text-base sm:text-3xl font-bold font-mono text-neutral-900 tracking-tight">
-                            {stats.totalStudents} <span className="text-xs sm:text-base font-normal text-neutral-400 font-sans">Siswa</span>
-                        </h3>
-                        {/* Segmented bar */}
-                        <div className="w-full bg-neutral-100 h-1 sm:h-1.5 rounded-full overflow-hidden mt-1.5 sm:mt-2.5 flex">
-                            <div style={{ width: `${fastPercent}%` }} className="bg-[#D6001C] h-full" />
-                            <div style={{ width: `${middlePercent}%` }} className="bg-neutral-800 h-full" />
-                            <div style={{ width: `${slowPercent}%` }} className="bg-amber-500 h-full" />
-                        </div>
-                        <div className="flex items-center justify-between text-[9px] sm:text-[11px] text-neutral-400 mt-1 font-mono">
-                            <span className="text-[#D6001C] font-semibold">{stats.fastCount} Fast</span>
-                            <span>{stats.middleCount} Reg</span>
-                            <span>{stats.slowCount} Rem</span>
-                        </div>
-                    </div>
-                </Link>
-
-                {/* Metric 2: Guru & Mentor */}
-                <Link
-                    href="/users"
-                    className="bg-white rounded-2xl border border-neutral-200/80 p-2.5 sm:p-5 shadow-2xs flex flex-col justify-between space-y-1 sm:space-y-2 hover:border-neutral-300 transition-all group"
-                >
-                    <div className="flex items-center justify-between">
-                        <span className="text-[10px] sm:text-xs font-semibold text-neutral-500 truncate">
-                            <span className="sm:hidden">Pendidik</span>
-                            <span className="hidden sm:inline">Tenaga Pendidik DTP</span>
-                        </span>
-                        <GraduationCap className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-indigo-600 group-hover:text-[#D6001C] transition-colors shrink-0" />
-                    </div>
-                    <div>
-                        <h3 className="text-base sm:text-3xl font-bold font-mono text-neutral-900 tracking-tight">
-                            {stats.totalMentors} <span className="text-xs sm:text-base font-normal text-neutral-400 font-sans">Orang</span>
-                        </h3>
-                        <div className="flex items-center gap-1 sm:gap-2 mt-1 sm:mt-2.5">
-                            <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-indigo-500 shrink-0" />
-                            <span className="text-[9px] sm:text-xs font-semibold text-neutral-700 truncate">
-                                {stats.internalMentors} Internal • {stats.industryMentors} Industri
-                            </span>
-                        </div>
-                        <p className="text-[9px] text-neutral-400 mt-1 font-mono hidden sm:block">
-                            Pendampingan intensif &amp; praktisi
-                        </p>
-                    </div>
-                </Link>
-
-                {/* Metric 3: Bidang Keahlian */}
-                <Link
-                    href="/planner"
-                    className="bg-white rounded-2xl border border-neutral-200/80 p-2.5 sm:p-5 shadow-2xs flex flex-col justify-between space-y-1 sm:space-y-2 hover:border-neutral-300 transition-all group"
-                >
-                    <div className="flex items-center justify-between">
-                        <span className="text-[10px] sm:text-xs font-semibold text-neutral-500 truncate">
-                            <span className="sm:hidden">Bidang</span>
-                            <span className="hidden sm:inline">Bidang Keahlian</span>
-                        </span>
-                        <Layers className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-purple-600 group-hover:text-[#D6001C] transition-colors shrink-0" />
-                    </div>
-                    <div>
-                        <h3 className="text-base sm:text-3xl font-bold font-mono text-neutral-900 tracking-tight">
-                            {stats.totalSubjects} <span className="text-xs sm:text-base font-normal text-neutral-400 font-sans">Bidang</span>
-                        </h3>
-                        <div className="flex items-center gap-1 sm:gap-2 mt-1 sm:mt-2.5">
-                            <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-purple-500 shrink-0" />
-                            <span className="text-[9px] sm:text-xs font-semibold text-neutral-700 truncate">
-                                {stats.totalMaterials} Modul Ajar
-                            </span>
-                        </div>
-                        <p className="text-[9px] text-neutral-400 mt-1 font-mono hidden sm:block">
-                            Tingkat kesiapan {readinessRate}%
-                        </p>
-                    </div>
-                </Link>
-
-                {/* Metric 4: Alokasi Honorarium */}
-                <Link
-                    href="/payroll"
-                    className="bg-white rounded-2xl border border-neutral-200/80 p-2.5 sm:p-5 shadow-2xs flex flex-col justify-between space-y-1 sm:space-y-2 hover:border-neutral-300 transition-all group"
-                >
-                    <div className="flex items-center justify-between">
-                        <span className="text-[10px] sm:text-xs font-semibold text-neutral-500 truncate">
-                            <span className="sm:hidden">Honorarium</span>
-                            <span className="hidden sm:inline">Alokasi Honor Industri</span>
-                        </span>
-                        <Banknote className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-emerald-600 group-hover:text-[#D6001C] transition-colors shrink-0" />
-                    </div>
-                    <div>
-                        <h3 className="text-xs sm:text-3xl font-bold font-mono text-neutral-900 tracking-tight truncate">
-                            <span className="sm:hidden">Rp {(stats.totalPayrollAmount / 1000).toLocaleString('id-ID')}rb</span>
-                            <span className="hidden sm:inline">{formatRupiah(stats.totalPayrollAmount)}</span>
-                        </h3>
-                        <div className="flex items-center gap-1 sm:gap-2 mt-1 sm:mt-2.5">
-                            <span className={clsx(
-                                "w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full shrink-0",
-                                stats.pendingPayrollCount > 0 ? "bg-amber-500" : "bg-emerald-500"
-                            )} />
-                            <span className="text-[9px] sm:text-xs font-semibold text-neutral-700 truncate">
-                                {stats.pendingPayrollCount > 0 ? `${stats.pendingPayrollCount} Menunggu` : 'Semua Tervalidasi'}
-                            </span>
-                        </div>
-                        <p className="text-[9px] text-neutral-400 mt-1 font-mono hidden sm:block">
-                            {stats.paidPayrollCount} sesi telah dibayarkan
-                        </p>
-                    </div>
-                </Link>
-            </div>
-
-            {/* ── 3. CORE OPERATIONAL PANELS (2-Column Balanced Grid) ── */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-6">
-                {/* Left Panel (6 cols): Klasifikasi Talenta Siswa */}
-                <div className="lg:col-span-6 bg-white rounded-2xl border border-neutral-200/80 p-3.5 sm:p-5 shadow-2xs flex flex-col justify-between">
-                    <div>
-                        <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
-                            <div>
-                                <h3 className="text-xs sm:text-sm font-bold text-neutral-900 tracking-tight">
-                                    Klasifikasi Talenta Siswa DTP
-                                </h3>
-                                <p className="text-[10px] sm:text-xs text-neutral-500">
-                                    Distribusi pemetaan talenta {stats.totalStudents} siswa aktif
-                                </p>
-                            </div>
-                            <Link
-                                href="/students"
-                                className="text-[11px] sm:text-xs font-semibold text-neutral-600 hover:text-[#D6001C] inline-flex items-center gap-1 transition-colors"
-                            >
-                                <span>Monitoring</span>
-                                <ChevronRight className="w-3.5 h-3.5" />
-                            </Link>
-                        </div>
-
-                        {/* Segmented Distribution Bar */}
-                        <div className="w-full h-2.5 sm:h-3 rounded-full overflow-hidden flex bg-neutral-100 my-3.5">
-                            <div
-                                style={{ width: `${fastPercent}%` }}
-                                className="bg-[#D6001C] h-full transition-all duration-500"
-                                title={`Fast Track: ${stats.fastCount} siswa`}
-                            />
-                            <div
-                                style={{ width: `${middlePercent}%` }}
-                                className="bg-neutral-800 h-full transition-all duration-500"
-                                title={`Reguler: ${stats.middleCount} siswa`}
-                            />
-                            <div
-                                style={{ width: `${slowPercent}%` }}
-                                className="bg-amber-500 h-full transition-all duration-500"
-                                title={`Remedial: ${stats.slowCount} siswa`}
-                            />
-                        </div>
-
-                        {/* 3 Streamlined Rows */}
-                        <div className="space-y-2 sm:space-y-2.5">
-                            {/* Fast Track */}
-                            <div className="flex items-center justify-between text-xs py-1.5 border-b border-neutral-100">
-                                <div className="flex items-center gap-2 sm:gap-2.5">
-                                    <span className="w-2 sm:w-2.5 h-2 sm:h-2.5 rounded-full bg-[#D6001C] shrink-0" />
-                                    <div>
-                                        <span className="font-bold text-neutral-900 block text-xs">Fast Track</span>
-                                        <span className="text-[10px] sm:text-[11px] text-neutral-500">Portofolio industri &amp; persiapan lomba</span>
-                                    </div>
-                                </div>
-                                <div className="text-right">
-                                    <span className="font-mono font-bold text-neutral-900 text-xs sm:text-sm">{stats.fastCount} Siswa</span>
-                                    <span className="text-[10px] sm:text-[11px] text-neutral-400 font-mono block">({fastPercent}%)</span>
-                                </div>
-                            </div>
-
-                            {/* Reguler */}
-                            <div className="flex items-center justify-between text-xs py-1.5 border-b border-neutral-100">
-                                <div className="flex items-center gap-2 sm:gap-2.5">
-                                    <span className="w-2 sm:w-2.5 h-2 sm:h-2.5 rounded-full bg-neutral-800 shrink-0" />
-                                    <div>
-                                        <span className="font-bold text-neutral-900 block text-xs">Reguler</span>
-                                        <span className="text-[10px] sm:text-[11px] text-neutral-500">Standar kompetensi kurikulum kejuruan</span>
-                                    </div>
-                                </div>
-                                <div className="text-right">
-                                    <span className="font-mono font-bold text-neutral-900 text-xs sm:text-sm">{stats.middleCount} Siswa</span>
-                                    <span className="text-[10px] sm:text-[11px] text-neutral-400 font-mono block">({middlePercent}%)</span>
-                                </div>
-                            </div>
-
-                            {/* Remedial */}
-                            <div className="flex items-center justify-between text-xs py-1.5">
-                                <div className="flex items-center gap-2 sm:gap-2.5">
-                                    <span className="w-2 sm:w-2.5 h-2 sm:h-2.5 rounded-full bg-amber-500 shrink-0" />
-                                    <div>
-                                        <span className="font-bold text-neutral-900 block text-xs">Remedial</span>
-                                        <span className="text-[10px] sm:text-[11px] text-neutral-500">Pendampingan khusus teori &amp; algoritma</span>
-                                    </div>
-                                </div>
-                                <div className="text-right">
-                                    <span className="font-mono font-bold text-neutral-900 text-xs sm:text-sm">{stats.slowCount} Siswa</span>
-                                    <span className="text-[10px] sm:text-[11px] text-neutral-400 font-mono block">({slowPercent}%)</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="pt-2.5 mt-2.5 border-t border-neutral-100 flex items-center justify-between text-[10px] sm:text-[11px]">
-                        {stats.unmappedCount > 0 ? (
-                            <>
-                                <span className="text-neutral-500">Belum dipetakan:</span>
-                                <span className="font-bold text-[#D6001C] font-mono">
-                                    {stats.unmappedCount} Siswa ({unmappedPercent}%)
-                                </span>
-                            </>
-                        ) : (
-                            <>
-                                <span className="text-neutral-500">Status Pemetaan:</span>
-                                <span className="font-semibold text-emerald-700 font-mono">100% Terpetakan</span>
-                            </>
-                        )}
-                    </div>
-                </div>
-
-                {/* Right Panel (6 cols): Siklus Sesi KBM & Payroll */}
-                <div className="lg:col-span-6 bg-white rounded-2xl border border-neutral-200/80 p-3.5 sm:p-5 shadow-2xs flex flex-col justify-between">
-                    <div>
-                        <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
-                            <div>
-                                <h3 className="text-xs sm:text-sm font-bold text-neutral-900 tracking-tight">
-                                    Siklus Sesi KBM &amp; Honorarium
-                                </h3>
-                                <p className="text-[10px] sm:text-xs text-neutral-500">
-                                    Jadwal rutin mingguan DTP &amp; status verifikasi honor
-                                </p>
-                            </div>
-                            <Link
-                                href="/payroll"
-                                className="text-[11px] sm:text-xs font-semibold text-neutral-600 hover:text-[#D6001C] inline-flex items-center gap-1 transition-colors"
-                            >
-                                <span>Payroll</span>
-                                <ChevronRight className="w-3.5 h-3.5" />
-                            </Link>
-                        </div>
-
-                        {/* 2 Clean Schedule Rows */}
-                        <div className="space-y-2 sm:space-y-2.5 my-3.5">
-                            {/* Sesi Rabu */}
-                            <div className={clsx(
-                                "p-2.5 sm:p-3 rounded-xl border transition-all flex items-center justify-between",
-                                isWednesday
-                                    ? "bg-neutral-50 border-neutral-900 ring-1 ring-neutral-900/10"
-                                    : "bg-neutral-50/60 border-neutral-200/70"
-                            )}>
-                                <div className="flex items-center gap-2.5 sm:gap-3">
-                                    <span className="text-[9px] sm:text-[10px] font-bold font-mono px-2 py-0.5 rounded bg-neutral-200/80 text-neutral-800 shrink-0">
-                                        RABU
-                                    </span>
-                                    <div>
-                                        <div className="text-xs font-bold text-neutral-900">
-                                            Guru Internal — Teori &amp; Fondasi
-                                        </div>
-                                        <div className="text-[10px] sm:text-[11px] text-neutral-500 font-mono">
-                                            07:30 - 15:30 WIB • {stats.internalMentors} Guru Pembina
-                                        </div>
-                                    </div>
-                                </div>
-                                {isWednesday && (
-                                    <span className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-bold text-[#D6001C] shrink-0 font-mono bg-red-50 border border-red-200/60 px-2 py-0.5 rounded-full">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-[#D6001C] animate-pulse" /> Hari Ini
-                                    </span>
-                                )}
-                            </div>
-
-                            {/* Sesi Kamis */}
-                            <div className={clsx(
-                                "p-2.5 sm:p-3 rounded-xl border transition-all flex items-center justify-between",
-                                isThursday
-                                    ? "bg-emerald-50/50 border-emerald-600/70 ring-1 ring-emerald-600/10"
-                                    : "bg-neutral-50/60 border-neutral-200/70"
-                            )}>
-                                <div className="flex items-center gap-2.5 sm:gap-3">
-                                    <span className="text-[9px] sm:text-[10px] font-bold font-mono px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 shrink-0">
-                                        KAMIS
-                                    </span>
-                                    <div>
-                                        <div className="text-xs font-bold text-neutral-900">
-                                            Mentor Industri — Praktik Riil
-                                        </div>
-                                        <div className="text-[10px] sm:text-[11px] text-neutral-500 font-mono">
-                                            07:30 - 15:30 WIB • {stats.industryMentors} Praktisi Industri
-                                        </div>
-                                    </div>
-                                </div>
-                                {isThursday && (
-                                    <span className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-bold text-emerald-700 shrink-0 font-mono bg-emerald-50 border border-emerald-200/60 px-2 py-0.5 rounded-full">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" /> Hari Ini
-                                    </span>
-                                )}
-                            </div>
-                        </div>
-
-                        {/* Honorarium Status Row */}
-                        <div className="bg-neutral-50/80 rounded-xl p-2.5 sm:p-3 border border-neutral-200/70">
-                            <div className="flex items-center justify-between mb-1.5">
-                                <span className="text-[10px] sm:text-[11px] font-medium text-neutral-500">
-                                    Total Alokasi Honor Praktisi
-                                </span>
-                                <span className="text-xs sm:text-sm font-bold font-mono text-neutral-900">
-                                    {formatRupiah(stats.totalPayrollAmount)}
-                                </span>
-                            </div>
-                            <div className="flex items-center gap-1.5 text-[9px] sm:text-[10px] font-mono text-neutral-600">
-                                <span className="px-2 py-0.5 rounded-full bg-white border border-neutral-200">
-                                    {stats.pendingPayrollCount} Menunggu
-                                </span>
-                                <span className="px-2 py-0.5 rounded-full bg-white border border-neutral-200">
-                                    {stats.validatedPayrollCount} Tervalidasi
-                                </span>
-                                <span className="px-2 py-0.5 rounded-full bg-white border border-neutral-200 text-emerald-700 font-semibold">
-                                    {stats.paidPayrollCount} Dibayar
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="pt-2.5 mt-2.5 border-t border-neutral-100 flex items-center justify-between text-[10px] sm:text-[11px] text-neutral-500">
-                        <span>Siklus Pembinaan DTP</span>
-                        <span className="font-bold text-neutral-800 font-mono">SMK Telkom Sidoarjo</span>
-                    </div>
-                </div>
-            </div>
-
-            {/* ── 4. SECTION 2: BIDANG KEAHLIAN & PINTASAN CEPAT / AKTIVITAS ── */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-6">
-                {/* Master Table of Bidang Keahlian (8 cols) */}
-                <div className="lg:col-span-8 bg-white rounded-2xl border border-neutral-200/80 shadow-2xs overflow-hidden flex flex-col justify-between">
-                    <div>
-                        {/* Toolbar Header */}
-                        <div className="p-3.5 sm:p-5 border-b border-neutral-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div className="flex items-center gap-2">
-                                <h2 className="text-xs sm:text-base font-bold text-neutral-900 tracking-tight">
-                                    Bidang Keahlian DTP
-                                </h2>
-                                <span className="text-[10px] sm:text-[11px] font-mono px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700 border border-neutral-200/70 font-semibold">
-                                    {filteredMatrix.length} Bidang
-                                </span>
-                            </div>
-
-                            <div className="flex items-center gap-2">
-                                {/* Search */}
-                                <div className="relative flex-1 sm:flex-initial">
-                                    <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                                    <input
-                                        type="text"
-                                        placeholder="Cari bidang / mentor..."
-                                        value={searchQuery}
-                                        onChange={(e) => setSearchQuery(e.target.value)}
-                                        className="w-full sm:w-44 h-8 pl-8 pr-2.5 text-xs border border-neutral-200 rounded-xl bg-neutral-50/60 focus:bg-white focus:outline-hidden focus:border-[#D6001C] transition-all placeholder:text-neutral-400"
-                                    />
-                                </div>
-
-                                <Link
-                                    href="/planner"
-                                    className="h-8 px-3 rounded-xl text-xs font-semibold bg-neutral-900 hover:bg-[#D6001C] text-white inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0"
-                                >
-                                    <span>Kelola</span>
-                                    <ArrowUpRight className="w-3 h-3" />
-                                </Link>
-                            </div>
-                        </div>
-
-                        {/* Filter pills */}
-                        <div className="px-3.5 sm:px-5 py-2 bg-neutral-50/70 border-b border-neutral-100 flex items-center gap-1.5 overflow-x-auto">
-                            <button
-                                type="button"
-                                onClick={() => setSelectedTab('all')}
-                                className={clsx(
-                                    "h-6 px-3 rounded-full text-[11px] font-semibold transition-all cursor-pointer shrink-0",
-                                    selectedTab === 'all'
-                                        ? "bg-neutral-900 text-white"
-                                        : "text-neutral-600 hover:bg-neutral-200/70"
-                                )}
-                            >
-                                Semua ({subjectMatrix.length})
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setSelectedTab('with-students')}
-                                className={clsx(
-                                    "h-6 px-3 rounded-full text-[11px] font-semibold transition-all cursor-pointer shrink-0",
-                                    selectedTab === 'with-students'
-                                        ? "bg-neutral-900 text-white"
-                                        : "text-neutral-600 hover:bg-neutral-200/70"
-                                )}
-                            >
-                                Ada Siswa
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setSelectedTab('ready')}
-                                className={clsx(
-                                    "h-6 px-3 rounded-full text-[11px] font-semibold transition-all cursor-pointer shrink-0",
-                                    selectedTab === 'ready'
-                                        ? "bg-neutral-900 text-white"
-                                        : "text-neutral-600 hover:bg-neutral-200/70"
-                                )}
-                            >
-                                Siap Pembelajaran
-                            </button>
-                        </div>
-
-                        {/* Desktop Table View (hidden md:table) */}
-                        <div className="hidden md:block overflow-x-auto">
-                            {filteredMatrix.length === 0 ? (
-                                <div className="py-12 text-center">
-                                    <Layers className="w-7 h-7 text-neutral-300 mx-auto mb-2" />
-                                    <p className="text-xs text-neutral-400">
-                                        {searchQuery ? 'Tidak ada bidang yang cocok.' : 'Belum ada data bidang keahlian.'}
-                                    </p>
-                                </div>
-                            ) : (
-                                <table className="w-full text-left text-xs">
-                                    <thead>
-                                        <tr className="border-b border-neutral-100 bg-neutral-50/40 text-neutral-400 uppercase tracking-wider font-bold text-[10px] font-mono">
-                                            <th className="px-4 py-3">Bidang Keahlian</th>
-                                            <th className="px-3.5 py-3">Pengajar Pembina</th>
-                                            <th className="px-3.5 py-3 text-center">Siswa</th>
-                                            <th className="px-3.5 py-3 text-center">Modul</th>
-                                            <th className="px-3.5 py-3 text-center">Status</th>
-                                            <th className="px-4 py-3 text-right">Aksi</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-neutral-100">
-                                        {filteredMatrix.map((row) => (
-                                            <tr key={row.id} className="hover:bg-neutral-50/70 transition-colors">
-                                                <td className="px-4 py-3">
-                                                    <div className="font-bold text-neutral-900 text-xs sm:text-sm">{row.name}</div>
-                                                    <div className="text-[11px] text-neutral-400 font-mono">{row.code}</div>
-                                                </td>
-                                                <td className="px-3.5 py-3">
-                                                    <div className="text-neutral-800 font-medium text-xs truncate max-w-[170px]">
-                                                        {row.mentorName}
-                                                    </div>
-                                                    {row.mentorRole && (
-                                                        <span className="text-[10px] text-neutral-400 font-mono block">
-                                                            Mentor {row.mentorRole}
-                                                        </span>
-                                                    )}
-                                                </td>
-                                                <td className="px-3.5 py-3 text-center font-mono font-bold text-neutral-800 text-xs sm:text-sm">
-                                                    {row.studentsCount}
-                                                </td>
-                                                <td className="px-3.5 py-3 text-center font-mono font-bold text-neutral-800 text-xs sm:text-sm">
-                                                    {row.materialsCount}
-                                                </td>
-                                                <td className="px-3.5 py-3 text-center">
-                                                    {row.completionStatus === 'ready' ? (
-                                                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-2 py-0.5 rounded-full">
-                                                            <Check className="w-3 h-3 text-emerald-600" /> Siap
-                                                        </span>
-                                                    ) : row.completionStatus === 'needs_mentor' ? (
-                                                        <span className="inline-flex text-[11px] font-bold text-red-700 bg-red-50 border border-red-200/60 px-2 py-0.5 rounded-full">
-                                                            Butuh Mentor
-                                                        </span>
-                                                    ) : (
-                                                        <span className="inline-flex text-[11px] font-bold text-neutral-600 bg-neutral-100 border border-neutral-200/60 px-2 py-0.5 rounded-full">
-                                                            Aktif
-                                                        </span>
-                                                    )}
-                                                </td>
-                                                <td className="px-4 py-3 text-right">
-                                                    <Link
-                                                        href={`/planner?subjectId=${row.id}`}
-                                                        className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-600 hover:text-[#D6001C] transition-colors"
-                                                    >
-                                                        Detail <ChevronRight className="w-3.5 h-3.5" />
-                                                    </Link>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            )}
-                        </div>
-
-                        {/* Mobile Dense List (block md:hidden) */}
-                        <div className="block md:hidden divide-y divide-neutral-100">
-                            {filteredMatrix.length === 0 ? (
-                                <div className="py-8 text-center text-xs text-neutral-400">
-                                    {searchQuery ? 'Tidak ada bidang yang cocok.' : 'Belum ada data bidang.'}
-                                </div>
-                            ) : (
-                                filteredMatrix.map((row) => (
-                                    <Link
-                                        key={row.id}
-                                        href={`/planner?subjectId=${row.id}`}
-                                        className="block p-3 hover:bg-neutral-50 active:bg-neutral-100/80 transition-colors"
-                                    >
-                                        <div className="flex items-center justify-between gap-2">
-                                            <div className="min-w-0">
-                                                <div className="flex items-center gap-1.5">
-                                                    <span className="text-[9px] font-bold font-mono px-1.5 py-0.2 rounded bg-neutral-100 text-neutral-700">
-                                                        {row.code}
-                                                    </span>
-                                                    <p className="font-bold text-neutral-900 text-xs truncate">
-                                                        {row.name}
-                                                    </p>
-                                                </div>
-                                                <p className="text-[10px] text-neutral-500 truncate mt-0.5">
-                                                    {row.mentorName} {row.mentorRole ? `• ${row.mentorRole}` : ''}
-                                                </p>
-                                            </div>
-                                            <div className="flex items-center gap-2 shrink-0">
-                                                {row.completionStatus === 'ready' ? (
-                                                    <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-full">
-                                                        Siap
-                                                    </span>
-                                                ) : row.completionStatus === 'needs_mentor' ? (
-                                                    <span className="text-[9px] font-bold text-red-700 bg-red-50 px-1.5 py-0.5 rounded-full">
-                                                        Butuh Mentor
-                                                    </span>
-                                                ) : (
-                                                    <span className="text-[9px] font-bold text-neutral-600 bg-neutral-100 px-1.5 py-0.5 rounded-full">
-                                                        Aktif
-                                                    </span>
-                                                )}
-                                                <ChevronRight className="w-3.5 h-3.5 text-neutral-300" />
-                                            </div>
-                                        </div>
-                                        <div className="flex items-center gap-3 mt-1.5 pt-1.5 border-t border-neutral-100 text-[10px] text-neutral-500 font-mono">
-                                            <span>{row.studentsCount} Siswa</span>
-                                            <span>•</span>
-                                            <span>{row.materialsCount} Modul Ajar</span>
-                                        </div>
-                                    </Link>
-                                ))
-                            )}
-                        </div>
-                    </div>
-
-                    <div className="p-3 sm:p-4 bg-neutral-50/50 border-t border-neutral-100 flex items-center justify-between text-[10px] sm:text-[11px] text-neutral-500">
-                        <span>Total {subjectMatrix.length} Bidang Keahlian</span>
+                <div className="relative z-10 flex items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
                         <Link
-                            href="/planner"
-                            className="font-semibold text-neutral-700 hover:text-[#D6001C] inline-flex items-center gap-1 transition-colors"
+                            href="/settings"
+                            className="w-11 h-11 rounded-full overflow-hidden relative shrink-0 border-2 border-white/30 bg-white active:scale-95 transition-transform"
+                            aria-label="Profil Admin"
                         >
-                            <span>Buka Silabus &amp; Kurikulum</span>
-                            <ChevronRight className="w-3 h-3" />
+                            <Image
+                                src={getSafeAvatarUrl(currentUser?.foto_profil, adminName)}
+                                alt={adminName}
+                                fill
+                                sizes="44px"
+                                unoptimized
+                                className="object-cover"
+                            />
+                        </Link>
+                        <div className="min-w-0 flex-1">
+                            <h1 className="text-[15px] font-extrabold text-white tracking-tight truncate leading-snug">
+                                {adminName}
+                            </h1>
+                            <p className="text-xs text-white/90 font-medium truncate mt-0.5">
+                                Admin DTP • {compactMobileDate}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                        <Link
+                            href="/notifications"
+                            className="relative w-9.5 h-9.5 rounded-full bg-white hover:bg-neutral-100 active:scale-95 text-neutral-900 flex items-center justify-center shadow-xs transition-all"
+                            aria-label="Lihat notifikasi"
+                        >
+                            <Bell className="w-4.5 h-4.5" />
+                            {urgentTodosCount > 0 && (
+                                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#D6001C] ring-2 ring-white" />
+                            )}
+                        </Link>
+                    </div>
+                </div>
+            </div>
+
+            {/* ── FLOATING HERO COMMAND CARD KHUSUS MOBILE ── */}
+            <div className="md:hidden relative z-10 -mt-10 px-3.5">
+                <div className="bg-white rounded-2xl border border-neutral-200/80 p-4 shadow-md space-y-3.5">
+                    <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block">
+                                Ringkasan Operasional
+                            </span>
+                            <h2 className="text-sm font-extrabold text-neutral-900 mt-0.5 leading-snug">
+                                {isWednesday
+                                    ? 'Sesi Guru Internal Hari Ini'
+                                    : isThursday
+                                    ? 'Sesi Mentor Industri Hari Ini'
+                                    : 'Pusat Kendali Program DTP'}
+                            </h2>
+                        </div>
+                        <span
+                            className={clsx(
+                                'shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap',
+                                urgentTodosCount > 0
+                                    ? 'bg-[#D6001C] text-white'
+                                    : 'bg-neutral-100 text-neutral-800'
+                            )}
+                        >
+                            {urgentTodosCount > 0 ? `${urgentTodosCount} Perlu Aksi` : 'Semua Aman'}
+                        </span>
+                    </div>
+
+                    {/* 3 Angka Cepat */}
+                    <div className="grid grid-cols-3 divide-x divide-neutral-100 py-2 bg-neutral-50/80 rounded-xl border border-neutral-200/60 text-center">
+                        <div className="px-1">
+                            <span className="text-[11px] text-neutral-500 font-medium block">Siswa</span>
+                            <span className="text-base font-extrabold font-mono text-neutral-900">
+                                {studentMapping.total}
+                            </span>
+                        </div>
+                        <div className="px-1">
+                            <span className="text-[11px] text-neutral-500 font-medium block">Bidang Siap</span>
+                            <span className="text-base font-extrabold font-mono text-neutral-900">
+                                {readyBidangCount}/{bidangMatrix.length}
+                            </span>
+                        </div>
+                        <div className="px-1">
+                            <span className="text-[11px] text-neutral-500 font-medium block">Jurnal Bln</span>
+                            <span className="text-base font-extrabold font-mono text-neutral-900">
+                                {journalSummary.totalMonth}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                        <Link
+                            href={primaryAction.href}
+                            className="flex-1 h-10 px-3 rounded-xl bg-[#D6001C] hover:bg-[#B50018] active:scale-[0.98] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-xs transition-all"
+                        >
+                            <span>{primaryAction.label}</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                        <Link
+                            href="/users"
+                            className="h-10 px-3.5 rounded-xl border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+                        >
+                            <UserCog className="w-3.5 h-3.5" />
+                            <span>Akun</span>
+                        </Link>
+                    </div>
+                </div>
+            </div>
+
+            {/* ── KONTEN UTAMA CONTAINER ── */}
+            <div className="w-full max-w-[1680px] mx-auto px-3.5 sm:px-6 lg:px-7 2xl:px-8 pt-4 md:pt-5 space-y-4 sm:space-y-5 pb-24 md:pb-12">
+                {/* ── MYTELU-STYLE 4x2 APP GRID KHUSUS MOBILE ── */}
+                <section aria-label="Menu Utama Admin" className="md:hidden space-y-3 pt-1">
+                    <div className="flex items-center justify-between">
+                        <h3 className="text-sm font-extrabold text-neutral-900 tracking-tight">
+                            Menu Utama
+                        </h3>
+                        <span className="text-xs font-medium text-neutral-500">
+                            {scopedSubjects.length} Bidang • {internalMentorsCount + industryMentorsCount} Pengajar
+                        </span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-x-2 gap-y-3.5">
+                        {MOBILE_APP_MENU.map(({ href, label, icon: Icon }) => (
+                            <Link
+                                key={href}
+                                href={href}
+                                className="flex flex-col items-center gap-1.5 group active:scale-95 transition-transform"
+                            >
+                                <div className="w-13 h-13 rounded-2xl bg-white border border-neutral-200/80 shadow-xs flex items-center justify-center text-[#D6001C] group-hover:border-[#D6001C]/40 transition-colors">
+                                    <Icon className="w-5 h-5 stroke-[1.9]" />
+                                </div>
+                                <span className="text-[11px] font-semibold text-neutral-800 text-center leading-tight">
+                                    {label}
+                                </span>
+                            </Link>
+                        ))}
+                    </div>
+                </section>
+
+                {/* ── DESKTOP EXECUTIVE HEADER (Prioritas Admin: Pengawasan & Antrean Tindak Lanjut) ── */}
+                <div className="hidden md:flex items-center justify-between gap-4 pb-3.5 border-b border-neutral-200/80">
+                    <div className="flex items-center gap-3.5 min-w-0">
+                        <div className="w-11 h-11 rounded-full bg-neutral-100 overflow-hidden relative shrink-0 border border-neutral-200 shadow-2xs">
+                            <Image
+                                src={getSafeAvatarUrl(currentUser?.foto_profil, adminName)}
+                                alt={adminName}
+                                fill
+                                sizes="44px"
+                                unoptimized
+                                className="object-cover"
+                            />
+                        </div>
+                        <div className="min-w-0">
+                            <h1 className="text-xl lg:text-2xl font-extrabold text-neutral-900 tracking-tight truncate">
+                                {adminName}
+                            </h1>
+                            <p className="text-xs sm:text-sm text-neutral-600 font-medium mt-0.5">
+                                Pusat Kendali Admin DTP
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="flex items-center flex-wrap gap-2 shrink-0">
+                        <select
+                            value={selectedAcademicYear}
+                            onChange={(e) => setSelectedAcademicYear(e.target.value)}
+                            className="h-9.5 px-3 rounded-xl border border-neutral-300 bg-white text-xs font-semibold text-neutral-800 outline-none focus:border-[#D6001C] cursor-pointer"
+                            aria-label="Filter tahun ajaran dashboard"
+                        >
+                            <option value="all">Semua Th. Ajaran</option>
+                            {availableAcademicYears.map((ay) => (
+                                <option key={ay} value={ay}>
+                                    TA {ay}
+                                </option>
+                            ))}
+                        </select>
+                        <select
+                            value={selectedSemester}
+                            onChange={(e) => setSelectedSemester(e.target.value as 'all' | 'ganjil' | 'genap')}
+                            className="h-9.5 px-3 rounded-xl border border-neutral-300 bg-white text-xs font-semibold text-neutral-800 outline-none focus:border-[#D6001C] cursor-pointer"
+                            aria-label="Filter semester dashboard"
+                        >
+                            <option value="all">Semua Semester</option>
+                            <option value="ganjil">Sem. Ganjil</option>
+                            <option value="genap">Sem. Genap</option>
+                        </select>
+                        {availableAngkatans.length > 0 && (
+                            <select
+                                value={selectedAngkatan}
+                                onChange={(e) => setSelectedAngkatan(e.target.value)}
+                                className="h-9.5 px-3 rounded-xl border border-neutral-300 bg-white text-xs font-semibold text-neutral-800 outline-none focus:border-[#D6001C] cursor-pointer"
+                                aria-label="Filter angkatan dashboard"
+                            >
+                                <option value="all">Semua Angkatan</option>
+                                {availableAngkatans.map((ang) => (
+                                    <option key={ang} value={ang}>
+                                        Angkatan {ang}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
+                        {subjects.length > 0 && (
+                            <select
+                                value={selectedBidang}
+                                onChange={(e) => setSelectedBidang(e.target.value)}
+                                className="h-9.5 px-3 rounded-xl border border-neutral-300 bg-white text-xs font-semibold text-neutral-800 outline-none focus:border-[#D6001C] cursor-pointer max-w-[190px]"
+                                aria-label="Filter bidang dashboard"
+                            >
+                                <option value="all">Semua Bidang</option>
+                                {subjects.map((sub) => (
+                                    <option key={sub.id} value={String(sub.id)}>
+                                        {sub.name}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
+                        <Link
+                            href="/reports"
+                            className="h-9.5 px-3.5 rounded-xl border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                        >
+                            <BarChart3 className="w-3.5 h-3.5" />
+                            <span>Laporan Bidang</span>
+                        </Link>
+                        <Link
+                            href={urgentTodosCount > 0 ? primaryAction.href : '/planner'}
+                            className="h-9.5 px-4 rounded-xl bg-[#D6001C] hover:bg-[#B50018] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition-colors"
+                        >
+                            {urgentTodosCount > 0 ? (
+                                <>
+                                    <span>{primaryAction.label}</span>
+                                    <ArrowRight className="w-3.5 h-3.5" />
+                                </>
+                            ) : (
+                                <>
+                                    <Layers className="w-3.5 h-3.5" />
+                                    <span>Kelola Bidang</span>
+                                </>
+                            )}
                         </Link>
                     </div>
                 </div>
 
-                {/* Right Column: Pintasan Cepat & Aktivitas Terkini (4 cols) */}
-                <div className="lg:col-span-4 space-y-3.5 sm:space-y-4 flex flex-col justify-between">
-                    {/* Pintasan Cepat */}
-                    <div className="bg-white rounded-2xl border border-neutral-200/80 p-3.5 sm:p-4 shadow-2xs">
-                        <h3 className="text-[10px] sm:text-xs font-bold text-neutral-900 uppercase tracking-wider mb-2.5 font-mono">
-                            Pintasan Cepat
-                        </h3>
-                        <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
-                            {[
-                                { href: '/users', label: 'Kelola Akun', icon: UserPlus },
-                                { href: '/planner', label: 'Master Bidang', icon: FolderPlus },
-                                { href: '/payroll', label: 'Rekap Payroll', icon: FileSpreadsheet },
-                                { href: '/materials', label: 'Modul Ajar', icon: BookOpen },
-                                { href: '/students', label: 'Data Siswa', icon: Users },
-                                { href: '/reports', label: 'Laporan DTP', icon: FileText },
-                            ].map(({ href, label, icon: Icon }) => (
-                                <Link
-                                    key={href}
-                                    href={href}
-                                    className="p-2 sm:p-2.5 rounded-xl border border-neutral-100 hover:border-neutral-300 hover:bg-neutral-50/50 transition-all flex items-center gap-2 group cursor-pointer"
+                {/* ── RINGKASAN EKSEKUTIF 4 KARTU (2x2 MOBILE KONTRAS JELAS, 4-COL DESKTOP) ── */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                    <Link
+                        href="/students"
+                        className="bg-white rounded-2xl border border-neutral-200 hover:border-neutral-300 p-4 shadow-2xs flex flex-col justify-between space-y-2 transition-colors group"
+                    >
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs sm:text-sm font-semibold text-neutral-600 truncate">
+                                Siswa Aktif
+                            </span>
+                            <Users className="w-4 h-4 sm:w-5 sm:h-5 text-[#D6001C] shrink-0" />
+                        </div>
+                        <div>
+                            <div className="text-2xl sm:text-3xl font-bold font-mono text-neutral-900">
+                                {studentMapping.total}
+                            </div>
+                            <p className="text-xs text-neutral-600 mt-1 truncate">
+                                {selectedBidangSubject
+                                    ? `Bidang ${selectedBidangSubject.name}`
+                                    : `Tersebar di ${subjects.length} bidang`}
+                            </p>
+                        </div>
+                    </Link>
+
+                    <Link
+                        href="/attendance?view=pengajar"
+                        className="bg-white rounded-2xl border border-neutral-200 hover:border-neutral-300 p-4 shadow-2xs flex flex-col justify-between space-y-2 transition-colors group"
+                    >
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs sm:text-sm font-semibold text-neutral-600 truncate">
+                                Guru &amp; Mentor
+                            </span>
+                            <GraduationCap className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600 shrink-0" />
+                        </div>
+                        <div>
+                            <div className="text-2xl sm:text-3xl font-bold font-mono text-neutral-900">
+                                {internalMentorsCount + industryMentorsCount}
+                            </div>
+                            <p className="text-xs text-neutral-600 mt-1 truncate">
+                                {internalMentorsCount} Int • {industryMentorsCount} Ind •{' '}
+                                {mentorAttendanceSummary.totalHadirSessions} hadir
+                            </p>
+                        </div>
+                    </Link>
+
+                    <Link
+                        href="/jurnal/history"
+                        className="bg-white rounded-2xl border border-neutral-200 hover:border-neutral-300 p-4 shadow-2xs flex flex-col justify-between space-y-2 transition-colors group"
+                    >
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs sm:text-sm font-semibold text-neutral-600 truncate">
+                                Jurnal &amp; Presensi
+                            </span>
+                            <ClipboardCheck className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 shrink-0" />
+                        </div>
+                        <div>
+                            <div className="text-2xl sm:text-3xl font-bold font-mono text-neutral-900">
+                                {journalSummary.totalMonth}{' '}
+                                <span className="text-xs sm:text-sm font-normal text-neutral-500 font-sans">
+                                    sesi bln ini
+                                </span>
+                            </div>
+                            <p className="text-xs text-neutral-600 mt-1 truncate">
+                                {avgGlobalAttendance !== null
+                                    ? `Rata hadir ${avgGlobalAttendance}% • ${journalSummary.wednesdayCount}R/${journalSummary.thursdayCount}K`
+                                    : `${journalSummary.wednesdayCount} Rabu • ${journalSummary.thursdayCount} Kamis`}
+                            </p>
+                        </div>
+                    </Link>
+
+                    <Link
+                        href="/payroll"
+                        className="bg-white rounded-2xl border border-neutral-200 hover:border-neutral-300 p-4 shadow-2xs flex flex-col justify-between space-y-2 transition-colors group"
+                    >
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs sm:text-sm font-semibold text-neutral-600 truncate">
+                                Honor Praktisi
+                            </span>
+                            <Banknote className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 shrink-0" />
+                        </div>
+                        <div>
+                            <div className="text-lg sm:text-2xl font-bold font-mono text-neutral-900 truncate">
+                                {formatRupiah(payrollStats.totalAmount)}
+                            </div>
+                            <p
+                                className={clsx(
+                                    'text-xs mt-1 truncate font-medium',
+                                    payrollStats.pendingCount > 0 ? 'text-[#D6001C]' : 'text-emerald-700'
+                                )}
+                            >
+                                {payrollStats.pendingCount > 0
+                                    ? `${payrollStats.pendingCount} menunggu validasi`
+                                    : `${payrollStats.paidCount} sesi sudah dibayar`}
+                            </p>
+                        </div>
+                    </Link>
+                </div>
+
+                {/* ── ANTREAN TUGAS ADMIN (TO DO LIST) & AGENDA TERDEKAT (SEJAJAR PENUH TANPA SPACE KOSONG) ── */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+                    {/* To-Do List Validasi & Tindak Lanjut Admin */}
+                    <div className="lg:col-span-7 bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3">
+                        <div className="space-y-3">
+                            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
+                                <div>
+                                    <h2 className="text-sm sm:text-base font-bold text-neutral-900">
+                                        Perlu Perhatian Admin
+                                    </h2>
+                                    <p className="text-xs text-neutral-600 mt-0.5">
+                                        Antrean validasi &amp; tindak lanjut operasional DTP
+                                    </p>
+                                </div>
+                                <span
+                                    className={clsx(
+                                        'px-2.5 py-0.5 rounded-full text-xs font-bold shrink-0 whitespace-nowrap',
+                                        todoList.length > 0
+                                            ? 'bg-neutral-900 text-white'
+                                            : 'bg-neutral-100 text-neutral-700'
+                                    )}
                                 >
-                                    <Icon className="w-3.5 h-3.5 text-neutral-500 group-hover:text-[#D6001C] transition-colors shrink-0" />
-                                    <span className="text-[11px] sm:text-xs font-semibold text-neutral-700 group-hover:text-neutral-900 transition-colors truncate">
-                                        {label}
-                                    </span>
-                                </Link>
-                            ))}
+                                    {todoList.length} Item
+                                </span>
+                            </div>
+
+                            {todoList.length === 0 ? (
+                                <div className="py-8 text-center space-y-1.5">
+                                    <CheckCircle2 className="w-7 h-7 text-emerald-600 mx-auto" />
+                                    <p className="text-sm font-bold text-neutral-900">
+                                        Semua Operasional Terkendali
+                                    </p>
+                                    <p className="text-xs text-neutral-600">
+                                        Tidak ada antrean validasi atau kendala mendesak saat ini.
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="space-y-2">
+                                    {todoList.slice(0, 5).map((todo) => (
+                                        <Link
+                                            key={todo.id}
+                                            href={todo.href}
+                                            className={clsx(
+                                                'p-3 rounded-xl border border-neutral-200 hover:border-neutral-300 bg-white hover:bg-neutral-50/70 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-l-4',
+                                                todo.severity === 'urgent'
+                                                    ? 'border-l-[#D6001C]'
+                                                    : todo.severity === 'warning'
+                                                    ? 'border-l-amber-500'
+                                                    : 'border-l-blue-600'
+                                            )}
+                                        >
+                                            <div className="flex items-start gap-2.5 min-w-0">
+                                                <AlertCircle
+                                                    className={clsx(
+                                                        'w-4 h-4 shrink-0 mt-0.5',
+                                                        todo.severity === 'urgent'
+                                                            ? 'text-[#D6001C]'
+                                                            : todo.severity === 'warning'
+                                                            ? 'text-amber-600'
+                                                            : 'text-blue-600'
+                                                    )}
+                                                />
+                                                <div className="min-w-0">
+                                                    <p className="text-xs sm:text-sm font-bold text-neutral-900 leading-snug">
+                                                        {todo.title}
+                                                    </p>
+                                                    <p className="text-xs text-neutral-600 mt-0.5">
+                                                        {todo.description}
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            <span className="self-end sm:self-center shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-900 text-xs font-bold">
+                                                <span>{todo.ctaLabel}</span>
+                                                <ChevronRight className="w-3.5 h-3.5" />
+                                            </span>
+                                        </Link>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     </div>
 
-                    {/* Log Aktivitas Terkini */}
-                    <div className="bg-white rounded-2xl border border-neutral-200/80 p-3.5 sm:p-4 shadow-2xs flex-1 flex flex-col justify-between">
-                        <div>
-                            <div className="flex items-center justify-between mb-2.5">
-                                <h3 className="text-[10px] sm:text-xs font-bold text-neutral-900 uppercase tracking-wider font-mono">
-                                    Aktivitas Terkini
-                                </h3>
+                    {/* Agenda Terdekat (Materi Terjadwal & Lomba Aktif) */}
+                    <div className="lg:col-span-5 bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3">
+                        <div className="space-y-3">
+                            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
+                                <div>
+                                    <h2 className="text-sm sm:text-base font-bold text-neutral-900">
+                                        Agenda DTP Terdekat
+                                    </h2>
+                                    <p className="text-xs text-neutral-600 mt-0.5">
+                                        Jadwal materi sesi berikutnya &amp; lomba aktif
+                                    </p>
+                                </div>
                                 <Link
-                                    href="/jurnal/history"
-                                    className="text-[10px] sm:text-[11px] font-semibold text-neutral-500 hover:text-[#D6001C] transition-colors"
+                                    href="/competition"
+                                    className="text-xs font-semibold text-[#D6001C] hover:text-[#B50018] inline-flex items-center gap-0.5 shrink-0"
                                 >
-                                    Semua
+                                    <span>Lomba</span>
+                                    <ChevronRight className="w-3.5 h-3.5" />
                                 </Link>
                             </div>
 
-                            {recentActivities.length === 0 ? (
-                                <div className="py-6 text-center">
-                                    <Clock className="w-5 h-5 text-neutral-300 mx-auto mb-1.5" />
-                                    <p className="text-[11px] text-neutral-400">Belum ada aktivitas tercatat.</p>
+                            {nearestAgendas.length === 0 ? (
+                                <div className="py-8 text-center space-y-1.5">
+                                    <Calendar className="w-6 h-6 text-neutral-300 mx-auto" />
+                                    <p className="text-xs text-neutral-600">
+                                        Belum ada agenda materi terjadwal atau lomba aktif mendatang.
+                                    </p>
                                 </div>
                             ) : (
                                 <div className="space-y-2.5">
-                                    {recentActivities.slice(0, 4).map((act, i) => (
-                                        <div key={i} className="flex items-start gap-2">
-                                            <div className="w-6 h-6 rounded-full bg-neutral-100 border border-neutral-200 flex items-center justify-center font-mono font-bold text-[9px] text-neutral-700 shrink-0">
-                                                {act.initials}
+                                    {nearestAgendas.map((agenda) => (
+                                        <Link
+                                            key={agenda.id}
+                                            href={agenda.href}
+                                            className="p-3 rounded-xl border border-neutral-200 hover:border-neutral-400 hover:bg-neutral-50 transition-all flex items-center justify-between gap-3 group"
+                                        >
+                                            <div className="flex items-start gap-2.5 min-w-0">
+                                                {agenda.kind === 'competition' ? (
+                                                    <Award className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                                                ) : (
+                                                    <Calendar className="w-4 h-4 text-[#D6001C] shrink-0 mt-0.5" />
+                                                )}
+                                                <div className="min-w-0">
+                                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                                        <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-neutral-100 text-neutral-800">
+                                                            {agenda.badge}
+                                                        </span>
+                                                        <span className="text-[11px] font-mono text-neutral-500">
+                                                            {agenda.dateLabel}
+                                                        </span>
+                                                    </div>
+                                                    <p className="text-xs sm:text-sm font-bold text-neutral-900 group-hover:text-[#D6001C] truncate mt-1">
+                                                        {agenda.title}
+                                                    </p>
+                                                    <p className="text-xs text-neutral-600 truncate">
+                                                        {agenda.subtitle}
+                                                    </p>
+                                                </div>
                                             </div>
-                                            <div className="min-w-0 flex-1">
-                                                <p className="text-[11px] font-semibold text-neutral-800 truncate leading-snug">
-                                                    {act.name}
-                                                </p>
-                                                <p className="text-[9px] text-neutral-400 font-mono mt-0.5">
-                                                    {act.time} • {act.subject}
-                                                </p>
-                                            </div>
-                                        </div>
+                                            <ChevronRight className="w-4 h-4 text-neutral-400 group-hover:text-neutral-900 shrink-0" />
+                                        </Link>
                                     ))}
                                 </div>
                             )}
                         </div>
 
-                        <div className="pt-3 border-t border-neutral-100 mt-3 flex items-center justify-between text-[10px] text-neutral-400 font-mono">
-                            <span>Siklus: Rabu &amp; Kamis</span>
-                            <span className="text-neutral-700 font-bold">SMK Telkom</span>
+                        <div className="pt-3 border-t border-neutral-100 flex items-center justify-between gap-2 text-xs">
+                            <Link
+                                href="/materials"
+                                className="font-semibold text-neutral-700 hover:text-[#D6001C] transition-colors"
+                            >
+                                Lihat Jadwal Materi
+                            </Link>
+                            <Link
+                                href="/prestasi"
+                                className="font-semibold text-[#D6001C] hover:text-[#B50018] inline-flex items-center gap-0.5 transition-colors"
+                            >
+                                <span>Rekap Prestasi ({prestasiList.length})</span>
+                                <ChevronRight className="w-3.5 h-3.5" />
+                            </Link>
+                        </div>
+                    </div>
+                </div>
+
+                {/* ── MATRIKS BIDANG DTP: KESINAMBUNGAN RABU (INTERNAL) & KAMIS (INDUSTRI) ── */}
+                <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xs overflow-hidden">
+                    <div className="p-4 sm:p-5 border-b border-neutral-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <h2 className="text-sm sm:text-base font-bold text-neutral-900">
+                                    Status Bidang Keahlian DTP
+                                </h2>
+                                <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-700 border border-neutral-200 whitespace-nowrap shrink-0">
+                                    {filteredMatrix.length} dari {bidangMatrix.length} Bidang
+                                </span>
+                            </div>
+                            <p className="text-xs text-neutral-600 mt-0.5">
+                                Pemetaan Guru Internal (Rabu), Mentor Industri (Kamis), siswa, modul, &amp; jurnal
+                            </p>
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                            <div className="grid grid-cols-2 md:hidden gap-2">
+                                <select
+                                    value={selectedAcademicYear}
+                                    onChange={(e) => setSelectedAcademicYear(e.target.value)}
+                                    className="h-10 px-3 rounded-xl border border-neutral-200 bg-white text-base font-semibold text-neutral-800 outline-none focus:border-[#D6001C]"
+                                    aria-label="Filter tahun ajaran mobile"
+                                >
+                                    <option value="all">Semua Th. Ajaran</option>
+                                    {availableAcademicYears.map((ay) => (
+                                        <option key={ay} value={ay}>
+                                            TA {ay}
+                                        </option>
+                                    ))}
+                                </select>
+                                <select
+                                    value={selectedSemester}
+                                    onChange={(e) => setSelectedSemester(e.target.value as 'all' | 'ganjil' | 'genap')}
+                                    className="h-10 px-3 rounded-xl border border-neutral-200 bg-white text-base font-semibold text-neutral-800 outline-none focus:border-[#D6001C]"
+                                    aria-label="Filter semester mobile"
+                                >
+                                    <option value="all">Semua Semester</option>
+                                    <option value="ganjil">Sem. Ganjil</option>
+                                    <option value="genap">Sem. Genap</option>
+                                </select>
+                                {availableAngkatans.length > 0 && (
+                                    <select
+                                        value={selectedAngkatan}
+                                        onChange={(e) => setSelectedAngkatan(e.target.value)}
+                                        className="h-10 px-3 rounded-xl border border-neutral-200 bg-white text-base font-semibold text-neutral-800 outline-none focus:border-[#D6001C]"
+                                        aria-label="Filter angkatan mobile"
+                                    >
+                                        <option value="all">Semua Angkatan</option>
+                                        {availableAngkatans.map((ang) => (
+                                            <option key={ang} value={ang}>
+                                                Angkatan {ang}
+                                            </option>
+                                        ))}
+                                    </select>
+                                )}
+                                {subjects.length > 0 && (
+                                    <select
+                                        value={selectedBidang}
+                                        onChange={(e) => setSelectedBidang(e.target.value)}
+                                        className={clsx(
+                                            'h-10 px-3 rounded-xl border border-neutral-200 bg-white text-base font-semibold text-neutral-800 outline-none focus:border-[#D6001C]',
+                                            availableAngkatans.length === 0 && 'col-span-2'
+                                        )}
+                                        aria-label="Filter bidang mobile"
+                                    >
+                                        <option value="all">Semua Bidang</option>
+                                        {subjects.map((sub) => (
+                                            <option key={sub.id} value={String(sub.id)}>
+                                                {sub.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                )}
+                            </div>
+                            <div className="relative flex-1 sm:w-52">
+                                <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                <input
+                                    type="text"
+                                    placeholder="Cari bidang atau pengajar..."
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    className="w-full h-10 sm:h-9 pl-8.5 pr-3 text-base sm:text-xs border border-neutral-200 rounded-xl bg-neutral-50/60 focus:bg-white focus:outline-hidden focus:border-[#D6001C]"
+                                />
+                            </div>
+
+                            <div className="flex items-center gap-1 p-1 bg-neutral-100 rounded-xl overflow-x-auto">
+                                {(
+                                    [
+                                        { key: 'all', label: `Semua (${bidangMatrix.length})` },
+                                        { key: 'ready', label: `Siap (${readyBidangCount})` },
+                                        { key: 'attention', label: 'Perlu Lengkap' },
+                                    ] as const
+                                ).map((tab) => (
+                                    <button
+                                        key={tab.key}
+                                        type="button"
+                                        onClick={() => setSelectedTab(tab.key)}
+                                        className={clsx(
+                                            'px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer',
+                                            selectedTab === tab.key
+                                                ? 'bg-white text-neutral-900 shadow-2xs'
+                                                : 'text-neutral-600 hover:text-neutral-900'
+                                        )}
+                                    >
+                                        {tab.label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    {filteredMatrix.length === 0 ? (
+                        <div className="py-12 text-center px-4">
+                            <Layers className="w-7 h-7 text-neutral-300 mx-auto mb-2" />
+                            <p className="text-xs font-medium text-neutral-600">
+                                {searchQuery
+                                    ? 'Tidak ada bidang yang cocok dengan pencarian Anda.'
+                                    : 'Belum ada data bidang keahlian.'}
+                            </p>
+                        </div>
+                    ) : (
+                        <>
+                            {/* Desktop Table */}
+                            <div className="hidden md:block overflow-x-auto">
+                                <table className="w-full text-left text-xs">
+                                    <thead>
+                                        <tr className="border-b border-neutral-100 bg-neutral-50/70 text-neutral-600 uppercase tracking-wider font-bold text-[11px]">
+                                            <th className="px-5 py-3">Bidang DTP</th>
+                                            <th className="px-3.5 py-3">Guru Internal (Rabu)</th>
+                                            <th className="px-3.5 py-3">Mentor Industri (Kamis)</th>
+                                            <th className="px-3.5 py-3 text-center">Siswa &amp; Hadir</th>
+                                            <th className="px-3.5 py-3 text-center">Modul &amp; Jurnal</th>
+                                            <th className="px-3.5 py-3 text-center">Status</th>
+                                            <th className="px-5 py-3 text-right">Detail</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-neutral-100">
+                                        {filteredMatrix.map((row) => {
+                                            const meta = BIDANG_STATUS_META[row.status];
+                                            return (
+                                                <tr
+                                                    key={row.id}
+                                                    onClick={() => setSelectedBidangSheet(row)}
+                                                    className="hover:bg-neutral-50/80 transition-colors cursor-pointer"
+                                                >
+                                                    <td className="px-5 py-3.5">
+                                                        <div className="font-bold text-neutral-900 text-sm">
+                                                            {row.name}
+                                                        </div>
+                                                        <span className="text-[11px] font-mono text-neutral-500">
+                                                            {row.code}
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-3.5 py-3.5">
+                                                        <span
+                                                            className={clsx(
+                                                                'font-medium',
+                                                                row.internalMentorName
+                                                                    ? 'text-neutral-900'
+                                                                    : 'text-neutral-400 italic'
+                                                            )}
+                                                        >
+                                                            {row.internalMentorName || 'Belum ada'}
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-3.5 py-3.5">
+                                                        <span
+                                                            className={clsx(
+                                                                'font-medium',
+                                                                row.industryMentorName
+                                                                    ? 'text-neutral-900'
+                                                                    : 'text-neutral-400 italic'
+                                                            )}
+                                                        >
+                                                            {row.industryMentorName || 'Belum ada'}
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-3.5 py-3.5 text-center font-mono">
+                                                        <span className="font-bold text-neutral-900">
+                                                            {row.studentsCount}
+                                                        </span>
+                                                        <span className="text-neutral-400 mx-1">•</span>
+                                                        <span className="text-neutral-700">
+                                                            {row.avgAttendance !== null
+                                                                ? `${row.avgAttendance}%`
+                                                                : '—'}
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-3.5 py-3.5 text-center font-mono text-neutral-800">
+                                                        {row.materialsCount} mdl • {row.journalsCount} jrn
+                                                    </td>
+                                                    <td className="px-3.5 py-3.5 text-center">
+                                                        <span
+                                                            className={clsx(
+                                                                'inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap',
+                                                                meta.classes
+                                                            )}
+                                                        >
+                                                            <span className={clsx('w-1.5 h-1.5 rounded-full', meta.dot)} />
+                                                            {meta.label}
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-5 py-3.5 text-right">
+                                                        <span className="inline-flex items-center gap-1 text-xs font-bold text-[#D6001C]">
+                                                            <span>Tinjau</span>
+                                                            <ChevronRight className="w-3.5 h-3.5" />
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            {/* Mobile Cards: Native Tap -> Opens Bottom Sheet */}
+                            <div className="md:hidden divide-y divide-neutral-100">
+                                {filteredMatrix.map((row) => {
+                                    const meta = BIDANG_STATUS_META[row.status];
+                                    return (
+                                        <button
+                                            key={row.id}
+                                            type="button"
+                                            onClick={() => setSelectedBidangSheet(row)}
+                                            className="w-full text-left p-4 hover:bg-neutral-50 active:bg-neutral-100/80 transition-colors space-y-2.5 cursor-pointer"
+                                        >
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div className="min-w-0">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-700 shrink-0">
+                                                            {row.code}
+                                                        </span>
+                                                        <h3 className="text-sm font-bold text-neutral-900 truncate">
+                                                            {row.name}
+                                                        </h3>
+                                                    </div>
+                                                </div>
+                                                <span
+                                                    className={clsx(
+                                                        'shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap',
+                                                        meta.classes
+                                                    )}
+                                                >
+                                                    <span className={clsx('w-1.5 h-1.5 rounded-full', meta.dot)} />
+                                                    {meta.label}
+                                                </span>
+                                            </div>
+
+                                            <div className="space-y-1 text-xs text-neutral-700">
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <span className="text-neutral-500">Rabu (Internal):</span>
+                                                    <span className="font-semibold text-neutral-900 truncate">
+                                                        {row.internalMentorName || 'Belum ada'}
+                                                    </span>
+                                                </div>
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <span className="text-neutral-500">Kamis (Industri):</span>
+                                                    <span className="font-semibold text-neutral-900 truncate">
+                                                        {row.industryMentorName || 'Belum ada'}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex items-center justify-between gap-2 pt-2 border-t border-neutral-100 text-xs font-mono text-neutral-600">
+                                                <span>
+                                                    {row.studentsCount} Siswa •{' '}
+                                                    {row.avgAttendance !== null
+                                                        ? `Hadir ${row.avgAttendance}%`
+                                                        : 'Presensi —'}
+                                                </span>
+                                                <span className="text-[#D6001C] font-sans font-bold inline-flex items-center gap-0.5">
+                                                    Detail <ChevronRight className="w-3.5 h-3.5" />
+                                                </span>
+                                            </div>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </>
+                    )}
+                </div>
+
+                {/* ── DUA PANEL PENDUKUNG BAWAH: PEMETAAN SISWA & JURNAL TERBARU (SEJAJAR PENUH) ── */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+                    {/* Sebaran Pemetaan Siswa (Istilah Sekolah) */}
+                    <div className="lg:col-span-6 bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3.5">
+                        <div className="space-y-3.5">
+                            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
+                                <div>
+                                    <h3 className="text-sm font-bold text-neutral-900">
+                                        Sebaran Kesiapan Siswa
+                                    </h3>
+                                    <p className="text-xs text-neutral-600 mt-0.5">
+                                        Ringkasan capaian {studentMapping.total} peserta DTP
+                                    </p>
+                                </div>
+                                <Link
+                                    href="/students"
+                                    className="text-xs font-semibold text-[#D6001C] hover:text-[#B50018] inline-flex items-center gap-0.5 shrink-0"
+                                >
+                                    <span>Semua Siswa</span>
+                                    <ChevronRight className="w-3.5 h-3.5" />
+                                </Link>
+                            </div>
+
+                            <div className="w-full h-2.5 rounded-full bg-neutral-100 overflow-hidden flex">
+                                {fastPct > 0 && (
+                                    <div style={{ width: `${fastPct}%` }} className="bg-emerald-600 h-full" />
+                                )}
+                                {middlePct > 0 && (
+                                    <div style={{ width: `${middlePct}%` }} className="bg-neutral-700 h-full" />
+                                )}
+                                {slowPct > 0 && (
+                                    <div style={{ width: `${slowPct}%` }} className="bg-[#D6001C] h-full" />
+                                )}
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                                <div className="p-3 rounded-xl bg-white border border-emerald-300 flex items-center justify-between">
+                                    <span className="font-semibold text-emerald-800">Melampaui Target</span>
+                                    <span className="font-mono font-bold text-emerald-700">
+                                        {studentMapping.fast} ({fastPct}%)
+                                    </span>
+                                </div>
+                                <div className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 flex items-center justify-between">
+                                    <span className="font-semibold text-neutral-800">Sesuai Target</span>
+                                    <span className="font-mono font-bold text-neutral-900">
+                                        {studentMapping.middle} ({middlePct}%)
+                                    </span>
+                                </div>
+                                <div className="p-3 rounded-xl bg-white border border-red-300 flex items-center justify-between">
+                                    <span className="font-semibold text-[#D6001C]">Perlu Pendampingan</span>
+                                    <span className="font-mono font-bold text-[#D6001C]">
+                                        {studentMapping.slow} ({slowPct}%)
+                                    </span>
+                                </div>
+                                <div className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 flex items-center justify-between">
+                                    <span className="font-semibold text-neutral-600">Belum Dinilai</span>
+                                    <span className="font-mono font-bold text-neutral-700">
+                                        {studentMapping.unmapped}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="pt-3 border-t border-neutral-100 flex items-center justify-between text-xs text-neutral-600">
+                            <span>Rasio terpetakan</span>
+                            <Link
+                                href="/reports"
+                                className="font-semibold text-neutral-800 hover:text-[#D6001C] inline-flex items-center gap-0.5"
+                            >
+                                <span>Laporan Bidang</span>
+                                <ChevronRight className="w-3.5 h-3.5" />
+                            </Link>
+                        </div>
+                    </div>
+
+                    {/* Jurnal Mengajar Terbaru Lintas Hari */}
+                    <div className="lg:col-span-6 bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3.5">
+                        <div className="space-y-3.5">
+                            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
+                                <div>
+                                    <h3 className="text-sm font-bold text-neutral-900">
+                                        Jurnal Mengajar Terbaru
+                                    </h3>
+                                    <p className="text-xs text-neutral-600 mt-0.5">
+                                        Rekaman sesi Rabu (Internal) &amp; Kamis (Industri)
+                                    </p>
+                                </div>
+                                <Link
+                                    href="/jurnal/history"
+                                    className="text-xs font-semibold text-[#D6001C] hover:text-[#B50018] inline-flex items-center gap-0.5 shrink-0"
+                                >
+                                    <span>Riwayat Jurnal</span>
+                                    <ChevronRight className="w-3.5 h-3.5" />
+                                </Link>
+                            </div>
+
+                            {recentJournals.length === 0 ? (
+                                <div className="py-8 text-center space-y-1.5">
+                                    <Clock className="w-6 h-6 text-neutral-300 mx-auto" />
+                                    <p className="text-xs text-neutral-600">
+                                        Belum ada jurnal sesi mengajar yang tercatat.
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="divide-y divide-neutral-100">
+                                    {recentJournals.map((j) => {
+                                        const wd = getJournalWeekdayFromEntry(j);
+                                        const hadirCount = j.attendanceStats
+                                            ? `${j.attendanceStats.hadir}/${j.attendanceStats.total} hadir`
+                                            : null;
+                                        return (
+                                            <Link
+                                                key={j.id}
+                                                href={`/jurnal/history/${j.id}`}
+                                                className="py-2.5 first:pt-1 last:pb-1 hover:bg-neutral-50/80 -mx-2 px-2 rounded-xl transition-colors flex items-center justify-between gap-3 group"
+                                            >
+                                                <div className="min-w-0">
+                                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                                        <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-neutral-100 text-neutral-800">
+                                                            {j.subject || 'DTP'}
+                                                        </span>
+                                                        {wd === 3 && (
+                                                            <span className="text-[11px] font-semibold text-blue-700 inline-flex items-center gap-1">
+                                                                <UserCheck className="w-3 h-3" /> Rabu
+                                                            </span>
+                                                        )}
+                                                        {wd === 4 && (
+                                                            <span className="text-[11px] font-semibold text-[#D6001C]">
+                                                                Kamis
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <p className="text-xs sm:text-sm font-bold text-neutral-900 group-hover:text-[#D6001C] truncate mt-1">
+                                                        {j.topic || 'Sesi Pembelajaran DTP'}
+                                                    </p>
+                                                    <p className="text-xs text-neutral-600 truncate">
+                                                        {j.mentorName || 'Pengajar DTP'}
+                                                        {hadirCount ? ` • ${hadirCount}` : ''}
+                                                        {j.date ? ` • ${j.date}` : ''}
+                                                    </p>
+                                                </div>
+                                                <ChevronRight className="w-4 h-4 text-neutral-400 group-hover:text-neutral-900 shrink-0" />
+                                            </Link>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="pt-3 border-t border-neutral-100 flex items-center justify-between text-xs text-neutral-600">
+                            <span>Total tercatat: {journalSummary.totalAll} sesi</span>
+                            <Link
+                                href="/attendance"
+                                className="font-semibold text-neutral-800 hover:text-[#D6001C] inline-flex items-center gap-0.5"
+                            >
+                                <span>Rekap Presensi</span>
+                                <ChevronRight className="w-3.5 h-3.5" />
+                            </Link>
                         </div>
                     </div>
                 </div>

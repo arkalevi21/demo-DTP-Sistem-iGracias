@@ -115,12 +115,12 @@ export function PayrollRateDrawer({
                                             type="number"
                                             value={
                                                 mentorRates[mentor.id] ??
-                                                Number(mentor.tarif_per_sesi || 350000)
+                                                Number(mentor.tarif_per_sesi ?? 0)
                                             }
                                             onChange={(e) =>
                                                 onRateChange(mentor.id, Number(e.target.value))
                                             }
-                                            placeholder="350000"
+                                            placeholder="0"
                                             step="10000"
                                             min="0"
                                             className="w-full h-8.5 pl-9 pr-3 rounded-lg border border-neutral-300 bg-white text-xs font-mono font-semibold text-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900 focus:border-neutral-900"

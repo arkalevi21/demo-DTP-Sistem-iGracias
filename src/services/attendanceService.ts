@@ -25,7 +25,8 @@ export const attendanceService = {
                 if (params?.bulan) searchParams.append('bulan', params.bulan);
                 if (params?.bidang_id && params.bidang_id !== 'Semua Bidang') searchParams.append('bidang_id', params.bidang_id);
 
-                const res = await apiClient.get<RawRecord>(`/presensi?${searchParams.toString()}`);
+                const qs = searchParams.toString();
+                const res = await apiClient.get<RawRecord>(qs ? `/presensi?${qs}` : '/presensi');
                 return asRecord(res);
             } catch (err) {
                 console.warn('Gagal memuat /presensi dari backend:', err);
@@ -158,5 +159,28 @@ export const attendanceService = {
             todayAbsent: Math.round(totalStudents * ((100 - avg) / 200)),
             todayPermission: Math.round(totalStudents * ((100 - avg) / 200)),
         };
-    }
+    },
+
+    async submitCorrection(presensiId: string, alasan_koreksi: string): Promise<boolean> {
+        if (process.env.NEXT_PUBLIC_API_URL) {
+            await apiClient.post(`/presensi-siswa/${presensiId}/koreksi`, { alasan_koreksi });
+            return true;
+        }
+        return false;
+    },
+
+    async respondCorrection(
+        presensiId: string,
+        payload: {
+            status_koreksi: 'disetujui' | 'ditolak';
+            status_kehadiran?: 'hadir' | 'izin' | 'sakit' | 'alfa';
+            tanggapan_koreksi?: string;
+        }
+    ): Promise<boolean> {
+        if (process.env.NEXT_PUBLIC_API_URL) {
+            await apiClient.post(`/presensi-siswa/${presensiId}/tanggapi-koreksi`, payload);
+            return true;
+        }
+        return false;
+    },
 };

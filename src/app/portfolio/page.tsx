@@ -16,22 +16,18 @@ import {
     FileUp,
     CheckCircle2,
     Edit3,
-    ArrowLeft,
     Share2,
     Layers,
     Camera
 } from 'lucide-react';
 import Image from 'next/image';
-import Link from 'next/link';
 import clsx from 'clsx';
 // canvas-confetti di-import secara dinamis saat dibutuhkan untuk mengurangi bundle size
-import { useSidebar } from '@/components/SidebarContext';
 import { authService } from '@/services/authService';
 import { galleryService } from '@/services/galleryService';
 import { Project } from '@/types';
 import { getSafeAvatarUrl, getSafeImageUrl } from '@/utils/imageHelper';
-
-const SKILLS_STORAGE_KEY = 'dtp_student_skills';
+import { getSafeExternalUrl } from '@/utils/urlHelper';
 
 const SUGGESTED_SKILLS = [
     'Fiber Optic Splicing',
@@ -52,7 +48,6 @@ const SUGGESTED_SKILLS = [
 ];
 
 export default function PortfolioManagerPage() {
-    const { userRole } = useSidebar();
     const [isLoading, setIsLoading] = useState(true);
     const [isEditingBio, setIsEditingBio] = useState(false);
     const [currentUser, setCurrentUser] = useState<import('@/types').AppUserDTO | null>(null);
@@ -64,12 +59,7 @@ export default function PortfolioManagerPage() {
         avatar: ''
     });
 
-    const [skills, setSkills] = useState<string[]>([
-        'Fiber Optic Splicing',
-        'Pengukuran OTDR',
-        'MikroTik RouterOS',
-        'React & Next.js'
-    ]);
+    const [skills, setSkills] = useState<string[]>([]);
 
     // Selected Project for Detail Modal
     const [selectedProject, setSelectedProject] = useState<Project | null>(null);
@@ -116,21 +106,7 @@ export default function PortfolioManagerPage() {
                     bio: user.bio || 'Peserta program Digital Talent SMK Telkom Sidoarjo.',
                     avatar: user.foto_profil || user.avatar || ''
                 });
-
-                // Load saved skills from localStorage
-                if (typeof window !== 'undefined') {
-                    const savedSkills = localStorage.getItem(SKILLS_STORAGE_KEY);
-                    if (savedSkills) {
-                        try {
-                            const parsed = JSON.parse(savedSkills);
-                            if (Array.isArray(parsed) && parsed.length > 0) {
-                                setSkills(parsed);
-                            }
-                        } catch {
-                            // ignore parse error
-                        }
-                    }
-                }
+                setSkills(Array.isArray(user.skills) ? user.skills : []);
 
                 // Filter projects belonging to this student
                 const userProjects = (allProjects || []).filter(p =>
@@ -139,7 +115,7 @@ export default function PortfolioManagerPage() {
                 );
                 setProjects(userProjects);
             } else {
-                setProjects(allProjects || []);
+                setProjects([]);
             }
         } catch {
             setProjects([]);
@@ -166,14 +142,22 @@ export default function PortfolioManagerPage() {
         }
     };
 
+    const persistSkills = async (nextSkills: string[], prevSkills: string[], successMsg: string) => {
+        setSkills(nextSkills);
+        try {
+            await authService.updateProfile({ skills: nextSkills });
+            showToast(successMsg);
+        } catch {
+            setSkills(prevSkills);
+            showToast('Gagal menyimpan keahlian ke server.');
+        }
+    };
+
     const handleAddSkill = (skill: string) => {
         const trimmed = skill.trim();
         if (trimmed && !skills.includes(trimmed)) {
             const updated = [...skills, trimmed];
-            setSkills(updated);
-            if (typeof window !== 'undefined') {
-                localStorage.setItem(SKILLS_STORAGE_KEY, JSON.stringify(updated));
-            }
+            void persistSkills(updated, skills, 'Keahlian berhasil disimpan.');
         }
         setCustomSkillInput('');
         setShowSkillModal(false);
@@ -181,10 +165,7 @@ export default function PortfolioManagerPage() {
 
     const handleRemoveSkill = (skillToRemove: string) => {
         const updated = skills.filter(s => s !== skillToRemove);
-        setSkills(updated);
-        if (typeof window !== 'undefined') {
-            localStorage.setItem(SKILLS_STORAGE_KEY, JSON.stringify(updated));
-        }
+        void persistSkills(updated, skills, 'Keahlian dihapus.');
     };
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -222,8 +203,11 @@ export default function PortfolioManagerPage() {
         setUploadTitle(project.title);
         setUploadDescription(project.description || '');
         setUploadTags(project.tags ? project.tags.join(', ') : '');
-        setUploadLink(project.links?.link_karya || project.links?.demo || '');
-        setUploadGithub(project.links?.github || '');
+        const rawFallback = project.links?.link_karya || '';
+        const fallbackDemo = rawFallback && !rawFallback.toLowerCase().includes('github.com') ? rawFallback : '';
+        const fallbackGh = rawFallback && rawFallback.toLowerCase().includes('github.com') ? rawFallback : '';
+        setUploadLink(project.links?.demo || fallbackDemo);
+        setUploadGithub(project.links?.github || fallbackGh);
         setUploadFile(null);
         setUploadPreview(project.image || null);
         setShowUploadModal(true);
@@ -249,9 +233,17 @@ export default function PortfolioManagerPage() {
             formData.append('gambar_thumbnail', uploadFile);
         }
 
-        const primaryLink = uploadLink.trim() || uploadGithub.trim();
+        const demoLink = uploadLink.trim();
+        const githubLink = uploadGithub.trim();
+        const primaryLink = demoLink || githubLink;
         if (primaryLink) {
             formData.append('link_karya', primaryLink);
+        }
+        if (demoLink) {
+            formData.append('link_demo', demoLink);
+        }
+        if (githubLink) {
+            formData.append('link_github', githubLink);
         }
         if (uploadTags.trim()) {
             formData.append('teknologi_digunakan', uploadTags.trim());
@@ -314,33 +306,9 @@ export default function PortfolioManagerPage() {
         <div className="w-full pb-16 space-y-4">
             {/* Toast Notification */}
             {toastMessage && (
-                <div className="fixed bottom-5 right-5 z-50 bg-neutral-900 text-white text-xs font-semibold px-4 py-2.5 rounded-none shadow-xl border border-neutral-700 animate-in fade-in duration-200 flex items-center gap-2">
+                <div className="fixed bottom-22 left-4 right-4 sm:left-auto sm:right-6 md:bottom-6 z-50 bg-neutral-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-xl border border-neutral-700 animate-in fade-in duration-200 flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                     <span>{toastMessage}</span>
-                </div>
-            )}
-
-            {/* Mobile Native Header with Back Button (Hanya untuk siswa) */}
-            {userRole === 'student' && (
-                <div className="flex sm:hidden items-center justify-between min-h-[44px] gap-2 pb-2 border-b border-neutral-200/80">
-                    <Link
-                        href="/"
-                        className="w-9 h-9 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 flex items-center justify-center transition-colors active:scale-95 shrink-0 cursor-pointer"
-                        title="Kembali ke Dashboard"
-                    >
-                        <ArrowLeft className="w-4.5 h-4.5" />
-                    </Link>
-
-                    <div className="flex-1 min-w-0 text-center">
-                        <h1 className="text-base font-extrabold text-neutral-900 tracking-tight truncate">
-                            Portofolio Saya
-                        </h1>
-                        <p className="text-[11px] font-medium text-neutral-500 font-mono truncate">
-                            {currentUser?.class || 'XI DTP 2'} • SMK Telkom Sidoarjo
-                        </p>
-                    </div>
-
-                    <div className="w-9 h-9 shrink-0" />
                 </div>
             )}
 
@@ -369,17 +337,16 @@ export default function PortfolioManagerPage() {
                                     {profile.name}
                                 </h1>
 
-                                {/* Teks Kelas & Bidang Keahlian di Bawah Nama (Bukan di Samping Nama) */}
-                                <div className="flex items-center gap-2 mt-1 flex-wrap">
-                                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-none bg-neutral-100 text-neutral-700 border border-neutral-200">
-                                        {currentUser?.class || 'XI DTP 2'}
-                                    </span>
+                                {/* Teks Kelas & Bidang Keahlian di Bawah Nama (Tanpa Border & BG) */}
+                                <p className="text-xs font-medium text-neutral-600 mt-1 flex items-center gap-1.5 flex-wrap">
+                                    <span>{currentUser?.class || 'XI DTP 2'}</span>
                                     {(currentUser?.subject || currentUser?.bidang_kompetensi?.nama_bidang || currentUser?.bidang?.nama_bidang) && (
-                                        <span className="text-xs font-medium px-2.5 py-0.5 rounded-none bg-neutral-100 text-neutral-800 border border-neutral-200">
-                                            {currentUser?.subject || currentUser?.bidang_kompetensi?.nama_bidang || currentUser?.bidang?.nama_bidang}
-                                        </span>
+                                        <>
+                                            <span className="text-neutral-300">·</span>
+                                            <span>{currentUser?.subject || currentUser?.bidang_kompetensi?.nama_bidang || currentUser?.bidang?.nama_bidang}</span>
+                                        </>
                                     )}
-                                </div>
+                                </p>
                             </div>
 
                             {/* Tombol Edit Bio & Tambah Karya Diberikan Rounded */}
@@ -465,7 +432,7 @@ export default function PortfolioManagerPage() {
                                 {skills.map(s => (
                                     <span
                                         key={s}
-                                        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-none text-[11px] font-medium bg-neutral-100 text-neutral-800 border border-neutral-200"
+                                        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-neutral-100 text-neutral-800 border border-neutral-200"
                                     >
                                         <span>{s}</span>
                                         <button
@@ -481,10 +448,10 @@ export default function PortfolioManagerPage() {
                                 <button
                                     type="button"
                                     onClick={() => setShowSkillModal(true)}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[11px] font-semibold bg-neutral-100 hover:bg-neutral-200 text-neutral-700 border border-dashed border-neutral-300 transition-colors cursor-pointer"
+                                    className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-neutral-900 hover:bg-neutral-800 text-white transition-colors cursor-pointer shadow-2xs"
                                 >
-                                    <Plus className="w-3 h-3" />
-                                    <span>Tambah Keahlian</span>
+                                    <Plus className="w-3.5 h-3.5" />
+                                    <span>Tambah Skill</span>
                                 </button>
                             </div>
                         </div>
@@ -525,17 +492,16 @@ export default function PortfolioManagerPage() {
                     <div className="space-y-1">
                         <span className="text-xs font-bold text-neutral-900 block">{profile.name}</span>
 
-                        {/* Kelas & Bidang Keahlian di Bawah Nama */}
-                        <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-none bg-neutral-100 text-neutral-700 border border-neutral-200">
-                                {currentUser?.class || 'XI DTP 2'}
-                            </span>
+                        {/* Kelas & Bidang Keahlian di Bawah Nama (Tanpa Border & BG) */}
+                        <p className="text-xs font-medium text-neutral-600 flex items-center gap-1.5 flex-wrap">
+                            <span>{currentUser?.class || 'XI DTP 2'}</span>
                             {(currentUser?.subject || currentUser?.bidang_kompetensi?.nama_bidang || currentUser?.bidang?.nama_bidang) && (
-                                <span className="text-[10px] font-medium px-2 py-0.5 rounded-none bg-neutral-100 text-neutral-800 border border-neutral-200">
-                                    {currentUser?.subject || currentUser?.bidang_kompetensi?.nama_bidang || currentUser?.bidang?.nama_bidang}
-                                </span>
+                                <>
+                                    <span className="text-neutral-300">·</span>
+                                    <span>{currentUser?.subject || currentUser?.bidang_kompetensi?.nama_bidang || currentUser?.bidang?.nama_bidang}</span>
+                                </>
                             )}
-                        </div>
+                        </p>
 
                         {isEditingBio ? (
                             <div className="space-y-2 pt-1">
@@ -572,11 +538,11 @@ export default function PortfolioManagerPage() {
                         )}
 
                         {/* Keahlian Siswa di Mobile */}
-                        <div className="flex items-center gap-1 flex-wrap pt-1">
+                        <div className="flex items-center gap-1.5 flex-wrap pt-1.5">
                             {skills.map(s => (
                                 <span
                                     key={s}
-                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-none text-[10px] font-medium bg-neutral-100 text-neutral-700 border border-neutral-200"
+                                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-neutral-100 text-neutral-700 border border-neutral-200"
                                 >
                                     <span>{s}</span>
                                     <button
@@ -584,17 +550,17 @@ export default function PortfolioManagerPage() {
                                         onClick={() => handleRemoveSkill(s)}
                                         className="text-neutral-400 hover:text-red-600 cursor-pointer"
                                     >
-                                        <X className="w-2.5 h-2.5" />
+                                        <X className="w-3 h-3" />
                                     </button>
                                 </span>
                             ))}
                             <button
                                 type="button"
                                 onClick={() => setShowSkillModal(true)}
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-none text-[10px] font-semibold bg-neutral-100 text-neutral-700 border border-dashed border-neutral-300"
+                                className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-semibold bg-neutral-900 hover:bg-neutral-800 text-white transition-colors cursor-pointer"
                             >
-                                <Plus className="w-2.5 h-2.5" />
-                                <span>Tambah</span>
+                                <Plus className="w-3 h-3" />
+                                <span>Tambah Skill</span>
                             </button>
                         </div>
                     </div>
@@ -740,7 +706,7 @@ export default function PortfolioManagerPage() {
                     onClick={() => setSelectedProject(null)}
                 >
                     <div
-                        className="bg-white rounded-none max-w-4xl w-full max-h-[92vh] sm:max-h-[85vh] overflow-hidden shadow-2xl flex flex-col md:flex-row border border-neutral-800/20"
+                        className="bg-white rounded-2xl sm:rounded-3xl max-w-4xl w-full max-h-[92vh] sm:max-h-[85vh] overflow-hidden shadow-2xl flex flex-col md:flex-row border border-neutral-200/80"
                         onClick={e => e.stopPropagation()}
                     >
                         {/* Kolom Gambar Kiri */}
@@ -782,7 +748,7 @@ export default function PortfolioManagerPage() {
                                     <button
                                         type="button"
                                         onClick={() => setSelectedProject(null)}
-                                        className="p-1 rounded-none text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors cursor-pointer"
+                                        className="p-1.5 rounded-full text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors cursor-pointer"
                                     >
                                         <X className="w-5 h-5" />
                                     </button>
@@ -810,7 +776,7 @@ export default function PortfolioManagerPage() {
                                             {selectedProject.tags.map(t => (
                                                 <span
                                                     key={t}
-                                                    className="px-2.5 py-0.5 rounded-none text-[11px] font-mono font-semibold bg-neutral-100 text-neutral-700"
+                                                    className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-neutral-100 text-neutral-700"
                                                 >
                                                     {t}
                                                 </span>
@@ -825,40 +791,50 @@ export default function PortfolioManagerPage() {
                                         Tautan Proyek
                                     </p>
                                     <div className="flex flex-col gap-1.5">
-                                        {(selectedProject.links?.demo || selectedProject.links?.link_karya) && (
+                                        {(() => {
+                                            const rawDemo = selectedProject.links?.demo || (selectedProject.links?.link_karya && !selectedProject.links.link_karya.toLowerCase().includes('github.com') ? selectedProject.links.link_karya : '');
+                                            const rawGithub = selectedProject.links?.github || (selectedProject.links?.link_karya && selectedProject.links.link_karya.toLowerCase().includes('github.com') ? selectedProject.links.link_karya : '');
+                                            const demoUrl = getSafeExternalUrl(rawDemo);
+                                            const githubUrl = getSafeExternalUrl(rawGithub);
+                                            return (
+                                                <>
+                                                    {demoUrl && (
+                                                        <a
+                                                            href={demoUrl}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="inline-flex items-center justify-between px-3 py-2.5 rounded-xl bg-neutral-50 hover:bg-neutral-100 border border-neutral-200/80 text-xs font-semibold text-neutral-800 transition-colors"
+                                                        >
+                                                            <span className="inline-flex items-center gap-2">
+                                                                <ExternalLink className="w-3.5 h-3.5 text-[#D6001C]" />
+                                                                <span>Live Demo / Berkas Portofolio</span>
+                                                            </span>
+                                                            <ExternalLink className="w-3 h-3 text-neutral-400" />
+                                                        </a>
+                                                    )}
+                                                    {githubUrl && githubUrl !== demoUrl && (
+                                                        <a
+                                                            href={githubUrl}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="inline-flex items-center justify-between px-3 py-2.5 rounded-xl bg-neutral-50 hover:bg-neutral-100 border border-neutral-200/80 text-xs font-semibold text-neutral-800 transition-colors"
+                                                        >
+                                                            <span className="inline-flex items-center gap-2">
+                                                                <Github className="w-3.5 h-3.5 text-neutral-900" />
+                                                                <span>Repositori GitHub</span>
+                                                            </span>
+                                                            <ExternalLink className="w-3 h-3 text-neutral-400" />
+                                                        </a>
+                                                    )}
+                                                </>
+                                            );
+                                        })()}
+                                        {getSafeExternalUrl(selectedProject.links?.figma) && (
                                             <a
-                                                href={selectedProject.links.demo || selectedProject.links.link_karya}
+                                                href={getSafeExternalUrl(selectedProject.links?.figma)!}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="inline-flex items-center justify-between px-3 py-2 rounded-none bg-neutral-50 hover:bg-neutral-100 border border-neutral-200/80 text-xs font-semibold text-neutral-800 transition-colors"
-                                            >
-                                                <span className="inline-flex items-center gap-2">
-                                                    <ExternalLink className="w-3.5 h-3.5 text-[#D6001C]" />
-                                                    <span>Live Demo / Berkas Portofolio</span>
-                                                </span>
-                                                <ExternalLink className="w-3 h-3 text-neutral-400" />
-                                            </a>
-                                        )}
-                                        {selectedProject.links?.github && (
-                                            <a
-                                                href={selectedProject.links.github}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="inline-flex items-center justify-between px-3 py-2 rounded-none bg-neutral-50 hover:bg-neutral-100 border border-neutral-200/80 text-xs font-semibold text-neutral-800 transition-colors"
-                                            >
-                                                <span className="inline-flex items-center gap-2">
-                                                    <Github className="w-3.5 h-3.5 text-neutral-900" />
-                                                    <span>Repositori GitHub</span>
-                                                </span>
-                                                <ExternalLink className="w-3 h-3 text-neutral-400" />
-                                            </a>
-                                        )}
-                                        {selectedProject.links?.figma && (
-                                            <a
-                                                href={selectedProject.links.figma}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="inline-flex items-center justify-between px-3 py-2 rounded-none bg-neutral-50 hover:bg-neutral-100 border border-neutral-200/80 text-xs font-semibold text-neutral-800 transition-colors"
+                                                className="inline-flex items-center justify-between px-3 py-2.5 rounded-xl bg-neutral-50 hover:bg-neutral-100 border border-neutral-200/80 text-xs font-semibold text-neutral-800 transition-colors"
                                             >
                                                 <span className="inline-flex items-center gap-2">
                                                     <Figma className="w-3.5 h-3.5 text-purple-600" />
@@ -882,7 +858,8 @@ export default function PortfolioManagerPage() {
                                         type="button"
                                         onClick={() => {
                                             if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                                                navigator.clipboard.writeText(window.location.href);
+                                                const shareUrl = `${window.location.origin}/gallery?project=${selectedProject.id}`;
+                                                navigator.clipboard.writeText(shareUrl);
                                                 showToast('Tautan karya berhasil disalin.');
                                             }
                                         }}
@@ -913,7 +890,7 @@ export default function PortfolioManagerPage() {
                                             setSelectedProject(null);
                                             setProjectToDelete(id);
                                         }}
-                                        className="h-9 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold transition-colors cursor-pointer"
+                                        className="h-9 px-3 rounded-xl bg-white hover:bg-neutral-50 border border-red-300 text-[#D6001C] text-xs font-bold transition-colors cursor-pointer"
                                         title="Hapus karya"
                                     >
                                         <Trash2 className="w-4 h-4" />
@@ -934,7 +911,7 @@ export default function PortfolioManagerPage() {
                     }}
                 >
                     <div
-                        className="bg-white rounded-none max-w-lg w-full p-4 sm:p-6 shadow-2xl border border-neutral-200 max-h-[92vh] overflow-y-auto"
+                        className="bg-white rounded-t-3xl sm:rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-neutral-200 max-h-[92vh] overflow-y-auto"
                         role="dialog"
                         aria-modal="true"
                     >
@@ -953,7 +930,7 @@ export default function PortfolioManagerPage() {
                                 type="button"
                                 onClick={resetUploadForm}
                                 disabled={isSubmitting}
-                                className="text-neutral-400 hover:text-neutral-700 p-1 rounded-none cursor-pointer"
+                                className="text-neutral-400 hover:text-neutral-700 p-1.5 rounded-full hover:bg-neutral-100 transition-colors cursor-pointer"
                             >
                                 <X className="h-4 w-4" />
                             </button>
@@ -972,7 +949,7 @@ export default function PortfolioManagerPage() {
                                     placeholder="Contoh: Instalasi Kabel Drop Core FTTH & Terminasi OTB"
                                     value={uploadTitle}
                                     onChange={e => setUploadTitle(e.target.value)}
-                                    className="w-full h-9 px-3 bg-white border border-neutral-200 rounded-none text-neutral-900 focus:border-[#D6001C] focus:outline-none transition-colors"
+                                    className="w-full h-10 sm:h-9 px-3 bg-white border border-neutral-200 rounded-xl text-base sm:text-xs text-neutral-900 focus:border-[#D6001C] focus:outline-none transition-colors"
                                 />
                             </div>
 
@@ -987,7 +964,7 @@ export default function PortfolioManagerPage() {
                                     placeholder="Jelaskan peran Anda, spesifikasi peralatan yang digunakan, atau capaian hasil pengujian..."
                                     value={uploadDescription}
                                     onChange={e => setUploadDescription(e.target.value)}
-                                    className="w-full p-3 bg-white border border-neutral-200 rounded-none text-neutral-900 focus:border-[#D6001C] focus:outline-none resize-none transition-colors"
+                                    className="w-full p-3 bg-white border border-neutral-200 rounded-xl text-base sm:text-xs text-neutral-900 focus:border-[#D6001C] focus:outline-none resize-none transition-colors"
                                 />
                             </div>
 
@@ -1005,9 +982,9 @@ export default function PortfolioManagerPage() {
                                 />
 
                                 {uploadPreview ? (
-                                    <div className="flex items-center justify-between p-3 border border-neutral-200 rounded-none bg-neutral-50/80">
+                                    <div className="flex items-center justify-between p-3 border border-neutral-200 rounded-xl bg-neutral-50/80">
                                         <div className="flex items-center gap-3 min-w-0">
-                                            <div className="w-12 h-12 rounded-none overflow-hidden bg-neutral-200 shrink-0 relative border border-neutral-200">
+                                            <div className="w-12 h-12 rounded-lg overflow-hidden bg-neutral-200 shrink-0 relative border border-neutral-200">
                                                 <Image
                                                     src={uploadPreview}
                                                     alt="Preview thumbnail"
@@ -1030,7 +1007,7 @@ export default function PortfolioManagerPage() {
                                             <button
                                                 type="button"
                                                 onClick={() => fileInputRef.current?.click()}
-                                                className="px-2.5 py-1 text-[11px] font-semibold text-neutral-700 bg-white border border-neutral-200 rounded-none hover:bg-neutral-100 transition-colors cursor-pointer"
+                                                className="px-2.5 py-1 text-[11px] font-semibold text-neutral-700 bg-white border border-neutral-200 rounded-lg hover:bg-neutral-100 transition-colors cursor-pointer"
                                             >
                                                 Ganti
                                             </button>
@@ -1044,7 +1021,7 @@ export default function PortfolioManagerPage() {
                                                     setUploadPreview(null);
                                                     if (fileInputRef.current) fileInputRef.current.value = '';
                                                 }}
-                                                className="p-1.5 text-neutral-400 hover:text-red-600 rounded-none hover:bg-red-50 transition-colors cursor-pointer"
+                                                className="p-1.5 text-neutral-400 hover:text-[#D6001C] rounded-lg hover:bg-neutral-100 transition-colors cursor-pointer"
                                                 title="Hapus gambar"
                                             >
                                                 <Trash2 className="w-4 h-4" />
@@ -1054,7 +1031,7 @@ export default function PortfolioManagerPage() {
                                 ) : (
                                     <div
                                         onClick={() => fileInputRef.current?.click()}
-                                        className="border-2 border-dashed border-neutral-200 hover:border-neutral-400 rounded-none p-5 text-center cursor-pointer transition-all bg-neutral-50/50 hover:bg-neutral-50 group"
+                                        className="border-2 border-dashed border-neutral-200 hover:border-neutral-400 rounded-2xl p-5 text-center cursor-pointer transition-all bg-neutral-50/50 hover:bg-neutral-50 group"
                                     >
                                         <FileUp className="w-6 h-6 text-neutral-400 group-hover:text-neutral-700 mx-auto mb-1.5 transition-colors" />
                                         <p className="text-xs font-bold text-neutral-800">
@@ -1078,7 +1055,7 @@ export default function PortfolioManagerPage() {
                                         placeholder="https://drive.google.com/... atau tautan..."
                                         value={uploadLink}
                                         onChange={e => setUploadLink(e.target.value)}
-                                        className="w-full h-8.5 px-3 bg-white border border-neutral-200 rounded-none text-neutral-900 focus:border-[#D6001C] focus:outline-none transition-colors"
+                                        className="w-full h-10 sm:h-9 px-3 bg-white border border-neutral-200 rounded-xl text-base sm:text-xs text-neutral-900 focus:border-[#D6001C] focus:outline-none transition-colors"
                                     />
                                 </div>
                                 <div>
@@ -1090,7 +1067,7 @@ export default function PortfolioManagerPage() {
                                         placeholder="https://github.com/..."
                                         value={uploadGithub}
                                         onChange={e => setUploadGithub(e.target.value)}
-                                        className="w-full h-8.5 px-3 bg-white border border-neutral-200 rounded-none text-neutral-900 focus:border-[#D6001C] focus:outline-none transition-colors"
+                                        className="w-full h-10 sm:h-9 px-3 bg-white border border-neutral-200 rounded-xl text-base sm:text-xs text-neutral-900 focus:border-[#D6001C] focus:outline-none transition-colors"
                                     />
                                 </div>
                             </div>
@@ -1105,7 +1082,7 @@ export default function PortfolioManagerPage() {
                                     placeholder="Contoh: OTDR, Fusion Splicer, OTB, MikroTik"
                                     value={uploadTags}
                                     onChange={e => setUploadTags(e.target.value)}
-                                    className="w-full h-8.5 px-3 bg-white border border-neutral-200 rounded-none text-neutral-900 focus:border-[#D6001C] focus:outline-none transition-colors"
+                                    className="w-full h-10 sm:h-9 px-3 bg-white border border-neutral-200 rounded-xl text-base sm:text-xs text-neutral-900 focus:border-[#D6001C] focus:outline-none transition-colors"
                                 />
                             </div>
 
@@ -1115,14 +1092,14 @@ export default function PortfolioManagerPage() {
                                     type="button"
                                     onClick={resetUploadForm}
                                     disabled={isSubmitting}
-                                    className="h-8.5 px-3.5 text-neutral-600 font-semibold hover:bg-neutral-100 rounded-none cursor-pointer"
+                                    className="h-9 px-4 text-neutral-600 font-semibold hover:bg-neutral-100 rounded-xl cursor-pointer transition-colors"
                                 >
                                     Batal
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={isSubmitting}
-                                    className="inline-flex items-center gap-1.5 h-8.5 px-4 bg-[#D6001C] hover:bg-[#A30015] active:scale-[0.98] text-white font-semibold rounded-none shadow-2xs transition-all cursor-pointer disabled:opacity-50"
+                                    className="inline-flex items-center gap-1.5 h-9 px-4 bg-[#D6001C] hover:bg-[#A30015] active:scale-[0.98] text-white font-semibold rounded-xl shadow-2xs transition-all cursor-pointer disabled:opacity-50"
                                 >
                                     {isSubmitting ? (
                                         <>
@@ -1150,40 +1127,40 @@ export default function PortfolioManagerPage() {
                         if (e.target === e.currentTarget) setShowSkillModal(false);
                     }}
                 >
-                    <div className="bg-white rounded-none max-w-sm w-full p-5 shadow-2xl border border-neutral-200 space-y-4">
-                        <div className="flex items-center justify-between pb-2 border-b border-neutral-100">
-                            <h3 className="font-bold text-xs sm:text-sm text-neutral-900">
+                    <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-neutral-200 space-y-4">
+                        <div className="flex items-center justify-between pb-2.5 border-b border-neutral-100">
+                            <h3 className="font-bold text-sm text-neutral-900">
                                 Tambah Keahlian Teknis
                             </h3>
                             <button
                                 type="button"
                                 onClick={() => setShowSkillModal(false)}
-                                className="text-neutral-400 hover:text-neutral-600 p-0.5 rounded-none cursor-pointer"
+                                className="text-neutral-400 hover:text-neutral-700 p-1.5 rounded-full hover:bg-neutral-100 transition-colors cursor-pointer"
                             >
-                                <X className="h-3.5 w-3.5" />
+                                <X className="h-4 w-4" />
                             </button>
                         </div>
 
-                        <div className="flex gap-1.5">
+                        <div className="flex gap-2">
                             <input
                                 type="text"
                                 placeholder="Tulis keahlian kustom..."
                                 value={customSkillInput}
                                 onChange={e => setCustomSkillInput(e.target.value)}
                                 onKeyDown={e => e.key === 'Enter' && customSkillInput.trim() && handleAddSkill(customSkillInput)}
-                                className="flex-1 h-8.5 px-3 text-xs bg-white border border-neutral-200 rounded-none focus:border-[#D6001C] focus:outline-none text-neutral-900"
+                                className="flex-1 h-10 sm:h-9 px-3 text-base sm:text-xs bg-white border border-neutral-200 rounded-xl focus:border-[#D6001C] focus:outline-none text-neutral-900"
                             />
                             <button
                                 type="button"
                                 onClick={() => customSkillInput.trim() && handleAddSkill(customSkillInput)}
-                                className="px-3 h-8.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-none text-xs font-semibold cursor-pointer shrink-0"
+                                className="px-3.5 h-10 sm:h-9 bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl text-xs font-semibold cursor-pointer shrink-0 transition-colors"
                             >
                                 Tambah
                             </button>
                         </div>
 
                         <div>
-                            <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider mb-2">
+                            <p className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider mb-2">
                                 Pilihan Rekomendasi Vokasi &amp; IT
                             </p>
                             <div className="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto">
@@ -1196,10 +1173,10 @@ export default function PortfolioManagerPage() {
                                             onClick={() => handleAddSkill(skill)}
                                             disabled={isAlreadyAdded}
                                             className={clsx(
-                                                "px-2.5 py-1 rounded-none text-[11px] font-semibold border transition-all cursor-pointer",
+                                                "px-3 py-1 rounded-full text-xs font-medium border transition-all cursor-pointer",
                                                 isAlreadyAdded
                                                     ? "bg-neutral-100 text-neutral-400 border-neutral-100 cursor-not-allowed"
-                                                    : "bg-white text-neutral-700 border-neutral-200 hover:border-neutral-900 hover:text-neutral-900 shadow-2xs"
+                                                    : "bg-white text-neutral-700 border-neutral-200 hover:border-neutral-900 hover:text-neutral-900"
                                             )}
                                         >
                                             {skill}
@@ -1219,7 +1196,7 @@ export default function PortfolioManagerPage() {
                     onClick={() => !isDeleting && setProjectToDelete(null)}
                 >
                     <div
-                        className="bg-white rounded-none shadow-xl max-w-sm w-full p-5 border border-neutral-200/90 space-y-3.5 animate-in zoom-in-95 duration-150 cursor-default"
+                        className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 border border-neutral-200/90 space-y-3.5 animate-in zoom-in-95 duration-150 cursor-default"
                         role="dialog"
                         aria-modal="true"
                         onClick={(e) => e.stopPropagation()}
@@ -1234,7 +1211,7 @@ export default function PortfolioManagerPage() {
                             <button
                                 type="button"
                                 onClick={() => !isDeleting && setProjectToDelete(null)}
-                                className="p-1 text-neutral-400 hover:text-neutral-700 rounded-none hover:bg-neutral-100 transition-colors cursor-pointer"
+                                className="p-1.5 text-neutral-400 hover:text-neutral-700 rounded-full hover:bg-neutral-100 transition-colors cursor-pointer"
                             >
                                 <X className="w-4 h-4" />
                             </button>
