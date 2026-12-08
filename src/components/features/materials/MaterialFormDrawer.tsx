@@ -77,18 +77,16 @@ export function MaterialFormDrawer({
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-end md:items-stretch justify-end bg-black/45 backdrop-blur-2xs animate-in fade-in duration-150 cursor-pointer"
+            className="fixed inset-0 z-50 flex items-center md:items-stretch justify-center md:justify-end p-3.5 md:p-0 bg-black/45 backdrop-blur-2xs animate-in fade-in duration-150 cursor-pointer overflow-hidden"
             onClick={onClose}
         >
             <div
-                className="bg-white w-full md:max-w-md rounded-t-3xl md:rounded-none max-h-[90vh] md:max-h-none md:h-full shadow-2xl border-t md:border-t-0 md:border-l border-neutral-200 flex flex-col justify-between animate-in slide-in-from-bottom md:slide-in-from-right duration-200 cursor-default"
+                className="bg-white w-full max-w-[calc(100vw-1.75rem)] md:max-w-md rounded-2xl md:rounded-none max-h-[86vh] md:max-h-none md:h-full shadow-2xl border md:border-t-0 md:border-l border-neutral-200 flex flex-col justify-between animate-in zoom-in-95 md:slide-in-from-right duration-200 cursor-default overflow-hidden"
                 role="dialog"
                 aria-modal="true"
                 onClick={(e) => e.stopPropagation()}
             >
-                <div className="md:hidden w-12 h-1.5 rounded-full bg-neutral-300 mx-auto mt-2.5 -mb-1 shrink-0" />
-
-                {/* Drawer / Bottom Sheet Header */}
+                {/* Drawer / Modal Header */}
                 <div className="px-4 py-3.5 sm:p-5 border-b border-neutral-100 flex items-center justify-between gap-3 shrink-0">
                     <h3 className="text-base font-bold text-neutral-900 leading-tight">
                         Tambah Materi
@@ -105,7 +103,7 @@ export function MaterialFormDrawer({
                 </div>
 
                 {/* Drawer Body (Formulir) */}
-                <form id="material-form" onSubmit={onSubmit} className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 text-[13px] md:text-xs">
+                <form id="material-form" onSubmit={onSubmit} className="p-4 sm:p-5 space-y-4 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none flex-1 text-[13px] md:text-xs">
                     {formError && (
                         <div className="p-3.5 rounded-xl bg-white border border-neutral-200 border-l-4 border-l-[#D6001C] text-neutral-900 flex items-center gap-2.5 shadow-2xs">
                             <AlertCircle className="w-4 h-4 shrink-0 text-[#D6001C]" />

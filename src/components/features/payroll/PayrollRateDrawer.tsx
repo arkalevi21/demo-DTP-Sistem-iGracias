@@ -41,26 +41,24 @@ export function PayrollRateDrawer({
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+            className="fixed inset-0 z-50 flex items-center sm:items-stretch justify-center sm:justify-end p-3.5 sm:p-0 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200 overflow-hidden"
             role="dialog"
             aria-modal="true"
             aria-label="Atur Tarif Pengajar Industri"
             onClick={onClose}
         >
             <div
-                className="bg-white rounded-t-3xl sm:rounded-none sm:rounded-l-2xl shadow-2xl w-full sm:max-w-md max-h-[90vh] sm:max-h-screen h-auto sm:h-full flex flex-col border-t sm:border-t-0 sm:border-l border-neutral-200 animate-in slide-in-from-bottom sm:slide-in-from-right duration-200"
+                className="bg-white rounded-2xl sm:rounded-none sm:rounded-l-2xl shadow-2xl w-full max-w-[calc(100vw-1.75rem)] sm:max-w-md max-h-[86vh] sm:max-h-screen h-auto sm:h-full flex flex-col border sm:border-t-0 sm:border-l border-neutral-200 animate-in zoom-in-95 sm:slide-in-from-right duration-200 overflow-hidden"
                 onClick={(e) => e.stopPropagation()}
             >
-                <div className="w-12 h-1.5 bg-neutral-300 rounded-full mx-auto mt-3 sm:hidden shrink-0" />
-
-                <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-neutral-200">
+                <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-neutral-200">
                     <div>
                         <h3 className="text-base font-bold text-neutral-900 flex items-center gap-2">
                             <Calculator className="w-4 h-4 text-[#D6001C]" />
                             <span>Atur Tarif Pengajar Industri</span>
                         </h3>
                         <p className="text-xs text-neutral-500 mt-0.5">
-                            Konfigurasi tarif honor per sesi mengajar individu
+                            Atur tarif honor per pertemuan untuk masing-masing mentor
                         </p>
                     </div>
                     <button
@@ -73,7 +71,7 @@ export function PayrollRateDrawer({
                     </button>
                 </div>
 
-                <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3">
+                <div className="flex-1 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none p-4 sm:p-6 space-y-3">
                     {industryMentors.length === 0 ? (
                         <div className="py-12 text-center text-xs text-neutral-400">
                             Tidak ada data pengajar industri yang terdaftar.

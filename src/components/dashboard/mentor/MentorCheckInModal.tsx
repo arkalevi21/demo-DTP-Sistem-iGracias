@@ -40,18 +40,17 @@ export function MentorCheckInModal({
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4 animate-in fade-in duration-150"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3.5 sm:p-4 animate-in fade-in duration-150 overflow-hidden"
             onClick={() => {
                 if (!isCheckingIn) onClose();
             }}
         >
             <div
-                className="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border-t sm:border border-neutral-200 space-y-4 max-h-[92vh] overflow-y-auto animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 duration-200"
+                className="bg-white rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-2xl border border-neutral-200 space-y-4 max-h-[88vh] overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none animate-in zoom-in-95 duration-200"
                 role="dialog"
                 aria-modal="true"
                 onClick={(e) => e.stopPropagation()}
             >
-                <div className="w-10 h-1 rounded-full bg-neutral-300 mx-auto -mt-1 mb-1 sm:hidden" />
 
                 <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2.5">

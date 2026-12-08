@@ -469,7 +469,7 @@ export default function PortfolioPublicPage() {
                             Belum Ada Postingan Karya
                         </h3>
                         <p className="text-xs text-neutral-500 max-w-sm mx-auto">
-                            Siswa ini belum mempublikasikan karya ke etalase portofolio DTP.
+                            Siswa ini belum mempublikasikan karya ke halaman portofolio DTP.
                         </p>
                     </div>
                 ) : (

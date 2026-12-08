@@ -88,7 +88,7 @@ function LoginFormContent() {
             router.push(safeRedirect);
         } catch (err) {
             if (err instanceof ApiValidationError) {
-                setErrorMessage(err.message || 'Kredensial tidak valid');
+                setErrorMessage(err.message || 'Username atau kata sandi salah');
                 if (err.errors) {
                     setFieldErrors({
                         username: err.errors.username?.[0] || null,
@@ -96,7 +96,7 @@ function LoginFormContent() {
                     });
                 }
             } else {
-                setErrorMessage(err instanceof Error ? err.message : 'Gagal masuk. Periksa koneksi atau kredensial Anda.');
+                setErrorMessage(err instanceof Error ? err.message : 'Gagal masuk. Periksa koneksi internet atau username dan kata sandi Anda.');
             }
         } finally {
             setIsLoading(false);
@@ -194,7 +194,7 @@ function LoginFormContent() {
                             Masuk ke Akun
                         </h1>
                         <p className="text-xs sm:text-sm text-neutral-500 mt-1.5 leading-relaxed">
-                            Gunakan kredensial akun iGracias atau akun DTP Anda.
+                            Masuk menggunakan akun iGracias atau akun DTP Anda.
                         </p>
                     </div>
 

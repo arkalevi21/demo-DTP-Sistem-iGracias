@@ -1388,20 +1388,15 @@ export default function PlannerPage() {
             {/* FORM DRAWER (TAMBAH & EDIT BIDANG DI PANEL KANAN / BOTTOM SHEET DI MOBILE) */}
             {drawerState.isOpen && (
                 <div
-                    className="fixed inset-0 z-50 flex items-end sm:items-stretch justify-center sm:justify-end bg-black/50 backdrop-blur-2xs animate-in fade-in duration-200"
+                    className="fixed inset-0 z-50 flex items-center sm:items-stretch justify-center sm:justify-end p-3.5 sm:p-0 bg-black/50 backdrop-blur-2xs animate-in fade-in duration-200 overflow-hidden"
                     onClick={handleCloseDrawer}
                 >
                     <div
-                        className="w-full sm:max-w-md bg-white max-h-[92vh] sm:max-h-full sm:h-full rounded-t-3xl sm:rounded-none shadow-2xl flex flex-col border-t sm:border-t-0 sm:border-l border-neutral-200 animate-in slide-in-from-bottom sm:slide-in-from-right duration-300 overflow-hidden"
+                        className="w-full max-w-[calc(100vw-1.75rem)] sm:max-w-md bg-white max-h-[86vh] sm:max-h-full sm:h-full rounded-2xl sm:rounded-none shadow-2xl flex flex-col border sm:border-t-0 sm:border-l border-neutral-200 animate-in zoom-in-95 sm:slide-in-from-right duration-300 overflow-hidden"
                         role="dialog"
                         aria-modal="true"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        {/* Mobile Pull Indicator */}
-                        <div className="pt-3 pb-1 md:hidden flex justify-center bg-white shrink-0">
-                            <div className="w-12 h-1.5 bg-neutral-300 rounded-full" />
-                        </div>
-
                         {/* FORM HEADER */}
                         <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-neutral-200/80 bg-white shrink-0">
                             <div className="flex items-center justify-between gap-3">
@@ -1425,7 +1420,7 @@ export default function PlannerPage() {
                             id="drawer-subject-form"
                             onSubmit={handleSaveSubject}
                             noValidate
-                            className="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4 bg-white"
+                            className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none p-4 sm:p-6 space-y-4 bg-white"
                         >
                             {/* AF2.2 & AF2.3 Error Alert Banner */}
                             {formError && (
@@ -1764,19 +1759,15 @@ export default function PlannerPage() {
 
                 return (
                     <div
-                        className="fixed inset-0 z-50 flex items-end sm:items-stretch justify-center sm:justify-end bg-black/50 backdrop-blur-2xs animate-in fade-in duration-200"
+                        className="fixed inset-0 z-50 flex items-center sm:items-stretch justify-center sm:justify-end p-3.5 sm:p-0 bg-black/50 backdrop-blur-2xs animate-in fade-in duration-200 overflow-hidden"
                         onClick={() => setProfileSubjectId(null)}
                     >
                         <div
-                            className="w-full sm:max-w-lg bg-white max-h-[92vh] sm:max-h-full sm:h-full rounded-t-3xl sm:rounded-none shadow-2xl flex flex-col border-t sm:border-t-0 sm:border-l border-neutral-200 overflow-hidden"
+                            className="w-full max-w-[calc(100vw-1.75rem)] sm:max-w-lg bg-white max-h-[86vh] sm:max-h-full sm:h-full rounded-2xl sm:rounded-none shadow-2xl flex flex-col border sm:border-t-0 sm:border-l border-neutral-200 overflow-hidden"
                             role="dialog"
                             aria-modal="true"
                             onClick={(e) => e.stopPropagation()}
                         >
-                            <div className="pt-3 pb-1 md:hidden flex justify-center bg-white shrink-0">
-                                <div className="w-12 h-1.5 bg-neutral-300 rounded-full" />
-                            </div>
-
                             <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-neutral-200/80 flex items-start justify-between gap-3 shrink-0">
                                 <div className="min-w-0">
                                     <div className="flex items-center gap-2">
@@ -1815,7 +1806,7 @@ export default function PlannerPage() {
                                 </div>
                             </div>
 
-                            <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-neutral-200/70">
+                            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none divide-y divide-neutral-200/70">
                                 {/* Ringkasan Profil & Target Kompetensi */}
                                 <div className="p-5 space-y-3">
                                     <p className="text-xs text-neutral-700 leading-relaxed">

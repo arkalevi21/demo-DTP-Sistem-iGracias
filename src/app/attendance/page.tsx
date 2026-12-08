@@ -923,7 +923,7 @@ export default function AttendancePage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 pt-0 sm:pt-1">
                 <div className="hidden md:block">
                     <h1 className="text-xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
-                        Rekapitulasi Presensi DTP
+                        Rekap Presensi DTP
                     </h1>
                     <p className="text-xs text-neutral-500 mt-1">
                         Kehadiran bersumber dari pengisian Jurnal Mengajar • 1 Siswa = 1 Bidang
@@ -965,7 +965,7 @@ export default function AttendancePage() {
                                 type="button"
                                 onClick={handleExportExcel}
                                 className="inline-flex items-center gap-1 h-8 px-2.5 bg-white border border-neutral-200 hover:bg-neutral-50 text-xs font-semibold text-neutral-800 rounded-lg transition-colors cursor-pointer"
-                                title="Unduh Rekapitulasi Presensi (.XLSX)"
+                                title="Unduh Rekap Presensi (.XLSX)"
                             >
                                 <Download className="h-3.5 w-3.5 text-neutral-600" />
                                 <span>.xlsx</span>
@@ -974,7 +974,7 @@ export default function AttendancePage() {
                                 type="button"
                                 onClick={handleExportCSV}
                                 className="inline-flex items-center gap-1 h-8 px-2 bg-white border border-neutral-200 hover:bg-neutral-50 text-xs font-semibold text-neutral-600 rounded-lg transition-colors cursor-pointer"
-                                title="Unduh Rekapitulasi Presensi (.CSV)"
+                                title="Unduh Rekap Presensi (.CSV)"
                             >
                                 <span>.csv</span>
                             </button>

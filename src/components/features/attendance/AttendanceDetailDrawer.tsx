@@ -50,14 +50,14 @@ export function AttendanceDetailDrawer({
     return (
         <div
             onClick={onClose}
-            className="fixed inset-0 z-50 overflow-hidden bg-black/40 backdrop-blur-xs flex justify-end animate-in fade-in duration-150 cursor-pointer"
+            className="fixed inset-0 z-50 overflow-hidden bg-black/40 backdrop-blur-xs flex items-center sm:items-stretch justify-center sm:justify-end p-3.5 sm:p-0 animate-in fade-in duration-150 cursor-pointer"
         >
             <div
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-md bg-white h-full shadow-xl flex flex-col justify-between border-l border-neutral-200 animate-in slide-in-from-right duration-200 cursor-default"
+                className="w-full max-w-[calc(100vw-1.75rem)] sm:max-w-md bg-white rounded-2xl sm:rounded-none max-h-[86vh] sm:max-h-screen h-auto sm:h-full shadow-xl flex flex-col justify-between border sm:border-t-0 sm:border-l border-neutral-200 animate-in zoom-in-95 sm:slide-in-from-right duration-200 cursor-default overflow-hidden"
             >
                 {/* Drawer Header */}
-                <div className="px-5 py-4 border-b border-neutral-200 flex items-center justify-between">
+                <div className="px-4 sm:px-5 py-4 border-b border-neutral-200 flex items-center justify-between">
                     <div>
                         <h3 className="text-sm font-bold text-neutral-900">Detail Presensi Siswa</h3>
                         <p className="text-[11px] text-neutral-400 font-mono">Periode {activeMonth.label}</p>
@@ -72,7 +72,7 @@ export function AttendanceDetailDrawer({
                 </div>
 
                 {/* Drawer Content */}
-                <div className="px-5 py-6 overflow-y-auto space-y-6 flex-1">
+                <div className="px-4 sm:px-5 py-5 sm:py-6 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none space-y-6 flex-1">
                     {/* Profile Section */}
                     <div className="flex items-center gap-3">
                         <div className="relative h-11 w-11 rounded-full overflow-hidden shrink-0 border border-neutral-200">

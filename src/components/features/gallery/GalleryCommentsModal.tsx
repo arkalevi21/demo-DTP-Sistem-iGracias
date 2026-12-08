@@ -570,15 +570,12 @@ export function GalleryCommentsModal({
                 {/* Modal Sheet dengan Tinggi & Posisi Atas Tetap (Tidak Ikut Bergerak) */}
                 <div
                     ref={mobileSheetCardRef}
-                    className="fixed inset-x-0 z-10 w-full bg-white rounded-t-3xl flex flex-col overflow-hidden shadow-2xl transform-gpu overscroll-none"
+                    className="fixed inset-x-0 z-10 w-full bg-white rounded-t-2xl flex flex-col overflow-hidden shadow-2xl transform-gpu overscroll-none"
                     style={{ top: '14vh', height: '86vh' }}
                     onClick={(e) => e.stopPropagation()}
                 >
-                    {/* Drag Handle Bar */}
-                    <div className="w-10 h-1 bg-neutral-300 rounded-full mx-auto my-2 shrink-0" />
-
                     {/* Sheet Header (Pinned Top - ala Instagram) */}
-                    <div className="flex items-center justify-between px-4 pb-2.5 pt-0.5 border-b border-neutral-100 shrink-0">
+                    <div className="flex items-center justify-between px-4 py-2.5 border-b border-neutral-100 shrink-0">
                         <div className="flex items-center gap-2 min-w-0">
                             <h3 className="text-sm font-bold text-neutral-900">
                                 Komentar
@@ -598,10 +595,10 @@ export function GalleryCommentsModal({
                         </button>
                     </div>
 
-                    {/* Scrollable Caption + Comments Thread (Hanya area ini yang scrollable) */}
+                    {/* Scrollable Caption + Comments Thread (Hanya area ini yang scrollable vertikal) */}
                     <div
                         ref={mobileScrollRef}
-                        className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-3"
+                        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-contain overscroll-x-none p-4 space-y-3"
                         style={{ paddingBottom: '80px' }}
                     >
                         {/* Caption Karya Pembuat (seperti caption post di atas komentar Instagram) */}

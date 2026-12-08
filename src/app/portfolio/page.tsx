@@ -905,13 +905,13 @@ export default function PortfolioManagerPage() {
             {/* Modal: Tambah Karya Baru */}
             {showUploadModal && (
                 <div
-                    className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-2xs animate-in fade-in duration-200"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-3.5 sm:p-4 bg-black/60 backdrop-blur-2xs animate-in fade-in duration-200 overflow-hidden"
                     onClick={(e) => {
                         if (e.target === e.currentTarget && !isSubmitting) resetUploadForm();
                     }}
                 >
                     <div
-                        className="bg-white rounded-t-3xl sm:rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-neutral-200 max-h-[92vh] overflow-y-auto"
+                        className="bg-white rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl border border-neutral-200 max-h-[86vh] overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none"
                         role="dialog"
                         aria-modal="true"
                     >
@@ -922,8 +922,8 @@ export default function PortfolioManagerPage() {
                                 </h3>
                                 <p className="text-[11px] text-neutral-500">
                                     {editingProject
-                                        ? 'Perbarui rincian atau thumbnail karya portofolio Anda'
-                                        : 'Karya ini akan tampil di etalase profil portofolio Anda'}
+                                        ? 'Perbarui rincian atau gambar karya portofolio Anda'
+                                        : 'Karya ini akan tampil di halaman portofolio Anda'}
                                 </p>
                             </div>
                             <button

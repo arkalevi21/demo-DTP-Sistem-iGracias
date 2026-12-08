@@ -89,18 +89,15 @@ export function UserSlideOverDrawer({
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+            className="fixed inset-0 z-50 flex items-center sm:items-stretch justify-center sm:justify-end p-3.5 sm:p-0 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200 overflow-hidden"
             onClick={onClose}
         >
             <div
-                className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-none sm:rounded-l-2xl shadow-2xl flex flex-col border-t sm:border-t-0 sm:border-l border-neutral-200 max-h-[92vh] sm:max-h-screen h-auto sm:h-full animate-in slide-in-from-bottom sm:slide-in-from-right duration-200 overflow-hidden"
+                className="w-full max-w-[calc(100vw-1.75rem)] sm:max-w-md bg-white rounded-2xl sm:rounded-none sm:rounded-l-2xl shadow-2xl flex flex-col border sm:border-t-0 sm:border-l border-neutral-200 max-h-[86vh] sm:max-h-screen h-auto sm:h-full animate-in zoom-in-95 sm:slide-in-from-right duration-200 overflow-hidden"
                 role="dialog"
                 aria-modal="true"
                 onClick={(e) => e.stopPropagation()}
             >
-                {/* Mobile Pull Indicator */}
-                <div className="w-12 h-1.5 bg-neutral-300 rounded-full mx-auto mt-3 sm:hidden shrink-0" />
-
                 {/* DRAWER HEADER */}
                 <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-neutral-100 bg-white shrink-0">
                     <div className="flex items-start justify-between gap-3">
@@ -210,7 +207,7 @@ export function UserSlideOverDrawer({
                 {mode === 'detail' && activeUser ? (
                     /* --- MODE 1: DETAIL PENGGUNA --- */
                     <>
-                        <div className="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-6 bg-white">
+                        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none p-4 sm:p-6 space-y-6 bg-white">
                             {/* SECTION: INFORMASI PROFIL */}
                             <div className="space-y-4">
                                 <h3 className="text-xs font-bold text-neutral-900 border-b border-neutral-100 pb-2">
@@ -349,7 +346,7 @@ export function UserSlideOverDrawer({
                 ) : mode === 'add' && addStep === 'select_role' ? (
                     /* --- LANGKAH 1: PILIH ROLE DI AWAL --- */
                     <>
-                        <div className="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-3 bg-white">
+                        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none p-4 sm:p-6 space-y-3 bg-white">
                             <p className="text-xs text-neutral-600 font-medium pb-1">
                                 Pilih jenis akun pengguna yang ingin ditambahkan:
                             </p>
@@ -394,7 +391,7 @@ export function UserSlideOverDrawer({
                         noValidate
                         className="flex-1 flex flex-col min-h-0"
                     >
-                        <div className="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-5 bg-white">
+                        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none p-4 sm:p-6 space-y-5 bg-white">
                             {/* ERROR BANNER AF3.2 & AF3.3 */}
                             {formError && (
                                 <div className="flex items-center gap-2.5 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs animate-in fade-in duration-150">

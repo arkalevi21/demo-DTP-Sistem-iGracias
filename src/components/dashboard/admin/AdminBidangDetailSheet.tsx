@@ -60,17 +60,16 @@ export function AdminBidangDetailSheet({ bidang, onClose }: AdminBidangDetailShe
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4 animate-in fade-in duration-150"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3.5 sm:p-4 animate-in fade-in duration-150 overflow-hidden"
             onClick={onClose}
         >
             <div
                 role="dialog"
                 aria-modal="true"
                 aria-label={`Detail bidang ${bidang.name}`}
-                className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border-t sm:border border-neutral-200 max-h-[90vh] flex flex-col overflow-hidden animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 duration-200"
+                className="w-full sm:max-w-lg bg-white rounded-2xl shadow-2xl border border-neutral-200 max-h-[86vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
                 onClick={(e) => e.stopPropagation()}
             >
-                <div className="w-12 h-1.5 rounded-full bg-neutral-300 mx-auto mt-3 sm:hidden shrink-0" />
 
                 <div className="px-5 py-4 border-b border-neutral-100 flex items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -107,7 +106,7 @@ export function AdminBidangDetailSheet({ bidang, onClose }: AdminBidangDetailShe
                     </button>
                 </div>
 
-                <div className="p-5 space-y-4 overflow-y-auto">
+                <div className="p-4 sm:p-5 space-y-4 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none">
                     {/* Pasangan Pengajar Rabu & Kamis */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200/80 space-y-1">

@@ -95,7 +95,7 @@ export function UserImportModal({
                             <div className="text-[11px] text-amber-900 leading-relaxed">
                                 <p className="font-semibold">Master 9 Bidang DTP belum ada di database.</p>
                                 <p className="text-amber-800/90 mt-0.5">
-                                    Anda dapat inisialisasi sekarang atau langsung impor (bidang resmi yang cocok akan otomatis dibuatkan).
+                                    Anda dapat menyiapkan 9 bidang sekarang atau langsung impor (bidang resmi yang cocok akan otomatis dibuatkan).
                                 </p>
                             </div>
                         </div>
@@ -110,7 +110,7 @@ export function UserImportModal({
                             ) : (
                                 <Sparkles className="h-3.5 w-3.5" />
                             )}
-                            <span>{isInitializingBidang ? 'Menyiapkan...' : 'Inisialisasi 9 Bidang DTP Resmi'}</span>
+                            <span>{isInitializingBidang ? 'Menyiapkan...' : 'Siapkan 9 Bidang DTP Resmi'}</span>
                         </button>
                     </div>
                 ) : (

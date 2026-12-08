@@ -526,22 +526,18 @@ export function HistoryFilterBar({
                 </div>
             )}
 
-            {/* Mobile Filter Bottom Sheet */}
+            {/* Mobile Filter Modal */}
             {isMobileSheetOpen && (
                 <div
-                    className="fixed inset-0 z-50 flex items-end bg-black/45 backdrop-blur-2xs sm:hidden animate-in fade-in duration-150"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-3.5 bg-black/45 backdrop-blur-2xs sm:hidden animate-in fade-in duration-150 overflow-hidden"
                     onClick={() => setIsMobileSheetOpen(false)}
                 >
                     <div
-                        className="w-full bg-white rounded-t-3xl max-h-[82vh] flex flex-col border-t border-neutral-200 shadow-2xl animate-in slide-in-from-bottom duration-200"
+                        className="w-full max-w-md bg-white rounded-2xl max-h-[82vh] flex flex-col border border-neutral-200 shadow-2xl animate-in zoom-in-95 duration-200 overflow-hidden"
                         role="dialog"
                         aria-modal="true"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="pt-3 pb-1 flex justify-center shrink-0">
-                            <div className="w-12 h-1.5 bg-neutral-300 rounded-full" />
-                        </div>
-
                         <div className="px-4 py-3 border-b border-neutral-100 flex items-center justify-between shrink-0">
                             <h3 className="text-sm font-bold text-neutral-900">Filter Riwayat Jurnal</h3>
                             <button
@@ -554,7 +550,7 @@ export function HistoryFilterBar({
                             </button>
                         </div>
 
-                        <div className="flex-1 overflow-y-auto p-4 space-y-5">
+                        <div className="flex-1 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none p-4 space-y-5">
                             {/* Rentang Tanggal Spesifik */}
                             <div className="space-y-2">
                                 <span className="text-xs font-bold text-neutral-900 block">Rentang Tanggal</span>

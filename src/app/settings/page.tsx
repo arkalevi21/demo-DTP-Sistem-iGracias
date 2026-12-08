@@ -320,7 +320,7 @@ export default function SettingsPage() {
                         Pengaturan Akun
                     </h1>
                     <p className="text-xs text-neutral-500 mt-0.5">
-                        Kelola data profil pribadi, kredensial akademik, dan keamanan akun sistem Anda.
+                        Kelola data profil pribadi, data akademik, dan keamanan akun Anda.
                     </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -381,7 +381,7 @@ export default function SettingsPage() {
                         </div>
 
                         <p className="text-xs text-neutral-600 leading-relaxed">
-                            Yakin ingin keluar? Anda perlu memasukkan kredensial kembali untuk masuk ke sistem.
+                            Yakin ingin keluar? Anda perlu login kembali dengan username dan kata sandi untuk masuk ke sistem.
                         </p>
 
                         <div className="flex items-center justify-end gap-2 pt-1">
@@ -547,7 +547,7 @@ export default function SettingsPage() {
                                 Sesi Akun
                             </span>
                             <p className="text-[11px] text-neutral-500 leading-relaxed">
-                                Sesi Anda saat ini terautentikasi aktif pada peramban ini.
+                                Akun Anda sedang login aktif di browser ini.
                             </p>
                         </div>
                         <button
@@ -638,14 +638,14 @@ export default function SettingsPage() {
                                 </form>
                             </div>
 
-                            {/* Card 2: Kredensial Sekolah Resmi */}
+                            {/* Card 2: Data Sekolah Resmi */}
                             <div className="bg-white rounded-2xl border border-neutral-200/90 p-4 sm:p-6 shadow-2xs space-y-4">
                                 <div className="border-b border-neutral-100 pb-3">
                                     <h2 className="text-sm sm:text-base font-bold text-neutral-900">
-                                        Informasi Akademik &amp; Kredensial Resmi
+                                        Informasi Akademik &amp; Data Akun
                                     </h2>
                                     <p className="text-xs text-neutral-500 mt-0.5">
-                                        Kredensial resmi akun Anda yang terdaftar pada pangkalan data SMK Telkom Sidoarjo.
+                                        Data resmi akun Anda yang terdaftar di sistem SMK Telkom Sidoarjo.
                                     </p>
                                 </div>
 

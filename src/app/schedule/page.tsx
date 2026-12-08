@@ -1479,15 +1479,13 @@ export default function SchedulePage() {
             {/* ── DETAIL & PENYESUAIAN SESI (RESPONSIF MOBILE, TABLET & DESKTOP) ── */}
             {activeDetailSlot && (
                 <div
-                    className="fixed inset-0 z-50 bg-black/60 backdrop-blur-2xs flex items-end sm:items-center justify-center sm:p-4 animate-in fade-in duration-200"
+                    className="fixed inset-0 z-50 bg-black/60 backdrop-blur-2xs flex items-center justify-center p-3.5 sm:p-4 animate-in fade-in duration-200 overflow-hidden"
                     onClick={() => setActiveDetailSlot(null)}
                 >
                     <div
-                        className="w-full max-w-2xl sm:max-w-lg mx-auto bg-white rounded-t-3xl sm:rounded-2xl p-5 space-y-4 max-h-[88vh] overflow-y-auto shadow-2xl animate-in slide-in-from-bottom sm:zoom-in-95 duration-200 border-t sm:border border-neutral-200"
+                        className="w-full max-w-[calc(100vw-1.75rem)] sm:max-w-lg mx-auto bg-white rounded-2xl p-4 sm:p-5 space-y-4 max-h-[86vh] overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none shadow-2xl animate-in zoom-in-95 duration-200 border border-neutral-200"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="w-12 h-1.5 bg-neutral-200 rounded-full mx-auto" />
-
                         <div className="flex items-start justify-between gap-3 border-b border-neutral-100 pb-3.5">
                             <div className="space-y-1.5 min-w-0">
                                 <div className="flex items-center gap-2.5 flex-wrap">

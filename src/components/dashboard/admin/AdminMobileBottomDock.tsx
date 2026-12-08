@@ -128,28 +128,26 @@ export function AdminMobileBottomDock({ role }: { role?: UserRole }) {
 
     return (
         <>
-            {/* Bottom Sheet Semua Menu (Lainnya) */}
+            {/* Menu Semua Fitur (Lainnya) */}
             {isSheetOpen && (
                 <div
-                    className="md:hidden fixed inset-0 z-40 flex items-end bg-black/55 animate-in fade-in duration-150"
+                    className="md:hidden fixed inset-0 z-40 flex items-end justify-center p-3 bg-black/55 animate-in fade-in duration-150 overflow-hidden"
                     onClick={closeSheet}
                 >
                     <div
                         role="dialog"
                         aria-modal="true"
                         aria-label={roleDisplayTitle}
-                        className="w-full bg-white rounded-t-3xl border-t border-neutral-200 shadow-2xl p-4 pb-6 space-y-4 max-h-[85vh] overflow-y-auto animate-in slide-in-from-bottom duration-200"
+                        className="w-full max-w-md bg-white rounded-2xl border border-neutral-200 shadow-2xl p-4 pb-5 space-y-4 max-h-[82vh] overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none animate-in slide-in-from-bottom duration-200"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="w-12 h-1.5 rounded-full bg-neutral-300 mx-auto -mt-1" />
-
                         <div className="flex items-center justify-between gap-2 pb-2 border-b border-neutral-100">
                             <div>
                                 <h3 className="text-sm font-extrabold text-neutral-900">
                                     {roleDisplayTitle}
                                 </h3>
                                 <p className="text-xs text-neutral-500">
-                                    Pilih modul atau akses profil akun Anda
+                                    Pilih menu atau buka pengaturan akun Anda
                                 </p>
                             </div>
                             <button

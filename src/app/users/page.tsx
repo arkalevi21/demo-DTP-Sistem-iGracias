@@ -807,9 +807,9 @@ export default function UserManagementPage() {
             setImportError(null);
             const initialized = await subjectService.initOfficial();
             setSubjects(initialized);
-            showToast('9 Bidang DTP resmi berhasil diinisialisasi', 'success');
+            showToast('9 Bidang DTP resmi berhasil disiapkan', 'success');
         } catch (err: unknown) {
-            const msg = (err instanceof Error ? err.message : '') || 'Gagal menginisialisasi 9 bidang resmi.';
+            const msg = (err instanceof Error ? err.message : '') || 'Gagal menyiapkan 9 bidang resmi.';
             setImportError(msg);
             showToast(msg, 'error');
         } finally {
@@ -1951,12 +1951,12 @@ export default function UserManagementPage() {
 
             {/* NATIVE MOBILE FILTER PICKER SHEET (< md): Menghindari clipping pada chip filter horizontal */}
             {mobileFilterSheet && (
-                <div className="fixed inset-0 z-50 md:hidden flex flex-col justify-end">
+                <div className="fixed inset-0 z-50 md:hidden flex items-center justify-center p-3.5 overflow-hidden">
                     <div
                         className="absolute inset-0 bg-neutral-950/40 animate-in fade-in duration-150"
                         onClick={() => setMobileFilterSheet(null)}
                     />
-                    <div className="relative bg-white rounded-t-2xl shadow-2xl border-t border-neutral-200 max-h-[70vh] flex flex-col animate-in slide-in-from-bottom-4 duration-200 pb-safe">
+                    <div className="relative bg-white rounded-2xl shadow-2xl border border-neutral-200 max-h-[75vh] w-full max-w-md flex flex-col animate-in zoom-in-95 duration-200 overflow-hidden">
                         <div className="flex items-center justify-between px-4 py-3 border-b border-neutral-200 shrink-0">
                             <h3 className="text-sm font-bold text-neutral-900">
                                 {mobileFilterSheet === 'role' && 'Filter Role Pengguna'}
@@ -1976,7 +1976,7 @@ export default function UserManagementPage() {
                             </button>
                         </div>
 
-                        <div className="overflow-y-auto divide-y divide-neutral-100">
+                        <div className="overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none divide-y divide-neutral-100">
                             {mobileFilterSheet === 'role' &&
                                 ([
                                     { key: 'all' as const, label: 'Semua Role' },

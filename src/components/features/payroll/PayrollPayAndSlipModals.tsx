@@ -61,7 +61,7 @@ export function PayrollPayModal({
                 if (!payModal.isSubmitting) onClose();
             }}
             title="Selesaikan Pembayaran Honorarium"
-            description="Unggah bukti transfer perbankan ke backend DTP."
+            description="Unggah bukti transfer bank untuk menyelesaikan pembayaran."
             size="sm"
             footer={
                 <div className="grid grid-cols-2 gap-2 w-full">

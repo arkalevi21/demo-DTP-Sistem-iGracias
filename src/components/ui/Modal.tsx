@@ -44,7 +44,7 @@ export const Modal: React.FC<ModalProps> = ({
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto overflow-x-hidden"
             role="dialog"
             aria-modal="true"
         >
@@ -61,23 +61,23 @@ export const Modal: React.FC<ModalProps> = ({
                     sizeStyles[size]
                 )}
             >
-                <div className="flex items-start justify-between border-b border-neutral-100 p-5 sm:p-6 bg-neutral-50/50">
-                    <div>
-                        <h3 className="text-lg font-bold text-neutral-900">{title}</h3>
+                <div className="flex items-start justify-between border-b border-neutral-100 p-4 sm:p-6 bg-neutral-50/50">
+                    <div className="min-w-0 pr-2">
+                        <h3 className="text-base sm:text-lg font-bold text-neutral-900">{title}</h3>
                         {description && (
                             <p className="text-xs text-neutral-500 mt-0.5">{description}</p>
                         )}
                     </div>
                     <button
                         onClick={onClose}
-                        className="rounded-lg p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 transition-colors"
+                        className="rounded-lg p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 transition-colors shrink-0"
                         aria-label="Tutup dialog"
                     >
                         <X className="h-5 w-5" />
                     </button>
                 </div>
 
-                <div className="p-5 sm:p-6 max-h-[calc(80vh-130px)] overflow-y-auto">
+                <div className="p-4 sm:p-6 max-h-[calc(80vh-130px)] overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none">
                     {children}
                 </div>
 
