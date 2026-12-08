@@ -418,7 +418,9 @@ export function LogbookTimelineSection({
                                                                         </button>
                                                                     ) : artifactMeta.isFile && item.logbook.link_bukti_karya ? (
                                                                         <a
-                                                                            href={item.logbook.link_bukti_karya}
+                                                                            href={getStorageUrl(item.logbook.link_bukti_karya)}
+                                                                            target="_blank"
+                                                                            rel="noopener noreferrer"
                                                                             download={artifactMeta.fileName}
                                                                             className="inline-flex items-center gap-1.5 py-1 text-xs md:text-[11px] text-neutral-800 hover:text-[#D6001C] font-semibold"
                                                                         >

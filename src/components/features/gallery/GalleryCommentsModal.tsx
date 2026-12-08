@@ -2,6 +2,7 @@
 
 import React, { RefObject, useEffect, useRef } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import clsx from 'clsx';
 import {
     CheckCircle2,
@@ -22,7 +23,7 @@ import {
     X,
 } from 'lucide-react';
 import { AppUserDTO, Project, ProjectComment } from '@/types';
-import { getSafeAvatarUrl, getSafeImageUrl } from '@/utils/imageHelper';
+import { getSafeAvatarUrl, getSafeImageUrl, shouldBypassImageOptimization } from '@/utils/imageHelper';
 import { getSafeExternalUrl } from '@/utils/urlHelper';
 
 export interface ReplyTarget {
@@ -325,6 +326,17 @@ export function GalleryCommentsModal({
     const activeIsLiked = likedProjects[activeIdStr] || false;
     const activeLikesCount = projectLikes[activeIdStr] ?? project.likes ?? 0;
     const activeModalImgUrl = getSafeImageUrl(project.image);
+    const activeAuthorAvatarUrl = getSafeAvatarUrl(project.studentAvatar, project.student);
+    const activeAuthorIsCreator = isOwner(project);
+    const activeAuthorProfileHref = project.studentId
+        ? activeAuthorIsCreator
+            ? '/portfolio'
+            : `/portfolio/${project.studentId}`
+        : null;
+    const currentUserAvatarUrl = getSafeAvatarUrl(
+        currentUser?.foto_profil || currentUser?.avatar,
+        currentUser?.nama_lengkap || currentUser?.name || 'User'
+    );
     const activePrimaryLink = project.links.demo || project.links.link_karya || '';
     const activeIsDriveOrDoc = /drive\.google\.com|docs\.google\.com|\.pdf$/i.test(activePrimaryLink);
     const activeGithubLink =
@@ -365,6 +377,12 @@ export function GalleryCommentsModal({
         const mentionMatch = c.text.match(/^@([^\s]+)/);
         const mentionedUser = mentionMatch ? mentionMatch[1] : null;
         const textWithoutMention = mentionedUser ? c.text.slice(mentionedUser.length + 1).trim() : c.text;
+        const commentAvatarUrl = getSafeAvatarUrl(c.avatar, c.author);
+        const commentProfileHref = !isOfficialReview && c.userId
+            ? String(c.userId) === currentUserId
+                ? '/portfolio'
+                : `/portfolio/${c.userId}`
+            : null;
 
         return (
             <div
@@ -374,25 +392,56 @@ export function GalleryCommentsModal({
                     isReply ? 'bg-neutral-50/50 hover:bg-neutral-50/80' : 'hover:bg-neutral-50/70'
                 )}
             >
-                <div
-                    className={clsx(
-                        'rounded-full overflow-hidden bg-neutral-100 relative shrink-0 mt-0.5 border border-neutral-200',
-                        isReply ? 'w-6 h-6' : 'w-7 h-7'
-                    )}
-                >
-                    <Image
-                        src={getSafeAvatarUrl(c.avatar, c.author)}
-                        alt={c.author}
-                        fill
-                        className="object-cover"
-                    />
-                </div>
+                {commentProfileHref ? (
+                    <Link
+                        href={commentProfileHref}
+                        onClick={() => onClose()}
+                        className={clsx(
+                            'rounded-full overflow-hidden bg-neutral-100 relative shrink-0 mt-0.5 border border-neutral-200 hover:opacity-85 transition-opacity',
+                            isReply ? 'w-6 h-6' : 'w-7 h-7'
+                        )}
+                        title={`Lihat profil ${c.author}`}
+                    >
+                        <Image
+                            src={commentAvatarUrl}
+                            alt={c.author}
+                            fill
+                            unoptimized={shouldBypassImageOptimization(commentAvatarUrl)}
+                            className="object-cover"
+                        />
+                    </Link>
+                ) : (
+                    <div
+                        className={clsx(
+                            'rounded-full overflow-hidden bg-neutral-100 relative shrink-0 mt-0.5 border border-neutral-200',
+                            isReply ? 'w-6 h-6' : 'w-7 h-7'
+                        )}
+                    >
+                        <Image
+                            src={commentAvatarUrl}
+                            alt={c.author}
+                            fill
+                            unoptimized={shouldBypassImageOptimization(commentAvatarUrl)}
+                            className="object-cover"
+                        />
+                    </div>
+                )}
 
                 <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-bold text-neutral-900">
-                            {c.author}
-                        </span>
+                        {commentProfileHref ? (
+                            <Link
+                                href={commentProfileHref}
+                                onClick={() => onClose()}
+                                className="font-bold text-neutral-900 hover:text-[#D6001C] transition-colors"
+                            >
+                                {c.author}
+                            </Link>
+                        ) : (
+                            <span className="font-bold text-neutral-900">
+                                {c.author}
+                            </span>
+                        )}
 
                         {isOfficialReview && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-neutral-900 text-white">
@@ -557,19 +606,46 @@ export function GalleryCommentsModal({
                     >
                         {/* Caption Karya Pembuat (seperti caption post di atas komentar Instagram) */}
                         <div className="flex items-start gap-2.5 pb-3 border-b border-neutral-100">
-                            <div className="w-8 h-8 rounded-full overflow-hidden bg-neutral-100 relative shrink-0 mt-0.5 ring-1 ring-neutral-200">
-                                <Image
-                                    src={getSafeAvatarUrl(undefined, project.student)}
-                                    alt={project.student}
-                                    fill
-                                    className="object-cover"
-                                />
-                            </div>
+                            {activeAuthorProfileHref ? (
+                                <Link
+                                    href={activeAuthorProfileHref}
+                                    onClick={() => onClose()}
+                                    className="w-8 h-8 rounded-full overflow-hidden bg-neutral-100 relative shrink-0 mt-0.5 ring-1 ring-neutral-200 hover:opacity-85 transition-opacity"
+                                >
+                                    <Image
+                                        src={activeAuthorAvatarUrl}
+                                        alt={project.student}
+                                        fill
+                                        unoptimized={shouldBypassImageOptimization(activeAuthorAvatarUrl)}
+                                        className="object-cover"
+                                    />
+                                </Link>
+                            ) : (
+                                <div className="w-8 h-8 rounded-full overflow-hidden bg-neutral-100 relative shrink-0 mt-0.5 ring-1 ring-neutral-200">
+                                    <Image
+                                        src={activeAuthorAvatarUrl}
+                                        alt={project.student}
+                                        fill
+                                        unoptimized={shouldBypassImageOptimization(activeAuthorAvatarUrl)}
+                                        className="object-cover"
+                                    />
+                                </div>
+                            )}
                             <div className="min-w-0 flex-1 space-y-1">
                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                    <span className="text-[13px] font-bold text-neutral-900">
-                                        {project.student}
-                                    </span>
+                                    {activeAuthorProfileHref ? (
+                                        <Link
+                                            href={activeAuthorProfileHref}
+                                            onClick={() => onClose()}
+                                            className="text-[13px] font-bold text-neutral-900 hover:text-[#D6001C] transition-colors"
+                                        >
+                                            {project.student}
+                                        </Link>
+                                    ) : (
+                                        <span className="text-[13px] font-bold text-neutral-900">
+                                            {project.student}
+                                        </span>
+                                    )}
                                     <span className="text-[11px] font-mono text-neutral-500">
                                         {project.class}
                                     </span>
@@ -629,9 +705,10 @@ export function GalleryCommentsModal({
                         <form onSubmit={onAddComment} className="flex items-center gap-2">
                             <div className="w-8 h-8 rounded-full overflow-hidden bg-neutral-200 relative shrink-0">
                                 <Image
-                                    src={getSafeAvatarUrl(currentUser?.foto_profil, currentUser?.nama_lengkap || 'User')}
+                                    src={currentUserAvatarUrl}
                                     alt="Profil"
                                     fill
+                                    unoptimized={shouldBypassImageOptimization(currentUserAvatarUrl)}
                                     className="object-cover"
                                 />
                             </div>
@@ -687,6 +764,7 @@ export function GalleryCommentsModal({
                                     src={activeModalImgUrl}
                                     alt={project.title}
                                     fill
+                                    unoptimized={shouldBypassImageOptimization(activeModalImgUrl)}
                                     className="object-contain"
                                     sizes="(max-width: 1200px) 60vw, 800px"
                                 />
@@ -770,31 +848,65 @@ export function GalleryCommentsModal({
                     <div className="w-[42%] lg:w-[38%] bg-white flex flex-col h-full border-l border-neutral-200/90">
                         {/* Header: Student Info & Close Button */}
                         <div className="p-4 border-b border-neutral-100 flex items-center justify-between gap-3 shrink-0">
-                            <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="w-9 h-9 rounded-full overflow-hidden bg-neutral-100 relative shrink-0 ring-1 ring-neutral-200">
-                                    <Image
-                                        src={getSafeAvatarUrl(undefined, project.student)}
-                                        alt={project.student}
-                                        fill
-                                        className="object-cover"
-                                    />
-                                </div>
-                                <div className="min-w-0">
-                                    <div className="flex items-center gap-1.5">
-                                        <span className="font-bold text-neutral-900 text-[13px] truncate">
-                                            {project.student}
-                                        </span>
-                                        {isOwner(project) && (
-                                            <span className="px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-red-300 text-[#D6001C]">
-                                                Anda
-                                            </span>
-                                        )}
+                            {activeAuthorProfileHref ? (
+                                <Link
+                                    href={activeAuthorProfileHref}
+                                    onClick={() => onClose()}
+                                    className="flex items-center gap-2.5 min-w-0 group/modalauthor"
+                                >
+                                    <div className="w-9 h-9 rounded-full overflow-hidden bg-neutral-100 relative shrink-0 ring-1 ring-neutral-200">
+                                        <Image
+                                            src={activeAuthorAvatarUrl}
+                                            alt={project.student}
+                                            fill
+                                            unoptimized={shouldBypassImageOptimization(activeAuthorAvatarUrl)}
+                                            className="object-cover"
+                                        />
                                     </div>
-                                    <p className="text-xs text-neutral-500 font-mono truncate">
-                                        {project.class} • SMK Telkom Sidoarjo
-                                    </p>
+                                    <div className="min-w-0">
+                                        <div className="flex items-center gap-1.5">
+                                            <span className="font-bold text-neutral-900 group-hover/modalauthor:text-[#D6001C] transition-colors text-[13px] truncate">
+                                                {project.student}
+                                            </span>
+                                            {activeAuthorIsCreator && (
+                                                <span className="px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-red-300 text-[#D6001C]">
+                                                    Anda
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className="text-xs text-neutral-500 font-mono truncate">
+                                            {project.class} • SMK Telkom Sidoarjo
+                                        </p>
+                                    </div>
+                                </Link>
+                            ) : (
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                    <div className="w-9 h-9 rounded-full overflow-hidden bg-neutral-100 relative shrink-0 ring-1 ring-neutral-200">
+                                        <Image
+                                            src={activeAuthorAvatarUrl}
+                                            alt={project.student}
+                                            fill
+                                            unoptimized={shouldBypassImageOptimization(activeAuthorAvatarUrl)}
+                                            className="object-cover"
+                                        />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <div className="flex items-center gap-1.5">
+                                            <span className="font-bold text-neutral-900 text-[13px] truncate">
+                                                {project.student}
+                                            </span>
+                                            {activeAuthorIsCreator && (
+                                                <span className="px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-red-300 text-[#D6001C]">
+                                                    Anda
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className="text-xs text-neutral-500 font-mono truncate">
+                                            {project.class} • SMK Telkom Sidoarjo
+                                        </p>
+                                    </div>
                                 </div>
-                            </div>
+                            )}
 
                             <button
                                 type="button"
@@ -911,9 +1023,10 @@ export function GalleryCommentsModal({
                             <form onSubmit={onAddComment} className="flex items-center gap-2 pt-1 border-t border-neutral-100">
                                 <div className="w-7 h-7 rounded-full overflow-hidden bg-neutral-200 relative shrink-0">
                                     <Image
-                                        src={getSafeAvatarUrl(currentUser?.foto_profil, currentUser?.nama_lengkap || 'User')}
+                                        src={currentUserAvatarUrl}
                                         alt="Profil"
                                         fill
+                                        unoptimized={shouldBypassImageOptimization(currentUserAvatarUrl)}
                                         className="object-cover"
                                     />
                                 </div>

@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import clsx from 'clsx';
 import {
     ExternalLink,
@@ -66,6 +67,12 @@ export function GalleryFeedGrid({
                     const isLiked = likedProjects[idStr] || false;
                     const currentLikes = projectLikes[idStr] ?? project.likes ?? 0;
                     const userIsCreator = isOwner(project);
+                    const authorAvatarUrl = getSafeAvatarUrl(project.studentAvatar, project.student);
+                    const profileHref = project.studentId
+                        ? userIsCreator
+                            ? '/portfolio'
+                            : `/portfolio/${project.studentId}`
+                        : null;
                     const imgUrl = getSafeImageUrl(project.image);
                     const commentsList = projectComments[idStr] || project.comments || [];
                     const primaryLink = project.links.demo || project.links.link_karya || '';
@@ -87,31 +94,64 @@ export function GalleryFeedGrid({
                             <div>
                                 {/* Creator Row Header */}
                                 <div className="p-3 flex items-center justify-between gap-2.5 border-b border-neutral-100/70">
-                                    <div className="flex items-center gap-2.5 min-w-0">
-                                        <div className="w-8 h-8 rounded-full overflow-hidden bg-neutral-100 relative shrink-0 ring-1 ring-neutral-200">
-                                            <Image
-                                                src={getSafeAvatarUrl(undefined, project.student)}
-                                                alt={project.student}
-                                                fill
-                                                className="object-cover"
-                                            />
-                                        </div>
-                                        <div className="min-w-0">
-                                            <div className="flex items-center gap-1.5">
-                                                <span className="font-bold text-neutral-900 text-[13px] truncate">
-                                                    {project.student}
-                                                </span>
-                                                {userIsCreator && (
-                                                    <span className="px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-red-300 text-[#D6001C]">
-                                                        Anda
-                                                    </span>
-                                                )}
+                                    {profileHref ? (
+                                        <Link
+                                            href={profileHref}
+                                            className="flex items-center gap-2.5 min-w-0 group/author"
+                                        >
+                                            <div className="w-8 h-8 rounded-full overflow-hidden bg-neutral-100 relative shrink-0 ring-1 ring-neutral-200">
+                                                <Image
+                                                    src={authorAvatarUrl}
+                                                    alt={project.student}
+                                                    fill
+                                                    unoptimized={shouldBypassImageOptimization(authorAvatarUrl)}
+                                                    className="object-cover"
+                                                />
                                             </div>
-                                            <p className="text-[11px] text-neutral-500 font-mono truncate">
-                                                {project.class} • SMK Telkom Sidoarjo
-                                            </p>
+                                            <div className="min-w-0">
+                                                <div className="flex items-center gap-1.5">
+                                                    <span className="font-bold text-neutral-900 group-hover/author:text-[#D6001C] transition-colors text-[13px] truncate">
+                                                        {project.student}
+                                                    </span>
+                                                    {userIsCreator && (
+                                                        <span className="px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-red-300 text-[#D6001C]">
+                                                            Anda
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <p className="text-[11px] text-neutral-500 font-mono truncate">
+                                                    {project.class} • SMK Telkom Sidoarjo
+                                                </p>
+                                            </div>
+                                        </Link>
+                                    ) : (
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                            <div className="w-8 h-8 rounded-full overflow-hidden bg-neutral-100 relative shrink-0 ring-1 ring-neutral-200">
+                                                <Image
+                                                    src={authorAvatarUrl}
+                                                    alt={project.student}
+                                                    fill
+                                                    unoptimized={shouldBypassImageOptimization(authorAvatarUrl)}
+                                                    className="object-cover"
+                                                />
+                                            </div>
+                                            <div className="min-w-0">
+                                                <div className="flex items-center gap-1.5">
+                                                    <span className="font-bold text-neutral-900 text-[13px] truncate">
+                                                        {project.student}
+                                                    </span>
+                                                    {userIsCreator && (
+                                                        <span className="px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-red-300 text-[#D6001C]">
+                                                            Anda
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <p className="text-[11px] text-neutral-500 font-mono truncate">
+                                                    {project.class} • SMK Telkom Sidoarjo
+                                                </p>
+                                            </div>
                                         </div>
-                                    </div>
+                                    )}
 
                                     {project.subject && (
                                         <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-neutral-100 text-neutral-700 border border-neutral-200/60 shrink-0">
@@ -313,6 +353,13 @@ export function GalleryFeedGrid({
                     const idStr = String(project.id);
                     const isLiked = likedProjects[idStr] || false;
                     const currentLikes = projectLikes[idStr] ?? project.likes ?? 0;
+                    const userIsCreator = isOwner(project);
+                    const authorAvatarUrl = getSafeAvatarUrl(project.studentAvatar, project.student);
+                    const profileHref = project.studentId
+                        ? userIsCreator
+                            ? '/portfolio'
+                            : `/portfolio/${project.studentId}`
+                        : null;
                     const imgUrl = getSafeImageUrl(project.image);
                     const commentsList = projectComments[idStr] || project.comments || [];
 
@@ -352,20 +399,43 @@ export function GalleryFeedGrid({
                             {/* Hover Overlay: Instagram Explore Style */}
                             <div className="absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col justify-between p-4 text-white z-20 backdrop-blur-2xs">
                                 {/* Top: Student Creator Info */}
-                                <div className="flex items-center gap-2 min-w-0">
-                                    <div className="w-7 h-7 rounded-full overflow-hidden bg-neutral-200 relative shrink-0 ring-1 ring-white/60">
-                                        <Image
-                                            src={getSafeAvatarUrl(undefined, project.student)}
-                                            alt={project.student}
-                                            fill
-                                            className="object-cover"
-                                        />
+                                {profileHref ? (
+                                    <Link
+                                        href={profileHref}
+                                        onClick={(e) => e.stopPropagation()}
+                                        className="flex items-center gap-2 min-w-0 hover:opacity-90 transition-opacity"
+                                    >
+                                        <div className="w-7 h-7 rounded-full overflow-hidden bg-neutral-200 relative shrink-0 ring-1 ring-white/60">
+                                            <Image
+                                                src={authorAvatarUrl}
+                                                alt={project.student}
+                                                fill
+                                                unoptimized={shouldBypassImageOptimization(authorAvatarUrl)}
+                                                className="object-cover"
+                                            />
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="text-[13px] font-bold text-white truncate underline-offset-2 hover:underline">{project.student}</p>
+                                            <p className="text-[11px] text-neutral-300 font-mono truncate">{project.class}</p>
+                                        </div>
+                                    </Link>
+                                ) : (
+                                    <div className="flex items-center gap-2 min-w-0">
+                                        <div className="w-7 h-7 rounded-full overflow-hidden bg-neutral-200 relative shrink-0 ring-1 ring-white/60">
+                                            <Image
+                                                src={authorAvatarUrl}
+                                                alt={project.student}
+                                                fill
+                                                unoptimized={shouldBypassImageOptimization(authorAvatarUrl)}
+                                                className="object-cover"
+                                            />
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="text-[13px] font-bold text-white truncate">{project.student}</p>
+                                            <p className="text-[11px] text-neutral-300 font-mono truncate">{project.class}</p>
+                                        </div>
                                     </div>
-                                    <div className="min-w-0 flex-1">
-                                        <p className="text-[13px] font-bold text-white truncate">{project.student}</p>
-                                        <p className="text-[11px] text-neutral-300 font-mono truncate">{project.class}</p>
-                                    </div>
-                                </div>
+                                )}
 
                                 {/* Center: Heart & Comment Stats */}
                                 <div className="flex items-center justify-center gap-6 py-2">

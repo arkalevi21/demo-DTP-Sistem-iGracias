@@ -17,6 +17,13 @@ export interface DtpPortofolioShowcase {
         id_user?: string;
         nama_lengkap?: string;
         foto_profil?: string;
+        kelas?: string;
+        bidang_id?: string;
+        skills?: string[];
+        bidang_kompetensi?: {
+            id_bidang?: string;
+            nama_bidang?: string;
+        };
     };
     komentar?: DtpKomentarShowcase[];
     likes?: DtpLikeShowcase[];
@@ -88,6 +95,9 @@ export interface Project {
     student: string;
     studentName?: string;
     studentId?: string;
+    studentAvatar?: string;
+    studentSkills?: string[];
+    studentBidangId?: string;
     class: string;
     subject?: string;
     category?: string;

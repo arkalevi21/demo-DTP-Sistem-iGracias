@@ -453,7 +453,9 @@ export function LogbookActiveSession({
                                                                 </div>
                                                             ) : submittedMeta?.isFile ? (
                                                                 <a
-                                                                    href={todayLogbook.link_bukti_karya}
+                                                                    href={getStorageUrl(todayLogbook.link_bukti_karya)}
+                                                                    target="_blank"
+                                                                    rel="noopener noreferrer"
                                                                     download={submittedMeta.fileName}
                                                                     className="inline-flex items-center gap-2 min-h-[42px] md:min-h-0 text-[13px] md:text-xs font-semibold px-3.5 py-2 rounded-xl bg-neutral-100/80 md:bg-neutral-50 hover:bg-neutral-100 border-0 md:border md:border-neutral-200 text-neutral-800 transition-colors"
                                                                 >
@@ -710,13 +712,13 @@ export function LogbookActiveSession({
 
                                         {buktiType === 'file' ? (
                                             <div className="space-y-2">
-                                                <input
-                                                    type="file"
-                                                    ref={practiceFileInputRef}
-                                                    accept=".pdf,.zip,.rar,.doc,.docx,.sql,.pkt,.pptx,.xlsx,.csv,.txt"
-                                                    onChange={handlePracticeFileUpload}
-                                                    className="hidden"
-                                                />
+                                                    <input
+                                                        type="file"
+                                                        ref={practiceFileInputRef}
+                                                        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp"
+                                                        onChange={handlePracticeFileUpload}
+                                                        className="hidden"
+                                                    />
                                                 {practiceFileDataUrl ? (
                                                     <div className="rounded-xl border border-neutral-200 p-3 bg-neutral-50 flex items-center justify-between gap-3">
                                                         <div className="flex items-center gap-2.5 min-w-0">
@@ -750,7 +752,7 @@ export function LogbookActiveSession({
                                                             Pilih Berkas Praktik
                                                         </span>
                                                         <span className="text-[11px] text-neutral-400">
-                                                            PDF, ZIP, DOCX, SQL, PKT, PPTX (Maks. 2 MB)
+                                                            PDF, DOC/DOCX, atau gambar JPG/PNG/WebP (Maks. 5 MB)
                                                         </span>
                                                     </button>
                                                 )}
@@ -777,12 +779,12 @@ export function LogbookActiveSession({
                                                     <div className="relative rounded-xl border border-neutral-200 p-3 bg-neutral-50 flex items-center justify-between gap-3 shadow-2xs">
                                                         <div className="flex items-center gap-3 min-w-0">
                                                             <Image
-                                                                src={photoDataUrl}
+                                                                src={getStorageUrl(photoDataUrl)}
                                                                 alt="Preview"
                                                                 width={48}
                                                                 height={48}
                                                                 unoptimized
-                                                                onClick={() => onOpenPreviewPhoto(photoDataUrl)}
+                                                                onClick={() => onOpenPreviewPhoto(getStorageUrl(photoDataUrl))}
                                                                 className="w-12 h-12 rounded-lg object-cover border border-neutral-200 cursor-pointer shrink-0"
                                                             />
                                                             <div className="min-w-0">

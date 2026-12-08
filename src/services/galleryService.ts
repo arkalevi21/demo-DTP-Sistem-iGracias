@@ -39,7 +39,7 @@ function mapComment(raw: unknown, idx: number): ProjectComment {
         id: idStr,
         id_komentar: optStr(c.id_komentar) || optStr(c.id) || '',
         author: optStr(user.nama_lengkap) || optStr(c.author) || optStr(user.name) || 'Pengguna DTP',
-        avatar: optStr(user.foto_profil) || optStr(c.avatar) || '',
+        avatar: optStr(user.foto_profil) || optStr(user.avatar) || optStr(c.avatar) || '',
         text: optStr(c.teks_komentar) || optStr(c.text) || optStr(c.komentar) || '',
         timestamp: optStr(c.created_at) || optStr(c.timestamp) || 'Baru saja',
         isOfficial: c.isOfficial !== undefined ? Boolean(c.isOfficial) : isTeacher,
@@ -72,6 +72,7 @@ function mapPortfolioProject(
     const siswa = asRecord(p.siswa);
     const user = asRecord(p.user);
     const bidang = asRecord(p.bidang);
+    const siswaBidang = asRecord(siswa.bidang_kompetensi ?? siswa.bidangKompetensi ?? siswa.bidang);
     const links = asRecord(p.links);
 
     const tek = optStr(p.teknologi_digunakan);
@@ -135,15 +136,36 @@ function mapPortfolioProject(
     const linkGithub = optStr(p.link_github) || optStr(links.github);
     const isGithubPrimary = Boolean(linkKarya && linkKarya.toLowerCase().includes('github.com'));
     const idVal = optStr(p.id_portofolio) || optStr(p.id) || '';
+    const studentAvatar =
+        optStr(siswa.foto_profil) ||
+        optStr(siswa.avatar) ||
+        optStr(user.foto_profil) ||
+        optStr(user.avatar) ||
+        optStr(p.studentAvatar) ||
+        optStr(p.avatar) ||
+        '';
+    const rawSkills = siswa.skills ?? user.skills ?? p.studentSkills;
+    const studentSkills = Array.isArray(rawSkills)
+        ? rawSkills.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+        : undefined;
+    const studentBidangId = optStr(siswa.bidang_id) || optStr(siswaBidang.id_bidang) || optStr(p.bidang_id) || '';
 
     return {
         id: idVal,
         id_portofolio: idVal,
         title: optStr(p.judul_karya) || optStr(p.title) || 'Portofolio DTP',
         student: optStr(siswa.nama_lengkap) || optStr(p.student) || optStr(user.name) || 'Siswa DTP',
-        studentId: str(p.siswa_id ?? p.user_id ?? p.studentId),
+        studentId: str(p.siswa_id ?? p.user_id ?? siswa.id_user ?? p.studentId),
+        studentAvatar,
+        studentSkills,
+        studentBidangId,
         class: optStr(siswa.kelas) || optStr(p.class) || optStr(p.kelas) || 'XI DTP',
-        subject: optStr(bidang.nama_bidang) || optStr(p.subject) || optStr(p.bidang) || defaultSubject,
+        subject:
+            optStr(bidang.nama_bidang) ||
+            optStr(siswaBidang.nama_bidang) ||
+            optStr(p.subject) ||
+            optStr(p.bidang) ||
+            defaultSubject,
         description: optStr(p.deskripsi) || optStr(p.description) || '',
         image: thumb ? getStorageUrl(thumb) : optStr(p.image) || '',
         tags: tags.length > 0 ? tags : ['Portofolio'],

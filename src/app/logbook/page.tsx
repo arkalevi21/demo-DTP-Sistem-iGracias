@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { logbookService, LogbookEntryDTO } from '@/services/logbookService';
 import { materialService } from '@/services/materialService';
-import { authStorage } from '@/services/apiClient';
+import { ApiValidationError, authStorage } from '@/services/apiClient';
 import { Material, AppUserDTO } from '@/types';
 import {
     buildStructuredReflection,
@@ -89,6 +89,23 @@ function compressImageFile(file: File, maxWidth = 1200, quality = 0.75): Promise
     });
 }
 
+function dataUrlToFile(dataUrl: string, fileName: string): File | null {
+    try {
+        const parts = dataUrl.split(',');
+        if (parts.length < 2) return null;
+        const mimeMatch = parts[0].match(/:(.*?);/);
+        const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+        const binary = atob(parts[1]);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+            bytes[i] = binary.charCodeAt(i);
+        }
+        return new File([bytes], fileName, { type: mime });
+    } catch {
+        return null;
+    }
+}
+
 function parseIsoDateLocal(dateStr: string): Date {
     const match = dateStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
     if (match) {
@@ -127,8 +144,10 @@ export default function DailyWorkbenchPage() {
     const [buktiType, setBuktiType] = useState<'url' | 'photo' | 'file'>('url');
     const [linkBuktiKarya, setLinkBuktiKarya] = useState('');
     const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
+    const [photoFile, setPhotoFile] = useState<File | null>(null);
     const [photoFileName, setPhotoFileName] = useState<string>('');
     const [practiceFileDataUrl, setPracticeFileDataUrl] = useState<string | null>(null);
+    const [practiceFile, setPracticeFile] = useState<File | null>(null);
     const [practiceFileName, setPracticeFileName] = useState<string>('');
     const [isCompressingPhoto, setIsCompressingPhoto] = useState(false);
 
@@ -512,8 +531,10 @@ export default function DailyWorkbenchPage() {
         setRefleksiPraktik('');
         setLinkBuktiKarya('');
         setPhotoDataUrl(null);
+        setPhotoFile(null);
         setPhotoFileName('');
         setPracticeFileDataUrl(null);
+        setPracticeFile(null);
         setPracticeFileName('');
         setBuktiType('url');
         setStatusCapaian('hijau');
@@ -665,7 +686,10 @@ export default function DailyWorkbenchPage() {
         setIsCompressingPhoto(true);
         try {
             const compressed = await compressImageFile(file);
+            const normalizedName = (file.name || 'dokumentasi_praktik.jpg').replace(/\.[^.]+$/, '.jpg');
+            const compressedFile = dataUrlToFile(compressed, normalizedName) || file;
             setPhotoDataUrl(compressed);
+            setPhotoFile(compressedFile);
             setPhotoFileName(file.name || 'dokumentasi_praktik.jpg');
             setBuktiType('photo');
         } catch {
@@ -686,6 +710,7 @@ export default function DailyWorkbenchPage() {
 
     const removePhoto = () => {
         setPhotoDataUrl(null);
+        setPhotoFile(null);
         setPhotoFileName('');
         if (cameraInputRef.current) cameraInputRef.current.value = '';
         if (galleryInputRef.current) galleryInputRef.current.value = '';
@@ -697,27 +722,22 @@ export default function DailyWorkbenchPage() {
     const handlePracticeFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        if (file.size > 2 * 1024 * 1024) {
+        if (file.size > 5 * 1024 * 1024) {
             setStatusMessage({
                 type: 'error',
-                text: 'Ukuran berkas melebihi 2 MB. Kompres atau unggah lewat tautan Drive/GitHub.',
+                text: 'Ukuran berkas melebihi 5 MB. Kompres atau unggah lewat tautan Drive/GitHub.',
             });
             return;
         }
-        const reader = new FileReader();
-        reader.onload = () => {
-            const raw = typeof reader.result === 'string' ? reader.result : '';
-            if (raw) {
-                setPracticeFileDataUrl(`${raw}#filename=${encodeURIComponent(file.name)}`);
-                setPracticeFileName(file.name);
-                setBuktiType('file');
-            }
-        };
-        reader.readAsDataURL(file);
+        setPracticeFile(file);
+        setPracticeFileDataUrl(`file://${encodeURIComponent(file.name)}#filename=${encodeURIComponent(file.name)}`);
+        setPracticeFileName(file.name);
+        setBuktiType('file');
     };
 
     const removePracticeFile = () => {
         setPracticeFileDataUrl(null);
+        setPracticeFile(null);
         setPracticeFileName('');
         if (practiceFileInputRef.current) practiceFileInputRef.current.value = '';
         if (buktiType === 'file') {
@@ -857,8 +877,10 @@ export default function DailyWorkbenchPage() {
         setRefleksiPraktik('');
         setLinkBuktiKarya('');
         setPhotoDataUrl(null);
+        setPhotoFile(null);
         setPhotoFileName('');
         setPracticeFileDataUrl(null);
+        setPracticeFile(null);
         setPracticeFileName('');
         setStatusCapaian('hijau');
         setMobileTab('today');
@@ -897,12 +919,21 @@ export default function DailyWorkbenchPage() {
               })
             : trimmedCapaian;
 
+        let selectedFile: File | null = null;
+        if (buktiType === 'photo' && photoFile) {
+            selectedFile = photoFile;
+        } else if (buktiType === 'file' && practiceFile) {
+            selectedFile = practiceFile;
+        }
+
         let finalLink =
-            buktiType === 'photo' && photoDataUrl
+            buktiType === 'photo' && photoDataUrl && !selectedFile
                 ? photoDataUrl
-                : buktiType === 'file' && practiceFileDataUrl
+                : buktiType === 'file' && practiceFileDataUrl && !selectedFile
                 ? practiceFileDataUrl
-                : linkBuktiKarya.trim();
+                : buktiType === 'url'
+                ? linkBuktiKarya.trim()
+                : '';
         if (buktiType === 'url' && finalLink && !/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(finalLink)) {
             finalLink = `https://${finalLink}`;
             setLinkBuktiKarya(finalLink);
@@ -912,13 +943,15 @@ export default function DailyWorkbenchPage() {
         setStatusMessage(null);
 
         const payloadData = {
+            ...(todayMaterial?.id ? { materi_id: String(todayMaterial.id) } : {}),
             tanggal_kegiatan: activeSessionDate,
             ringkasan_aktivitas: fullSummary,
             kendala: kendalaPraktik.trim() || undefined,
             solusi: solusiPraktik.trim() || undefined,
             refleksi: refleksiPraktik.trim() || undefined,
             status_capaian: statusCapaian,
-            link_bukti_karya: finalLink || undefined,
+            link_bukti_karya: selectedFile ? undefined : finalLink || undefined,
+            bukti_file: selectedFile || undefined,
         };
 
         try {
@@ -941,6 +974,7 @@ export default function DailyWorkbenchPage() {
 
             if (typeof window !== 'undefined') {
                 localStorage.removeItem(draftKey);
+                localStorage.removeItem(offlinePendingKey);
             }
             setIsEditing(false);
             setDraftRestored(false);
@@ -948,27 +982,53 @@ export default function DailyWorkbenchPage() {
                 setSelectedCatchUpDate(null);
             }
             fetchData();
-        } catch {
-            if (typeof window !== 'undefined') {
-                const targetId = todayLogbook?.id_logbook || todayLogbook?.id;
-                localStorage.setItem(
-                    offlinePendingKey,
-                    JSON.stringify(targetId ? { ...payloadData, targetId } : payloadData)
-                );
-                setStatusMessage({
-                    type: 'info',
-                    text: 'Jaringan terputus. Data disimpan di perangkat dan otomatis terkirim saat online.',
-                });
-                setIsEditing(false);
-            } else {
+        } catch (err: unknown) {
+            if (err instanceof ApiValidationError) {
+                const firstFieldError = Object.values(err.errors || {}).flat()[0];
+                const serverMsg = firstFieldError || err.message || 'Data logbook ditolak oleh server.';
                 setStatusMessage({
                     type: 'error',
-                    text: 'Gagal menyimpan logbook. Periksa koneksi internet Anda.',
+                    text: serverMsg,
                 });
+            } else {
+                const rawMsg = err instanceof Error ? err.message : '';
+                const lowerMsg = rawMsg.toLowerCase();
+                const isNetworkFailure =
+                    (typeof navigator !== 'undefined' && !navigator.onLine) ||
+                    lowerMsg.includes('failed to fetch') ||
+                    lowerMsg.includes('networkerror') ||
+                    lowerMsg.includes('load failed') ||
+                    lowerMsg.includes('network request failed') ||
+                    lowerMsg.includes('jaringan');
+
+                if (isNetworkFailure && typeof window !== 'undefined') {
+                    const targetId = todayLogbook?.id_logbook || todayLogbook?.id;
+                    const offlineSafePayload = {
+                        ...payloadData,
+                        bukti_file: undefined,
+                        ...(buktiType === 'photo' && photoDataUrl && photoDataUrl.length <= 60000
+                            ? { link_bukti_karya: photoDataUrl }
+                            : {}),
+                    };
+                    localStorage.setItem(
+                        offlinePendingKey,
+                        JSON.stringify(targetId ? { ...offlineSafePayload, targetId } : offlineSafePayload)
+                    );
+                    setStatusMessage({
+                        type: 'info',
+                        text: 'Jaringan terputus. Data disimpan di perangkat dan otomatis terkirim saat online.',
+                    });
+                    setIsEditing(false);
+                } else {
+                    setStatusMessage({
+                        type: 'error',
+                        text: rawMsg || 'Gagal menyimpan logbook ke server. Silakan coba lagi.',
+                    });
+                }
             }
         } finally {
             setSubmitting(false);
-            setTimeout(() => setStatusMessage(null), 4000);
+            setTimeout(() => setStatusMessage(null), 5000);
         }
     };
 
@@ -1190,7 +1250,7 @@ export default function DailyWorkbenchPage() {
                         ) : (
                             <AlertCircle className="w-4 h-4 text-[#D6001C] shrink-0" />
                         )}
-                        <span className="font-medium truncate">{statusMessage.text}</span>
+                        <span className="font-medium leading-snug">{statusMessage.text}</span>
                     </div>
                     <button
                         onClick={() => setStatusMessage(null)}

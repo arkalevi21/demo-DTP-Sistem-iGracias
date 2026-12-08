@@ -164,7 +164,17 @@ function GalleryContent() {
             authService.getCurrentUser().catch(() => cachedUser),
         ]).then(async ([data, subjectList, user]) => {
             if (!isMounted) return;
-            const list = data || [];
+            const subjectMap = new Map<string, string>();
+            (subjectList || []).forEach((s) => {
+                if (s.id && s.name) subjectMap.set(String(s.id), s.name);
+            });
+            const list = (data || []).map((p) => {
+                if (p.studentBidangId && (!p.subject || p.subject === 'Bidang Keahlian')) {
+                    const matchedName = subjectMap.get(String(p.studentBidangId));
+                    if (matchedName) return { ...p, subject: matchedName };
+                }
+                return p;
+            });
             setProjects(list);
             setSubjects(subjectList || []);
             if (user) setCurrentUser(user);
