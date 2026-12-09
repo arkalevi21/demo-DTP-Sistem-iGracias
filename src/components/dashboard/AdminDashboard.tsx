@@ -958,20 +958,28 @@ export const AdminDashboard: React.FC = () => {
                             )}
                         </div>
 
-                        <div className="pt-3 border-t border-neutral-100 flex items-center justify-between gap-2 text-xs">
+                        <div className="pt-3 border-t border-neutral-100 flex items-center justify-between gap-2 flex-wrap text-xs">
                             <Link
-                                href="/materials"
+                                href="/schedule"
                                 className="font-semibold text-neutral-700 hover:text-[#D6001C] transition-colors"
                             >
-                                Lihat Jadwal Materi
+                                Lihat Jadwal KBM
                             </Link>
-                            <Link
-                                href="/prestasi"
-                                className="font-semibold text-[#D6001C] hover:text-[#B50018] inline-flex items-center gap-0.5 transition-colors"
-                            >
-                                <span>Rekap Prestasi ({prestasiList.length})</span>
-                                <ChevronRight className="w-3.5 h-3.5" />
-                            </Link>
+                            <div className="flex items-center gap-3">
+                                <Link
+                                    href="/gallery"
+                                    className="font-semibold text-neutral-700 hover:text-[#D6001C] transition-colors"
+                                >
+                                    Galeri Karya
+                                </Link>
+                                <Link
+                                    href="/prestasi"
+                                    className="font-semibold text-[#D6001C] hover:text-[#B50018] inline-flex items-center gap-0.5 transition-colors"
+                                >
+                                    <span>Rekap Prestasi ({prestasiList.length})</span>
+                                    <ChevronRight className="w-3.5 h-3.5" />
+                                </Link>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1102,12 +1110,12 @@ export const AdminDashboard: React.FC = () => {
                         <>
                             {/* Desktop Table */}
                             <div className="hidden md:block overflow-x-auto">
-                                <table className="w-full text-left text-xs">
+                                <table className="w-full min-w-[860px] text-left text-xs">
                                     <thead>
-                                        <tr className="border-b border-neutral-100 bg-neutral-50/70 text-neutral-600 uppercase tracking-wider font-bold text-[11px]">
-                                            <th className="px-5 py-3">Bidang DTP</th>
-                                            <th className="px-3.5 py-3">Guru Internal (Rabu)</th>
-                                            <th className="px-3.5 py-3">Mentor Industri (Kamis)</th>
+                                        <tr className="border-b border-neutral-100 bg-neutral-50/70 text-neutral-600 uppercase tracking-wider font-bold text-[11px] whitespace-nowrap">
+                                            <th className="px-5 py-3 min-w-[180px]">Bidang DTP</th>
+                                            <th className="px-3.5 py-3 min-w-[150px]">Guru Internal (Rabu)</th>
+                                            <th className="px-3.5 py-3 min-w-[150px]">Mentor Industri (Kamis)</th>
                                             <th className="px-3.5 py-3 text-center">Siswa &amp; Hadir</th>
                                             <th className="px-3.5 py-3 text-center">Modul &amp; Jurnal</th>
                                             <th className="px-3.5 py-3 text-center">Status</th>
@@ -1127,7 +1135,7 @@ export const AdminDashboard: React.FC = () => {
                                                         <div className="font-bold text-neutral-900 text-sm">
                                                             {row.name}
                                                         </div>
-                                                        <span className="text-[11px] font-mono text-neutral-500">
+                                                        <span className="inline-block whitespace-nowrap text-[11px] font-mono text-neutral-500">
                                                             {row.code}
                                                         </span>
                                                     </td>
@@ -1155,7 +1163,7 @@ export const AdminDashboard: React.FC = () => {
                                                             {row.industryMentorName || 'Belum ada'}
                                                         </span>
                                                     </td>
-                                                    <td className="px-3.5 py-3.5 text-center font-mono">
+                                                    <td className="px-3.5 py-3.5 text-center font-mono whitespace-nowrap">
                                                         <span className="font-bold text-neutral-900">
                                                             {row.studentsCount}
                                                         </span>
@@ -1166,10 +1174,10 @@ export const AdminDashboard: React.FC = () => {
                                                                 : '—'}
                                                         </span>
                                                     </td>
-                                                    <td className="px-3.5 py-3.5 text-center font-mono text-neutral-800">
+                                                    <td className="px-3.5 py-3.5 text-center font-mono text-neutral-800 whitespace-nowrap">
                                                         {row.materialsCount} mdl • {row.journalsCount} jrn
                                                     </td>
-                                                    <td className="px-3.5 py-3.5 text-center">
+                                                    <td className="px-3.5 py-3.5 text-center whitespace-nowrap">
                                                         <span
                                                             className={clsx(
                                                                 'inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap',
@@ -1180,10 +1188,10 @@ export const AdminDashboard: React.FC = () => {
                                                             {meta.label}
                                                         </span>
                                                     </td>
-                                                    <td className="px-5 py-3.5 text-right">
-                                                        <span className="inline-flex items-center gap-1 text-xs font-bold text-[#D6001C]">
+                                                    <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                                                        <span className="inline-flex items-center gap-1 text-xs font-bold text-[#D6001C] whitespace-nowrap">
                                                             <span>Tinjau</span>
-                                                            <ChevronRight className="w-3.5 h-3.5" />
+                                                            <ChevronRight className="w-3.5 h-3.5 shrink-0" />
                                                         </span>
                                                     </td>
                                                 </tr>

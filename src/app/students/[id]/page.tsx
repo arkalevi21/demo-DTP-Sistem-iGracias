@@ -1265,9 +1265,9 @@ export default function StudentDetailPage() {
                                                         </span>
                                                     )}
                                                 </td>
-                                                <td className="py-3 px-3 text-center">
+                                                <td className="py-3 px-3 text-center whitespace-nowrap">
                                                     <span className={clsx(
-                                                        "px-2 py-0.5 rounded-md font-bold font-mono text-[11px] text-white shadow-2xs",
+                                                        "inline-flex items-center justify-center min-w-[26px] px-2 py-0.5 rounded-md font-bold font-mono text-[11px] text-white shadow-2xs whitespace-nowrap",
                                                         log.attendance === 'H' ? "bg-emerald-600" :
                                                         log.attendance === 'I' ? "bg-blue-600" :
                                                         log.attendance === 'S' ? "bg-amber-600" : "bg-[#D6001C]"
@@ -1292,17 +1292,21 @@ export default function StudentDetailPage() {
                                                 </td>
                                                 <td className="py-3 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-neutral-600 max-w-sm">
                                                     <p className="truncate">{log.note || 'Tuntas mengikuti materi.'}</p>
-                                                    {log.isCandidate && (
-                                                        <span className="inline-flex items-center gap-1 mt-0.5 text-[11px] font-semibold text-neutral-800 bg-white px-2 py-0.5 rounded border border-neutral-200 shadow-2xs">
-                                                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                                                            Kandidat Lomba
-                                                        </span>
-                                                    )}
-                                                    {log.needsRecovery && (
-                                                        <span className="inline-flex items-center gap-1 mt-0.5 text-[11px] font-semibold text-neutral-800 bg-white px-2 py-0.5 rounded border border-neutral-200 shadow-2xs">
-                                                            <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-                                                            Perlu Pendampingan
-                                                        </span>
+                                                    {(log.isCandidate || log.needsRecovery) && (
+                                                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                                            {log.isCandidate && (
+                                                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-800 bg-white px-2 py-0.5 rounded border border-neutral-200 shadow-2xs whitespace-nowrap">
+                                                                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                                                                    Kandidat Lomba
+                                                                </span>
+                                                            )}
+                                                            {log.needsRecovery && (
+                                                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-800 bg-white px-2 py-0.5 rounded border border-neutral-200 shadow-2xs whitespace-nowrap">
+                                                                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0" />
+                                                                    Perlu Pendampingan
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                     )}
                                                 </td>
                                             </tr>

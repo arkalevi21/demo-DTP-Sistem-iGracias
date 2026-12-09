@@ -1012,14 +1012,14 @@ export default function PlannerPage() {
 
             {/* 1. DESKTOP VIEW: SEAMLESS MASTER TABLE (Edge-to-Edge without boxed card) */}
             <div className="hidden md:block -mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
-                <table className="w-full text-left border-collapse text-xs">
+                <table className="w-full min-w-[900px] text-left border-collapse text-xs">
                     <thead>
                         <tr className="border-b border-neutral-200 text-xs font-bold text-neutral-500 uppercase tracking-wider bg-neutral-50/70">
-                            <th className="py-3.5 lg:py-4 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3.5 w-28">Kode</th>
-                            <th className="py-3.5 lg:py-4 px-3 lg:px-4">Nama Bidang &amp; Deskripsi</th>
-                            <th className="py-3.5 lg:py-4 px-3 lg:px-4 w-72">Pengampu (Rabu &amp; Kamis)</th>
-                            <th className="py-3.5 lg:py-4 px-3 lg:px-4 w-48 text-center">Kuota Siswa &amp; Modul</th>
-                            <th className="py-3.5 lg:py-4 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3.5 w-28 text-right">Aksi</th>
+                            <th className="py-3.5 lg:py-4 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3.5 min-w-[115px] whitespace-nowrap">Kode</th>
+                            <th className="py-3.5 lg:py-4 px-3 lg:px-4 min-w-[240px]">Nama Bidang &amp; Deskripsi</th>
+                            <th className="py-3.5 lg:py-4 px-3 lg:px-4 min-w-[220px] max-w-[280px]">Pengampu (Rabu &amp; Kamis)</th>
+                            <th className="py-3.5 lg:py-4 px-3 lg:px-4 min-w-[195px] text-center whitespace-nowrap">Kuota Siswa &amp; Modul</th>
+                            <th className="py-3.5 lg:py-4 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3.5 w-28 text-right whitespace-nowrap">Aksi</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-neutral-200/70">
@@ -1086,8 +1086,8 @@ export default function PlannerPage() {
                                             )}
                                         >
                                             {/* Kode Bidang */}
-                                            <td className="py-3.5 lg:py-4.5 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3.5 align-middle">
-                                                <span className="font-mono text-xs lg:text-[13px] font-bold px-2.5 py-1 rounded bg-neutral-100 text-neutral-700 border border-neutral-200">
+                                            <td className="py-3.5 lg:py-4.5 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3.5 align-middle whitespace-nowrap">
+                                                <span className="inline-block whitespace-nowrap font-mono text-xs lg:text-[13px] font-bold px-2.5 py-1 rounded bg-neutral-100 text-neutral-700 border border-neutral-200">
                                                     {subject.code}
                                                 </span>
                                             </td>
@@ -1112,10 +1112,10 @@ export default function PlannerPage() {
                                             </td>
 
                                             {/* Pengampu Rabu & Kamis */}
-                                            <td className="py-3.5 lg:py-4.5 px-3 lg:px-4 align-middle">
+                                            <td className="py-3.5 lg:py-4.5 px-3 lg:px-4 align-middle max-w-[280px]">
                                                 <div className="space-y-1 text-xs">
                                                     <div className="flex items-center gap-1.5 min-w-0">
-                                                        <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-neutral-100 text-neutral-700 shrink-0">
+                                                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-neutral-100 text-neutral-700 whitespace-nowrap shrink-0">
                                                             Rabu
                                                         </span>
                                                         <span className={clsx('truncate', internalMentors.length > 0 ? 'font-semibold text-neutral-800' : 'text-neutral-400 italic')}>
@@ -1123,7 +1123,7 @@ export default function PlannerPage() {
                                                         </span>
                                                     </div>
                                                     <div className="flex items-center gap-1.5 min-w-0">
-                                                        <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-neutral-900 text-white shrink-0">
+                                                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-neutral-900 text-white whitespace-nowrap shrink-0">
                                                             Kamis
                                                         </span>
                                                         <span className={clsx('truncate', industryMentors.length > 0 ? 'font-semibold text-neutral-800' : 'text-neutral-400 italic')}>
@@ -1134,11 +1134,11 @@ export default function PlannerPage() {
                                             </td>
 
                                             {/* Siswa, Kuota & Modul */}
-                                            <td className="py-3.5 lg:py-4.5 px-3 lg:px-4 align-middle text-center">
-                                                <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                                            <td className="py-3.5 lg:py-4.5 px-3 lg:px-4 align-middle text-center whitespace-nowrap">
+                                                <div className="inline-flex items-center justify-center gap-1.5">
                                                     <span
                                                         className={clsx(
-                                                            'font-mono text-xs font-semibold px-2.5 py-1 rounded-full',
+                                                            'inline-flex items-center font-mono text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap shrink-0',
                                                             isQuotaFull
                                                                 ? 'bg-white text-[#D6001C] border border-red-300'
                                                                 : 'bg-neutral-100 text-neutral-700'
@@ -1146,7 +1146,7 @@ export default function PlannerPage() {
                                                     >
                                                         {studentCount}/{quota} Siswa
                                                     </span>
-                                                    <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-full bg-white border border-neutral-200 text-neutral-700">
+                                                    <span className="inline-flex items-center font-mono text-xs font-semibold px-2.5 py-1 rounded-full bg-white border border-neutral-200 text-neutral-700 whitespace-nowrap shrink-0">
                                                         {materialCount} Modul
                                                     </span>
                                                 </div>
@@ -1706,7 +1706,7 @@ export default function PlannerPage() {
                             <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-neutral-200/80 flex items-start justify-between gap-3 shrink-0">
                                 <div className="min-w-0">
                                     <div className="flex items-center gap-2">
-                                        <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-neutral-100 text-neutral-800 border border-neutral-200">
+                                        <span className="inline-block whitespace-nowrap shrink-0 font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-neutral-100 text-neutral-800 border border-neutral-200">
                                             {profileSubject.code}
                                         </span>
                                         <span className="text-[11px] font-medium text-neutral-500">

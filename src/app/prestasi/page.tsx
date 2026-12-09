@@ -654,11 +654,11 @@ export default function PrestasiPage() {
                 <>
                     {/* -- DESKTOP TABLE: Edge-to-Edge Flush, Tanpa Bentuk Card Box -- */}
                     <div className="-mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 hidden md:block overflow-x-auto !mt-0">
-                        <table className="w-full text-left border-collapse">
+                        <table className="w-full min-w-[860px] text-left border-collapse">
                             <thead className="bg-neutral-50/70 border-b border-neutral-200/80 text-[11px] font-bold text-neutral-500 uppercase tracking-wider select-none">
-                                <tr>
-                                    <th className="py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 font-bold">Siswa</th>
-                                    <th className="py-3 px-3 font-bold">Kompetisi / Kejuaraan</th>
+                                <tr className="whitespace-nowrap">
+                                    <th className="py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 font-bold min-w-[190px]">Siswa</th>
+                                    <th className="py-3 px-3 font-bold min-w-[200px]">Kompetisi / Kejuaraan</th>
                                     <th className="py-3 px-3 font-bold">Tingkat</th>
                                     <th className="py-3 px-3 font-bold">Capaian Prestasi</th>
                                     <th className="py-3 px-3 font-bold text-center">Bukti Sertifikat</th>
@@ -703,18 +703,18 @@ export default function PrestasiPage() {
                                             </td>
 
                                             {/* Kolom Tingkat */}
-                                            <td className="py-3.5 px-3 align-middle">
-                                                <span className="text-xs font-medium text-neutral-700">
+                                            <td className="py-3.5 px-3 align-middle whitespace-nowrap">
+                                                <span className="text-xs font-medium text-neutral-700 whitespace-nowrap">
                                                     {formatTingkatLabel(pr.tingkat_lomba || pr.tingkat)}
                                                 </span>
                                             </td>
 
                                             {/* Kolom Capaian Prestasi: Clean Dot + Dark Font */}
-                                            <td className="py-3.5 px-3 align-middle">
-                                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                                            <td className="py-3.5 px-3 align-middle whitespace-nowrap">
+                                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap">
                                                     <span
                                                         className={clsx(
-                                                            'w-1.5 h-1.5 rounded-full',
+                                                            'w-1.5 h-1.5 rounded-full shrink-0',
                                                             isJuara1 ? 'bg-amber-500' : 'bg-neutral-500'
                                                         )}
                                                     />
@@ -725,7 +725,7 @@ export default function PrestasiPage() {
                                             </td>
 
                                             {/* Kolom Bukti Sertifikat */}
-                                            <td className="py-3.5 px-3 align-middle text-center">
+                                            <td className="py-3.5 px-3 align-middle text-center whitespace-nowrap">
                                                 {(() => {
                                                     const certUrl = pr.file_sertifikat || pr.bukti_sertifikat;
                                                     if (!certUrl) {
@@ -781,7 +781,7 @@ export default function PrestasiPage() {
 
                                             {/* Kolom Aksi */}
                                             {(isAdmin || isStudent) && (
-                                                <td className="py-3.5 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 align-middle text-right">
+                                                <td className="py-3.5 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 align-middle text-right whitespace-nowrap">
                                                     {(isAdmin || (isStudent && currentUserId && String(pr.siswa_id || '') === currentUserId)) && (
                                                         <button
                                                             type="button"

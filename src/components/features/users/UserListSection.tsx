@@ -73,13 +73,13 @@ export function UserListSection({
         <>
             {/* 1. DESKTOP VIEW: SEAMLESS FLUSH MASTER TABLE */}
             <div className="hidden md:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
-                <table className="w-full text-left border-collapse text-xs">
+                <table className="w-full min-w-[880px] text-left border-collapse text-xs">
                     <thead>
-                        <tr className="border-b border-neutral-200 text-[11px] font-bold text-neutral-500 uppercase tracking-wider bg-neutral-50/70">
-                            <th className="py-3 pl-3.5 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 w-64">Pengguna</th>
-                            <th className="py-3 px-3 lg:px-4 w-44">Nomor Induk</th>
-                            <th className="py-3 px-3 lg:px-4 w-36">Role</th>
-                            <th className="py-3 px-3 lg:px-4">Bidang &amp; Keterangan</th>
+                        <tr className="border-b border-neutral-200 text-[11px] font-bold text-neutral-500 uppercase tracking-wider bg-neutral-50/70 whitespace-nowrap">
+                            <th className="py-3 pl-3.5 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 min-w-[220px]">Pengguna</th>
+                            <th className="py-3 px-3 lg:px-4 min-w-[140px]">Nomor Induk</th>
+                            <th className="py-3 px-3 lg:px-4 min-w-[140px]">Role</th>
+                            <th className="py-3 px-3 lg:px-4 min-w-[210px]">Bidang &amp; Keterangan</th>
                             <th className="py-3 px-3 lg:px-4 w-28 text-center">Status</th>
                             <th className="py-3 pr-3.5 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-right w-28">Aksi</th>
                         </tr>
@@ -211,17 +211,17 @@ export function UserListSection({
                                         </td>
 
                                         {/* Nomor Induk / NIS */}
-                                        <td className="py-3.5 px-3 lg:px-4 align-middle">
-                                            <span className="font-mono text-xs font-medium text-neutral-700">
+                                        <td className="py-3.5 px-3 lg:px-4 align-middle whitespace-nowrap">
+                                            <span className="font-mono text-xs font-medium text-neutral-700 whitespace-nowrap">
                                                 {user.identifier || '-'}
                                             </span>
                                         </td>
 
                                         {/* Role */}
-                                        <td className="py-3.5 px-3 lg:px-4 align-middle">
+                                        <td className="py-3.5 px-3 lg:px-4 align-middle whitespace-nowrap">
                                             <span
                                                 className={clsx(
-                                                    'text-xs font-semibold',
+                                                    'text-xs font-semibold whitespace-nowrap',
                                                     user.role === 'admin'
                                                         ? 'text-[#D6001C]'
                                                         : user.role === 'industry_mentor'
@@ -281,10 +281,10 @@ export function UserListSection({
                                         </td>
 
                                         {/* Status */}
-                                        <td className="py-3.5 px-3 lg:px-4 align-middle text-center">
+                                        <td className="py-3.5 px-3 lg:px-4 align-middle text-center whitespace-nowrap">
                                             <span
                                                 className={clsx(
-                                                    'inline-flex items-center gap-1.5 text-xs font-semibold',
+                                                    'inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap',
                                                     user.status === 'active' ? 'text-emerald-700' : 'text-neutral-500'
                                                 )}
                                             >

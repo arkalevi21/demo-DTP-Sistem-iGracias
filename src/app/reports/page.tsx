@@ -366,10 +366,10 @@ export default function ReportsPage() {
 
                     {/* DESKTOP VIEW (hidden md:block): Edge-to-Edge Full Table (Seamless Tanpa Jarak) */}
                     <div className="hidden md:block -mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
-                        <table className="w-full text-left border-collapse text-xs">
+                        <table className="w-full min-w-[820px] text-left border-collapse text-xs">
                             <thead>
-                                <tr className="border-b border-neutral-200 text-xs uppercase text-neutral-500 font-bold tracking-wider bg-neutral-50/70">
-                                    <th className="py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3">Bidang</th>
+                                <tr className="border-b border-neutral-200 text-xs uppercase text-neutral-500 font-bold tracking-wider bg-neutral-50/70 whitespace-nowrap">
+                                    <th className="py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 min-w-[230px]">Bidang</th>
                                     <th className="py-3 px-3 text-center">Siswa</th>
                                     <th className="py-3 px-3 text-center">Modul</th>
                                     <th className="py-3 px-3 text-center">Presensi</th>
@@ -402,8 +402,8 @@ export default function ReportsPage() {
                                             className="hover:bg-neutral-50/80 transition-colors cursor-pointer group"
                                         >
                                             <td className="py-3.5 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3">
-                                                <div className="flex items-center gap-2.5">
-                                                    <span className="font-mono text-xs font-bold text-neutral-700 bg-neutral-100 px-2 py-0.5 rounded border border-neutral-200 shrink-0">
+                                                <div className="flex items-center gap-2.5 min-w-0">
+                                                    <span className="inline-block whitespace-nowrap font-mono text-xs font-bold text-neutral-700 bg-neutral-100 px-2 py-0.5 rounded border border-neutral-200 shrink-0">
                                                         {sub.code || 'BD'}
                                                     </span>
                                                     <div className="min-w-0">
@@ -417,16 +417,16 @@ export default function ReportsPage() {
                                                 </div>
                                             </td>
 
-                                            <td className="py-3.5 px-3 text-center font-mono text-sm md:text-base font-bold text-neutral-900">
+                                            <td className="py-3.5 px-3 text-center font-mono text-sm md:text-base font-bold text-neutral-900 whitespace-nowrap">
                                                 {subStudents.length}
                                             </td>
 
-                                            <td className="py-3.5 px-3 text-center font-mono text-sm md:text-base font-bold text-neutral-900">
+                                            <td className="py-3.5 px-3 text-center font-mono text-sm md:text-base font-bold text-neutral-900 whitespace-nowrap">
                                                 {subMaterials.length}
                                             </td>
 
                                             <td className={clsx(
-                                                "py-3.5 px-3 text-center font-mono text-sm md:text-base font-bold",
+                                                "py-3.5 px-3 text-center font-mono text-sm md:text-base font-bold whitespace-nowrap",
                                                 subAvgAtt !== null
                                                     ? subAvgAtt >= 90
                                                         ? "text-emerald-700"
@@ -480,7 +480,7 @@ export default function ReportsPage() {
                                                 )}
                                             </td>
 
-                                            <td className="py-3.5 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-right" onClick={(e) => e.stopPropagation()}>
+                                            <td className="py-3.5 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                                                 <Link href={`/reports/${sub.id}`}>
                                                     <Button
                                                         size="sm"

@@ -92,7 +92,7 @@ export default function SidebarNav({ menus, onItemClick }: SidebarNavProps) {
     };
 
     return (
-        <div className="flex-1 overflow-y-auto px-3.5 py-4 min-h-0 space-y-5 scrollbar-thin">
+        <div className="flex-1 overflow-y-auto px-3.5 py-4 min-h-0 space-y-5 no-scrollbar">
             {groupedMenus.map(([sectionTitle, items]) => (
                 <div key={sectionTitle}>
                     <div className="mb-2 px-2.5 text-[10px] font-bold uppercase tracking-wider text-neutral-400 font-mono flex items-center justify-between">

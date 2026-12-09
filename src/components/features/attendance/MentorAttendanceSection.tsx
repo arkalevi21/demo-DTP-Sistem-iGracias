@@ -331,7 +331,7 @@ export function MentorAttendanceSection({
 
                         {/* Desktop Table */}
                         <div className="hidden md:block overflow-x-auto">
-                            <table className="w-full text-left text-xs border-collapse">
+                            <table className="w-full min-w-[780px] text-left text-xs border-collapse">
                                 <thead>
                                     <tr className="border-b border-neutral-200 bg-neutral-50/40 text-[11px] uppercase font-semibold text-neutral-400 tracking-wider whitespace-nowrap">
                                         <th className="py-3 pl-3.5 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3">Pengajar</th>
@@ -352,7 +352,7 @@ export function MentorAttendanceSection({
                                                 <p className="font-medium text-neutral-800">{row.bidangName}</p>
                                                 <p className="text-[11px] text-neutral-500">Setiap {row.scheduleDay}</p>
                                             </td>
-                                            <td className="py-3 px-3 text-center font-mono font-semibold text-neutral-900">
+                                            <td className="py-3 px-3 text-center font-mono font-semibold text-neutral-900 whitespace-nowrap">
                                                 {row.journalSessionsCount} sesi
                                             </td>
                                             <td className="py-3 px-3 text-center">
@@ -395,7 +395,7 @@ export function MentorAttendanceSection({
                                                 {row.role === 'industry_mentor' ? (
                                                     <div className="flex items-center justify-between gap-2">
                                                         <div>
-                                                            <p className="font-mono font-bold text-neutral-900">
+                                                            <p className="font-mono font-bold text-neutral-900 whitespace-nowrap">
                                                                 {row.payrollSessionsCount} sesi &bull; Rp{' '}
                                                                 {row.estimatedHonor.toLocaleString('id-ID')}
                                                             </p>

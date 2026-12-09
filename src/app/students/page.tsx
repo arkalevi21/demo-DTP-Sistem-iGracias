@@ -488,10 +488,10 @@ export default function StudentMappingPage() {
 
                     {/* Desktop Table View (hidden md:block) */}
                     <div className="hidden md:block -mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
-                        <table className="w-full text-left border-collapse text-xs">
+                        <table className="w-full min-w-[960px] text-left border-collapse text-xs">
                             <thead>
                                 <tr className="border-b border-neutral-200 text-neutral-500 text-[11px] uppercase tracking-wider font-bold bg-neutral-50/70 whitespace-nowrap">
-                                    <th className="py-3.5 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3.5 align-middle leading-none">Siswa</th>
+                                    <th className="py-3.5 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3.5 min-w-[210px] align-middle leading-none">Siswa</th>
                                     <th className="py-3.5 px-3 lg:px-4 align-middle leading-none">Kategori Talenta</th>
                                     <th className="py-3.5 px-3 lg:px-4 text-center align-middle leading-none">Presensi</th>
                                     <th className="py-3.5 px-3 lg:px-4 text-center align-middle leading-none">Logbook (H/K/M)</th>
@@ -594,12 +594,12 @@ export default function StudentMappingPage() {
                                                 <span className="text-xs font-mono text-neutral-500 whitespace-nowrap">Dalam Proses</span>
                                             )}
                                         </td>
-                                        <td className="py-3.5 lg:py-4.5 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3.5 text-right">
+                                        <td className="py-3.5 lg:py-4.5 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3.5 text-right whitespace-nowrap">
                                             <Link
                                                 href={`/students/${student.id}`}
-                                                className="inline-flex items-center gap-1 text-xs lg:text-sm font-semibold text-neutral-600 hover:text-[#D6001C] transition-colors"
+                                                className="inline-flex items-center gap-1 text-xs lg:text-sm font-semibold text-neutral-600 hover:text-[#D6001C] transition-colors whitespace-nowrap"
                                             >
-                                                Detail <ChevronRight className="w-4 h-4" />
+                                                Detail <ChevronRight className="w-4 h-4 shrink-0" />
                                             </Link>
                                         </td>
                                     </tr>

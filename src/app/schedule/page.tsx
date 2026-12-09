@@ -1147,7 +1147,7 @@ export default function SchedulePage() {
                                     <div
                                         key={slot.id}
                                         id={`slot-${slot.id}`}
-                                        className="relative px-5 py-4 grid grid-cols-[minmax(0,1fr)_140px_auto] items-center gap-4 transition-colors hover:bg-neutral-50/60"
+                                        className="relative px-4 xl:px-5 py-4 flex flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_120px_auto] xl:items-center gap-3 xl:gap-4 transition-colors hover:bg-neutral-50/60"
                                     >
                                         {slot.isToday && (
                                             <span className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full bg-[#D6001C]" />
@@ -1172,10 +1172,10 @@ export default function SchedulePage() {
                                             </div>
 
                                             <div className="min-w-0 space-y-1 flex-1 pt-0.5">
-                                                <div className="flex items-center gap-2 min-w-0">
+                                                <div className="flex flex-wrap items-center gap-2 min-w-0">
                                                     <h3
                                                         className={clsx(
-                                                            'text-[15px] leading-snug line-clamp-2',
+                                                            'text-[15px] leading-snug line-clamp-2 min-w-0',
                                                             slot.hasRealTopic
                                                                 ? 'font-bold text-neutral-900'
                                                                 : 'font-medium text-neutral-400'
@@ -1184,12 +1184,12 @@ export default function SchedulePage() {
                                                         {slot.topic}
                                                     </h3>
                                                     {showBidangTag && (
-                                                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-neutral-100 text-neutral-700 shrink-0">
+                                                        <span className="inline-block whitespace-nowrap text-[11px] font-semibold px-2 py-0.5 rounded bg-neutral-100 text-neutral-700 shrink-0">
                                                             {slot.subject}
                                                         </span>
                                                     )}
                                                     {slot.adjustment && (
-                                                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white border border-amber-300 text-amber-700 shrink-0">
+                                                        <span className="inline-block whitespace-nowrap text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white border border-amber-300 text-amber-700 shrink-0">
                                                             Penyesuaian Jadwal
                                                         </span>
                                                     )}
@@ -1216,7 +1216,7 @@ export default function SchedulePage() {
                                         </div>
 
                                         {/* Tengah: Kolom Status Lurus Vertikal */}
-                                        <div className="flex items-center">
+                                        <div className="flex items-center pl-16 xl:pl-0">
                                             <span className={clsx('text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap', slot.statusTextColor)}>
                                                 <span className={clsx('w-1.5 h-1.5 rounded-full shrink-0', slot.statusDotColor)} />
                                                 {slot.statusLabel}
@@ -1224,7 +1224,7 @@ export default function SchedulePage() {
                                         </div>
 
                                         {/* Kanan: Aksi Kontekstual */}
-                                        <div className="shrink-0 flex items-center justify-end gap-2">
+                                        <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 pl-16 xl:pl-0">
                                             {slot.hasJournal && slot.journalId && !isStudent && (
                                                 <Link
                                                     href={`/jurnal/history/${slot.journalId}`}
@@ -1292,7 +1292,7 @@ export default function SchedulePage() {
 
                 {/* Sisi Kanan (4 Kolom Sticky): Kalender & Pengajar Bidang Terintegrasi */}
                 <div className="col-span-4 lg:sticky lg:top-6">
-                    <div className="p-4 rounded-2xl bg-white border border-neutral-200/80 space-y-4">
+                    <div className="p-3 xl:p-4 rounded-2xl bg-white border border-neutral-200/80 space-y-4">
                         <div className="space-y-3">
                             <div className="flex items-center justify-between pb-2.5 border-b border-neutral-100">
                                 <span className="text-[13px] font-bold text-neutral-900">
@@ -1357,7 +1357,7 @@ export default function SchedulePage() {
                                                     >
                                                         <span
                                                             className={clsx(
-                                                                'w-7 h-7 flex items-center justify-center rounded-full',
+                                                                'w-6 h-6 xl:w-7 xl:h-7 flex items-center justify-center rounded-full',
                                                                 isToday && !isSelected ? 'bg-[#D6001C] text-white' : ''
                                                             )}
                                                         >
