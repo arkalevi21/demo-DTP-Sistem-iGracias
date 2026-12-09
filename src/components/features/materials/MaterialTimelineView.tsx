@@ -132,6 +132,22 @@ function formatContentTypeLabel(rawType?: string | null, url?: string): string |
     return rawType.replace('_', ' ');
 }
 
+function summarizeMaterialAttachments(mat: Material): string | null {
+    const list = mat.lampiran && mat.lampiran.length > 0 ? mat.lampiran : [];
+    if (list.length > 1) {
+        const labels = Array.from(
+            new Set(
+                list
+                    .map((l) => formatContentTypeLabel(l.tipe_lampiran, l.file_path_url))
+                    .filter((x): x is string => Boolean(x))
+            )
+        );
+        if (labels.length > 1) return `${labels.join(' + ')} (${list.length})`;
+        return `${list.length} ${labels[0] || 'Lampiran'}`;
+    }
+    return formatContentTypeLabel(mat.contentType, mat.contentUrl);
+}
+
 function MaterialItemContent({
     mat,
     sessionNum,
@@ -144,7 +160,8 @@ function MaterialItemContent({
 }: MaterialItemContentProps) {
     const isIndustry = isIndustryMaterial(mat, dayName);
     const hasLink = Boolean(mat.contentUrl && mat.contentUrl !== '#');
-    const typeLabel = formatContentTypeLabel(mat.contentType, mat.contentUrl);
+    const attachmentCount = mat.lampiran?.length || (hasLink ? 1 : 0);
+    const typeLabel = summarizeMaterialAttachments(mat);
     const modeLabel = mat.learningMode === 'praktik' ? 'Praktik' : mat.learningMode === 'teori' ? 'Teori' : null;
 
     return (
@@ -228,7 +245,7 @@ function MaterialItemContent({
                         aria-label="Buka Berkas Materi"
                     >
                         <ExternalLink className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                        <span className="hidden sm:inline">Berkas</span>
+                        <span className="hidden sm:inline">{attachmentCount > 1 ? `${attachmentCount} Berkas` : 'Berkas'}</span>
                     </a>
                 )}
 

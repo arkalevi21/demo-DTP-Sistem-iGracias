@@ -1,6 +1,16 @@
 export type MaterialContentType = 'pdf' | 'video' | 'document' | 'link' | 'file_berkas' | 'tautan_video' | 'url_eksternal';
+export type MaterialAttachmentMode = 'file' | 'video' | 'link';
 export type TeachingDay = 'Rabu' | 'Kamis';
 export type LearnerPace = 'Fast Learner' | 'Moderate' | 'Needs Attention';
+
+export interface MaterialAttachmentInput {
+    id_lampiran?: string;
+    mode: MaterialAttachmentMode;
+    nama_lampiran?: string;
+    file?: File | null;
+    url?: string;
+    existingUrl?: string;
+}
 
 /**
  * Tabel: dtp_lampiran_materi
@@ -88,6 +98,7 @@ export interface CreateMaterialPayload {
     nama_lampiran?: string;
     file?: File | Blob | null;
     url?: string;
+    attachments?: MaterialAttachmentInput[];
     isAdmin?: boolean;
     is_visible?: boolean | number;
 }

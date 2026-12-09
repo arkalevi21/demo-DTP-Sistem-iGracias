@@ -164,6 +164,7 @@ export default function SchedulePage() {
     // Modal & Bottom Sheet States
     const [activeDetailSlot, setActiveDetailSlot] = useState<ScheduleSessionItem | null>(null);
     const [previewMaterial, setPreviewMaterial] = useState<Material | null>(null);
+    const [previewAttachmentIdx, setPreviewAttachmentIdx] = useState(0);
     const [adjustments, setAdjustments] = useState<Record<string, ScheduleAdjustment>>(() => loadScheduleAdjustments());
     const [isEditingSchedule, setIsEditingSchedule] = useState(false);
     const [adjTimeRange, setAdjTimeRange] = useState('');
@@ -1422,13 +1423,33 @@ export default function SchedulePage() {
 
             {/* ── MODAL: PRATINJAU MODUL PEMBELAJARAN ── */}
             {previewMaterial && (() => {
-                const resolvedUrl = previewMaterial.contentUrl ? getStorageUrl(previewMaterial.contentUrl) : '';
+                const attachmentList =
+                    previewMaterial.lampiran && previewMaterial.lampiran.length > 0
+                        ? previewMaterial.lampiran
+                        : previewMaterial.contentUrl && previewMaterial.contentUrl !== '#'
+                        ? [
+                              {
+                                  nama_lampiran: previewMaterial.title || 'Lampiran',
+                                  tipe_lampiran: previewMaterial.contentType || 'file_berkas',
+                                  file_path_url: previewMaterial.contentUrl,
+                              },
+                          ]
+                        : [];
+                const safeIdx =
+                    previewAttachmentIdx >= 0 && previewAttachmentIdx < attachmentList.length
+                        ? previewAttachmentIdx
+                        : 0;
+                const activeItem = attachmentList[safeIdx];
+                const resolvedUrl = activeItem?.file_path_url ? getStorageUrl(activeItem.file_path_url) : '';
                 const previewKind = resolvedUrl ? getPreviewKind(resolvedUrl) : 'external';
 
                 return (
                     <div
                         className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5"
-                        onClick={() => setPreviewMaterial(null)}
+                        onClick={() => {
+                            setPreviewMaterial(null);
+                            setPreviewAttachmentIdx(0);
+                        }}
                     >
                         <div
                             className="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-neutral-200 animate-in fade-in zoom-in-95 duration-150"
@@ -1478,7 +1499,10 @@ export default function SchedulePage() {
                                     )}
                                     <button
                                         type="button"
-                                        onClick={() => setPreviewMaterial(null)}
+                                        onClick={() => {
+                                            setPreviewMaterial(null);
+                                            setPreviewAttachmentIdx(0);
+                                        }}
                                         className="w-9 h-9 rounded-xl text-neutral-500 hover:text-neutral-900 hover:bg-neutral-200 flex items-center justify-center transition-colors cursor-pointer"
                                         title="Tutup"
                                     >
@@ -1486,6 +1510,26 @@ export default function SchedulePage() {
                                     </button>
                                 </div>
                             </div>
+
+                            {attachmentList.length > 1 && (
+                                <div className="px-4 py-2 border-b border-neutral-200 bg-white flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                                    {attachmentList.map((att, idx) => (
+                                        <button
+                                            key={att.id_lampiran || `sched-att-${idx}`}
+                                            type="button"
+                                            onClick={() => setPreviewAttachmentIdx(idx)}
+                                            className={clsx(
+                                                'px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer shrink-0',
+                                                idx === safeIdx
+                                                    ? 'bg-neutral-900 text-white border-neutral-900'
+                                                    : 'bg-neutral-50 text-neutral-700 border-neutral-200 hover:bg-neutral-100'
+                                            )}
+                                        >
+                                            {idx + 1}. {att.nama_lampiran || `Lampiran ${idx + 1}`}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
 
                             <div className="flex-1 bg-neutral-100 p-3 sm:p-4 min-h-[360px] flex items-center justify-center overflow-auto">
                                 {!resolvedUrl ? (

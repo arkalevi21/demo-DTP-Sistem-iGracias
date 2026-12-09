@@ -13,13 +13,17 @@ import { useSidebar } from '@/components/SidebarContext';
 import { MaterialTimelineView, MaterialSessionSlot } from '@/components/features/materials/MaterialTimelineView';
 import { MaterialFormDrawer } from '@/components/features/materials/MaterialFormDrawer';
 import { MaterialDeleteModal } from '@/components/features/materials/MaterialDeleteModal';
+import {
+    AttachmentDraftItem,
+    createEmptyAttachmentDraft,
+    validateAttachmentDrafts,
+} from '@/components/features/materials/MaterialAttachmentListEditor';
 import { materialService } from '@/services/materialService';
 import { subjectService } from '@/services/subjectService';
 import { authService, authStorage } from '@/services/authService';
 import { Material, TeachingDay } from '@/types';
 import { SubjectDTO } from '@/types/api';
 import { generateMonthOptions } from '@/utils/dateHelpers';
-import { normalizeHttpUrlInput } from '@/utils/urlHelper';
 
 const MONTH_NAMES_ID = [
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -121,10 +125,9 @@ export default function MaterialsPage() {
     const [formTitle, setFormTitle] = useState('');
     const [formDescription, setFormDescription] = useState('');
     const [formChallenge, setFormChallenge] = useState('');
-    const [formAttachmentMode, setFormAttachmentMode] = useState<'file' | 'video' | 'link'>('file');
-    const [formFile, setFormFile] = useState<File | null>(null);
-    const [formUrl, setFormUrl] = useState('');
-    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [formAttachments, setFormAttachments] = useState<AttachmentDraftItem[]>(() => [
+        createEmptyAttachmentDraft('file'),
+    ]);
 
     // Modal Konfirmasi Hapus
     const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; id: string | null; title: string }>({
@@ -184,9 +187,8 @@ export default function MaterialsPage() {
                 else if (dayNum === 3) setFormTeachingType('Internal');
                 setFormTitle('');
                 setFormDescription('');
-                setFormAttachmentMode('file');
-                setFormFile(null);
-                setFormUrl('');
+                setFormChallenge('');
+                setFormAttachments([createEmptyAttachmentDraft('file')]);
                 setIsDrawerOpen(true);
             }
         }
@@ -278,10 +280,7 @@ export default function MaterialsPage() {
         setFormTitle('');
         setFormDescription('');
         setFormChallenge('');
-        setFormAttachmentMode('file');
-        setFormFile(null);
-        setFormUrl('');
-        if (fileInputRef.current) fileInputRef.current.value = '';
+        setFormAttachments([createEmptyAttachmentDraft('file')]);
         setIsDrawerOpen(true);
     };
 
@@ -289,18 +288,6 @@ export default function MaterialsPage() {
         if (isSubmitting) return;
         setIsDrawerOpen(false);
         setFormError(null);
-    };
-
-    const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            if (file.size > 15 * 1024 * 1024) {
-                setFormError('Ukuran berkas maksimal 15 MB');
-                return;
-            }
-            setFormFile(file);
-            setFormError(null);
-        }
     };
 
     // Simpan Materi Baru
@@ -330,32 +317,11 @@ export default function MaterialsPage() {
             return;
         }
 
-        if (formAttachmentMode === 'file' && !formFile) {
-            const msg = 'Silakan pilih berkas dokumen atau praktik yang akan diunggah';
-            setFormError(msg);
-            showToast(msg, 'error');
+        const { error: attachmentError, attachments } = validateAttachmentDrafts(formAttachments, trimmedTitle);
+        if (attachmentError) {
+            setFormError(attachmentError);
+            showToast(attachmentError, 'error');
             return;
-        }
-
-        let normalizedUrl = '';
-        if (formAttachmentMode === 'link' || formAttachmentMode === 'video') {
-            if (!formUrl.trim()) {
-                const msg =
-                    formAttachmentMode === 'video'
-                        ? 'Tautan URL video pembelajaran wajib diisi'
-                        : 'Tautan URL dokumen/referensi wajib diisi';
-                setFormError(msg);
-                showToast(msg, 'error');
-                return;
-            }
-            const parsed = normalizeHttpUrlInput(formUrl.trim());
-            if (!parsed) {
-                const msg = 'Format URL tidak valid. Gunakan tautan lengkap (contoh: https://...).';
-                setFormError(msg);
-                showToast(msg, 'error');
-                return;
-            }
-            normalizedUrl = parsed;
         }
 
         const dayNum = parseLocalWeekday(formDate);
@@ -364,8 +330,8 @@ export default function MaterialsPage() {
         const subjectObj = subjects.find((s) => String(s.id) === effectiveSubjectId);
         const subjectName = subjectObj?.name || (!isAdmin && teacherBidang?.name) || 'Bidang Keahlian';
 
-        const activeFile = formAttachmentMode === 'file' ? formFile : null;
-        const activeUrl = formAttachmentMode === 'link' || formAttachmentMode === 'video' ? normalizedUrl : '';
+        const primaryAtt = attachments[0];
+        const primaryUrl = primaryAtt?.mode !== 'file' ? primaryAtt?.url || '' : '';
 
         setIsSubmitting(true);
         try {
@@ -383,16 +349,17 @@ export default function MaterialsPage() {
                 dayOfWeek,
                 type: formTeachingType,
                 subject: subjectName,
+                attachments,
                 tipe_lampiran:
-                    formAttachmentMode === 'file'
+                    primaryAtt?.mode === 'file'
                         ? 'file_berkas'
-                        : formAttachmentMode === 'video'
+                        : primaryAtt?.mode === 'video'
                         ? 'tautan_video'
                         : 'url_eksternal',
-                nama_lampiran: activeFile ? activeFile.name : trimmedTitle,
-                file: activeFile,
-                url: activeUrl || undefined,
-                contentUrl: activeUrl,
+                nama_lampiran: primaryAtt?.nama_lampiran || trimmedTitle,
+                file: primaryAtt?.mode === 'file' ? primaryAtt.file : null,
+                url: primaryUrl || undefined,
+                contentUrl: primaryUrl,
             });
 
             showToast('Materi pembelajaran berhasil disimpan', 'success');
@@ -983,16 +950,12 @@ export default function MaterialsPage() {
                 setFormDescription={setFormDescription}
                 formChallenge={formChallenge}
                 setFormChallenge={setFormChallenge}
-                formAttachmentMode={formAttachmentMode}
-                setFormAttachmentMode={setFormAttachmentMode}
-                formFile={formFile}
-                formUrl={formUrl}
-                setFormUrl={setFormUrl}
+                formAttachments={formAttachments}
+                setFormAttachments={setFormAttachments}
                 formError={formError}
+                setFormError={setFormError}
                 isSubmitting={isSubmitting}
-                fileInputRef={fileInputRef}
                 onClose={handleCloseDrawer}
-                onFileSelect={handleFileSelect}
                 onSubmit={handleSubmit}
             />
 

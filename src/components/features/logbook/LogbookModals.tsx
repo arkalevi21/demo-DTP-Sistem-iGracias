@@ -34,8 +34,29 @@ export function LogbookModals({
     onConfirmReset,
 }: LogbookModalsProps) {
     const [failedUrl, setFailedUrl] = useState<string | null>(null);
+    const [activeAttachmentIdx, setActiveAttachmentIdx] = useState(0);
 
-    const resolvedMaterialUrl = previewMaterialModal?.contentUrl
+    const attachmentList = previewMaterialModal
+        ? previewMaterialModal.lampiran && previewMaterialModal.lampiran.length > 0
+            ? previewMaterialModal.lampiran
+            : previewMaterialModal.contentUrl && previewMaterialModal.contentUrl !== '#'
+            ? [
+                  {
+                      nama_lampiran: previewMaterialModal.title || 'Lampiran',
+                      tipe_lampiran: previewMaterialModal.contentType || 'file_berkas',
+                      file_path_url: previewMaterialModal.contentUrl,
+                  },
+              ]
+            : []
+        : [];
+    const safeIdx =
+        activeAttachmentIdx >= 0 && activeAttachmentIdx < attachmentList.length
+            ? activeAttachmentIdx
+            : 0;
+    const activeAttachment = attachmentList[safeIdx];
+    const resolvedMaterialUrl = activeAttachment?.file_path_url
+        ? getStorageUrl(activeAttachment.file_path_url)
+        : previewMaterialModal?.contentUrl
         ? getStorageUrl(previewMaterialModal.contentUrl)
         : '';
     const iframeFailed = Boolean(resolvedMaterialUrl && failedUrl === resolvedMaterialUrl);
@@ -76,7 +97,10 @@ export function LogbookModals({
                                 )}
                                 <button
                                     type="button"
-                                    onClick={onCloseMaterial}
+                                    onClick={() => {
+                                        setActiveAttachmentIdx(0);
+                                        onCloseMaterial();
+                                    }}
                                     className="p-2 sm:p-1.5 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-200 transition-colors cursor-pointer"
                                     title="Tutup Pratinjau"
                                 >
@@ -84,6 +108,25 @@ export function LogbookModals({
                                 </button>
                             </div>
                         </div>
+
+                        {attachmentList.length > 1 && (
+                            <div className="px-4 py-2 border-b border-neutral-200 bg-white flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                                {attachmentList.map((att, idx) => (
+                                    <button
+                                        key={att.id_lampiran || `lb-att-${idx}`}
+                                        type="button"
+                                        onClick={() => setActiveAttachmentIdx(idx)}
+                                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer shrink-0 ${
+                                            idx === safeIdx
+                                                ? 'bg-neutral-900 text-white border-neutral-900'
+                                                : 'bg-neutral-50 text-neutral-700 border-neutral-200 hover:bg-neutral-100'
+                                        }`}
+                                    >
+                                        {idx + 1}. {att.nama_lampiran || `Lampiran ${idx + 1}`}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
 
                         <div className="flex-1 bg-neutral-100 p-2 sm:p-4 h-[65vh] sm:h-[75vh] flex items-center justify-center overflow-hidden">
                             {resolvedMaterialUrl ? (

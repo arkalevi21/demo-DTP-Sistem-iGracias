@@ -1,4 +1,4 @@
-import { ComprehensionScore, CreateMaterialPayload, Material, MaterialCompletedStudent, MaterialContentType, TeachingDay } from '@/types';
+import { ComprehensionScore, CreateMaterialPayload, LampiranMateri, Material, MaterialAttachmentInput, MaterialCompletedStudent, MaterialContentType, TeachingDay } from '@/types';
 import { apiClient, authStorage } from './apiClient';
 import { asRecord, extractArray, extractRecord, optStr, RawRecord, str } from '@/utils/apiHelpers';
 
@@ -50,7 +50,24 @@ function getLocalMaterials(): Material[] {
 
 function mapBackendMaterial(m: RawRecord): Material {
     const lampiranArr = Array.isArray(m.lampiran) ? m.lampiran : [];
-    const lampiran = asRecord(lampiranArr[0]);
+    const mappedLampiran: LampiranMateri[] = lampiranArr
+        .map((item) => {
+            const rec = asRecord(item);
+            const url = optStr(rec.file_path_url) || optStr(rec.url) || '';
+            const tipe = optStr(rec.tipe_lampiran) || 'url_eksternal';
+            if (!url && !rec.nama_lampiran) return null;
+            return {
+                id_lampiran: optStr(rec.id_lampiran ?? rec.id) || undefined,
+                materi_id: optStr(rec.materi_id ?? m.id_materi) || undefined,
+                nama_lampiran: optStr(rec.nama_lampiran) || 'Lampiran',
+                tipe_lampiran: tipe,
+                file_path_url: url,
+                created_at: optStr(rec.created_at) || undefined,
+                updated_at: optStr(rec.updated_at) || undefined,
+            } as LampiranMateri;
+        })
+        .filter((x): x is LampiranMateri => x !== null);
+    const firstLampiran = mappedLampiran[0];
     const pembuat = asRecord(m.pembuat);
     const bidang = asRecord(m.bidang);
 
@@ -71,7 +88,7 @@ function mapBackendMaterial(m: RawRecord): Material {
     const idStr = str(m.id_materi ?? m.id);
     const titleStr = optStr(m.judul_materi) || optStr(m.title) || 'Materi Pembelajaran';
     const descStr = optStr(m.deskripsi) || optStr(m.description) || '';
-    const contentType = (optStr(lampiran.tipe_lampiran) || optStr(m.contentType) || 'pdf') as MaterialContentType;
+    const contentType = (firstLampiran?.tipe_lampiran || optStr(m.contentType) || 'pdf') as MaterialContentType;
 
     const rawMode = (optStr(m.mode_pembelajaran) || optStr(m.jenis_materi) || optStr(m.learningMode) || '').toLowerCase();
     const storedModes = getMaterialModeMap();
@@ -121,11 +138,60 @@ function mapBackendMaterial(m: RawRecord): Material {
         subject: optStr(bidang.nama_bidang) || optStr(m.subject) || 'Bidang Keahlian',
         bidang_id: optStr(m.bidang_id),
         pembuat_id: optStr(m.pembuat_id),
-        contentUrl: optStr(lampiran.file_path_url) || optStr(m.contentUrl) || '',
+        contentUrl: firstLampiran?.file_path_url || optStr(m.contentUrl) || '',
         contentType,
+        lampiran: mappedLampiran.length > 0 ? mappedLampiran : undefined,
         is_visible: typeof m.is_visible === 'boolean' || typeof m.is_visible === 'number' ? m.is_visible : 1,
         createdAt: optStr(m.created_at) || new Date().toISOString(),
     };
+}
+
+function resolveAttachmentTypeCode(mode: MaterialAttachmentInput['mode']): 'file_berkas' | 'tautan_video' | 'url_eksternal' {
+    if (mode === 'file') return 'file_berkas';
+    if (mode === 'video') return 'tautan_video';
+    return 'url_eksternal';
+}
+
+function appendAttachmentsToFormData(
+    formData: FormData,
+    attachments: MaterialAttachmentInput[],
+    fallbackTitle: string
+): void {
+    attachments.forEach((att, idx) => {
+        const tipe = resolveAttachmentTypeCode(att.mode);
+        const label =
+            att.nama_lampiran?.trim() ||
+            att.file?.name ||
+            `${fallbackTitle} (${idx + 1})`;
+
+        formData.append(`lampiran[${idx}][tipe_lampiran]`, tipe);
+        formData.append(`lampiran[${idx}][nama_lampiran]`, label.slice(0, 100));
+        if (att.id_lampiran) {
+            formData.append(`lampiran[${idx}][id_lampiran]`, att.id_lampiran);
+        }
+        if (att.mode === 'file' && att.file) {
+            formData.append(`lampiran[${idx}][file]`, att.file);
+        } else if (att.mode !== 'file' && att.url) {
+            formData.append(`lampiran[${idx}][url]`, att.url);
+        }
+    });
+
+    // Backward-compatible fields untuk item pertama agar endpoint lama tetap berjalan lancar
+    const primary = attachments[0];
+    if (primary) {
+        const primaryType = resolveAttachmentTypeCode(primary.mode);
+        const primaryName =
+            primary.nama_lampiran?.trim() ||
+            primary.file?.name ||
+            fallbackTitle;
+        formData.append('tipe_lampiran', primaryType);
+        formData.append('nama_lampiran', primaryName.slice(0, 100));
+        if (primary.mode === 'file' && primary.file) {
+            formData.append('file', primary.file);
+        } else if (primary.mode !== 'file' && primary.url) {
+            formData.append('url', primary.url);
+        }
+    }
 }
 
 export const materialService = {
@@ -187,28 +253,37 @@ export const materialService = {
                 }
                 formData.append('is_visible', '1');
 
-                const hasFile = Boolean(payload.file);
-                const hasUrl = Boolean(payload.url || payload.contentUrl);
-                const tipeLampiran = hasFile
-                    ? 'file_berkas'
-                    : payload.tipe_lampiran === 'tautan_video'
-                    ? 'tautan_video'
-                    : 'url_eksternal';
+                const attachments = payload.attachments && payload.attachments.length > 0 ? payload.attachments : null;
+                if (attachments) {
+                    appendAttachmentsToFormData(
+                        formData,
+                        attachments,
+                        payload.judul_materi || payload.title || 'Lampiran Modul'
+                    );
+                } else {
+                    const hasFile = Boolean(payload.file);
+                    const hasUrl = Boolean(payload.url || payload.contentUrl);
+                    const tipeLampiran = hasFile
+                        ? 'file_berkas'
+                        : payload.tipe_lampiran === 'tautan_video'
+                        ? 'tautan_video'
+                        : 'url_eksternal';
 
-                formData.append('tipe_lampiran', tipeLampiran);
+                    formData.append('tipe_lampiran', tipeLampiran);
+                    formData.append(
+                        'nama_lampiran',
+                        payload.nama_lampiran || payload.judul_materi || payload.title || 'Lampiran Modul'
+                    );
+
+                    if (hasFile && payload.file) {
+                        formData.append('file', payload.file);
+                    }
+                    if (hasUrl) {
+                        formData.append('url', payload.url || payload.contentUrl || '');
+                    }
+                }
                 if (payload.learningMode) {
                     formData.append('mode_pembelajaran', payload.learningMode);
-                }
-                formData.append(
-                    'nama_lampiran',
-                    payload.nama_lampiran || payload.judul_materi || payload.title || 'Lampiran Modul'
-                );
-
-                if (hasFile && payload.file) {
-                    formData.append('file', payload.file);
-                }
-                if (hasUrl) {
-                    formData.append('url', payload.url || payload.contentUrl || '');
                 }
                 body = formData;
             }
@@ -261,12 +336,32 @@ export const materialService = {
 
         const fileEntry = isFd ? payload.get('file') : payload.file;
         const urlEntry = isFd ? String(payload.get('url') || '') : payload.url || payload.contentUrl || '';
+        const draftAttachments = !isFd ? payload.attachments : undefined;
 
         const newId = `mat-${Date.now()}`;
         const chosenMode = (!isFd ? payload.learningMode : (payload.get('mode_pembelajaran') as 'teori' | 'praktik' | null)) || (rawType === 'Industrial' ? 'praktik' : 'teori');
         saveMaterialMode(newId, chosenMode);
         const rawTipeLampiran = isFd ? String(payload.get('tipe_lampiran') || '') : String(payload.tipe_lampiran || '');
 
+        const localLampiran: LampiranMateri[] = draftAttachments && draftAttachments.length > 0
+            ? draftAttachments.map((att, idx) => ({
+                  id_lampiran: `lamp-${Date.now()}-${idx}`,
+                  materi_id: newId,
+                  nama_lampiran: att.nama_lampiran || att.file?.name || `${rawTitle} (${idx + 1})`,
+                  tipe_lampiran: resolveAttachmentTypeCode(att.mode),
+                  file_path_url: att.mode === 'file' ? (att.file ? `#file:${att.file.name}` : att.existingUrl || '#') : (att.url || '#'),
+              }))
+            : [
+                  {
+                      id_lampiran: `lamp-${Date.now()}-0`,
+                      materi_id: newId,
+                      nama_lampiran: (isFd ? String(payload.get('nama_lampiran') || '') : payload.nama_lampiran) || (fileEntry instanceof File ? fileEntry.name : rawTitle),
+                      tipe_lampiran: fileEntry ? 'file_berkas' : rawTipeLampiran === 'tautan_video' ? 'tautan_video' : 'url_eksternal',
+                      file_path_url: urlEntry || (fileEntry instanceof File ? `#file:${fileEntry.name}` : '#'),
+                  },
+              ];
+
+        const firstLocal = localLampiran[0];
         const newMaterial: Material = {
             id: newId,
             id_materi: newId,
@@ -283,14 +378,11 @@ export const materialService = {
             teacherRole: rawType === 'Industrial' ? 'Pengajar Industri' : 'Pengajar Internal',
             subject: rawSubject,
             bidang_id: isFd ? (payload.get('bidang_id') ? String(payload.get('bidang_id')) : undefined) : payload.bidang_id,
-            contentUrl: urlEntry || '#',
-            contentType: fileEntry
-                ? 'file_berkas'
-                : rawTipeLampiran === 'tautan_video'
-                ? 'tautan_video'
-                : 'link',
+            contentUrl: firstLocal?.file_path_url || urlEntry || '#',
+            contentType: (firstLocal?.tipe_lampiran as MaterialContentType) || 'link',
             fileName: fileEntry instanceof File ? fileEntry.name : undefined,
             linkUrl: urlEntry || undefined,
+            lampiran: localLampiran,
             is_visible: 1,
             createdAt: new Date().toISOString(),
         };
@@ -328,7 +420,13 @@ export const materialService = {
                 if (payload.is_visible !== undefined) {
                     formData.append('is_visible', payload.is_visible ? '1' : '0');
                 }
-                if (payload.tipe_lampiran) {
+                if (payload.attachments && payload.attachments.length > 0) {
+                    appendAttachmentsToFormData(
+                        formData,
+                        payload.attachments,
+                        payload.judul_materi || payload.title || 'Lampiran'
+                    );
+                } else if (payload.tipe_lampiran) {
                     formData.append('tipe_lampiran', payload.tipe_lampiran);
                     formData.append('nama_lampiran', payload.nama_lampiran || 'Lampiran');
                     if (payload.file) formData.append('file', payload.file);
@@ -341,8 +439,19 @@ export const materialService = {
         }
 
         const locals = getLocalMaterials();
-        const patchData: Partial<Material> =
-            payload instanceof FormData
+        const isUpdateFd = payload instanceof FormData;
+        const patchAttachments = !isUpdateFd && payload.attachments && payload.attachments.length > 0
+            ? payload.attachments.map((att, idx) => ({
+                  id_lampiran: att.id_lampiran || `lamp-${Date.now()}-${idx}`,
+                  materi_id: id,
+                  nama_lampiran: att.nama_lampiran || att.file?.name || `${payload.title || payload.judul_materi || 'Lampiran'} (${idx + 1})`,
+                  tipe_lampiran: resolveAttachmentTypeCode(att.mode),
+                  file_path_url: att.mode === 'file'
+                      ? (att.file ? `#file:${att.file.name}` : att.existingUrl || '#')
+                      : (att.url || '#'),
+              }))
+            : undefined;
+        const patchData: Partial<Material> = isUpdateFd
                 ? (() => {
                       const modeFd = payload.get('mode_pembelajaran');
                       if (modeFd === 'teori' || modeFd === 'praktik') {
@@ -352,10 +461,22 @@ export const materialService = {
                       return {};
                   })()
                 : {
-                      ...(payload.title ? { title: payload.title, judul_materi: payload.title } : {}),
-                      ...(payload.description ? { description: payload.description, deskripsi: payload.description } : {}),
+                      ...(payload.title || payload.judul_materi
+                          ? { title: payload.title || payload.judul_materi, judul_materi: payload.judul_materi || payload.title }
+                          : {}),
+                      ...(payload.description !== undefined || payload.deskripsi !== undefined
+                          ? { description: payload.description ?? payload.deskripsi, deskripsi: payload.deskripsi ?? payload.description }
+                          : {}),
+                      ...(payload.latihan_challenge !== undefined ? { latihan_challenge: payload.latihan_challenge } : {}),
                       ...(payload.date ? { date: payload.date, tanggal_sesi: payload.date } : {}),
                       ...(payload.learningMode ? { learningMode: payload.learningMode } : {}),
+                      ...(patchAttachments
+                          ? {
+                                lampiran: patchAttachments,
+                                contentUrl: patchAttachments[0]?.file_path_url || '#',
+                                contentType: (patchAttachments[0]?.tipe_lampiran as MaterialContentType) || 'link',
+                            }
+                          : {}),
                   };
         const updated = locals.map((m) => (m.id === id || m.id_materi === id ? { ...m, ...patchData } : m));
         if (typeof window !== 'undefined') {

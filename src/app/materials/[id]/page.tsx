@@ -6,18 +6,24 @@ import Link from 'next/link';
 import {
     ArrowLeft, FileText, Video, Link as LinkIcon,
     ExternalLink, Loader2, Users,
-    Pencil, Check, X, Upload, CheckCircle2, AlertCircle
+    Pencil, Check, X, CheckCircle2, AlertCircle
 } from 'lucide-react';
 import clsx from 'clsx';
 import Image from 'next/image';
 import { useSidebar } from '@/components/SidebarContext';
 import { materialService } from '@/services/materialService';
 import { userService } from '@/services/userService';
-import { Material } from '@/types';
+import { LampiranMateri, Material } from '@/types';
 import { AppUserDTO } from '@/types/api';
 import { getSafeAvatarUrl } from '@/utils/imageHelper';
 import { getStorageUrl } from '@/services/apiClient';
-import { normalizeHttpUrlInput } from '@/utils/urlHelper';
+import {
+    AttachmentDraftItem,
+    MaterialAttachmentListEditor,
+    createEmptyAttachmentDraft,
+    mapMaterialToAttachmentDrafts,
+    validateAttachmentDrafts,
+} from '@/components/features/materials/MaterialAttachmentListEditor';
 
 function isEmbeddableDoc(url: string): boolean {
     const cleanUrl = url.split('?')[0].toLowerCase();
@@ -108,17 +114,15 @@ export default function MaterialDetailPage() {
     const [editChallenge, setEditChallenge] = useState('');
     const [editLearningMode, setEditLearningMode] = useState<'teori' | 'praktik'>('teori');
     const [isTogglingProgress, setIsTogglingProgress] = useState(false);
-    const [changeAttachment, setChangeAttachment] = useState(false);
-    const [editAttachmentType, setEditAttachmentType] = useState<'file_berkas' | 'tautan_video' | 'url_eksternal' | 'kombinasi'>('file_berkas');
-    const [editAttachmentName, setEditAttachmentName] = useState('');
-    const [editFile, setEditFile] = useState<File | null>(null);
-    const [editUrl, setEditUrl] = useState('');
+    const [editAttachments, setEditAttachments] = useState<AttachmentDraftItem[]>(() => [
+        createEmptyAttachmentDraft('file'),
+    ]);
+    const [selectedAttachmentIdx, setSelectedAttachmentIdx] = useState(0);
     const [isSaving, setIsSaving] = useState(false);
     const [bidangStudents, setBidangStudents] = useState<AppUserDTO[]>([]);
     const [toastMessage, setToastMessage] = useState<string | null>(null);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [failedEmbedUrl, setFailedEmbedUrl] = useState<string | null>(null);
-    const fileInputRef = useRef<HTMLInputElement>(null);
     const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const showToast = (msg: string) => {
@@ -184,7 +188,30 @@ export default function MaterialDetailPage() {
         }
     };
 
-    const storageUrl = material?.contentUrl ? getStorageUrl(material.contentUrl) : '';
+    const attachmentItems: LampiranMateri[] = material
+        ? material.lampiran && material.lampiran.length > 0
+            ? material.lampiran
+            : material.contentUrl && material.contentUrl !== '#'
+            ? [
+                  {
+                      nama_lampiran: material.title || 'Lampiran',
+                      tipe_lampiran: material.contentType || 'file_berkas',
+                      file_path_url: material.contentUrl,
+                  },
+              ]
+            : []
+        : [];
+    const safeAttachmentIdx =
+        selectedAttachmentIdx >= 0 && selectedAttachmentIdx < attachmentItems.length
+            ? selectedAttachmentIdx
+            : 0;
+    const activeAttachment = attachmentItems[safeAttachmentIdx];
+    const storageUrl = activeAttachment?.file_path_url
+        ? getStorageUrl(activeAttachment.file_path_url)
+        : material?.contentUrl
+        ? getStorageUrl(material.contentUrl)
+        : '';
+    const activeAttachmentType = activeAttachment?.tipe_lampiran || material?.contentType;
 
     // ── Edit Handlers ──
     const handleStartEdit = () => {
@@ -193,20 +220,7 @@ export default function MaterialDetailPage() {
         setEditDescription(material.description || '');
         setEditChallenge(material.latihan_challenge || '');
         setEditLearningMode(material.learningMode || (material.type === 'Industrial' ? 'praktik' : 'teori'));
-        setChangeAttachment(false);
-
-        const rawType = material.contentType;
-        const initialType: 'file_berkas' | 'tautan_video' | 'url_eksternal' | 'kombinasi' =
-            rawType === 'video' || rawType === 'tautan_video'
-                ? 'tautan_video'
-                : rawType === 'link' || rawType === 'url_eksternal'
-                ? 'url_eksternal'
-                : 'file_berkas';
-
-        setEditAttachmentType(initialType);
-        setEditAttachmentName(material.lampiran?.[0]?.nama_lampiran || material.title || '');
-        setEditFile(null);
-        setEditUrl(rawType !== 'file_berkas' && rawType !== 'pdf' && rawType !== 'document' ? material.contentUrl : '');
+        setEditAttachments(mapMaterialToAttachmentDrafts(material));
         setErrorMessage(null);
         setIsEditing(true);
     };
@@ -214,8 +228,6 @@ export default function MaterialDetailPage() {
     const handleCancelEdit = () => {
         setIsEditing(false);
         setErrorMessage(null);
-        setEditFile(null);
-        setChangeAttachment(false);
     };
 
     const handleSaveEdit = async () => {
@@ -225,70 +237,60 @@ export default function MaterialDetailPage() {
             return;
         }
 
-        let normalizedEditUrl = '';
-        if (changeAttachment) {
-            if (editAttachmentType === 'file_berkas' && !editFile) {
-                setErrorMessage('Silakan pilih berkas modul atau praktik untuk diunggah.');
-                return;
-            }
-            if (editAttachmentType === 'url_eksternal' || editAttachmentType === 'tautan_video') {
-                if (!editUrl.trim()) {
-                    setErrorMessage('Tautan URL lampiran wajib diisi.');
-                    return;
-                }
-                const parsed = normalizeHttpUrlInput(editUrl.trim());
-                if (!parsed) {
-                    setErrorMessage('Format tautan URL tidak valid. Awali dengan http:// atau https://.');
-                    return;
-                }
-                normalizedEditUrl = parsed;
-            } else if (!editFile && !editUrl.trim()) {
-                setErrorMessage('Silakan unggah berkas dokumen atau masukkan tautan URL.');
-                return;
-            }
+        const { error: attachmentError, attachments } = validateAttachmentDrafts(
+            editAttachments,
+            editTitle.trim()
+        );
+        if (attachmentError) {
+            setErrorMessage(attachmentError);
+            return;
         }
 
         setIsSaving(true);
         setErrorMessage(null);
 
         try {
-            const formData = new FormData();
-            formData.append('judul_materi', editTitle.trim());
-            formData.append('deskripsi', editDescription.trim());
-            formData.append('latihan_challenge', editChallenge.trim());
-            formData.append('mode_pembelajaran', editLearningMode);
-            formData.append('is_visible', '1');
-
-            if (changeAttachment) {
-                formData.append('tipe_lampiran', editAttachmentType);
-                formData.append('nama_lampiran', editAttachmentName.trim() || editTitle.trim());
-                if (editAttachmentType === 'file_berkas' && editFile) {
-                    formData.append('file', editFile);
-                } else if ((editAttachmentType === 'url_eksternal' || editAttachmentType === 'tautan_video') && normalizedEditUrl) {
-                    formData.append('url', normalizedEditUrl);
-                } else {
-                    if (editFile) formData.append('file', editFile);
-                    if (editUrl.trim()) formData.append('url', normalizedEditUrl || editUrl.trim());
-                }
-            }
-
-            await materialService.update(material.id, formData);
+            const primaryAtt = attachments[0];
+            await materialService.update(material.id, {
+                judul_materi: editTitle.trim(),
+                title: editTitle.trim(),
+                deskripsi: editDescription.trim(),
+                description: editDescription.trim(),
+                latihan_challenge: editChallenge.trim(),
+                learningMode: editLearningMode,
+                is_visible: 1,
+                attachments,
+                tipe_lampiran:
+                    primaryAtt?.mode === 'file'
+                        ? 'file_berkas'
+                        : primaryAtt?.mode === 'video'
+                        ? 'tautan_video'
+                        : 'url_eksternal',
+                nama_lampiran: primaryAtt?.nama_lampiran || editTitle.trim(),
+                file: primaryAtt?.mode === 'file' ? primaryAtt.file : null,
+                url: primaryAtt?.mode !== 'file' ? primaryAtt?.url : undefined,
+            });
 
             const freshData = await materialService.getById(material.id);
             if (freshData) {
                 setMaterial(freshData);
             } else {
-                setMaterial(prev => prev ? {
-                    ...prev,
-                    title: editTitle.trim(),
-                    description: editDescription.trim(),
-                    latihan_challenge: editChallenge.trim(),
-                    is_visible: 1,
-                } : null);
+                setMaterial((prev) =>
+                    prev
+                        ? {
+                              ...prev,
+                              title: editTitle.trim(),
+                              description: editDescription.trim(),
+                              latihan_challenge: editChallenge.trim(),
+                              learningMode: editLearningMode,
+                              is_visible: 1,
+                          }
+                        : null
+                );
             }
 
+            setSelectedAttachmentIdx(0);
             setIsEditing(false);
-            setChangeAttachment(false);
             showToast('Materi pembelajaran berhasil diperbarui.');
         } catch (err: unknown) {
             setErrorMessage((err instanceof Error ? err.message : '') || 'Gagal menyimpan perubahan materi.');
@@ -322,9 +324,10 @@ export default function MaterialDetailPage() {
         );
     }
 
-    const typeLabel = getHumanContentTypeLabel(
-        isEditing && changeAttachment ? editAttachmentType : material.contentType
-    );
+    const typeLabel =
+        attachmentItems.length > 1
+            ? `${attachmentItems.length} Lampiran`
+            : getHumanContentTypeLabel(activeAttachmentType);
 
     const renderTeacherSessionInfo = () => (
         <div className="space-y-4">
@@ -397,7 +400,7 @@ export default function MaterialDetailPage() {
             );
         }
 
-        if (material.contentType === 'video' || material.contentType === 'tautan_video' || isDirectVideoFile(storageUrl)) {
+        if (activeAttachmentType === 'video' || activeAttachmentType === 'tautan_video' || isDirectVideoFile(storageUrl)) {
             const vid = resolveVideoSource(storageUrl);
             if (vid.kind === 'video') {
                 return (
@@ -413,20 +416,20 @@ export default function MaterialDetailPage() {
                         className="absolute inset-0 w-full h-full"
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                         allowFullScreen
-                        title={material.title}
+                        title={activeAttachment?.nama_lampiran || material.title}
                     />
                 </div>
             );
         }
 
-        if (material.contentType === 'pdf' || material.contentType === 'document' || material.contentType === 'file_berkas') {
+        if (activeAttachmentType === 'pdf' || activeAttachmentType === 'document' || activeAttachmentType === 'file_berkas') {
             const canEmbed = isEmbeddableDoc(storageUrl) && failedEmbedUrl !== storageUrl;
             return (
                 <div className="w-full rounded-xl overflow-hidden border border-neutral-200 bg-white">
                     <div className="min-h-[44px] px-3.5 sm:px-4 py-2 bg-neutral-50 text-neutral-800 flex items-center justify-between gap-3 border-b border-neutral-200 text-xs">
                         <span className="font-semibold truncate flex items-center gap-2 min-w-0">
                             <FileText className="w-4 h-4 text-[#D6001C] shrink-0" />
-                            <span className="truncate">{material.lampiran?.[0]?.nama_lampiran || material.title}</span>
+                            <span className="truncate">{activeAttachment?.nama_lampiran || material.title}</span>
                         </span>
                         <a
                             href={storageUrl}
@@ -677,23 +680,102 @@ export default function MaterialDetailPage() {
                             </div>
 
                             {/* Media Viewer */}
-                            <div className="space-y-2.5">
+                            <div className="space-y-3">
                                 <div className="flex items-center justify-between gap-2">
                                     <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5 shrink-0">
                                         <FileText className="w-3.5 h-3.5 text-neutral-400" />
-                                        <span>Media Pembelajaran</span>
+                                        <span>Media Pembelajaran{attachmentItems.length > 1 ? ` (${attachmentItems.length})` : ''}</span>
                                     </h2>
                                     <div className="flex items-center gap-2 min-w-0">
-                                        {material.lampiran?.[0]?.nama_lampiran && (
+                                        {activeAttachment?.nama_lampiran && (
                                             <span className="hidden md:inline text-xs text-neutral-500 font-mono truncate max-w-xs">
-                                                {material.lampiran[0].nama_lampiran}
+                                                {activeAttachment.nama_lampiran}
                                             </span>
                                         )}
                                         {isStudent && renderStudentProgressButton('inline-flex md:hidden')}
                                     </div>
                                 </div>
 
+                                {attachmentItems.length > 1 && (
+                                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                                        {attachmentItems.map((att, idx) => {
+                                            const isActive = idx === safeAttachmentIdx;
+                                            const isVideo = att.tipe_lampiran === 'tautan_video' || att.tipe_lampiran === 'video';
+                                            const isLink = att.tipe_lampiran === 'url_eksternal' || att.tipe_lampiran === 'link';
+                                            return (
+                                                <button
+                                                    key={att.id_lampiran || `${idx}-${att.nama_lampiran}`}
+                                                    type="button"
+                                                    onClick={() => setSelectedAttachmentIdx(idx)}
+                                                    className={clsx(
+                                                        'inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0',
+                                                        isActive
+                                                            ? 'bg-neutral-900 text-white border-neutral-900'
+                                                            : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-50'
+                                                    )}
+                                                >
+                                                    {isVideo ? (
+                                                        <Video className="w-3.5 h-3.5 shrink-0" />
+                                                    ) : isLink ? (
+                                                        <LinkIcon className="w-3.5 h-3.5 shrink-0" />
+                                                    ) : (
+                                                        <FileText className="w-3.5 h-3.5 shrink-0" />
+                                                    )}
+                                                    <span className="max-w-[180px] truncate">{att.nama_lampiran || `Lampiran ${idx + 1}`}</span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+
                                 {renderPreview()}
+
+                                {attachmentItems.length > 1 && (
+                                    <div className="border border-neutral-200/80 rounded-xl divide-y divide-neutral-100 bg-white overflow-hidden">
+                                        {attachmentItems.map((att, idx) => {
+                                            const url = att.file_path_url ? getStorageUrl(att.file_path_url) : '';
+                                            const isActive = idx === safeAttachmentIdx;
+                                            return (
+                                                <div
+                                                    key={att.id_lampiran || `row-${idx}`}
+                                                    className={clsx(
+                                                        'px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs',
+                                                        isActive ? 'bg-neutral-50/90' : 'bg-white'
+                                                    )}
+                                                >
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setSelectedAttachmentIdx(idx)}
+                                                        className="min-w-0 flex-1 text-left flex items-center gap-2.5 cursor-pointer group"
+                                                    >
+                                                        <span className="w-5 h-5 rounded-md bg-neutral-100 border border-neutral-200 font-mono text-[11px] font-bold text-neutral-700 flex items-center justify-center shrink-0">
+                                                            {idx + 1}
+                                                        </span>
+                                                        <div className="min-w-0">
+                                                            <p className="font-semibold text-neutral-900 group-hover:text-[#D6001C] truncate">
+                                                                {att.nama_lampiran || `Lampiran ${idx + 1}`}
+                                                            </p>
+                                                            <p className="text-[11px] text-neutral-500">
+                                                                {getHumanContentTypeLabel(att.tipe_lampiran)}
+                                                            </p>
+                                                        </div>
+                                                    </button>
+                                                    {url && (
+                                                        <a
+                                                            href={url}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-semibold text-neutral-800 shrink-0"
+                                                        >
+                                                            <span>Buka</span>
+                                                            <ExternalLink className="w-3 h-3" />
+                                                        </a>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                )}
                             </div>
 
                             {/* Monitoring Akses & Progres Siswa (khusus Pengajar/Admin) */}
@@ -868,211 +950,23 @@ export default function MaterialDetailPage() {
                                 </div>
                             </div>
 
-                            {/* Lampiran & Berkas Editor (Flat, tanpa nested card border) */}
-                            <div className="space-y-4">
-                                <div className="flex items-center justify-between gap-2">
-                                    <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-700 flex items-center gap-1.5">
-                                        <FileText className="w-3.5 h-3.5 text-neutral-500" />
-                                        <span>Lampiran Pembelajaran</span>
-                                    </h2>
-                                    <span className="text-xs text-neutral-500 font-mono">
-                                        {changeAttachment ? 'Mengganti berkas' : 'Berkas saat ini'}
-                                    </span>
-                                </div>
-
-                                <div className="flex items-start sm:items-center justify-between gap-3 py-3 border-y border-neutral-200/80">
-                                    <div className="flex items-center gap-3 min-w-0">
-                                        <div className="w-10 h-10 rounded-xl bg-neutral-100 border border-neutral-200/80 flex items-center justify-center shrink-0">
-                                            {material.contentType === 'video' || material.contentType === 'tautan_video' ? (
-                                                <Video className="w-5 h-5 text-neutral-600" />
-                                            ) : material.contentType === 'link' || material.contentType === 'url_eksternal' ? (
-                                                <LinkIcon className="w-5 h-5 text-neutral-600" />
-                                            ) : (
-                                                <FileText className="w-5 h-5 text-neutral-600" />
-                                            )}
-                                        </div>
-                                        <div className="min-w-0">
-                                            <p className="text-sm sm:text-xs font-bold text-neutral-900 truncate">
-                                                {material.lampiran?.[0]?.nama_lampiran || material.title || 'Berkas Lampiran'}
-                                            </p>
-                                            <p className="text-xs text-neutral-500 truncate font-mono">
-                                                {material.contentUrl || 'Tidak ada URL berkas'}
-                                            </p>
-                                        </div>
-                                    </div>
-
-                                    {!changeAttachment ? (
-                                        <button
-                                            type="button"
-                                            onClick={() => setChangeAttachment(true)}
-                                            className="inline-flex items-center gap-1.5 h-10 sm:h-9 px-3.5 rounded-xl border border-neutral-300 hover:border-neutral-400 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-semibold transition-all shrink-0 cursor-pointer"
-                                        >
-                                            <Upload className="w-3.5 h-3.5 text-neutral-500" />
-                                            <span>Ganti Berkas</span>
-                                        </button>
-                                    ) : (
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setChangeAttachment(false);
-                                                setEditFile(null);
-                                            }}
-                                            className="text-xs text-neutral-600 hover:text-neutral-900 underline font-semibold shrink-0 cursor-pointer py-1.5"
-                                        >
-                                            Batal Ganti
-                                        </button>
-                                    )}
-                                </div>
-
-                                {changeAttachment && (
-                                    <div className="space-y-4 pt-1 animate-in fade-in duration-200">
-                                        <div className="grid grid-cols-3 gap-1.5 p-1 bg-neutral-100 rounded-xl max-w-md">
-                                            <button
-                                                type="button"
-                                                onClick={() => setEditAttachmentType('file_berkas')}
-                                                className={clsx(
-                                                    'min-h-[40px] sm:min-h-0 py-2 sm:py-1.5 px-3 rounded-lg text-[13px] sm:text-xs font-semibold transition-all cursor-pointer',
-                                                    editAttachmentType === 'file_berkas'
-                                                        ? 'bg-white text-neutral-900 shadow-2xs font-bold'
-                                                        : 'text-neutral-500 hover:text-neutral-800'
-                                                )}
-                                            >
-                                                Berkas
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setEditAttachmentType('tautan_video')}
-                                                className={clsx(
-                                                    'min-h-[40px] sm:min-h-0 py-2 sm:py-1.5 px-3 rounded-lg text-[13px] sm:text-xs font-semibold transition-all cursor-pointer',
-                                                    editAttachmentType === 'tautan_video'
-                                                        ? 'bg-white text-neutral-900 shadow-2xs font-bold'
-                                                        : 'text-neutral-500 hover:text-neutral-800'
-                                                )}
-                                            >
-                                                Video
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setEditAttachmentType('url_eksternal')}
-                                                className={clsx(
-                                                    'min-h-[40px] sm:min-h-0 py-2 sm:py-1.5 px-3 rounded-lg text-[13px] sm:text-xs font-semibold transition-all cursor-pointer',
-                                                    editAttachmentType === 'url_eksternal'
-                                                        ? 'bg-white text-neutral-900 shadow-2xs font-bold'
-                                                        : 'text-neutral-500 hover:text-neutral-800'
-                                                )}
-                                            >
-                                                Tautan
-                                            </button>
-                                        </div>
-
-                                        <div className="space-y-1.5">
-                                            <label className="text-xs font-bold uppercase tracking-wider text-neutral-600 block">
-                                                Label / Nama Lampiran
-                                            </label>
-                                            <input
-                                                type="text"
-                                                value={editAttachmentName}
-                                                onChange={e => setEditAttachmentName(e.target.value)}
-                                                placeholder="Nama berkas atau lampiran..."
-                                                className="w-full h-11 sm:h-10 text-base sm:text-sm text-neutral-900 border border-neutral-300 rounded-xl px-3.5 py-2 focus:outline-none focus:border-[#D6001C] bg-white transition-colors"
-                                            />
-                                        </div>
-
-                                        {editAttachmentType === 'file_berkas' && (
-                                            <div className="space-y-1.5">
-                                                <label className="text-xs font-bold uppercase tracking-wider text-neutral-600 block">
-                                                    Berkas Modul / Video MP4 / File Praktik
-                                                </label>
-                                                <input
-                                                    ref={fileInputRef}
-                                                    type="file"
-                                                    accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.rar,.sql,.pkt,.txt,.csv,.mp4,.webm"
-                                                    onChange={e => {
-                                                        const file = e.target.files?.[0] || null;
-                                                        if (file && file.size > 15 * 1024 * 1024) {
-                                                            setErrorMessage('Ukuran berkas maksimal 15MB.');
-                                                            if (fileInputRef.current) fileInputRef.current.value = '';
-                                                            return;
-                                                        }
-                                                        setErrorMessage(null);
-                                                        setEditFile(file);
-                                                        if (file && !editAttachmentName) {
-                                                            setEditAttachmentName(file.name.replace(/\.[^/.]+$/, ''));
-                                                        }
-                                                    }}
-                                                    className="hidden"
-                                                />
-                                                <div
-                                                    onClick={() => fileInputRef.current?.click()}
-                                                    className={clsx(
-                                                        'p-5 rounded-xl border-2 border-dashed text-center cursor-pointer transition-all',
-                                                        editFile
-                                                            ? 'border-emerald-500 bg-neutral-50'
-                                                            : 'border-neutral-300 hover:border-neutral-400 bg-neutral-50/50 hover:bg-neutral-50'
-                                                    )}
-                                                >
-                                                    <Upload className={clsx('w-6 h-6 mx-auto mb-1.5', editFile ? 'text-emerald-600' : 'text-neutral-400')} />
-                                                    {editFile ? (
-                                                        <div className="space-y-0.5">
-                                                            <p className="text-sm sm:text-xs font-bold text-emerald-700">{editFile.name}</p>
-                                                            <p className="text-xs text-neutral-500 font-mono">
-                                                                {(editFile.size / (1024 * 1024)).toFixed(2)} MB • Siap disimpan
-                                                            </p>
-                                                        </div>
-                                                    ) : (
-                                                        <div className="space-y-0.5">
-                                                            <p className="text-sm sm:text-xs font-bold text-neutral-800">Pilih berkas modul atau praktik</p>
-                                                            <p className="text-xs text-neutral-400 font-mono">PDF, PPTX, DOCX, ZIP/SQL/PKT, MP4 (maks 15MB)</p>
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        )}
-
-                                        {(editAttachmentType === 'url_eksternal' || editAttachmentType === 'tautan_video') && (
-                                            <div className="space-y-1.5">
-                                                <label className="text-xs font-bold uppercase tracking-wider text-neutral-600 block">
-                                                    {editAttachmentType === 'tautan_video' ? 'Tautan URL Video Pembelajaran' : 'Tautan URL Sumber Dokumen'}
-                                                </label>
-                                                <div className="relative">
-                                                    <LinkIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
-                                                    <input
-                                                        type="text"
-                                                        inputMode="url"
-                                                        value={editUrl}
-                                                        onChange={(e) => {
-                                                            setEditUrl(e.target.value);
-                                                            if (errorMessage?.includes('URL') || errorMessage?.includes('tautan')) setErrorMessage(null);
-                                                        }}
-                                                        placeholder={
-                                                            editAttachmentType === 'tautan_video'
-                                                                ? 'https://youtube.com/watch?v=...'
-                                                                : 'https://drive.google.com/...'
-                                                        }
-                                                        className={clsx(
-                                                            'w-full h-11 sm:h-10 text-base sm:text-sm text-neutral-900 border rounded-xl pl-10 pr-3.5 py-2 focus:outline-none bg-white transition-colors font-mono',
-                                                            errorMessage?.includes('URL') || errorMessage?.includes('tautan')
-                                                                ? 'border-red-500 focus:border-red-600'
-                                                                : 'border-neutral-300 focus:border-[#D6001C]'
-                                                        )}
-                                                    />
-                                                </div>
-                                            </div>
-                                        )}
-                                    </div>
+                            {/* Multi-Lampiran Editor */}
+                            <MaterialAttachmentListEditor
+                                items={editAttachments}
+                                onChange={setEditAttachments}
+                                onError={setErrorMessage}
+                                hasAttachmentError={Boolean(
+                                    errorMessage &&
+                                        (errorMessage.includes('Lampiran') ||
+                                            errorMessage.includes('berkas') ||
+                                            errorMessage.includes('URL') ||
+                                            errorMessage.includes('MB'))
                                 )}
+                            />
 
-                                {!changeAttachment && (
-                                    <div className="space-y-2 pt-2">
-                                        <span className="text-xs font-semibold text-neutral-500 block">Pratinjau Modul Saat Ini:</span>
-                                        {renderPreview()}
-                                    </div>
-                                )}
-
-                                {/* Tombol Simpan/Batal di bawah form edit agar tidak perlu scroll ke atas */}
-                                <div className="pt-4 border-t border-neutral-200/80">
-                                    {renderEditActionButtons()}
-                                </div>
+                            {/* Tombol Simpan/Batal di bawah form edit agar tidak perlu scroll ke atas */}
+                            <div className="pt-4 border-t border-neutral-200/80">
+                                {renderEditActionButtons()}
                             </div>
                         </div>
                     )}

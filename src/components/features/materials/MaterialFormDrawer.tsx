@@ -1,9 +1,13 @@
 'use client';
 
-import React, { RefObject } from 'react';
-import { X, AlertCircle, Upload, Loader2 } from 'lucide-react';
+import React from 'react';
+import { X, AlertCircle, Loader2 } from 'lucide-react';
 import clsx from 'clsx';
 import { SubjectDTO, UserRole } from '@/types/api';
+import {
+    AttachmentDraftItem,
+    MaterialAttachmentListEditor,
+} from './MaterialAttachmentListEditor';
 
 interface MaterialFormDrawerProps {
     isOpen: boolean;
@@ -25,16 +29,12 @@ interface MaterialFormDrawerProps {
     setFormDescription: (value: string) => void;
     formChallenge: string;
     setFormChallenge: (value: string) => void;
-    formAttachmentMode: 'file' | 'video' | 'link';
-    setFormAttachmentMode: (value: 'file' | 'video' | 'link') => void;
-    formFile: File | null;
-    formUrl: string;
-    setFormUrl: (value: string) => void;
+    formAttachments: AttachmentDraftItem[];
+    setFormAttachments: (items: AttachmentDraftItem[]) => void;
     formError: string | null;
+    setFormError: (msg: string | null) => void;
     isSubmitting: boolean;
-    fileInputRef: RefObject<HTMLInputElement | null>;
     onClose: () => void;
-    onFileSelect: (e: React.ChangeEvent<HTMLInputElement>) => void;
     onSubmit: (e: React.FormEvent) => void;
 }
 
@@ -61,16 +61,12 @@ export function MaterialFormDrawer({
     setFormDescription,
     formChallenge,
     setFormChallenge,
-    formAttachmentMode,
-    setFormAttachmentMode,
-    formFile,
-    formUrl,
-    setFormUrl,
+    formAttachments,
+    setFormAttachments,
     formError,
+    setFormError,
     isSubmitting,
-    fileInputRef,
     onClose,
-    onFileSelect,
     onSubmit,
 }: MaterialFormDrawerProps) {
     if (!isOpen) return null;
@@ -257,111 +253,19 @@ export function MaterialFormDrawer({
                         />
                     </div>
 
-                    {/* Lampiran Dokumen: Berkas, Video, atau Tautan */}
-                    <div className="space-y-2.5 pt-2 border-t border-neutral-100">
-                        <label className="block text-[13px] md:text-xs font-bold text-neutral-700">
-                            Lampiran Pembelajaran <span className="text-[#D6001C]">*</span>
-                        </label>
-
-                        <div className="grid grid-cols-3 gap-1.5 p-1 bg-neutral-100 rounded-xl">
-                            <button
-                                type="button"
-                                onClick={() => setFormAttachmentMode('file')}
-                                className={clsx(
-                                    'min-h-[40px] md:min-h-[34px] py-2 md:py-1.5 rounded-lg text-[13px] md:text-xs font-semibold transition-all cursor-pointer text-center',
-                                    formAttachmentMode === 'file'
-                                        ? 'bg-white text-neutral-900 shadow-2xs font-bold'
-                                        : 'text-neutral-500 hover:text-neutral-800'
-                                )}
-                            >
-                                Berkas
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setFormAttachmentMode('video')}
-                                className={clsx(
-                                    'min-h-[40px] md:min-h-[34px] py-2 md:py-1.5 rounded-lg text-[13px] md:text-xs font-semibold transition-all cursor-pointer text-center',
-                                    formAttachmentMode === 'video'
-                                        ? 'bg-white text-neutral-900 shadow-2xs font-bold'
-                                        : 'text-neutral-500 hover:text-neutral-800'
-                                )}
-                            >
-                                Video
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setFormAttachmentMode('link')}
-                                className={clsx(
-                                    'min-h-[40px] md:min-h-[34px] py-2 md:py-1.5 rounded-lg text-[13px] md:text-xs font-semibold transition-all cursor-pointer text-center',
-                                    formAttachmentMode === 'link'
-                                        ? 'bg-white text-neutral-900 shadow-2xs font-bold'
-                                        : 'text-neutral-500 hover:text-neutral-800'
-                                )}
-                            >
-                                Tautan
-                            </button>
-                        </div>
-
-                        {formAttachmentMode === 'file' ? (
-                            <div className="space-y-1.5">
-                                <div
-                                    onClick={() => fileInputRef.current?.click()}
-                                    className={clsx(
-                                        'p-5 md:p-4 border-2 border-dashed rounded-xl text-center cursor-pointer transition-colors',
-                                        formError?.includes('berkas') || formError?.includes('MB')
-                                            ? 'border-red-400 hover:border-red-500 bg-red-50/30'
-                                            : 'border-neutral-200 hover:border-neutral-400 bg-neutral-50/50'
-                                    )}
-                                >
-                                    <Upload className="w-5 h-5 text-neutral-400 mx-auto mb-1.5" />
-                                    {formFile ? (
-                                        <p className="text-[13px] md:text-xs font-semibold text-neutral-800 truncate">
-                                            {formFile.name}
-                                        </p>
-                                    ) : (
-                                        <>
-                                            <p className="text-[13px] md:text-xs font-semibold text-neutral-700">
-                                                Pilih PDF, PPTX, DOCX, Video MP4, atau ZIP/SQL/PKT
-                                            </p>
-                                            <p className="text-xs md:text-[11px] text-neutral-500 mt-0.5">Maksimal 15 MB</p>
-                                        </>
-                                    )}
-                                </div>
-                                <input
-                                    ref={fileInputRef}
-                                    type="file"
-                                    accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.rar,.sql,.pkt,.txt,.csv,.mp4,.webm"
-                                    onChange={onFileSelect}
-                                    className="hidden"
-                                />
-                            </div>
-                        ) : (
-                            <div className="space-y-1.5">
-                                <input
-                                    type="text"
-                                    inputMode="url"
-                                    placeholder={
-                                        formAttachmentMode === 'video'
-                                            ? 'https://youtube.com/watch?v=... atau tautan video'
-                                            : 'https://drive.google.com/...'
-                                    }
-                                    value={formUrl}
-                                    onChange={(e) => setFormUrl(e.target.value)}
-                                    className={clsx(
-                                        'w-full h-11 md:h-10 px-3.5 md:px-3 rounded-xl border bg-white text-base md:text-xs font-mono text-neutral-900 placeholder:text-neutral-400 focus:outline-none transition-colors',
-                                        formError?.includes('URL') || formError?.includes('Tautan')
-                                            ? 'border-red-500 focus:border-red-600'
-                                            : 'border-neutral-200 focus:border-[#D6001C]'
-                                    )}
-                                />
-                                {formAttachmentMode === 'video' && (
-                                    <p className="text-xs text-neutral-500">
-                                        Mendukung tautan YouTube, Vimeo, atau Google Drive video.
-                                    </p>
-                                )}
-                            </div>
+                    {/* Lampiran Pembelajaran (Mendukung 1 atau Lebih Dokumen/Video/Tautan) */}
+                    <MaterialAttachmentListEditor
+                        items={formAttachments}
+                        onChange={setFormAttachments}
+                        onError={setFormError}
+                        hasAttachmentError={Boolean(
+                            formError &&
+                                (formError.includes('Lampiran') ||
+                                    formError.includes('berkas') ||
+                                    formError.includes('URL') ||
+                                    formError.includes('MB'))
                         )}
-                    </div>
+                    />
                 </form>
 
                 {/* Drawer Footer Actions */}
