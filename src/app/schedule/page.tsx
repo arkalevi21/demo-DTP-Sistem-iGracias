@@ -428,6 +428,42 @@ export default function SchedulePage() {
                       })
                     : undefined;
 
+                const adjKey = `${isoDate}:${targetBidangId || 'all'}`;
+                const slotAdj = adjustments[adjKey] || adjustments[`${isoDate}:all`];
+                const subjectPengajar = sub?.pengajar || [];
+                const masterInternalMentor = subjectPengajar.find(
+                    (p) => p.role === 'pengajar_internal' || p.role === 'internal_mentor'
+                )?.nama_lengkap;
+                const masterIndustryMentor = subjectPengajar.find(
+                    (p) => p.role === 'pengajar_industri' || p.role === 'industry_mentor'
+                )?.nama_lengkap;
+                const hasRealSlotActivity = Boolean(
+                    matchedJournal || matchedMaterial || matchedLogbook || slotAdj
+                );
+
+                // Jika bidang belum memiliki Mentor Industri (dan pengguna bukan Mentor Industri),
+                // jangan tampilkan slot kosong hari Kamis kecuali ada materi, jurnal, atau penyesuaian jadwal nyata.
+                if (
+                    sessionType === 'Industrial' &&
+                    !masterIndustryMentor &&
+                    !isIndustryMentor &&
+                    !hasRealSlotActivity
+                ) {
+                    continue;
+                }
+
+                // Jika bidang sudah punya pengajar tetapi belum ada Guru Internal (Rabu),
+                // lewati slot kosong hari Rabu kecuali ada data aktivitas nyata.
+                if (
+                    sessionType === 'Internal' &&
+                    subjectPengajar.length > 0 &&
+                    !masterInternalMentor &&
+                    !isInternalTeacher &&
+                    !hasRealSlotActivity
+                ) {
+                    continue;
+                }
+
                 const hasJournal = Boolean(matchedJournal);
                 const hasMaterial = Boolean(matchedMaterial);
                 const hasStudentLogbook = Boolean(matchedLogbook);
@@ -436,14 +472,6 @@ export default function SchedulePage() {
 
                 const hasRealTopic = Boolean(matchedJournal?.topic || matchedMaterial?.title);
                 const topic = matchedJournal?.topic || matchedMaterial?.title || 'Belum ada materi';
-
-                const subjectPengajar = sub?.pengajar || [];
-                const masterInternalMentor = subjectPengajar.find(
-                    (p) => p.role === 'pengajar_internal' || p.role === 'internal_mentor'
-                )?.nama_lengkap;
-                const masterIndustryMentor = subjectPengajar.find(
-                    (p) => p.role === 'pengajar_industri' || p.role === 'industry_mentor'
-                )?.nama_lengkap;
 
                 let mentor = matchedJournal?.mentorName || matchedMaterial?.teacherName;
                 if (!mentor) {
@@ -508,8 +536,6 @@ export default function SchedulePage() {
                     statusTextColor = 'text-blue-700';
                 }
 
-                const adjKey = `${isoDate}:${targetBidangId || 'all'}`;
-                const slotAdj = adjustments[adjKey] || adjustments[`${isoDate}:all`];
                 const timeRange = slotAdj?.timeRange || formatClockRange(matchedJournal?.waktu_mulai, matchedJournal?.waktu_selesai);
 
                 slots.push({
@@ -597,6 +623,28 @@ export default function SchedulePage() {
     }, [monthlySlots]);
 
     // Filter linimasa ketika pengguna mengetuk tanggal tertentu (opsional toggle)
+    const hasIndustrySchedule = useMemo(() => {
+        if (isIndustryMentor) return true;
+        const hasAssignedIndustry = scopedSubjects.some((sub) =>
+            (sub.pengajar || []).some(
+                (p) => p.role === 'pengajar_industri' || p.role === 'industry_mentor'
+            )
+        );
+        if (hasAssignedIndustry) return true;
+        return monthlySlots.some((slot) => slot.dayOfWeek === 4);
+    }, [isIndustryMentor, scopedSubjects, monthlySlots]);
+
+    const dayFilterOptions = useMemo(() => {
+        if (!hasIndustrySchedule) {
+            return [{ key: 3 as const, label: 'Rabu (Internal)' }];
+        }
+        return [
+            { key: 'all' as const, label: 'Semua (Rabu & Kamis)' },
+            { key: 3 as const, label: 'Rabu (Internal)' },
+            { key: 4 as const, label: 'Kamis (Industri)' },
+        ];
+    }, [hasIndustrySchedule]);
+
     const visibleSlots = useMemo(() => {
         if (!highlightedDateIso) return monthlySlots;
         const filtered = monthlySlots.filter((s) => s.isoDate === highlightedDateIso);
@@ -843,25 +891,24 @@ export default function SchedulePage() {
             {/* ── FILTER LINTAS HARI (Semua / Rabu / Kamis + Bidang Admin) ── */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-1">
                 <div className="inline-flex items-center bg-neutral-100 p-1 rounded-xl gap-1 overflow-x-auto">
-                    {[
-                        { key: 'all' as const, label: 'Semua (Rabu & Kamis)' },
-                        { key: 3 as const, label: 'Rabu (Internal)' },
-                        { key: 4 as const, label: 'Kamis (Industri)' },
-                    ].map((item) => (
-                        <button
-                            key={String(item.key)}
-                            type="button"
-                            onClick={() => setSelectedDayFilter(item.key)}
-                            className={clsx(
-                                'min-h-[38px] sm:min-h-[34px] px-3 py-2 sm:py-1.5 rounded-lg text-[13px] sm:text-xs font-bold transition-all cursor-pointer whitespace-nowrap',
-                                selectedDayFilter === item.key
-                                    ? 'bg-neutral-900 text-white shadow-2xs'
-                                    : 'text-neutral-600 hover:text-neutral-900'
-                            )}
-                        >
-                            {item.label}
-                        </button>
-                    ))}
+                    {dayFilterOptions.map((item) => {
+                        const isSelected = !hasIndustrySchedule ? item.key === 3 : selectedDayFilter === item.key;
+                        return (
+                            <button
+                                key={String(item.key)}
+                                type="button"
+                                onClick={() => setSelectedDayFilter(item.key)}
+                                className={clsx(
+                                    'min-h-[38px] sm:min-h-[34px] px-3 py-2 sm:py-1.5 rounded-lg text-[13px] sm:text-xs font-bold transition-all cursor-pointer whitespace-nowrap',
+                                    isSelected
+                                        ? 'bg-neutral-900 text-white shadow-2xs'
+                                        : 'text-neutral-600 hover:text-neutral-900'
+                                )}
+                            >
+                                {item.label}
+                            </button>
+                        );
+                    })}
                 </div>
 
                 {isAdmin && subjects.length > 0 && (

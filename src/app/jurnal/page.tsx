@@ -17,9 +17,10 @@ import clsx from 'clsx';
 import { sesiBelajarService, SesiKelasStatus, SiswaSesiItem, OpsiMateriItem } from '@/services/sesiBelajarService';
 import { materialService } from '@/services/materialService';
 import { journalService, markJournalSlotFilledReminder } from '@/services/journalService';
+import { subjectService } from '@/services/subjectService';
 import { authStorage } from '@/services/apiClient';
 import { useSidebar } from '@/components/SidebarContext';
-import { AppUserDTO, JournalEntry, JournalFollowUpStatus } from '@/types';
+import { AppUserDTO, JournalEntry, JournalFollowUpStatus, SubjectDTO } from '@/types';
 import { asRecord, optStr } from '@/utils/apiHelpers';
 import { getCurrentSemesterLabel } from '@/utils/dateHelpers';
 import { findLatestPartnerJournal } from '@/components/dashboard/mentor/mentorDashboardHelpers';
@@ -51,6 +52,7 @@ export default function JurnalPage() {
     // Master data dari backend pengajar
     const [students, setStudents] = useState<SiswaSesiItem[]>([]);
     const [materiList, setMateriList] = useState<OpsiMateriItem[]>([]);
+    const [subjects, setSubjects] = useState<SubjectDTO[]>([]);
     const [allJournals, setAllJournals] = useState<JournalEntry[]>([]);
     const [sessionDate, setSessionDate] = useState<string>(() => new Date().toLocaleDateString('sv-SE'));
 
@@ -119,15 +121,17 @@ export default function JurnalPage() {
                 }));
 
                 const targetSesiId = sStatus.id_sesi || sStatus.id;
-                const [stList, mList, allMats, jList] = await Promise.all([
+                const [stList, mList, allMats, jList, subList] = await Promise.all([
                     sesiBelajarService.getDaftarSiswa(targetSesiId).catch(() => []),
                     sesiBelajarService.getOpsiMateri().catch(() => []),
                     materialService.getAll().catch(() => []),
                     journalService.getAll().catch(() => [] as JournalEntry[]),
+                    subjectService.getAll().catch(() => [] as SubjectDTO[]),
                 ]);
 
                 if (!isMounted) return;
                 setAllJournals(jList || []);
+                setSubjects(subList || []);
 
                 // Gabungkan materi dari materialService (berisi tanggal_sesi dari Kelola Materi) dan getOpsiMateri
                 const combinedMaterials: OpsiMateriItem[] = [];
@@ -1113,6 +1117,23 @@ export default function JurnalPage() {
         });
     }, [allJournals, isIndustryMentor, currentUser, mentorBidangName]);
 
+    const hasPartnerInBidang = useMemo(() => {
+        if (partnerLatestJournal) return true;
+        const myBidangId = currentUser?.bidang_id ? String(currentUser.bidang_id) : '';
+        const matchedSubject = subjects.find(
+            (s) =>
+                (myBidangId && String(s.id) === myBidangId) ||
+                (mentorBidangName && s.name.trim().toLowerCase() === mentorBidangName.trim().toLowerCase())
+        );
+        if (!matchedSubject) return false;
+        return (matchedSubject.pengajar || []).some((p) => {
+            const r = String(p.role || '').toLowerCase();
+            return isIndustryMentor
+                ? r === 'pengajar_internal' || r === 'internal_mentor'
+                : r === 'pengajar_industri' || r === 'industry_mentor';
+        });
+    }, [partnerLatestJournal, subjects, currentUser, mentorBidangName, isIndustryMentor]);
+
     // Modul yang terjadwal pada tanggal sesi yang aktif
     const matchedMaterialToday = useMemo(() => {
         return (
@@ -1382,6 +1403,7 @@ export default function JurnalPage() {
                     matchedMaterialToday={matchedMaterialToday}
                     partnerLatestJournal={partnerLatestJournal}
                     partnerRoleLabel={partnerRoleLabel}
+                    hasPartnerInBidang={hasPartnerInBidang}
                     materiList={materiList}
                     selectedMateriId={selectedMateriId}
                     setSelectedMateriId={(id) => {

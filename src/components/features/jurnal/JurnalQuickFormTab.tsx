@@ -39,6 +39,7 @@ interface JurnalQuickFormTabProps {
     matchedMaterialToday: OpsiMateriItem | null;
     partnerLatestJournal?: JournalEntry | null;
     partnerRoleLabel?: string;
+    hasPartnerInBidang?: boolean;
     materiList: OpsiMateriItem[];
     selectedMateriId: string;
     setSelectedMateriId: (id: string) => void;
@@ -107,6 +108,7 @@ export function JurnalQuickFormTab({
     matchedMaterialToday,
     partnerLatestJournal,
     partnerRoleLabel = 'Partner Lintas Hari',
+    hasPartnerInBidang = true,
     materiList,
     selectedMateriId,
     setSelectedMateriId,
@@ -168,6 +170,7 @@ export function JurnalQuickFormTab({
     return (
         <div className="space-y-4">
             {/* SINERGI LINTAS HARI (RABU <-> KAMIS): CATATAN PERTEMUAN PARTNER SEBELUMNYA (Flat edge-to-edge di mobile) */}
+            {(hasPartnerInBidang || Boolean(partnerLatestJournal)) && (
             <div className="-mx-3.5 sm:mx-0 bg-white border-y sm:border border-neutral-200/90 sm:rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-neutral-100">
                     <div className="flex items-center gap-2 min-w-0">
@@ -227,6 +230,7 @@ export function JurnalQuickFormTab({
                     </p>
                 )}
             </div>
+            )}
 
             {/* KONDISI 1: SESI HARI INI TELAH SELESAI & TERKUNCI */}
             {(sesiStatus.is_completed_today || justCompletedSession) && (
