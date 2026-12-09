@@ -13,8 +13,8 @@
   --color-brand-purple: #72358C;
   --color-brand-accent: #F2EA7E;
   --color-brand-light: #F2F2F2;
-  --font-sans: var(--font-sans-inter), Arial, Helvetica, sans-serif;
-  --font-mono: var(--font-mono-jb), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
 html {
@@ -31,7 +31,20 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   touch-action: manipulation;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+.font-mono {
+  font-variant-numeric: tabular-nums;
 }
 
 .no-scrollbar {

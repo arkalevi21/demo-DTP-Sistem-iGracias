@@ -158,7 +158,7 @@ export const competitionService = {
             const res = await apiClient.post('/klaim-prestasi', payload);
             return res.data || res;
         }
-        return { success: true, message: 'Prestasi berhasil diklaim' };
+        return { success: true, message: 'Prestasi berhasil ditambahkan' };
     },
 
     async updatePrestasi(id: number | string, payload: FormData | Partial<KlaimPrestasiDTO>): Promise<RawRecord | unknown> {

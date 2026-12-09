@@ -17,6 +17,7 @@ import { Material } from '@/types';
 import { AppUserDTO } from '@/types/api';
 import { getSafeAvatarUrl } from '@/utils/imageHelper';
 import { getStorageUrl } from '@/services/apiClient';
+import { normalizeHttpUrlInput } from '@/utils/urlHelper';
 
 function isEmbeddableDoc(url: string): boolean {
     const cleanUrl = url.split('?')[0].toLowerCase();
@@ -224,9 +225,27 @@ export default function MaterialDetailPage() {
             return;
         }
 
-        if (changeAttachment && !editFile && !editUrl.trim()) {
-            setErrorMessage('Silakan unggah berkas dokumen atau masukkan tautan URL.');
-            return;
+        let normalizedEditUrl = '';
+        if (changeAttachment) {
+            if (editAttachmentType === 'file_berkas' && !editFile) {
+                setErrorMessage('Silakan pilih berkas modul atau praktik untuk diunggah.');
+                return;
+            }
+            if (editAttachmentType === 'url_eksternal' || editAttachmentType === 'tautan_video') {
+                if (!editUrl.trim()) {
+                    setErrorMessage('Tautan URL lampiran wajib diisi.');
+                    return;
+                }
+                const parsed = normalizeHttpUrlInput(editUrl.trim());
+                if (!parsed) {
+                    setErrorMessage('Format tautan URL tidak valid. Awali dengan http:// atau https://.');
+                    return;
+                }
+                normalizedEditUrl = parsed;
+            } else if (!editFile && !editUrl.trim()) {
+                setErrorMessage('Silakan unggah berkas dokumen atau masukkan tautan URL.');
+                return;
+            }
         }
 
         setIsSaving(true);
@@ -245,11 +264,11 @@ export default function MaterialDetailPage() {
                 formData.append('nama_lampiran', editAttachmentName.trim() || editTitle.trim());
                 if (editAttachmentType === 'file_berkas' && editFile) {
                     formData.append('file', editFile);
-                } else if ((editAttachmentType === 'url_eksternal' || editAttachmentType === 'tautan_video') && editUrl.trim()) {
-                    formData.append('url', editUrl.trim());
+                } else if ((editAttachmentType === 'url_eksternal' || editAttachmentType === 'tautan_video') && normalizedEditUrl) {
+                    formData.append('url', normalizedEditUrl);
                 } else {
                     if (editFile) formData.append('file', editFile);
-                    if (editUrl.trim()) formData.append('url', editUrl.trim());
+                    if (editUrl.trim()) formData.append('url', normalizedEditUrl || editUrl.trim());
                 }
             }
 
@@ -778,10 +797,18 @@ export default function MaterialDetailPage() {
                                     <input
                                         type="text"
                                         value={editTitle}
-                                        onChange={e => setEditTitle(e.target.value)}
+                                        onChange={(e) => {
+                                            setEditTitle(e.target.value);
+                                            if (errorMessage?.includes('Judul')) setErrorMessage(null);
+                                        }}
                                         maxLength={150}
                                         placeholder="Judul materi..."
-                                        className="w-full text-lg sm:text-xl font-extrabold text-neutral-900 border border-neutral-300 rounded-xl px-3.5 py-3 sm:py-2.5 focus:outline-none focus:border-[#D6001C] bg-white transition-colors"
+                                        className={clsx(
+                                            'w-full text-lg sm:text-xl font-extrabold text-neutral-900 border rounded-xl px-3.5 py-3 sm:py-2.5 focus:outline-none bg-white transition-colors',
+                                            errorMessage?.includes('Judul')
+                                                ? 'border-red-500 focus:border-red-600'
+                                                : 'border-neutral-300 focus:border-[#D6001C]'
+                                        )}
                                     />
                                     <p className="text-xs text-neutral-400 text-right font-mono">
                                         {editTitle.length}/150 karakter
@@ -1010,15 +1037,24 @@ export default function MaterialDetailPage() {
                                                 <div className="relative">
                                                     <LinkIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
                                                     <input
-                                                        type="url"
+                                                        type="text"
+                                                        inputMode="url"
                                                         value={editUrl}
-                                                        onChange={e => setEditUrl(e.target.value)}
+                                                        onChange={(e) => {
+                                                            setEditUrl(e.target.value);
+                                                            if (errorMessage?.includes('URL') || errorMessage?.includes('tautan')) setErrorMessage(null);
+                                                        }}
                                                         placeholder={
                                                             editAttachmentType === 'tautan_video'
                                                                 ? 'https://youtube.com/watch?v=...'
                                                                 : 'https://drive.google.com/...'
                                                         }
-                                                        className="w-full h-11 sm:h-10 text-base sm:text-sm text-neutral-900 border border-neutral-300 rounded-xl pl-10 pr-3.5 py-2 focus:outline-none focus:border-[#D6001C] bg-white transition-colors font-mono"
+                                                        className={clsx(
+                                                            'w-full h-11 sm:h-10 text-base sm:text-sm text-neutral-900 border rounded-xl pl-10 pr-3.5 py-2 focus:outline-none bg-white transition-colors font-mono',
+                                                            errorMessage?.includes('URL') || errorMessage?.includes('tautan')
+                                                                ? 'border-red-500 focus:border-red-600'
+                                                                : 'border-neutral-300 focus:border-[#D6001C]'
+                                                        )}
                                                     />
                                                 </div>
                                             </div>

@@ -45,6 +45,8 @@ interface JurnalQuickFormTabProps {
     teacherDisplayName: string;
     validationStatus?: string;
     validationNote?: string;
+    isRevisionMode?: boolean;
+    onStartRevision?: () => void;
     theoryActivities: string;
     setTheoryActivities: (val: string) => void;
     practiceActivities: string;
@@ -59,6 +61,12 @@ interface JurnalQuickFormTabProps {
     setRekomendasiBerikutnya: (val: string) => void;
     fileInputRef: RefObject<HTMLInputElement | null>;
     fotoFile: File | null;
+    fieldErrors?: {
+        materi?: string;
+        ringkasan?: string;
+        activities?: string;
+        foto?: string;
+    };
     students: SiswaSesiItem[];
     attendance: Record<string, 'hadir' | 'izin' | 'sakit' | 'alfa'>;
     attendanceNotes: Record<string, string>;
@@ -105,6 +113,8 @@ export function JurnalQuickFormTab({
     teacherDisplayName,
     validationStatus = 'menunggu',
     validationNote,
+    isRevisionMode = false,
+    onStartRevision,
     theoryActivities,
     setTheoryActivities,
     practiceActivities,
@@ -119,6 +129,7 @@ export function JurnalQuickFormTab({
     setRekomendasiBerikutnya,
     fileInputRef,
     fotoFile,
+    fieldErrors = {},
     students,
     attendance,
     attendanceNotes,
@@ -267,6 +278,16 @@ export function JurnalQuickFormTab({
                     </div>
 
                     <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 sm:gap-3">
+                        {validationStatus === 'perlu_revisi' && onStartRevision && (
+                            <button
+                                type="button"
+                                onClick={onStartRevision}
+                                className="w-full sm:w-auto px-5 h-11 sm:h-10 bg-[#D6001C] hover:bg-[#B50017] text-white text-[13px] sm:text-xs font-bold rounded-xl shadow-2xs transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
+                            >
+                                <span>Revisi Jurnal Sekarang</span>
+                            </button>
+                        )}
+
                         <button
                             type="button"
                             onClick={() => onSwitchTab('asesmen')}
@@ -429,6 +450,17 @@ export function JurnalQuickFormTab({
             {/* KONDISI 3: SESI KBM AKTIF (FORM QUICK JOURNAL) */}
             {sesiStatus.is_active && (
                 <div className="space-y-3.5">
+                    {isRevisionMode && (
+                        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs space-y-1">
+                            <p className="font-bold">Mode Revisi Jurnal Mengajar</p>
+                            <p className="text-amber-900">
+                                {validationNote
+                                    ? `Catatan Admin: ${validationNote}`
+                                    : 'Perbarui materi, catatan KBM, dokumentasi, atau presensi siswa lalu kirim ulang untuk divalidasi.'}
+                            </p>
+                        </div>
+                    )}
+
                     {/* Bar Informasi Sesi Aktif + Nama Pengajar Otomatis & Status Validasi Admin */}
                     <div className="p-3 sm:px-4 bg-neutral-900 text-white rounded-xl flex flex-wrap items-center justify-between gap-2.5 shadow-2xs">
                         <div className="flex items-center gap-2.5 min-w-0">
@@ -472,7 +504,7 @@ export function JurnalQuickFormTab({
                                 className="h-9 sm:h-8 px-3.5 text-xs font-bold text-white bg-[#D6001C] hover:bg-[#B50017] rounded-lg transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                             >
                                 <CheckCheck className="w-3.5 h-3.5" />
-                                <span>Akhiri</span>
+                                <span>{isRevisionMode ? 'Kirim Revisi' : 'Akhiri'}</span>
                             </button>
                         </div>
                     </div>
@@ -506,9 +538,13 @@ export function JurnalQuickFormTab({
                                     Modul Pembelajaran <span className="text-[#D6001C]">*</span>
                                 </label>
                                 <select
+                                    id="jurnal-field-materi"
                                     value={selectedMateriId}
                                     onChange={(e) => setSelectedMateriId(e.target.value)}
-                                    className="w-full h-11 sm:h-9 px-3 rounded-lg border border-neutral-200 text-base sm:text-xs text-neutral-900 focus:outline-none focus:border-neutral-900 bg-white"
+                                    className={clsx(
+                                        'w-full h-11 sm:h-9 px-3 rounded-lg border text-base sm:text-xs text-neutral-900 focus:outline-none focus:border-neutral-900 bg-white',
+                                        fieldErrors.materi ? 'border-[#D6001C] bg-red-50/20' : 'border-neutral-200'
+                                    )}
                                 >
                                     <option value="">Pilih Modul</option>
                                     {matchedMaterialToday && (
@@ -524,6 +560,9 @@ export function JurnalQuickFormTab({
                                             </option>
                                         ))}
                                 </select>
+                                {fieldErrors.materi && (
+                                    <p className="text-[11px] font-medium text-[#D6001C]">{fieldErrors.materi}</p>
+                                )}
                                 {!matchedMaterialToday && (
                                     <p className="text-xs text-neutral-500 flex items-center justify-between pt-0.5">
                                         <span>Belum terjadwal</span>
@@ -542,41 +581,59 @@ export function JurnalQuickFormTab({
                                     Ringkasan Materi &amp; KBM <span className="text-[#D6001C]">*</span>
                                 </label>
                                 <input
+                                    id="jurnal-field-ringkasan"
                                     type="text"
                                     value={ringkasanJurnal}
                                     onChange={(e) => setRingkasanJurnal(e.target.value)}
                                     placeholder="Ringkasan singkat pertemuan..."
-                                    className="w-full h-11 sm:h-9 px-3 rounded-lg border border-neutral-200 text-base sm:text-xs text-neutral-900 focus:outline-none focus:border-neutral-900 placeholder:text-neutral-400"
+                                    className={clsx(
+                                        'w-full h-11 sm:h-9 px-3 rounded-lg border text-base sm:text-xs text-neutral-900 focus:outline-none focus:border-neutral-900 placeholder:text-neutral-400',
+                                        fieldErrors.ringkasan ? 'border-[#D6001C] bg-red-50/20' : 'border-neutral-200'
+                                    )}
                                 />
+                                {fieldErrors.ringkasan && (
+                                    <p className="text-[11px] font-medium text-[#D6001C]">{fieldErrors.ringkasan}</p>
+                                )}
                             </div>
                         </div>
 
                         {/* Aktivitas Teori & Praktik */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-3 pt-1 border-t border-neutral-100">
-                            <div className="space-y-1.5">
-                                <label className="block text-xs font-semibold text-neutral-700">
-                                    Aktivitas Teori
-                                </label>
-                                <textarea
-                                    rows={2}
-                                    value={theoryActivities}
-                                    onChange={(e) => setTheoryActivities(e.target.value)}
-                                    placeholder="Penjelasan konsep atau diskusi..."
-                                    className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-base sm:text-xs text-neutral-900 focus:outline-none focus:border-neutral-900 placeholder:text-neutral-400 resize-none"
-                                />
+                        <div id="jurnal-field-activities" className="space-y-2 pt-1 border-t border-neutral-100">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-3">
+                                <div className="space-y-1.5">
+                                    <label className="block text-xs font-semibold text-neutral-700">
+                                        Aktivitas Teori <span className="text-neutral-400 font-normal">(isi minimal salah satu *)</span>
+                                    </label>
+                                    <textarea
+                                        rows={2}
+                                        value={theoryActivities}
+                                        onChange={(e) => setTheoryActivities(e.target.value)}
+                                        placeholder="Penjelasan konsep atau diskusi..."
+                                        className={clsx(
+                                            'w-full px-3 py-2 rounded-lg border text-base sm:text-xs text-neutral-900 focus:outline-none focus:border-neutral-900 placeholder:text-neutral-400 resize-none',
+                                            fieldErrors.activities ? 'border-[#D6001C] bg-red-50/20' : 'border-neutral-200'
+                                        )}
+                                    />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <label className="block text-xs font-semibold text-neutral-700">
+                                        Aktivitas Praktik <span className="text-neutral-400 font-normal">(isi minimal salah satu *)</span>
+                                    </label>
+                                    <textarea
+                                        rows={2}
+                                        value={practiceActivities}
+                                        onChange={(e) => setPracticeActivities(e.target.value)}
+                                        placeholder="Lab, simulasi, atau pengerjaan..."
+                                        className={clsx(
+                                            'w-full px-3 py-2 rounded-lg border text-base sm:text-xs text-neutral-900 focus:outline-none focus:border-neutral-900 placeholder:text-neutral-400 resize-none',
+                                            fieldErrors.activities ? 'border-[#D6001C] bg-red-50/20' : 'border-neutral-200'
+                                        )}
+                                    />
+                                </div>
                             </div>
-                            <div className="space-y-1.5">
-                                <label className="block text-xs font-semibold text-neutral-700">
-                                    Aktivitas Praktik
-                                </label>
-                                <textarea
-                                    rows={2}
-                                    value={practiceActivities}
-                                    onChange={(e) => setPracticeActivities(e.target.value)}
-                                    placeholder="Lab, simulasi, atau pengerjaan..."
-                                    className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-base sm:text-xs text-neutral-900 focus:outline-none focus:border-neutral-900 placeholder:text-neutral-400 resize-none"
-                                />
-                            </div>
+                            {fieldErrors.activities && (
+                                <p className="text-[11px] font-medium text-[#D6001C]">{fieldErrors.activities}</p>
+                            )}
                         </div>
 
                         {/* Kendala, Ruang, Tindak Lanjut & Rekomendasi */}
@@ -622,24 +679,27 @@ export function JurnalQuickFormTab({
                         </div>
 
                         {/* Foto Dokumentasi Lampiran */}
-                        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 pt-1">
-                            <input
-                                ref={fileInputRef}
-                                type="file"
-                                accept="image/png,image/jpeg,image/jpg"
-                                onChange={onFotoChange}
-                                className="hidden"
-                            />
-                            <button
-                                type="button"
-                                onClick={() => fileInputRef.current?.click()}
-                                className={clsx(
-                                    'w-full sm:w-auto h-11 sm:h-9 px-3.5 border text-[13px] sm:text-xs font-semibold rounded-lg inline-flex items-center justify-center sm:justify-start gap-2 cursor-pointer transition-colors shadow-2xs',
-                                    fotoFile || sesiStatus.foto_dokumentasi
-                                        ? 'bg-neutral-100 text-neutral-900 border-neutral-300'
-                                        : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-50'
-                                )}
-                            >
+                        <div id="jurnal-field-foto" className="space-y-1.5 pt-1">
+                            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5">
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/jpg"
+                                    onChange={onFotoChange}
+                                    className="hidden"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => fileInputRef.current?.click()}
+                                    className={clsx(
+                                        'w-full sm:w-auto h-11 sm:h-9 px-3.5 border text-[13px] sm:text-xs font-semibold rounded-lg inline-flex items-center justify-center sm:justify-start gap-2 cursor-pointer transition-colors shadow-2xs',
+                                        fotoFile || sesiStatus.foto_dokumentasi
+                                            ? 'bg-neutral-100 text-neutral-900 border-neutral-300'
+                                            : fieldErrors.foto
+                                            ? 'bg-red-50/30 text-[#D6001C] border-[#D6001C]'
+                                            : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-50'
+                                    )}
+                                >
                                 <Camera className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-neutral-600" />
                                 <span>
                                     {fotoFile
@@ -678,6 +738,10 @@ export function JurnalQuickFormTab({
                                     </span>
                                 </div>
                             ) : null}
+                            </div>
+                            {fieldErrors.foto && (
+                                <p className="text-[11px] font-medium text-[#D6001C]">{fieldErrors.foto}</p>
+                            )}
                         </div>
                     </div>
 
@@ -977,7 +1041,7 @@ export function JurnalQuickFormTab({
                                 className="h-11 sm:h-9 px-4 bg-[#D6001C] hover:bg-[#B50017] text-white text-[13px] sm:text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                             >
                                 <CheckCheck className="w-3.5 h-3.5" />
-                                <span>Akhiri Kelas</span>
+                                <span>{isRevisionMode ? 'Kirim Revisi Jurnal' : 'Akhiri Kelas'}</span>
                             </button>
                         </div>
                     </div>

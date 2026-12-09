@@ -33,7 +33,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { downloadCsv } from '@/utils/csvExport';
 import { downloadExcel } from '@/utils/excelExport';
-import { getSafeExternalUrl } from '@/utils/urlHelper';
+import { getSafeExternalUrl, normalizeHttpUrlInput } from '@/utils/urlHelper';
 import {
     formatTingkatLabel,
     isImageCertificateUrl,
@@ -55,7 +55,7 @@ const initialPrestasiForm: PrestasiFormData = {
     siswa_id: '',
     nama_lomba_kustom: '',
     tingkat_lomba: 'nasional',
-    capaian_prestasi: 'Juara 1',
+    capaian_prestasi: '',
     file_sertifikat: null,
     link_sertifikat: '',
 };
@@ -191,19 +191,54 @@ export default function PrestasiPage() {
 
         const namaLomba = prestasiForm.nama_lomba_kustom.trim();
         const capaian = prestasiForm.capaian_prestasi.trim();
+        const rawLink = prestasiForm.link_sertifikat.trim();
 
+        if (isAdmin && !prestasiForm.siswa_id) {
+            const msg = 'Pilih siswa penerima prestasi terlebih dahulu';
+            setFormError(msg);
+            showToast(msg, 'error');
+            return;
+        }
         if (!namaLomba) {
-            setFormError('Nama kompetisi / kejuaraan wajib diisi');
+            const msg = 'Nama kompetisi / kejuaraan wajib diisi';
+            setFormError(msg);
+            showToast(msg, 'error');
+            return;
+        }
+        if (namaLomba.length > 150) {
+            const msg = 'Nama kompetisi / kejuaraan maksimal 150 karakter';
+            setFormError(msg);
+            showToast(msg, 'error');
+            return;
+        }
+        if (!prestasiForm.tingkat_lomba) {
+            const msg = 'Tingkat kompetisi wajib dipilih';
+            setFormError(msg);
+            showToast(msg, 'error');
             return;
         }
         if (!capaian) {
-            setFormError('Capaian prestasi wajib diisi');
+            const msg = 'Capaian prestasi wajib diisi';
+            setFormError(msg);
+            showToast(msg, 'error');
+            return;
+        }
+        if (capaian.length > 100) {
+            const msg = 'Capaian prestasi maksimal 100 karakter';
+            setFormError(msg);
+            showToast(msg, 'error');
             return;
         }
 
-        if (isAdmin && !prestasiForm.siswa_id) {
-            setFormError('Pilih siswa penerima prestasi terlebih dahulu');
-            return;
+        let normalizedLink: string | null = null;
+        if (!prestasiForm.file_sertifikat && rawLink) {
+            normalizedLink = normalizeHttpUrlInput(rawLink);
+            if (!normalizedLink) {
+                const msg = 'Format tautan sertifikat tidak sesuai. Gunakan URL lengkap (contoh: https://drive.google.com/...)';
+                setFormError(msg);
+                showToast(msg, 'error');
+                return;
+            }
         }
 
         try {
@@ -224,8 +259,8 @@ export default function PrestasiPage() {
                     nama_lomba_kustom: namaLomba,
                     tingkat_lomba: prestasiForm.tingkat_lomba,
                     capaian_prestasi: capaian,
-                    file_sertifikat: prestasiForm.link_sertifikat.trim() || null,
-                    link_sertifikat: prestasiForm.link_sertifikat.trim() || null,
+                    file_sertifikat: normalizedLink,
+                    link_sertifikat: normalizedLink,
                 };
             }
 
@@ -345,7 +380,7 @@ export default function PrestasiPage() {
                     </p>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
-                    {(isAdmin || isStudent) && (
+                    {isStudent && (
                         <button
                             type="button"
                             onClick={() => {
@@ -356,7 +391,7 @@ export default function PrestasiPage() {
                             className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-3 sm:px-3.5 bg-neutral-900 hover:bg-black active:scale-[0.98] rounded-xl text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer"
                         >
                             <Plus className="h-3.5 w-3.5" />
-                            <span>{isStudent ? 'Klaim Prestasi Baru' : 'Input Prestasi Siswa'}</span>
+                            <span>Tambah Prestasi Baru</span>
                         </button>
                     )}
                     <button
@@ -610,7 +645,7 @@ export default function PrestasiPage() {
                             searchQuery || selectedTingkat !== 'all' || selectedBidang !== 'all'
                                 ? 'Tidak ditemukan data sertifikat prestasi yang sesuai dengan kriteria filter.'
                                 : isStudent
-                                ? 'Belum ada sertifikat kejuaraan yang Anda ajukan. Klik "Klaim Prestasi Baru" untuk mencatat capaian Anda.'
+                                ? 'Belum ada sertifikat kejuaraan yang Anda ajukan. Klik "Tambah Prestasi Baru" untuk mencatat capaian Anda.'
                                 : 'Belum ada data prestasi siswa yang diinputkan ke sistem DTP.'
                         }
                     />
@@ -908,7 +943,7 @@ export default function PrestasiPage() {
                         <div className="flex items-center justify-between pb-3 border-b border-neutral-100 mb-4">
                             <div>
                                 <h3 className="font-bold text-base text-neutral-900">
-                                    {isStudent ? 'Klaim Riwayat Prestasi Siswa' : 'Input Catatan Prestasi Siswa'}
+                                    {isStudent ? 'Tambah Riwayat Prestasi Siswa' : 'Input Catatan Prestasi Siswa'}
                                 </h3>
                                 <p className="text-xs text-neutral-500 mt-0.5">
                                     Unggah bukti sertifikat juara lomba atau kompetisi yang telah diraih
@@ -931,7 +966,7 @@ export default function PrestasiPage() {
                             </div>
                         )}
 
-                        <form onSubmit={handleSavePrestasi} className="space-y-3.5 text-xs">
+                        <form onSubmit={handleSavePrestasi} noValidate className="space-y-3.5 text-xs">
                             {/* Pilihan Siswa (Khusus Admin) */}
                             {isAdmin && (
                                 <div>
@@ -939,12 +974,17 @@ export default function PrestasiPage() {
                                         Pilih Siswa <span className="text-[#D6001C]">*</span>
                                     </label>
                                     <select
-                                        required
                                         value={prestasiForm.siswa_id}
-                                        onChange={(e) =>
-                                            setPrestasiForm({ ...prestasiForm, siswa_id: e.target.value })
-                                        }
-                                        className="w-full h-9 px-3 bg-white border border-neutral-200 rounded-xl outline-none focus:border-neutral-900 text-xs text-neutral-900 cursor-pointer shadow-2xs transition-colors"
+                                        onChange={(e) => {
+                                            setPrestasiForm({ ...prestasiForm, siswa_id: e.target.value });
+                                            if (formError?.includes('siswa')) setFormError(null);
+                                        }}
+                                        className={clsx(
+                                            'w-full h-9 px-3 bg-white border rounded-xl outline-none text-xs text-neutral-900 cursor-pointer shadow-2xs transition-colors',
+                                            formError?.includes('siswa')
+                                                ? 'border-red-500 focus:border-red-600'
+                                                : 'border-neutral-200 focus:border-neutral-900'
+                                        )}
                                     >
                                         <option value="">-- Pilih Siswa --</option>
                                         {studentsList.map((st) => (
@@ -963,12 +1003,18 @@ export default function PrestasiPage() {
                                 </label>
                                 <input
                                     type="text"
-                                    required
+                                    maxLength={150}
                                     value={prestasiForm.nama_lomba_kustom}
-                                    onChange={(e) =>
-                                        setPrestasiForm({ ...prestasiForm, nama_lomba_kustom: e.target.value })
-                                    }
-                                    className="w-full h-9 px-3 bg-white border border-neutral-200 rounded-xl outline-none focus:border-neutral-900 text-xs text-neutral-900 shadow-2xs transition-colors"
+                                    onChange={(e) => {
+                                        setPrestasiForm({ ...prestasiForm, nama_lomba_kustom: e.target.value });
+                                        if (formError?.includes('kompetisi')) setFormError(null);
+                                    }}
+                                    className={clsx(
+                                        'w-full h-9 px-3 bg-white border rounded-xl outline-none text-xs text-neutral-900 shadow-2xs transition-colors',
+                                        formError?.includes('kompetisi')
+                                            ? 'border-red-500 focus:border-red-600'
+                                            : 'border-neutral-200 focus:border-neutral-900'
+                                    )}
                                     placeholder="Contoh: LKS Web Technologies Jawa Timur 2026"
                                 />
                             </div>
@@ -999,12 +1045,18 @@ export default function PrestasiPage() {
                                     </label>
                                     <input
                                         type="text"
-                                        required
+                                        maxLength={100}
                                         value={prestasiForm.capaian_prestasi}
-                                        onChange={(e) =>
-                                            setPrestasiForm({ ...prestasiForm, capaian_prestasi: e.target.value })
-                                        }
-                                        className="w-full h-9 px-3 bg-white border border-neutral-200 rounded-xl outline-none focus:border-neutral-900 text-xs text-neutral-900 shadow-2xs transition-colors"
+                                        onChange={(e) => {
+                                            setPrestasiForm({ ...prestasiForm, capaian_prestasi: e.target.value });
+                                            if (formError?.includes('Capaian')) setFormError(null);
+                                        }}
+                                        className={clsx(
+                                            'w-full h-9 px-3 bg-white border rounded-xl outline-none text-xs text-neutral-900 shadow-2xs transition-colors',
+                                            formError?.includes('Capaian')
+                                                ? 'border-red-500 focus:border-red-600'
+                                                : 'border-neutral-200 focus:border-neutral-900'
+                                        )}
                                         placeholder="Contoh: Juara 1 / Gold Medal"
                                     />
                                 </div>
@@ -1017,7 +1069,14 @@ export default function PrestasiPage() {
                                 </label>
                                 <div className="space-y-2">
                                     <div className="flex items-center gap-2">
-                                        <label className="flex-1 flex items-center justify-center gap-2 h-9 px-3 border border-dashed border-neutral-300 hover:border-neutral-900 rounded-xl bg-neutral-50/50 hover:bg-neutral-100/60 cursor-pointer transition-colors">
+                                        <label
+                                            className={clsx(
+                                                'flex-1 flex items-center justify-center gap-2 h-9 px-3 border border-dashed rounded-xl bg-neutral-50/50 hover:bg-neutral-100/60 cursor-pointer transition-colors',
+                                                formError?.includes('berkas') || formError?.includes('MB')
+                                                    ? 'border-red-400 hover:border-red-500 bg-red-50/30'
+                                                    : 'border-neutral-300 hover:border-neutral-900'
+                                            )}
+                                        >
                                             <UploadCloud className="w-4 h-4 text-neutral-500" />
                                             <span className="text-xs text-neutral-600 truncate">
                                                 {prestasiForm.file_sertifikat
@@ -1026,10 +1085,29 @@ export default function PrestasiPage() {
                                             </span>
                                             <input
                                                 type="file"
-                                                accept="image/*,.pdf"
+                                                accept="image/jpeg,image/png,image/webp,.pdf"
                                                 className="hidden"
                                                 onChange={(e) => {
                                                     const file = e.target.files?.[0] || null;
+                                                    if (file) {
+                                                        const validTypes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+                                                        const validExt = /\.(pdf|jpe?g|png|webp)$/i.test(file.name);
+                                                        if (!validTypes.includes(file.type) && !validExt) {
+                                                            const msg = 'Format berkas sertifikat harus PDF, JPG, PNG, atau WebP';
+                                                            setFormError(msg);
+                                                            showToast(msg, 'error');
+                                                            e.target.value = '';
+                                                            return;
+                                                        }
+                                                        if (file.size > 5 * 1024 * 1024) {
+                                                            const msg = 'Ukuran berkas sertifikat maksimal 5 MB';
+                                                            setFormError(msg);
+                                                            showToast(msg, 'error');
+                                                            e.target.value = '';
+                                                            return;
+                                                        }
+                                                    }
+                                                    if (formError?.includes('berkas') || formError?.includes('MB')) setFormError(null);
                                                     setPrestasiForm({ ...prestasiForm, file_sertifikat: file });
                                                 }}
                                             />
@@ -1051,15 +1129,22 @@ export default function PrestasiPage() {
                                         <div className="relative">
                                             <LinkIcon className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
                                             <input
-                                                type="url"
+                                                type="text"
+                                                inputMode="url"
                                                 value={prestasiForm.link_sertifikat}
-                                                onChange={(e) =>
+                                                onChange={(e) => {
                                                     setPrestasiForm({
                                                         ...prestasiForm,
                                                         link_sertifikat: e.target.value,
-                                                    })
-                                                }
-                                                className="w-full h-8.5 pl-8.5 pr-3 bg-white border border-neutral-200 rounded-xl outline-none focus:border-neutral-900 text-[11px] text-neutral-900 shadow-2xs transition-colors"
+                                                    });
+                                                    if (formError?.includes('tautan')) setFormError(null);
+                                                }}
+                                                className={clsx(
+                                                    'w-full h-8.5 pl-8.5 pr-3 bg-white border rounded-xl outline-none text-[11px] text-neutral-900 shadow-2xs transition-colors',
+                                                    formError?.includes('tautan')
+                                                        ? 'border-red-500 focus:border-red-600'
+                                                        : 'border-neutral-200 focus:border-neutral-900'
+                                                )}
                                                 placeholder="Atau tempel tautan Google Drive / Cloud sertifikat..."
                                             />
                                         </div>

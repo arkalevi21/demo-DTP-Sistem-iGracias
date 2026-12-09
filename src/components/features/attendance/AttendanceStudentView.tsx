@@ -77,6 +77,7 @@ export function AttendanceStudentView({
     const [periodMode, setPeriodMode] = useState<'monthly' | 'ganjil' | 'genap' | 'all_sem'>('monthly');
     const [activeCorrectionId, setActiveCorrectionId] = useState<string | null>(null);
     const [correctionReason, setCorrectionReason] = useState('');
+    const [correctionError, setCorrectionError] = useState<string | null>(null);
     const [isSubmittingCorr, setIsSubmittingCorr] = useState(false);
     const [isMonthDropdownOpen, setIsMonthDropdownOpen] = useState(false);
 
@@ -142,13 +143,19 @@ export function AttendanceStudentView({
     };
 
     const handleSendCorrection = async (presensiId: string) => {
-        if (!onSubmitCorrection || !correctionReason.trim()) return;
+        if (!correctionReason.trim()) {
+            setCorrectionError('Alasan koreksi kehadiran wajib diisi sebelum mengirim pengajuan.');
+            return;
+        }
+        if (!onSubmitCorrection) return;
+        setCorrectionError(null);
         setIsSubmittingCorr(true);
         try {
             const ok = await onSubmitCorrection(presensiId, correctionReason.trim());
             if (ok) {
                 setActiveCorrectionId(null);
                 setCorrectionReason('');
+                setCorrectionError(null);
             }
         } finally {
             setIsSubmittingCorr(false);
@@ -492,6 +499,7 @@ export function AttendanceStudentView({
                                                 onClick={() => {
                                                     setActiveCorrectionId(item.id_presensi || null);
                                                     setCorrectionReason('');
+                                                    setCorrectionError(null);
                                                 }}
                                                 className="h-8 px-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-semibold text-neutral-700 hover:text-[#D6001C] transition-colors cursor-pointer whitespace-nowrap"
                                             >
@@ -522,24 +530,40 @@ export function AttendanceStudentView({
                                                 Dikirim ke Pengajar &amp; Admin
                                             </span>
                                         </div>
+                                        {correctionError && (
+                                            <p role="alert" className="text-xs font-medium text-[#D6001C]">
+                                                {correctionError}
+                                            </p>
+                                        )}
                                         <textarea
                                             rows={2}
                                             placeholder="Tuliskan alasan atau kronologi kehadiran..."
                                             value={correctionReason}
-                                            onChange={(e) => setCorrectionReason(e.target.value)}
-                                            className="w-full p-2.5 rounded-lg border border-neutral-300 bg-white text-base sm:text-sm text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-neutral-900 resize-none leading-relaxed"
+                                            onChange={(e) => {
+                                                setCorrectionReason(e.target.value);
+                                                if (correctionError) setCorrectionError(null);
+                                            }}
+                                            className={clsx(
+                                                'w-full p-2.5 rounded-lg border bg-white text-base sm:text-sm text-neutral-900 placeholder:text-neutral-400 focus:outline-none resize-none leading-relaxed',
+                                                correctionError
+                                                    ? 'border-red-500 focus:border-red-600'
+                                                    : 'border-neutral-300 focus:border-neutral-900'
+                                            )}
                                         />
                                         <div className="flex items-center justify-end gap-2">
                                             <button
                                                 type="button"
-                                                onClick={() => setActiveCorrectionId(null)}
+                                                onClick={() => {
+                                                    setActiveCorrectionId(null);
+                                                    setCorrectionError(null);
+                                                }}
                                                 className="h-9 px-3.5 rounded-lg bg-white hover:bg-neutral-100 border border-neutral-300 text-neutral-700 text-xs font-semibold transition-colors cursor-pointer"
                                             >
                                                 Batal
                                             </button>
                                             <button
                                                 type="button"
-                                                disabled={isSubmittingCorr || !correctionReason.trim()}
+                                                disabled={isSubmittingCorr}
                                                 onClick={() => handleSendCorrection(item.id_presensi!)}
                                                 className="h-9 px-4 rounded-lg bg-[#D6001C] hover:bg-[#A30015] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
                                             >

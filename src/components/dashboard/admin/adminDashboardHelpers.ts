@@ -297,7 +297,7 @@ export function buildAdminTodoList(params: {
     if (unmappedStudentsCount > 0) {
         todos.push({
             id: 'students-unmapped',
-            title: 'Siswa Belum Dipetakan (Not Yet Assessed)',
+            title: 'Siswa Belum Dinilai',
             description: `${unmappedStudentsCount} siswa belum memiliki pemetaan capaian kompetensi`,
             count: unmappedStudentsCount,
             severity: 'info',
@@ -312,7 +312,7 @@ export function buildAdminTodoList(params: {
     if (needsSupportCount > 0) {
         todos.push({
             id: 'students-support',
-            title: 'Siswa Perlu Pendampingan (Needs Support)',
+            title: 'Siswa Perlu Pendampingan',
             description: `${needsSupportCount} siswa memerlukan perhatian tambahan teori atau praktik`,
             count: needsSupportCount,
             severity: 'info',
@@ -324,7 +324,7 @@ export function buildAdminTodoList(params: {
     if (prestasiList.length > 0 && todos.length < 4) {
         todos.push({
             id: 'prestasi-rekap',
-            title: 'Catatan Klaim Prestasi Siswa',
+            title: 'Catatan Prestasi Siswa',
             description: `${prestasiList.length} pencapaian lomba siswa tercatat di portal`,
             count: prestasiList.length,
             severity: 'info',

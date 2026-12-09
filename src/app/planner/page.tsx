@@ -16,7 +16,6 @@ import {
     Users,
     GraduationCap,
     ExternalLink,
-    History,
     Sparkles,
     Eye,
 } from 'lucide-react';
@@ -39,7 +38,6 @@ import {
     saveBidangSemesterSnapshot,
     fetchBidangSemesterHistory,
     syncBidangSemesterSnapshot,
-    getSemesterSelectorOptions,
 } from '@/utils/dtpMasterExtensions';
 import { getAcademicYearLabel, getCurrentSemesterLabel } from '@/utils/dateHelpers';
 
@@ -87,7 +85,6 @@ export default function PlannerPage() {
     // Master Ekstensi: Kuota Bidang, Profil Bidang & Riwayat Pengelolaan per Semester
     const [bidangQuotas, setBidangQuotas] = useState<Record<string, number>>({});
     const [semesterSnapshots, setSemesterSnapshots] = useState<BidangSemesterSnapshot[]>([]);
-    const [selectedSemesterView, setSelectedSemesterView] = useState<string>('active');
     const [profileSubjectId, setProfileSubjectId] = useState<string | null>(null);
 
     // Fitur Pemulihan (Restore) & Keranjang Sampah Bidang Terhapus
@@ -356,6 +353,13 @@ export default function PlannerPage() {
         const trimmedCode = formCode.trim().toUpperCase();
         const trimmedDesc = formDesc.trim();
         const trimmedTarget = formTargetKompetensi.trim();
+
+        if (!trimmedCode) {
+            const err = 'Kode Bidang wajib diisi';
+            setFormError(err);
+            showToast(err, 'error');
+            return;
+        }
 
         // AF2.2 (Form Tambah Kosong): Jika Nama Bidang kosong, sistem menampilkan "Nama Bidang wajib diisi"
         if (!trimmedName) {
@@ -766,47 +770,11 @@ export default function PlannerPage() {
         };
     };
 
-    const semesterFilterOptions = Array.from(
-        new Set([
-            ...getSemesterSelectorOptions(),
-            ...semesterSnapshots.map((s) => s.semesterLabel),
-        ])
-    );
-
     const resolveEffectiveDisplay = (subject: SubjectDTO) => {
         const live = resolveSubjectMetrics(subject);
-        if (selectedSemesterView === 'active') {
-            return {
-                ...live,
-                targetKompetensi: subject.target_kompetensi || '',
-                isSnapshot: false,
-                snapshotMissing: false,
-            };
-        }
-        const snap = semesterSnapshots.find(
-            (s) => s.bidangId === subject.id && s.semesterLabel === selectedSemesterView
-        );
-        if (!snap) {
-            return {
-                ...live,
-                internalMentors: [] as string[],
-                industryMentors: [] as string[],
-                studentCount: 0,
-                quota: live.quota,
-                targetKompetensi: subject.target_kompetensi || '',
-                isSnapshot: true,
-                snapshotMissing: true,
-            };
-        }
         return {
             ...live,
-            internalMentors: snap.internalMentors,
-            industryMentors: snap.industryMentors,
-            studentCount: snap.studentCount,
-            quota: snap.quota,
-            targetKompetensi: snap.targetKompetensi,
-            isSnapshot: true,
-            snapshotMissing: false,
+            targetKompetensi: subject.target_kompetensi || '',
         };
     };
 
@@ -1011,23 +979,6 @@ export default function PlannerPage() {
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                    <div className="flex items-center gap-1.5">
-                        <History className="h-3.5 w-3.5 text-neutral-400 hidden sm:block" />
-                        <select
-                            value={selectedSemesterView}
-                            onChange={(e) => setSelectedSemesterView(e.target.value)}
-                            aria-label="Riwayat pengelolaan per semester"
-                            className="h-9 sm:h-8 px-2.5 rounded-lg border border-neutral-200 bg-white text-base sm:text-xs font-medium text-neutral-700 focus:border-[#D6001C] focus:outline-none cursor-pointer"
-                        >
-                            <option value="active">Data Aktif Saat Ini</option>
-                            {semesterFilterOptions.map((sem) => (
-                                <option key={sem} value={sem}>
-                                    Arsip: {sem}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-
                     {isAdmin && missingOfficialPresets.length > 0 && (
                         <button
                             type="button"
@@ -1058,21 +1009,6 @@ export default function PlannerPage() {
                     )}
                 </div>
             </div>
-
-            {selectedSemesterView !== 'active' && (
-                <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2 border-b border-neutral-200 bg-neutral-50 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-700 !mt-0">
-                    <span>
-                        Menampilkan riwayat pengelolaan bidang periode <strong className="text-neutral-900">{selectedSemesterView}</strong>.
-                    </span>
-                    <button
-                        type="button"
-                        onClick={() => setSelectedSemesterView('active')}
-                        className="text-xs font-semibold text-[#D6001C] hover:underline cursor-pointer"
-                    >
-                        Kembali ke Data Aktif
-                    </button>
-                </div>
-            )}
 
             {/* 1. DESKTOP VIEW: SEAMLESS MASTER TABLE (Edge-to-Edge without boxed card) */}
             <div className="hidden md:block -mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
@@ -1135,7 +1071,6 @@ export default function PlannerPage() {
                                         quota,
                                         materialCount,
                                         targetKompetensi,
-                                        snapshotMissing,
                                     } = resolveEffectiveDisplay(subject);
                                     const isQuotaFull = quota > 0 && studentCount >= quota;
 
@@ -1164,11 +1099,6 @@ export default function PlannerPage() {
                                                         <h3 className="font-bold text-neutral-900 text-sm lg:text-[15px]">
                                                             {subject.name}
                                                         </h3>
-                                                        {snapshotMissing && (
-                                                            <span className="text-[10px] font-medium text-neutral-400 italic">
-                                                                (Belum diarsipkan)
-                                                            </span>
-                                                        )}
                                                     </div>
                                                     <p className="text-xs lg:text-[13px] text-neutral-500 line-clamp-1 mt-0.5">
                                                         {subject.description || 'Tidak ada deskripsi'}
@@ -1477,7 +1407,12 @@ export default function PlannerPage() {
                                             setFormCode(e.target.value.toUpperCase());
                                             if (formError && formError.includes('Kode')) setFormError(null);
                                         }}
-                                        className="w-full h-10 sm:h-9 px-3 rounded-xl border border-neutral-200 bg-white text-base sm:text-xs font-bold font-mono text-neutral-900 uppercase tracking-wider focus:border-[#D6001C] focus:outline-none transition-colors"
+                                        className={clsx(
+                                            'w-full h-10 sm:h-9 px-3 rounded-xl border bg-white text-base sm:text-xs font-bold font-mono text-neutral-900 uppercase tracking-wider focus:outline-none transition-colors',
+                                            formError && formError.includes('Kode')
+                                                ? 'border-red-500 focus:border-red-600'
+                                                : 'border-neutral-200 focus:border-[#D6001C]'
+                                        )}
                                     />
                                 </div>
                                 <div>

@@ -88,7 +88,7 @@ export default function NotificationsPage() {
     }
 
     return (
-        <div className="max-w-4xl mx-auto pb-20">
+        <div className="w-full pb-20">
             <div className={clsx('flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6', !unreadCount && 'hidden md:flex')}>
                 <div className="hidden md:block">
                     <h1 className="text-2xl font-bold text-neutral-900 flex items-center gap-2">
@@ -148,10 +148,10 @@ export default function NotificationsPage() {
                 <div className="space-y-6">
                     {Object.entries(grouped).map(([dateGroup, notifs]) => (
                         <div key={dateGroup}>
-                            <h2 className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-3 px-1">
+                            <h2 className="text-xs font-bold text-neutral-600 uppercase tracking-wider mb-2.5 px-1">
                                 {dateGroup}
                             </h2>
-                            <div className="bg-white rounded-2xl border border-neutral-200 shadow-sm overflow-hidden divide-y divide-neutral-100">
+                            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 bg-white border-y border-neutral-200/80 overflow-hidden divide-y divide-neutral-100">
                                 {notifs.map((notif) => {
                                     const cfg = TYPE_CONFIG[notif.type] || TYPE_CONFIG.info;
                                     const Icon = cfg.icon;
@@ -161,7 +161,7 @@ export default function NotificationsPage() {
                                             href={notif.href}
                                             onClick={() => markNotificationRead(notif.id)}
                                             className={clsx(
-                                                'p-4 sm:p-5 flex items-start gap-4 hover:bg-neutral-50 transition-colors',
+                                                'px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-4 sm:py-5 flex items-start gap-4 hover:bg-neutral-50 transition-colors',
                                                 !notif.read && 'bg-red-50/20'
                                             )}
                                         >
@@ -188,7 +188,7 @@ export default function NotificationsPage() {
                                                 <p className="text-xs text-neutral-500 leading-relaxed mb-2">
                                                     {notif.message}
                                                 </p>
-                                                <div className="flex items-center gap-1.5 text-[10px] text-neutral-400 font-mono">
+                                                <div className="flex items-center gap-1.5 text-[11px] text-neutral-500 font-mono">
                                                     <Clock className="h-3 w-3" />
                                                     <span>{notif.time}</span>
                                                 </div>

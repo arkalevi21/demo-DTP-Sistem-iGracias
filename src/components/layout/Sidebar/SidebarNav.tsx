@@ -1,10 +1,22 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import clsx from 'clsx';
-import { MenuItem } from '../navigationConfig';
+import { authStorage } from '@/services/apiClient';
+import { MenuItem, isMenuItemActive } from '../navigationConfig';
+
+function subscribeStorage(cb: () => void): () => void {
+    if (typeof window === 'undefined') return () => {};
+    window.addEventListener('storage', cb);
+    return () => window.removeEventListener('storage', cb);
+}
+
+function getCurrentUserIdSnapshot(): string {
+    const u = authStorage.getUser();
+    return u ? String(u.id_user || u.id || '') : '';
+}
 
 interface SidebarNavProps {
     menus: MenuItem[];
@@ -13,6 +25,7 @@ interface SidebarNavProps {
 
 export default function SidebarNav({ menus, onItemClick }: SidebarNavProps) {
     const pathname = usePathname();
+    const currentUserId = useSyncExternalStore(subscribeStorage, getCurrentUserIdSnapshot, () => '');
 
     // Group menus logically by their assigned section
     const groupedMenus = useMemo(() => {
@@ -25,26 +38,7 @@ export default function SidebarNav({ menus, onItemClick }: SidebarNavProps) {
         return Object.entries(groups);
     }, [menus]);
 
-    const isItemActive = (itemHref: string) => {
-        if (!pathname) return false;
-        if (itemHref === '/') {
-            return pathname === '/';
-        }
-        if (pathname === itemHref) {
-            return true;
-        }
-        if (pathname.startsWith(itemHref + '/')) {
-            // Cek apakah ada menu lain yang lebih spesifik mencocokkan pathname (misal /jurnal/history vs /jurnal)
-            const hasMoreSpecificMatch = menus.some(
-                (other) =>
-                    other.href !== itemHref &&
-                    other.href.startsWith(itemHref + '/') &&
-                    (pathname === other.href || pathname.startsWith(other.href + '/'))
-            );
-            return !hasMoreSpecificMatch;
-        }
-        return false;
-    };
+    const isItemActive = (itemHref: string) => isMenuItemActive(pathname, itemHref, menus, currentUserId);
 
     const renderMenuItem = (item: MenuItem) => {
         const Icon = item.icon;

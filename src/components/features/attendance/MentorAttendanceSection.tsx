@@ -45,6 +45,8 @@ export function MentorAttendanceSection({
     const [dateIso, setDateIso] = useState<string>(() => new Date().toLocaleDateString('sv-SE'));
     const [status, setStatus] = useState<MentorAttStatus>('hadir');
     const [note, setNote] = useState('');
+    const [formError, setFormError] = useState<string | null>(null);
+    const hasApiBackend = Boolean(process.env.NEXT_PUBLIC_API_URL);
 
     const visibleRows = aggregate.rows.filter((r) =>
         roleFilter === 'all' ? true : r.role === roleFilter
@@ -52,8 +54,16 @@ export function MentorAttendanceSection({
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        setFormError(null);
         const targetId = selectedMentorId || aggregate.rows[0]?.mentorId || '';
-        if (!targetId || !dateIso) return;
+        if (!targetId) {
+            setFormError('Pilih pengajar terlebih dahulu.');
+            return;
+        }
+        if (!dateIso) {
+            setFormError('Tanggal sesi pengajar wajib diisi.');
+            return;
+        }
         onAddManualAttendance({
             mentorId: targetId,
             dateIso,
@@ -164,14 +174,28 @@ export function MentorAttendanceSection({
             {isAdmin && showQuickInput && (
                 <form
                     onSubmit={handleSubmit}
+                    noValidate
                     className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-neutral-50/70 py-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
                 >
+                    {formError && (
+                        <div role="alert" className="sm:col-span-2 lg:col-span-5 px-3 py-2 rounded-lg bg-red-50/70 border border-red-300 text-xs font-medium text-[#D6001C]">
+                            {formError}
+                        </div>
+                    )}
                     <div className="space-y-1">
                         <label className="text-xs font-semibold text-neutral-700 block">Pengajar</label>
                         <select
                             value={selectedMentorId || aggregate.rows[0]?.mentorId || ''}
-                            onChange={(e) => setSelectedMentorId(e.target.value)}
-                            className="w-full h-10 sm:h-9 px-2.5 rounded-lg border border-neutral-200 bg-white text-base sm:text-xs font-medium text-neutral-900 focus:outline-none focus:border-neutral-900"
+                            onChange={(e) => {
+                                setSelectedMentorId(e.target.value);
+                                if (formError) setFormError(null);
+                            }}
+                            className={clsx(
+                                'w-full h-10 sm:h-9 px-2.5 rounded-lg border bg-white text-base sm:text-xs font-medium text-neutral-900 focus:outline-none',
+                                formError?.includes('pengajar')
+                                    ? 'border-red-500 focus:border-red-600'
+                                    : 'border-neutral-200 focus:border-neutral-900'
+                            )}
                         >
                             {aggregate.rows.map((r) => (
                                 <option key={r.mentorId} value={r.mentorId}>
@@ -185,8 +209,16 @@ export function MentorAttendanceSection({
                         <input
                             type="date"
                             value={dateIso}
-                            onChange={(e) => setDateIso(e.target.value)}
-                            className="w-full h-10 sm:h-9 px-2.5 rounded-lg border border-neutral-200 bg-white text-base sm:text-xs font-mono text-neutral-900 focus:outline-none focus:border-neutral-900"
+                            onChange={(e) => {
+                                setDateIso(e.target.value);
+                                if (formError) setFormError(null);
+                            }}
+                            className={clsx(
+                                'w-full h-10 sm:h-9 px-2.5 rounded-lg border bg-white text-base sm:text-xs font-mono text-neutral-900 focus:outline-none',
+                                formError?.includes('Tanggal')
+                                    ? 'border-red-500 focus:border-red-600'
+                                    : 'border-neutral-200 focus:border-neutral-900'
+                            )}
                         />
                     </div>
                     <div className="space-y-1">
@@ -279,14 +311,16 @@ export function MentorAttendanceSection({
                                                         <span>
                                                             {s.dateIso}: {STATUS_BADGE_MAP[s.status].label}
                                                         </span>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => onRemoveManualAttendance(s.id)}
-                                                            aria-label="Hapus catatan presensi"
-                                                            className="text-neutral-400 hover:text-[#D6001C]"
-                                                        >
-                                                            <Trash2 className="w-3 h-3" />
-                                                        </button>
+                                                        {!hasApiBackend && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => onRemoveManualAttendance(s.id)}
+                                                                aria-label="Hapus catatan presensi"
+                                                                className="text-neutral-400 hover:text-[#D6001C]"
+                                                            >
+                                                                <Trash2 className="w-3 h-3" />
+                                                            </button>
+                                                        )}
                                                     </span>
                                                 ))}
                                         </div>
@@ -342,14 +376,16 @@ export function MentorAttendanceSection({
                                                                     className="inline-flex items-center gap-1 text-[10px] text-neutral-600 bg-neutral-100 px-1.5 py-0.5 rounded"
                                                                 >
                                                                     <span>{s.dateIso} ({s.status})</span>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => onRemoveManualAttendance(s.id)}
-                                                                        aria-label="Hapus catatan"
-                                                                        className="text-neutral-400 hover:text-[#D6001C] cursor-pointer"
-                                                                    >
-                                                                        <X className="w-2.5 h-2.5" />
-                                                                    </button>
+                                                                    {!hasApiBackend && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => onRemoveManualAttendance(s.id)}
+                                                                            aria-label="Hapus catatan"
+                                                                            className="text-neutral-400 hover:text-[#D6001C] cursor-pointer"
+                                                                        >
+                                                                            <X className="w-2.5 h-2.5" />
+                                                                        </button>
+                                                                    )}
                                                                 </span>
                                                             ))}
                                                     </div>

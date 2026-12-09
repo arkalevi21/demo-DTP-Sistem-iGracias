@@ -55,6 +55,7 @@ export interface SesiKelasStatus {
     challenges?: string;
     followUpStatus?: JournalStructuredMeta['followUpStatus'];
     presensi?: RawRecord[];
+    jurnal_asesmen?: RawRecord[];
     [key: string]: unknown;
 }
 
@@ -112,6 +113,7 @@ export const sesiBelajarService = {
                 const innerMateri = asRecord(inner.materi);
                 const innerPengajar = asRecord(inner.pengajar);
                 const presensiArr = Array.isArray(inner.presensi) ? inner.presensi.map(asRecord) : [];
+                const jurnalAsesmenArr = Array.isArray(inner.jurnal_asesmen) ? inner.jurnal_asesmen.map(asRecord) : [];
                 const resolvedSesiId = optStr(inner.id_sesi) || optStr(inner.id);
                 const localMeta = resolvedSesiId ? getJournalStructuredMeta(resolvedSesiId) : null;
 
@@ -173,6 +175,7 @@ export const sesiBelajarService = {
                         (optStr(inner.status_tindak_lanjut) as JournalStructuredMeta['followUpStatus']) ||
                         localMeta?.followUpStatus,
                     presensi: presensiArr,
+                    jurnal_asesmen: jurnalAsesmenArr,
                 };
             } catch {
                 // fallback
@@ -210,14 +213,6 @@ export const sesiBelajarService = {
                 return list.map((s) => {
                     const idVal = str(s.id_user ?? s.id);
                     const rawFlag = optStr(s.flag);
-                    const computedFlag: 'green' | 'yellow' | 'red' =
-                        rawFlag === 'green' || rawFlag === 'yellow' || rawFlag === 'red'
-                            ? rawFlag
-                            : Boolean(s.is_kandidat_lomba)
-                            ? 'green'
-                            : Boolean(s.is_perlu_recovery)
-                            ? 'red'
-                            : 'yellow';
                     return {
                         id: idVal,
                         id_user: idVal,
@@ -229,9 +224,9 @@ export const sesiBelajarService = {
                         class: optStr(s.kelas) || optStr(s.class) || 'XI DTP',
                         kelas: optStr(s.kelas) || optStr(s.class),
                         status_kehadiran: (optStr(s.status_kehadiran) || 'hadir') as SiswaSesiItem['status_kehadiran'],
-                        flag: computedFlag,
-                        capaian_kompetensi: optStr(s.capaian_kompetensi) || 'Kompeten',
-                        status_portofolio: optStr(s.status_portofolio) || 'Dalam Pengerjaan',
+                        flag: rawFlag === 'green' || rawFlag === 'yellow' || rawFlag === 'red' ? rawFlag : undefined,
+                        capaian_kompetensi: optStr(s.capaian_kompetensi),
+                        status_portofolio: optStr(s.status_portofolio),
                         is_kandidat_lomba: Boolean(s.is_kandidat_lomba),
                         is_perlu_recovery: Boolean(s.is_perlu_recovery),
                         catatan: optStr(s.catatan) || optStr(s.komentar) || '',

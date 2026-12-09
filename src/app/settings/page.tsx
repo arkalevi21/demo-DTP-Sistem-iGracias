@@ -42,14 +42,15 @@ export default function SettingsPage() {
         name: '',
         username: '',
         email: '',
-        bio: '',
     });
     const [selectedPhoto, setSelectedPhoto] = useState<File | null>(null);
     const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+    const [profileFormError, setProfileFormError] = useState<string | null>(null);
     const [isSavingProfile, setIsSavingProfile] = useState(false);
 
     // Password State
     const [passwordData, setPasswordData] = useState({ new: '', confirm: '' });
+    const [passwordFormError, setPasswordFormError] = useState<string | null>(null);
     const [isSavingPassword, setIsSavingPassword] = useState(false);
 
     // Logout Modal State
@@ -118,7 +119,6 @@ export default function SettingsPage() {
                     name: merged.nama_lengkap || merged.name || '',
                     username: merged.username || '',
                     email: merged.email || `${merged.username || 'user'}@dtp.sch.id`,
-                    bio: merged.bio || '',
                 });
             }
         } catch {
@@ -166,12 +166,18 @@ export default function SettingsPage() {
     // Save Profile Information
     const handleSaveProfile = async (e: React.FormEvent) => {
         e.preventDefault();
+        setProfileFormError(null);
         const trimmedName = profileData.name.trim();
         const trimmedUsername = profileData.username.trim().toLowerCase();
-        const trimmedBio = profileData.bio.trim();
 
         if (!trimmedName || !trimmedUsername) {
-            showToast('Nama lengkap dan username wajib diisi', 'error');
+            const msg = !trimmedName && !trimmedUsername
+                ? 'Nama lengkap dan username wajib diisi.'
+                : !trimmedName
+                ? 'Nama lengkap wajib diisi.'
+                : 'Username akun wajib diisi.';
+            setProfileFormError(msg);
+            showToast(msg, 'error');
             return;
         }
 
@@ -182,14 +188,12 @@ export default function SettingsPage() {
                 const formData = new FormData();
                 formData.append('nama_lengkap', trimmedName);
                 formData.append('username', trimmedUsername);
-                formData.append('bio', trimmedBio);
                 formData.append('foto_profil', selectedPhoto);
                 updated = await authService.updateProfile(formData);
             } else {
                 updated = await authService.updateProfile({
                     nama_lengkap: trimmedName,
                     username: trimmedUsername,
-                    bio: trimmedBio,
                 });
             }
 
@@ -202,7 +206,6 @@ export default function SettingsPage() {
                               name: u.nama_lengkap || u.name || prev.name,
                               nama_lengkap: u.nama_lengkap || prev.nama_lengkap,
                               username: u.username || prev.username,
-                              bio: u.bio ?? trimmedBio,
                               foto_profil: u.foto_profil ?? prev.foto_profil,
                               avatar: u.foto_profil || u.avatar || prev.avatar,
                           }
@@ -212,13 +215,14 @@ export default function SettingsPage() {
 
             showToast('Perubahan profil berhasil disimpan', 'success');
             await loadUserData();
-            setProfileData((prev) => ({ ...prev, bio: trimmedBio }));
             setSelectedPhoto(null);
             if (photoPreview) URL.revokeObjectURL(photoPreview);
             setPhotoPreview(null);
             if (fileInputRef.current) fileInputRef.current.value = '';
         } catch (err: unknown) {
-            showToast((err instanceof Error ? err.message : '') || 'Gagal memperbarui profil pengguna', 'error');
+            const msg = (err instanceof Error ? err.message : '') || 'Gagal memperbarui profil pengguna';
+            setProfileFormError(msg);
+            showToast(msg, 'error');
         } finally {
             setIsSavingProfile(false);
         }
@@ -227,19 +231,26 @@ export default function SettingsPage() {
     // Save New Password
     const handleSavePassword = async (e: React.FormEvent) => {
         e.preventDefault();
+        setPasswordFormError(null);
 
         if (!passwordData.new || !passwordData.confirm) {
-            showToast('Harap isi kata sandi baru dan konfirmasi', 'error');
+            const msg = 'Harap isi kata sandi baru dan konfirmasi kata sandi.';
+            setPasswordFormError(msg);
+            showToast(msg, 'error');
             return;
         }
 
         if (passwordData.new.length < 6) {
-            showToast('Kata sandi minimal 6 karakter', 'error');
+            const msg = 'Kata sandi minimal 6 karakter.';
+            setPasswordFormError(msg);
+            showToast(msg, 'error');
             return;
         }
 
         if (passwordData.new !== passwordData.confirm) {
-            showToast('Kata sandi baru dan konfirmasi tidak cocok', 'error');
+            const msg = 'Kata sandi baru dan konfirmasi tidak cocok.';
+            setPasswordFormError(msg);
+            showToast(msg, 'error');
             return;
         }
 
@@ -254,7 +265,9 @@ export default function SettingsPage() {
             showToast('Kata sandi akun berhasil diperbarui', 'success');
             setPasswordData({ new: '', confirm: '' });
         } catch (err: unknown) {
-            showToast((err instanceof Error ? err.message : '') || 'Gagal memperbarui kata sandi akun', 'error');
+            const msg = (err instanceof Error ? err.message : '') || 'Gagal memperbarui kata sandi akun';
+            setPasswordFormError(msg);
+            showToast(msg, 'error');
         } finally {
             setIsSavingPassword(false);
         }
@@ -573,11 +586,17 @@ export default function SettingsPage() {
                                         Data Profil Pengguna
                                     </h2>
                                     <p className="text-xs text-neutral-500 mt-0.5">
-                                        Perbarui nama lengkap, nama pengguna, dan bio profil Anda.
+                                        Perbarui nama lengkap dan nama pengguna Anda.
                                     </p>
                                 </div>
 
-                                <form onSubmit={handleSaveProfile} className="space-y-4">
+                                <form onSubmit={handleSaveProfile} noValidate className="space-y-4">
+                                    {profileFormError && (
+                                        <div role="alert" className="p-3 rounded-xl bg-red-50/70 border border-red-300 text-xs text-[#D6001C] flex items-center gap-2">
+                                            <AlertCircle className="w-4 h-4 shrink-0" />
+                                            <span className="font-medium">{profileFormError}</span>
+                                        </div>
+                                    )}
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                         <div>
                                             <label className="block text-xs font-bold text-neutral-700 mb-1.5">
@@ -588,9 +607,17 @@ export default function SettingsPage() {
                                                 <input
                                                     type="text"
                                                     value={profileData.name}
-                                                    onChange={(e) => setProfileData({ ...profileData, name: e.target.value })}
+                                                    onChange={(e) => {
+                                                        setProfileData({ ...profileData, name: e.target.value });
+                                                        if (profileFormError) setProfileFormError(null);
+                                                    }}
                                                     placeholder="Nama Lengkap"
-                                                    className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-neutral-200 bg-white text-xs sm:text-sm font-semibold text-neutral-900 focus:outline-none focus:border-[#D6001C] transition-colors shadow-2xs"
+                                                    className={clsx(
+                                                        'w-full h-10 pl-10 pr-3.5 rounded-xl border bg-white text-xs sm:text-sm font-semibold text-neutral-900 focus:outline-none transition-colors shadow-2xs',
+                                                        profileFormError && !profileData.name.trim()
+                                                            ? 'border-red-500 focus:border-red-600'
+                                                            : 'border-neutral-200 focus:border-[#D6001C]'
+                                                    )}
                                                 />
                                             </div>
                                         </div>
@@ -604,25 +631,20 @@ export default function SettingsPage() {
                                                 <input
                                                     type="text"
                                                     value={profileData.username}
-                                                    onChange={(e) => setProfileData({ ...profileData, username: e.target.value.toLowerCase().replace(/\s+/g, '.') })}
+                                                    onChange={(e) => {
+                                                        setProfileData({ ...profileData, username: e.target.value.toLowerCase().replace(/\s+/g, '.') });
+                                                        if (profileFormError) setProfileFormError(null);
+                                                    }}
                                                     placeholder="Username"
-                                                    className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-neutral-200 bg-white text-xs sm:text-sm font-semibold font-mono text-neutral-900 focus:outline-none focus:border-[#D6001C] transition-colors shadow-2xs"
+                                                    className={clsx(
+                                                        'w-full h-10 pl-10 pr-3.5 rounded-xl border bg-white text-xs sm:text-sm font-semibold font-mono text-neutral-900 focus:outline-none transition-colors shadow-2xs',
+                                                        profileFormError && !profileData.username.trim()
+                                                            ? 'border-red-500 focus:border-red-600'
+                                                            : 'border-neutral-200 focus:border-[#D6001C]'
+                                                    )}
                                                 />
                                             </div>
                                         </div>
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-xs font-bold text-neutral-700 mb-1.5">
-                                            Bio / Catatan Profil
-                                        </label>
-                                        <textarea
-                                            rows={3}
-                                            value={profileData.bio}
-                                            onChange={(e) => setProfileData({ ...profileData, bio: e.target.value })}
-                                            className="w-full p-3 rounded-xl border border-neutral-200 bg-white text-xs text-neutral-800 focus:outline-none focus:border-[#D6001C] transition-colors resize-none shadow-2xs"
-                                            placeholder="Tulis ringkasan atau bio profil Anda..."
-                                        />
                                     </div>
 
                                     <div className="pt-2 flex justify-end">
@@ -713,7 +735,13 @@ export default function SettingsPage() {
                                 </p>
                             </div>
 
-                            <form onSubmit={handleSavePassword} className="space-y-4 max-w-xl">
+                            <form onSubmit={handleSavePassword} noValidate className="space-y-4 max-w-xl">
+                                {passwordFormError && (
+                                    <div role="alert" className="p-3 rounded-xl bg-red-50/70 border border-red-300 text-xs text-[#D6001C] flex items-center gap-2">
+                                        <AlertCircle className="w-4 h-4 shrink-0" />
+                                        <span className="font-medium">{passwordFormError}</span>
+                                    </div>
+                                )}
                                 <div>
                                     <label className="block text-xs font-bold text-neutral-700 mb-1.5">
                                         Kata Sandi Baru <span className="text-[#D6001C]">*</span>
@@ -723,9 +751,17 @@ export default function SettingsPage() {
                                         <input
                                             type="password"
                                             value={passwordData.new}
-                                            onChange={(e) => setPasswordData({ ...passwordData, new: e.target.value })}
+                                            onChange={(e) => {
+                                                setPasswordData({ ...passwordData, new: e.target.value });
+                                                if (passwordFormError) setPasswordFormError(null);
+                                            }}
                                             placeholder="Minimal 6 karakter"
-                                            className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-neutral-200 bg-white text-xs sm:text-sm text-neutral-900 focus:outline-none focus:border-[#D6001C] transition-colors shadow-2xs"
+                                            className={clsx(
+                                                'w-full h-10 pl-10 pr-3.5 rounded-xl border bg-white text-xs sm:text-sm text-neutral-900 focus:outline-none transition-colors shadow-2xs',
+                                                passwordFormError && (!passwordData.new || passwordData.new.length < 6)
+                                                    ? 'border-red-500 focus:border-red-600'
+                                                    : 'border-neutral-200 focus:border-[#D6001C]'
+                                            )}
                                         />
                                     </div>
 
@@ -759,9 +795,17 @@ export default function SettingsPage() {
                                         <input
                                             type="password"
                                             value={passwordData.confirm}
-                                            onChange={(e) => setPasswordData({ ...passwordData, confirm: e.target.value })}
+                                            onChange={(e) => {
+                                                setPasswordData({ ...passwordData, confirm: e.target.value });
+                                                if (passwordFormError) setPasswordFormError(null);
+                                            }}
                                             placeholder="Ketik ulang kata sandi baru"
-                                            className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-neutral-200 bg-white text-xs sm:text-sm text-neutral-900 focus:outline-none focus:border-[#D6001C] transition-colors shadow-2xs"
+                                            className={clsx(
+                                                'w-full h-10 pl-10 pr-3.5 rounded-xl border bg-white text-xs sm:text-sm text-neutral-900 focus:outline-none transition-colors shadow-2xs',
+                                                passwordFormError && (!passwordData.confirm || passwordData.new !== passwordData.confirm)
+                                                    ? 'border-red-500 focus:border-red-600'
+                                                    : 'border-neutral-200 focus:border-[#D6001C]'
+                                            )}
                                         />
                                     </div>
                                 </div>

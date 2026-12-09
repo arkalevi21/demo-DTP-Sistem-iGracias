@@ -91,7 +91,7 @@ function writeStoredLikes(uid: string, map: Record<string, boolean>) {
 
 function GalleryContent() {
     const searchParams = useSearchParams();
-    useRouter();
+    const router = useRouter();
     const { userRole } = useSidebar();
 
     const [projects, setProjects] = useState<Project[]>([]);
@@ -446,6 +446,15 @@ function GalleryContent() {
         }
     };
 
+    const handleNavigateProfileFromModal = (href: string) => {
+        mobileInputRef.current?.blur();
+        desktopInputRef.current?.blur();
+        setActiveCommentProject(null);
+        setNewComment('');
+        setReplyingTo(null);
+        router.push(href);
+    };
+
     const toggleThread = (parentId: string) => {
         setExpandedThreads(prev => ({
             ...prev,
@@ -742,6 +751,7 @@ function GalleryContent() {
                 desktopInputRef={desktopInputRef}
                 isOwner={isOwner}
                 onClose={handleCloseCommentsModal}
+                onNavigateProfile={handleNavigateProfileFromModal}
                 onDoubleTapLike={handleDoubleTapLike}
                 onToggleLike={toggleLike}
                 onOpenLightbox={setLightboxImage}

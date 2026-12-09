@@ -307,6 +307,7 @@ function mapSesiKelasToJournalEntry(sesi: RawRecord): JournalEntry {
         mentorId: optStr(sesi.pengajar_id) || '',
         mentorName: optStr(pengajar.nama_lengkap) || optStr(pengajar.name) || optStr(sesi.mentorName) || optStr(sesi.nama_pengajar) || 'Pengajar',
         evaluations,
+        assessedCount: jurnalAsesmenRaw.length,
         presensi: presensiList,
         attendanceStats: {
             hadir,
@@ -343,6 +344,24 @@ export const journalService = {
                 status_validasi,
                 catatan_validasi: catatan_validasi || null,
             });
+            const data = extractRecord(res);
+            return data ? mapSesiKelasToJournalEntry(data) : null;
+        }
+        return null;
+    },
+
+    async updateFollowUpStatus(
+        id: string,
+        status_tindak_lanjut: JournalFollowUpStatus,
+        rekomendasi_berikutnya?: string
+    ): Promise<JournalEntry | null> {
+        saveJournalStructuredMeta(id, { followUpStatus: status_tindak_lanjut });
+        if (process.env.NEXT_PUBLIC_API_URL) {
+            const payload: Record<string, unknown> = { status_tindak_lanjut };
+            if (rekomendasi_berikutnya !== undefined) {
+                payload.rekomendasi_berikutnya = rekomendasi_berikutnya;
+            }
+            const res = await apiClient.post<unknown>(`/sesi-kelas/${id}/tindak-lanjut`, payload);
             const data = extractRecord(res);
             return data ? mapSesiKelasToJournalEntry(data) : null;
         }

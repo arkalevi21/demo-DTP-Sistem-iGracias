@@ -320,7 +320,15 @@ export function UserListSection({
                                                 >
                                                     <Trash2 className="h-4 w-4" />
                                                 </button>
-                                                <ChevronRight className="h-4 w-4 text-neutral-400 group-hover:text-[#D6001C] transition-colors ml-0.5" />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => onOpenDetail(user)}
+                                                    className="p-1.5 text-neutral-400 hover:text-[#D6001C] hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer"
+                                                    title="Lihat Detail Pengguna"
+                                                    aria-label={`Lihat detail ${user.name}`}
+                                                >
+                                                    <ChevronRight className="h-4 w-4" />
+                                                </button>
                                             </div>
                                         </td>
                                     </tr>

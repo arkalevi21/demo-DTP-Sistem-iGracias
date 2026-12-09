@@ -667,14 +667,20 @@ export function UserSlideOverDrawer({
                                         Email Akun <span className="text-[#D6001C]">*</span>
                                     </label>
                                     <input
-                                        type="email"
+                                        type="text"
+                                        inputMode="email"
                                         placeholder="user@smktelkom-sda.sch.id"
                                         value={formData.email}
                                         onChange={(e) => {
                                             setFormData({ ...formData, email: e.target.value });
                                             setFormError(null);
                                         }}
-                                        className="w-full h-10 sm:h-9 px-3 rounded-xl border border-neutral-200 bg-white text-base sm:text-xs text-neutral-900 focus:border-[#D6001C] focus:outline-none transition-colors"
+                                        className={clsx(
+                                            'w-full h-10 sm:h-9 px-3 rounded-xl border bg-white text-base sm:text-xs text-neutral-900 focus:outline-none transition-colors',
+                                            formError && formError.toLowerCase().includes('email')
+                                                ? 'border-red-500 focus:border-red-600'
+                                                : 'border-neutral-200 focus:border-[#D6001C]'
+                                        )}
                                     />
                                 </div>
 

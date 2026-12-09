@@ -699,7 +699,7 @@ export default function AttendancePage() {
         return (
             <div className="w-full py-24 flex flex-col items-center justify-center gap-3">
                 <Loader2 className="w-6 h-6 text-neutral-400 animate-spin" />
-                <p className="text-xs text-neutral-500 font-medium">Memuat data presensi dari jurnal pengajar...</p>
+                <p className="text-xs text-neutral-500 font-medium">Memuat data kehadiran...</p>
             </div>
         );
     }
@@ -990,7 +990,7 @@ export default function AttendancePage() {
                                         type="button"
                                         disabled={selectedMonthIndex === 0}
                                         onClick={() => setSelectedMonthIndex(prev => Math.max(0, prev - 1))}
-                                        className="p-1.5 hover:bg-neutral-200/60 disabled:opacity-30 rounded-md transition-colors cursor-pointer"
+                                        className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center hover:bg-neutral-200/60 disabled:opacity-30 rounded-md transition-colors cursor-pointer"
                                         title="Bulan Sebelumnya"
                                     >
                                         <ChevronLeft className="h-3.5 w-3.5 text-neutral-600" />
@@ -1009,7 +1009,7 @@ export default function AttendancePage() {
                                         type="button"
                                         disabled={selectedMonthIndex === ACADEMIC_MONTHS.length - 1}
                                         onClick={() => setSelectedMonthIndex(prev => Math.min(ACADEMIC_MONTHS.length - 1, prev + 1))}
-                                        className="p-1.5 hover:bg-neutral-200/60 disabled:opacity-30 rounded-md transition-colors cursor-pointer"
+                                        className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center hover:bg-neutral-200/60 disabled:opacity-30 rounded-md transition-colors cursor-pointer"
                                         title="Bulan Berikutnya"
                                     >
                                         <ChevronRight className="h-3.5 w-3.5 text-neutral-600" />
@@ -1040,7 +1040,7 @@ export default function AttendancePage() {
                                                     <div className="flex items-center gap-2">
                                                         <span>{m.label}</span>
                                                         {m.isCurrent && (
-                                                            <span className="text-[9px] font-mono font-semibold px-1 py-0.5 rounded bg-neutral-200/70 text-neutral-700">
+                                                            <span className="text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded bg-neutral-200/70 text-neutral-700">
                                                                 Bulan Ini
                                                             </span>
                                                         )}

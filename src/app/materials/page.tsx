@@ -19,6 +19,7 @@ import { authService, authStorage } from '@/services/authService';
 import { Material, TeachingDay } from '@/types';
 import { SubjectDTO } from '@/types/api';
 import { generateMonthOptions } from '@/utils/dateHelpers';
+import { normalizeHttpUrlInput } from '@/utils/urlHelper';
 
 const MONTH_NAMES_ID = [
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -309,32 +310,52 @@ export default function MaterialsPage() {
 
         const trimmedTitle = formTitle.trim();
         if (!trimmedTitle) {
-            setFormError('Judul materi pembelajaran wajib diisi');
+            const msg = 'Judul materi pembelajaran wajib diisi';
+            setFormError(msg);
+            showToast(msg, 'error');
             return;
         }
 
         if (!formDate) {
-            setFormError('Tanggal sesi pembelajaran wajib dipilih');
+            const msg = 'Tanggal sesi pembelajaran wajib dipilih';
+            setFormError(msg);
+            showToast(msg, 'error');
             return;
         }
 
         if (isAdmin && !formSubjectId) {
-            setFormError('Bidang keahlian wajib dipilih');
+            const msg = 'Bidang keahlian wajib dipilih';
+            setFormError(msg);
+            showToast(msg, 'error');
             return;
         }
 
         if (formAttachmentMode === 'file' && !formFile) {
-            setFormError('Silakan pilih berkas dokumen atau praktik yang akan diunggah');
+            const msg = 'Silakan pilih berkas dokumen atau praktik yang akan diunggah';
+            setFormError(msg);
+            showToast(msg, 'error');
             return;
         }
 
-        if ((formAttachmentMode === 'link' || formAttachmentMode === 'video') && !formUrl.trim()) {
-            setFormError(
-                formAttachmentMode === 'video'
-                    ? 'Tautan URL video pembelajaran wajib diisi'
-                    : 'Tautan URL dokumen/referensi wajib diisi'
-            );
-            return;
+        let normalizedUrl = '';
+        if (formAttachmentMode === 'link' || formAttachmentMode === 'video') {
+            if (!formUrl.trim()) {
+                const msg =
+                    formAttachmentMode === 'video'
+                        ? 'Tautan URL video pembelajaran wajib diisi'
+                        : 'Tautan URL dokumen/referensi wajib diisi';
+                setFormError(msg);
+                showToast(msg, 'error');
+                return;
+            }
+            const parsed = normalizeHttpUrlInput(formUrl.trim());
+            if (!parsed) {
+                const msg = 'Format URL tidak valid. Gunakan tautan lengkap (contoh: https://...).';
+                setFormError(msg);
+                showToast(msg, 'error');
+                return;
+            }
+            normalizedUrl = parsed;
         }
 
         const dayNum = parseLocalWeekday(formDate);
@@ -344,7 +365,7 @@ export default function MaterialsPage() {
         const subjectName = subjectObj?.name || (!isAdmin && teacherBidang?.name) || 'Bidang Keahlian';
 
         const activeFile = formAttachmentMode === 'file' ? formFile : null;
-        const activeUrl = formAttachmentMode === 'link' || formAttachmentMode === 'video' ? formUrl.trim() : '';
+        const activeUrl = formAttachmentMode === 'link' || formAttachmentMode === 'video' ? normalizedUrl : '';
 
         setIsSubmitting(true);
         try {
@@ -743,11 +764,11 @@ export default function MaterialsPage() {
                     {/* Unified Month Stepper + Dropdown */}
                     <div className="flex items-center gap-2.5">
                         <div ref={monthPickerRef} className="relative inline-flex items-center">
-                            <div className="inline-flex items-center bg-white border border-neutral-200 rounded-xl p-0.5 shadow-2xs h-10 md:h-9">
+                            <div className="inline-flex items-center bg-white border border-neutral-200 rounded-xl p-0.5 shadow-2xs h-11 md:h-9">
                                 <button
                                     type="button"
                                     onClick={handlePrevMonth}
-                                    className="w-8 h-8 md:w-7 md:h-7 flex items-center justify-center text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer"
+                                    className="w-9 h-9 md:w-7 md:h-7 flex items-center justify-center text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer"
                                     title="Bulan sebelumnya"
                                 >
                                     <ChevronLeft className="w-4 h-4" />
@@ -779,7 +800,7 @@ export default function MaterialsPage() {
                                 <button
                                     type="button"
                                     onClick={handleNextMonth}
-                                    className="w-8 h-8 md:w-7 md:h-7 flex items-center justify-center text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer"
+                                    className="w-9 h-9 md:w-7 md:h-7 flex items-center justify-center text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer"
                                     title="Bulan berikutnya"
                                 >
                                     <ChevronRight className="w-4 h-4" />

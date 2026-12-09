@@ -103,7 +103,7 @@ export function MaterialFormDrawer({
                 </div>
 
                 {/* Drawer Body (Formulir) */}
-                <form id="material-form" onSubmit={onSubmit} className="p-4 sm:p-5 space-y-4 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none flex-1 text-[13px] md:text-xs">
+                <form id="material-form" onSubmit={onSubmit} noValidate className="p-4 sm:p-5 space-y-4 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none flex-1 text-[13px] md:text-xs">
                     {formError && (
                         <div className="p-3.5 rounded-xl bg-white border border-neutral-200 border-l-4 border-l-[#D6001C] text-neutral-900 flex items-center gap-2.5 shadow-2xs">
                             <AlertCircle className="w-4 h-4 shrink-0 text-[#D6001C]" />
@@ -120,7 +120,12 @@ export function MaterialFormDrawer({
                             <select
                                 value={formSubjectId}
                                 onChange={(e) => setFormSubjectId(e.target.value)}
-                                className="w-full h-11 md:h-10 px-3.5 md:px-3 rounded-xl border border-neutral-200 bg-white text-base md:text-xs font-semibold text-neutral-900 focus:outline-none focus:border-[#D6001C] transition-colors"
+                                className={clsx(
+                                    'w-full h-11 md:h-10 px-3.5 md:px-3 rounded-xl border bg-white text-base md:text-xs font-semibold text-neutral-900 focus:outline-none transition-colors',
+                                    formError?.includes('Bidang')
+                                        ? 'border-red-500 focus:border-red-600'
+                                        : 'border-neutral-200 focus:border-[#D6001C]'
+                                )}
                             >
                                 {subjects.map((s) => (
                                     <option key={s.id} value={s.id}>
@@ -153,7 +158,12 @@ export function MaterialFormDrawer({
                                 type="date"
                                 value={formDate}
                                 onChange={(e) => onDateChange(e.target.value)}
-                                className="w-full h-11 md:h-10 px-3.5 md:px-3 rounded-xl border border-neutral-200 bg-white text-base md:text-xs font-mono font-semibold text-neutral-900 focus:outline-none focus:border-[#D6001C] transition-colors"
+                                className={clsx(
+                                    'w-full h-11 md:h-10 px-3.5 md:px-3 rounded-xl border bg-white text-base md:text-xs font-mono font-semibold text-neutral-900 focus:outline-none transition-colors',
+                                    formError?.includes('Tanggal')
+                                        ? 'border-red-500 focus:border-red-600'
+                                        : 'border-neutral-200 focus:border-[#D6001C]'
+                                )}
                             />
                         </div>
 
@@ -210,7 +220,12 @@ export function MaterialFormDrawer({
                             placeholder="Judul materi..."
                             value={formTitle}
                             onChange={(e) => setFormTitle(e.target.value)}
-                            className="w-full h-11 md:h-10 px-3.5 md:px-3 rounded-xl border border-neutral-200 bg-white text-base md:text-xs font-semibold text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-[#D6001C] transition-colors"
+                            className={clsx(
+                                'w-full h-11 md:h-10 px-3.5 md:px-3 rounded-xl border bg-white text-base md:text-xs font-semibold text-neutral-900 placeholder:text-neutral-400 focus:outline-none transition-colors',
+                                formError?.includes('Judul')
+                                    ? 'border-red-500 focus:border-red-600'
+                                    : 'border-neutral-200 focus:border-[#D6001C]'
+                            )}
                         />
                     </div>
 
@@ -291,7 +306,12 @@ export function MaterialFormDrawer({
                             <div className="space-y-1.5">
                                 <div
                                     onClick={() => fileInputRef.current?.click()}
-                                    className="p-5 md:p-4 border-2 border-dashed border-neutral-200 hover:border-neutral-400 rounded-xl text-center cursor-pointer bg-neutral-50/50 transition-colors"
+                                    className={clsx(
+                                        'p-5 md:p-4 border-2 border-dashed rounded-xl text-center cursor-pointer transition-colors',
+                                        formError?.includes('berkas') || formError?.includes('MB')
+                                            ? 'border-red-400 hover:border-red-500 bg-red-50/30'
+                                            : 'border-neutral-200 hover:border-neutral-400 bg-neutral-50/50'
+                                    )}
                                 >
                                     <Upload className="w-5 h-5 text-neutral-400 mx-auto mb-1.5" />
                                     {formFile ? (
@@ -318,7 +338,8 @@ export function MaterialFormDrawer({
                         ) : (
                             <div className="space-y-1.5">
                                 <input
-                                    type="url"
+                                    type="text"
+                                    inputMode="url"
                                     placeholder={
                                         formAttachmentMode === 'video'
                                             ? 'https://youtube.com/watch?v=... atau tautan video'
@@ -326,7 +347,12 @@ export function MaterialFormDrawer({
                                     }
                                     value={formUrl}
                                     onChange={(e) => setFormUrl(e.target.value)}
-                                    className="w-full h-11 md:h-10 px-3.5 md:px-3 rounded-xl border border-neutral-200 bg-white text-base md:text-xs font-mono text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-[#D6001C] transition-colors"
+                                    className={clsx(
+                                        'w-full h-11 md:h-10 px-3.5 md:px-3 rounded-xl border bg-white text-base md:text-xs font-mono text-neutral-900 placeholder:text-neutral-400 focus:outline-none transition-colors',
+                                        formError?.includes('URL') || formError?.includes('Tautan')
+                                            ? 'border-red-500 focus:border-red-600'
+                                            : 'border-neutral-200 focus:border-[#D6001C]'
+                                    )}
                                 />
                                 {formAttachmentMode === 'video' && (
                                     <p className="text-xs text-neutral-500">

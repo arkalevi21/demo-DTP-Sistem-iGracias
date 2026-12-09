@@ -6,6 +6,8 @@ import { usePathname } from 'next/navigation';
 import { ArrowLeft, Bell, Menu, X, Check } from 'lucide-react';
 import clsx from 'clsx';
 import { useSidebar } from '@/components/SidebarContext';
+import { authStorage } from '@/services/apiClient';
+import { isOwnPortfolioPath } from '@/components/layout/navigationConfig';
 import { getCurrentSemesterLabel } from '@/utils/dateHelpers';
 import {
     DtpNotificationItem,
@@ -45,6 +47,12 @@ export default function TopHeader({
         if (pathname.startsWith('/materials/')) return { href: '/materials', title: 'Detail Materi' };
         if (pathname === '/logbook') return { href: '/', title: 'Logbook Harian' };
         if (pathname === '/portfolio') return { href: '/', title: 'Portofolio Saya' };
+        if (pathname.startsWith('/portfolio/')) {
+            const uid = String(authStorage.getUser()?.id_user || authStorage.getUser()?.id || '');
+            return isOwnPortfolioPath(pathname, uid)
+                ? { href: '/', title: 'Portofolio Saya' }
+                : { href: '/gallery', title: 'Portofolio Siswa' };
+        }
         if (pathname === '/jurnal') return { href: '/', title: 'Jurnal Mengajar' };
         if (pathname === '/jurnal/history') return { href: '/', title: 'Riwayat Jurnal' };
         if (pathname.startsWith('/jurnal/history/')) return { href: '/jurnal/history', title: 'Detail Jurnal' };
@@ -53,14 +61,13 @@ export default function TopHeader({
         if (pathname.startsWith('/students/')) return { href: '/students', title: 'Detail Siswa' };
         if (pathname === '/competition') return { href: '/', title: userRole === 'admin' ? 'Kelola Lomba' : 'Info Lomba' };
         if (pathname.startsWith('/competition/')) return { href: '/competition', title: 'Detail Lomba' };
-        if (pathname.startsWith('/prestasi')) return { href: '/', title: isStudent ? 'Klaim Prestasi' : 'Prestasi Siswa' };
+        if (pathname.startsWith('/prestasi')) return { href: '/', title: isStudent ? 'Tambah Prestasi' : 'Prestasi Siswa' };
         if (pathname === '/reports') return { href: '/', title: 'Laporan Bidang' };
         if (pathname.startsWith('/reports/')) return { href: '/reports', title: 'Detail Laporan' };
         if (pathname.startsWith('/payroll')) return { href: '/', title: userRole === 'admin' ? 'Honor Pengajar' : 'Honor Saya' };
         if (pathname.startsWith('/settings')) return { href: '/', title: 'Profil & Akun' };
         if (pathname.startsWith('/notifications')) return { href: '/', title: 'Notifikasi' };
-        if (pathname.startsWith('/portfolio/')) return { href: '/gallery', title: 'Detail Karya' };
-        if (pathname.startsWith('/gallery')) return { href: '/', title: 'Galeri Sekolah' };
+        if (pathname.startsWith('/gallery')) return { href: '/', title: isStudent ? 'Galeri Sekolah' : 'Galeri Karya' };
         if (pathname.startsWith('/schedule')) return { href: '/', title: isStudent ? 'Jadwal Saya' : 'Jadwal KBM' };
         return { href: '/', title: userRole === 'admin' ? 'Menu Admin' : isStudent ? 'Menu Siswa' : 'Menu Pengajar' };
     }, [pathname, userRole]);

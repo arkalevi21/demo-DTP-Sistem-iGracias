@@ -28,7 +28,7 @@ import { competitionService } from '@/services/competitionService';
 import { authService, authStorage } from '@/services/authService';
 import { subjectService } from '@/services/subjectService';
 import { getSafeImageUrl } from '@/utils/imageHelper';
-import { getSafeExternalUrl } from '@/utils/urlHelper';
+import { getSafeExternalUrl, normalizeHttpUrlInput } from '@/utils/urlHelper';
 import { Competition } from '@/types';
 import { EmptyState } from '@/components/ui/EmptyState';
 import {
@@ -248,17 +248,56 @@ export default function CompetitionPage() {
         const deskripsi = lombaForm.deskripsi.trim();
         const deadline = lombaForm.tanggal_deadline;
 
+        const rawRegLink = lombaForm.link_pendaftaran.trim();
+        const rawPosterUrl = lombaForm.poster_url.trim();
+
         if (!judul) {
-            setFormError('Judul lomba wajib diisi');
+            const msg = 'Judul lomba wajib diisi';
+            setFormError(msg);
+            showToast(msg, 'error');
+            return;
+        }
+        if (judul.length > 150) {
+            const msg = 'Judul lomba maksimal 150 karakter';
+            setFormError(msg);
+            showToast(msg, 'error');
             return;
         }
         if (!deadline) {
-            setFormError('Batas deadline pendaftaran wajib diisi');
+            const msg = 'Batas deadline pendaftaran wajib diisi';
+            setFormError(msg);
+            showToast(msg, 'error');
             return;
         }
         if (!deskripsi) {
-            setFormError('Deskripsi lomba wajib diisi');
+            const msg = 'Deskripsi lomba wajib diisi';
+            setFormError(msg);
+            showToast(msg, 'error');
             return;
+        }
+
+        let normalizedRegLink: string | null = null;
+        if (rawRegLink) {
+            normalizedRegLink = normalizeHttpUrlInput(rawRegLink);
+            if (!normalizedRegLink) {
+                const msg = 'Link pendaftaran tidak valid. Gunakan URL lengkap (contoh: https://...)';
+                setFormError(msg);
+                showToast(msg, 'error');
+                return;
+            }
+        }
+
+        let normalizedPosterUrl: string | null = null;
+        if (!lombaForm.poster_file && rawPosterUrl) {
+            normalizedPosterUrl = rawPosterUrl.startsWith('/storage/')
+                ? rawPosterUrl
+                : normalizeHttpUrlInput(rawPosterUrl);
+            if (!normalizedPosterUrl) {
+                const msg = 'URL poster tidak valid. Gunakan URL gambar yang lengkap (contoh: https://...)';
+                setFormError(msg);
+                showToast(msg, 'error');
+                return;
+            }
         }
 
         try {
@@ -271,8 +310,8 @@ export default function CompetitionPage() {
                 fd.append('tingkat_lomba', lombaForm.tingkat_lomba);
                 fd.append('deskripsi', deskripsi);
                 fd.append('tanggal_deadline', deadline);
-                if (lombaForm.link_pendaftaran.trim()) {
-                    fd.append('link_pendaftaran', lombaForm.link_pendaftaran.trim());
+                if (normalizedRegLink) {
+                    fd.append('link_pendaftaran', normalizedRegLink);
                 }
                 fd.append('poster', lombaForm.poster_file);
                 body = fd;
@@ -282,8 +321,8 @@ export default function CompetitionPage() {
                     tingkat_lomba: lombaForm.tingkat_lomba,
                     deskripsi: deskripsi,
                     tanggal_deadline: deadline,
-                    link_pendaftaran: lombaForm.link_pendaftaran.trim() || null,
-                    poster_url: lombaForm.poster_url.trim() || null,
+                    link_pendaftaran: normalizedRegLink,
+                    poster_url: normalizedPosterUrl,
                 };
             }
 
@@ -866,7 +905,7 @@ export default function CompetitionPage() {
                             </div>
                         )}
 
-                        <form onSubmit={handleSaveLomba} className="space-y-3.5 text-xs">
+                        <form onSubmit={handleSaveLomba} noValidate className="space-y-3.5 text-xs">
                             {/* Judul Lomba */}
                             <div>
                                 <label className="font-semibold text-neutral-700 block mb-1">
@@ -874,10 +913,18 @@ export default function CompetitionPage() {
                                 </label>
                                 <input
                                     type="text"
-                                    required
+                                    maxLength={150}
                                     value={lombaForm.judul_lomba}
-                                    onChange={(e) => setLombaForm({ ...lombaForm, judul_lomba: e.target.value })}
-                                    className="w-full h-9 px-3 bg-white border border-neutral-200 rounded-xl outline-none focus:border-neutral-900 text-xs text-neutral-900 shadow-2xs transition-colors"
+                                    onChange={(e) => {
+                                        setLombaForm({ ...lombaForm, judul_lomba: e.target.value });
+                                        if (formError?.includes('Judul')) setFormError(null);
+                                    }}
+                                    className={clsx(
+                                        'w-full h-9 px-3 bg-white border rounded-xl outline-none focus:ring-2 text-xs text-neutral-900 shadow-2xs transition-all',
+                                        formError?.includes('Judul')
+                                            ? 'border-red-500 focus:border-red-600 focus:ring-red-500/15'
+                                            : 'border-neutral-200 focus:border-neutral-900 focus:ring-neutral-900/15'
+                                    )}
                                     placeholder="Contoh: LKS Web Technologies 2026"
                                 />
                             </div>
@@ -891,7 +938,7 @@ export default function CompetitionPage() {
                                     <select
                                         value={lombaForm.tingkat_lomba}
                                         onChange={(e) => setLombaForm({ ...lombaForm, tingkat_lomba: e.target.value })}
-                                        className="w-full h-9 px-3 bg-white border border-neutral-200 rounded-xl outline-none focus:border-neutral-900 text-xs text-neutral-900 cursor-pointer shadow-2xs transition-colors"
+                                        className="w-full h-9 px-3 bg-white border border-neutral-200 rounded-xl outline-none focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/15 text-xs text-neutral-900 cursor-pointer shadow-2xs transition-all"
                                     >
                                         {TINGKAT_OPTIONS.map((opt) => (
                                             <option key={opt.value} value={opt.value}>
@@ -906,12 +953,17 @@ export default function CompetitionPage() {
                                     </label>
                                     <input
                                         type="date"
-                                        required
                                         value={lombaForm.tanggal_deadline}
-                                        onChange={(e) =>
-                                            setLombaForm({ ...lombaForm, tanggal_deadline: e.target.value })
-                                        }
-                                        className="w-full h-9 px-3 bg-white border border-neutral-200 rounded-xl outline-none focus:border-neutral-900 text-xs text-neutral-900 font-mono shadow-2xs transition-colors"
+                                        onChange={(e) => {
+                                            setLombaForm({ ...lombaForm, tanggal_deadline: e.target.value });
+                                            if (formError?.includes('deadline')) setFormError(null);
+                                        }}
+                                        className={clsx(
+                                            'w-full h-9 px-3 bg-white border rounded-xl outline-none focus:ring-2 text-xs text-neutral-900 font-mono shadow-2xs transition-all',
+                                            formError?.includes('deadline')
+                                                ? 'border-red-500 focus:border-red-600 focus:ring-red-500/15'
+                                                : 'border-neutral-200 focus:border-neutral-900 focus:ring-neutral-900/15'
+                                        )}
                                     />
                                 </div>
                             </div>
@@ -923,10 +975,17 @@ export default function CompetitionPage() {
                                 </label>
                                 <textarea
                                     rows={3}
-                                    required
                                     value={lombaForm.deskripsi}
-                                    onChange={(e) => setLombaForm({ ...lombaForm, deskripsi: e.target.value })}
-                                    className="w-full p-2.5 bg-white border border-neutral-200 rounded-xl outline-none focus:border-neutral-900 text-xs text-neutral-900 resize-none shadow-2xs transition-colors"
+                                    onChange={(e) => {
+                                        setLombaForm({ ...lombaForm, deskripsi: e.target.value });
+                                        if (formError?.includes('Deskripsi')) setFormError(null);
+                                    }}
+                                    className={clsx(
+                                        'w-full p-2.5 bg-white border rounded-xl outline-none focus:ring-2 text-xs text-neutral-900 resize-none shadow-2xs transition-all',
+                                        formError?.includes('Deskripsi')
+                                            ? 'border-red-500 focus:border-red-600 focus:ring-red-500/15'
+                                            : 'border-neutral-200 focus:border-neutral-900 focus:ring-neutral-900/15'
+                                    )}
                                     placeholder="Ketentuan umum lomba, kriteria talenta, dan benefit..."
                                 />
                             </div>
@@ -937,12 +996,19 @@ export default function CompetitionPage() {
                                 <div className="relative">
                                     <LinkIcon className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
                                     <input
-                                        type="url"
+                                        type="text"
+                                        inputMode="url"
                                         value={lombaForm.link_pendaftaran}
-                                        onChange={(e) =>
-                                            setLombaForm({ ...lombaForm, link_pendaftaran: e.target.value })
-                                        }
-                                        className="w-full h-9 pl-8.5 pr-3 bg-white border border-neutral-200 rounded-xl outline-none focus:border-neutral-900 text-xs text-neutral-900 shadow-2xs transition-colors"
+                                        onChange={(e) => {
+                                            setLombaForm({ ...lombaForm, link_pendaftaran: e.target.value });
+                                            if (formError?.includes('Link pendaftaran')) setFormError(null);
+                                        }}
+                                        className={clsx(
+                                            'w-full h-9 pl-8.5 pr-3 bg-white border rounded-xl outline-none focus:ring-2 text-xs text-neutral-900 shadow-2xs transition-all',
+                                            formError?.includes('Link pendaftaran')
+                                                ? 'border-red-500 focus:border-red-600 focus:ring-red-500/15'
+                                                : 'border-neutral-200 focus:border-neutral-900 focus:ring-neutral-900/15'
+                                        )}
                                         placeholder="https://smktelkom-sda.sch.id/pendaftaran"
                                     />
                                 </div>
@@ -974,10 +1040,29 @@ export default function CompetitionPage() {
                                                 </span>
                                                 <input
                                                     type="file"
-                                                    accept="image/*"
+                                                    accept="image/jpeg,image/png,image/webp,image/gif"
                                                     className="hidden"
                                                     onChange={(e) => {
                                                         const file = e.target.files?.[0] || null;
+                                                        if (file) {
+                                                            const validMimes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
+                                                            const validExt = /\.(jpe?g|png|webp|gif)$/i.test(file.name);
+                                                            if (!validMimes.includes(file.type) && !validExt) {
+                                                                const msg = 'Format file poster harus berupa gambar JPG, PNG, WebP, atau GIF';
+                                                                setFormError(msg);
+                                                                showToast(msg, 'error');
+                                                                e.target.value = '';
+                                                                return;
+                                                            }
+                                                            if (file.size > 5 * 1024 * 1024) {
+                                                                const msg = 'Ukuran gambar poster maksimal 5 MB';
+                                                                setFormError(msg);
+                                                                showToast(msg, 'error');
+                                                                e.target.value = '';
+                                                                return;
+                                                            }
+                                                        }
+                                                        if (formError?.includes('poster')) setFormError(null);
                                                         setLombaForm({ ...lombaForm, poster_file: file });
                                                     }}
                                                 />
@@ -996,11 +1081,18 @@ export default function CompetitionPage() {
                                         {!lombaForm.poster_file && (
                                             <input
                                                 type="text"
+                                                inputMode="url"
                                                 value={lombaForm.poster_url}
-                                                onChange={(e) =>
-                                                    setLombaForm({ ...lombaForm, poster_url: e.target.value })
-                                                }
-                                                className="w-full h-8 px-3 bg-white border border-neutral-200 rounded-xl outline-none focus:border-neutral-900 text-[11px] text-neutral-900 shadow-2xs transition-colors"
+                                                onChange={(e) => {
+                                                    setLombaForm({ ...lombaForm, poster_url: e.target.value });
+                                                    if (formError?.includes('poster')) setFormError(null);
+                                                }}
+                                                className={clsx(
+                                                    'w-full h-8 px-3 bg-white border rounded-xl outline-none text-[11px] text-neutral-900 shadow-2xs transition-colors',
+                                                    formError?.includes('poster')
+                                                        ? 'border-red-500 focus:border-red-600'
+                                                        : 'border-neutral-200 focus:border-neutral-900'
+                                                )}
                                                 placeholder="Atau tempel URL gambar poster eksternal..."
                                             />
                                         )}

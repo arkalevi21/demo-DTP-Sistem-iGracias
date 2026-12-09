@@ -130,7 +130,7 @@ export default function SubjectReportDetailPage() {
         readinessScore >= 80
             ? 'Siap Industri'
             : readinessScore >= 60
-            ? 'On Track'
+            ? 'Sesuai Target'
             : 'Dalam Penguatan';
 
     // Filter siswa di Tab Siswa
@@ -238,12 +238,12 @@ export default function SubjectReportDetailPage() {
             {/* KPI STATS: Clean & Compact */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
                 <div className="p-2.5 sm:p-3.5 rounded-xl border border-neutral-200/90 bg-white shadow-2xs">
-                    <span className="text-[9px] sm:text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">Siswa</span>
+                    <span className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider block">Siswa</span>
                     <p className="text-lg sm:text-xl font-black font-mono text-neutral-900 mt-0.5">{totalStudents}</p>
                 </div>
 
                 <div className="p-2.5 sm:p-3.5 rounded-xl border border-neutral-200/90 bg-white shadow-2xs">
-                    <span className="text-[9px] sm:text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">Presensi</span>
+                    <span className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider block">Presensi</span>
                     <p className={clsx(
                         "text-lg sm:text-xl font-black font-mono mt-0.5",
                         avgAttendance !== null
@@ -252,21 +252,21 @@ export default function SubjectReportDetailPage() {
                                 : avgAttendance >= 75
                                 ? "text-neutral-900"
                                 : "text-red-700"
-                            : "text-neutral-400 font-normal"
+                            : "text-neutral-500 font-normal"
                     )}>
                         {avgAttendance !== null ? `${avgAttendance}%` : '—'}
                     </p>
                 </div>
 
                 <div className="p-2.5 sm:p-3.5 rounded-xl border border-neutral-200/90 bg-white shadow-2xs">
-                    <span className="text-[9px] sm:text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">Progres Cepat</span>
+                    <span className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider block">Progres Cepat</span>
                     <p className="text-lg sm:text-xl font-black font-mono text-neutral-900 mt-0.5">
-                        {fastCount} <span className="text-[10px] sm:text-xs font-normal text-neutral-400 font-sans">({fastPercent}%)</span>
+                        {fastCount} <span className="text-xs font-normal text-neutral-500 font-sans">({fastPercent}%)</span>
                     </p>
                 </div>
 
                 <div className="p-2.5 sm:p-3.5 rounded-xl border border-neutral-200/90 bg-white shadow-2xs">
-                    <span className="text-[9px] sm:text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">Modul Ajar</span>
+                    <span className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider block">Modul Ajar</span>
                     <p className="text-lg sm:text-xl font-black font-mono text-neutral-900 mt-0.5">{subjectMaterials.length}</p>
                 </div>
             </div>
@@ -363,10 +363,10 @@ export default function SubjectReportDetailPage() {
                             >
                                 <div className="flex items-center gap-2">
                                     <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                                    <span className="text-xs font-semibold text-neutral-700">Advanced</span>
+                                    <span className="text-xs font-semibold text-neutral-700">Melampaui Target</span>
                                 </div>
                                 <div className="font-mono text-xs font-bold text-neutral-900">
-                                    {fastCount} <span className="text-[10px] text-neutral-400 font-normal">({fastPercent}%)</span>
+                                    {fastCount} <span className="text-[11px] text-neutral-500 font-normal">({fastPercent}%)</span>
                                 </div>
                             </button>
 
@@ -380,10 +380,10 @@ export default function SubjectReportDetailPage() {
                             >
                                 <div className="flex items-center gap-2">
                                     <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
-                                    <span className="text-xs font-semibold text-neutral-700">On Track</span>
+                                    <span className="text-xs font-semibold text-neutral-700">Sesuai Target</span>
                                 </div>
                                 <div className="font-mono text-xs font-bold text-neutral-900">
-                                    {middleCount} <span className="text-[10px] text-neutral-400 font-normal">({middlePercent}%)</span>
+                                    {middleCount} <span className="text-[11px] text-neutral-500 font-normal">({middlePercent}%)</span>
                                 </div>
                             </button>
 
@@ -397,10 +397,10 @@ export default function SubjectReportDetailPage() {
                             >
                                 <div className="flex items-center gap-2">
                                     <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
-                                    <span className="text-xs font-semibold text-neutral-700">Needs Support</span>
+                                    <span className="text-xs font-semibold text-neutral-700">Perlu Pendampingan</span>
                                 </div>
                                 <div className="font-mono text-xs font-bold text-neutral-900">
-                                    {slowCount} <span className="text-[10px] text-neutral-400 font-normal">({slowPercent}%)</span>
+                                    {slowCount} <span className="text-[11px] text-neutral-500 font-normal">({slowPercent}%)</span>
                                 </div>
                             </button>
                         </div>
@@ -511,7 +511,7 @@ export default function SubjectReportDetailPage() {
                                         : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
                                 )}
                             >
-                                Advanced ({fastCount})
+                                Melampaui Target ({fastCount})
                             </button>
                             <button
                                 type="button"
@@ -523,7 +523,7 @@ export default function SubjectReportDetailPage() {
                                         : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
                                 )}
                             >
-                                On Track ({middleCount})
+                                Sesuai Target ({middleCount})
                             </button>
                             <button
                                 type="button"
@@ -535,7 +535,7 @@ export default function SubjectReportDetailPage() {
                                         : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
                                 )}
                             >
-                                Needs Support ({slowCount})
+                                Perlu Pendampingan ({slowCount})
                             </button>
                         </div>
                     </div>
@@ -561,7 +561,7 @@ export default function SubjectReportDetailPage() {
                                             <p className="text-xs font-bold text-neutral-900 truncate">
                                                 {st.nama_lengkap || st.name}
                                             </p>
-                                            <p className="text-[10px] text-neutral-400 font-mono">
+                                            <p className="text-[11px] text-neutral-500 font-mono">
                                                 {st.class || 'XI DTP'} • @{st.username || st.identifier || '-'}
                                             </p>
                                         </div>
@@ -570,11 +570,11 @@ export default function SubjectReportDetailPage() {
                                     <div className="flex items-center gap-3 shrink-0">
                                         <span className="text-xs font-medium text-neutral-600">
                                             {st.kategori_mapping === 'fast'
-                                                ? 'Advanced'
+                                                ? 'Melampaui Target'
                                                 : st.kategori_mapping === 'middle'
-                                                ? 'On Track'
+                                                ? 'Sesuai Target'
                                                 : st.kategori_mapping === 'slow'
-                                                ? 'Needs Support'
+                                                ? 'Perlu Pendampingan'
                                                 : '-'}
                                         </span>
 

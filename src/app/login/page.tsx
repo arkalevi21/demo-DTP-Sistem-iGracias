@@ -28,7 +28,6 @@ function LoginFormContent() {
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
-    const [rememberMe, setRememberMe] = useState(true);
     const [dismissedSessionExpired, setDismissedSessionExpired] = useState(false);
     const [customErrorMessage, setCustomErrorMessage] = useState<string | null>(null);
     const [infoMessage, setInfoMessage] = useState<string | null>(null);
@@ -78,7 +77,7 @@ function LoginFormContent() {
             const res = await authService.login({
                 username: u,
                 password: p,
-                remember: rememberMe,
+                remember: true,
             });
 
             if (res.user?.role) {
@@ -148,14 +147,8 @@ function LoginFormContent() {
 
                 {/* Bottom Editorial Hero Copy (No Card, Scrim-Backed) */}
                 <div className="relative z-10 mt-auto mb-7 max-w-2xl space-y-3.5">
-                    <div className="flex items-center gap-3">
-                        <span className="text-xs font-bold uppercase tracking-[0.14em] text-red-300">
-                            Portal DTP &amp; Kelas Industri
-                        </span>
-                    </div>
-
                     <h1 className="text-3xl xl:text-[36px] 2xl:text-[40px] font-extrabold tracking-tight text-white leading-[1.14] [text-shadow:0_2px_16px_rgba(0,0,0,0.35)]">
-                        Pembelajaran Praktik Vokasi Terhubung dengan Industri
+                        Portal DTP &amp; Kelas Industri
                     </h1>
 
                     <p className="text-sm xl:text-[15px] text-neutral-200 leading-relaxed max-w-xl">
@@ -280,8 +273,8 @@ function LoginFormContent() {
                                     }}
                                     className={`w-full h-12 rounded-xl border pl-11 pr-4 text-sm sm:text-[15px] text-neutral-900 outline-none transition-all placeholder:text-neutral-400 disabled:bg-neutral-50 disabled:text-neutral-500 ${
                                         fieldErrors.username
-                                            ? 'border-red-400 bg-red-50/20 focus:border-red-600 focus:ring-1 focus:ring-red-600'
-                                            : 'border-neutral-300 bg-white focus:border-red-600 focus:ring-1 focus:ring-red-600'
+                                            ? 'border-red-400 bg-red-50/20 focus:border-red-600 focus:ring-2 focus:ring-red-600/25'
+                                            : 'border-neutral-300 bg-white focus:border-red-600 focus:ring-2 focus:ring-red-600/25'
                                     }`}
                                 />
                             </div>
@@ -326,8 +319,8 @@ function LoginFormContent() {
                                     }}
                                     className={`w-full h-12 rounded-xl border pl-11 pr-11 text-sm sm:text-[15px] text-neutral-900 outline-none transition-all placeholder:text-neutral-400 disabled:bg-neutral-50 disabled:text-neutral-500 ${
                                         fieldErrors.password
-                                            ? 'border-red-400 bg-red-50/20 focus:border-red-600 focus:ring-1 focus:ring-red-600'
-                                            : 'border-neutral-300 bg-white focus:border-red-600 focus:ring-1 focus:ring-red-600'
+                                            ? 'border-red-400 bg-red-50/20 focus:border-red-600 focus:ring-2 focus:ring-red-600/25'
+                                            : 'border-neutral-300 bg-white focus:border-red-600 focus:ring-2 focus:ring-red-600/25'
                                     }`}
                                 />
                                 <button
@@ -347,18 +340,8 @@ function LoginFormContent() {
                             )}
                         </div>
 
-                        {/* Remember me & forgot password */}
-                        <div className="flex items-center justify-between pt-1 text-sm">
-                            <label className="flex items-center gap-2 cursor-pointer text-neutral-600 select-none">
-                                <input
-                                    type="checkbox"
-                                    disabled={isLoading}
-                                    checked={rememberMe}
-                                    onChange={(e) => setRememberMe(e.target.checked)}
-                                    className="w-4 h-4 rounded border-neutral-300 text-red-600 focus:ring-red-500 cursor-pointer"
-                                />
-                                <span>Ingat saya</span>
-                            </label>
+                        {/* Forgot password */}
+                        <div className="flex items-center justify-end pt-1 text-sm">
                             <button
                                 type="button"
                                 disabled={isLoading}

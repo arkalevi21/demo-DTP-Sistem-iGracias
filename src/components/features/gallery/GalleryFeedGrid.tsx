@@ -16,8 +16,9 @@ import {
     MessageCircle,
 } from 'lucide-react';
 import { Project, ProjectComment } from '@/types';
-import { getSafeAvatarUrl, getSafeImageUrl, shouldBypassImageOptimization } from '@/utils/imageHelper';
+import { getSafeImageUrl, shouldBypassImageOptimization } from '@/utils/imageHelper';
 import { getSafeExternalUrl } from '@/utils/urlHelper';
+import { SafeAvatar } from '@/components/ui/SafeAvatar';
 
 const GALLERY_PAGE_SIZE = 12;
 
@@ -67,7 +68,6 @@ export function GalleryFeedGrid({
                     const isLiked = likedProjects[idStr] || false;
                     const currentLikes = projectLikes[idStr] ?? project.likes ?? 0;
                     const userIsCreator = isOwner(project);
-                    const authorAvatarUrl = getSafeAvatarUrl(project.studentAvatar, project.student);
                     const profileHref = project.studentId
                         ? userIsCreator
                             ? '/portfolio'
@@ -100,13 +100,7 @@ export function GalleryFeedGrid({
                                             className="flex items-center gap-2.5 min-w-0 group/author"
                                         >
                                             <div className="w-8 h-8 rounded-full overflow-hidden bg-neutral-100 relative shrink-0 ring-1 ring-neutral-200">
-                                                <Image
-                                                    src={authorAvatarUrl}
-                                                    alt={project.student}
-                                                    fill
-                                                    unoptimized={shouldBypassImageOptimization(authorAvatarUrl)}
-                                                    className="object-cover"
-                                                />
+                                                <SafeAvatar src={project.studentAvatar} name={project.student} sizes="32px" />
                                             </div>
                                             <div className="min-w-0">
                                                 <div className="flex items-center gap-1.5">
@@ -127,13 +121,7 @@ export function GalleryFeedGrid({
                                     ) : (
                                         <div className="flex items-center gap-2.5 min-w-0">
                                             <div className="w-8 h-8 rounded-full overflow-hidden bg-neutral-100 relative shrink-0 ring-1 ring-neutral-200">
-                                                <Image
-                                                    src={authorAvatarUrl}
-                                                    alt={project.student}
-                                                    fill
-                                                    unoptimized={shouldBypassImageOptimization(authorAvatarUrl)}
-                                                    className="object-cover"
-                                                />
+                                                <SafeAvatar src={project.studentAvatar} name={project.student} sizes="32px" />
                                             </div>
                                             <div className="min-w-0">
                                                 <div className="flex items-center gap-1.5">
@@ -354,7 +342,6 @@ export function GalleryFeedGrid({
                     const isLiked = likedProjects[idStr] || false;
                     const currentLikes = projectLikes[idStr] ?? project.likes ?? 0;
                     const userIsCreator = isOwner(project);
-                    const authorAvatarUrl = getSafeAvatarUrl(project.studentAvatar, project.student);
                     const profileHref = project.studentId
                         ? userIsCreator
                             ? '/portfolio'
@@ -406,13 +393,7 @@ export function GalleryFeedGrid({
                                         className="flex items-center gap-2 min-w-0 hover:opacity-90 transition-opacity"
                                     >
                                         <div className="w-7 h-7 rounded-full overflow-hidden bg-neutral-200 relative shrink-0 ring-1 ring-white/60">
-                                            <Image
-                                                src={authorAvatarUrl}
-                                                alt={project.student}
-                                                fill
-                                                unoptimized={shouldBypassImageOptimization(authorAvatarUrl)}
-                                                className="object-cover"
-                                            />
+                                            <SafeAvatar src={project.studentAvatar} name={project.student} sizes="28px" />
                                         </div>
                                         <div className="min-w-0 flex-1">
                                             <p className="text-[13px] font-bold text-white truncate underline-offset-2 hover:underline">{project.student}</p>
@@ -422,13 +403,7 @@ export function GalleryFeedGrid({
                                 ) : (
                                     <div className="flex items-center gap-2 min-w-0">
                                         <div className="w-7 h-7 rounded-full overflow-hidden bg-neutral-200 relative shrink-0 ring-1 ring-white/60">
-                                            <Image
-                                                src={authorAvatarUrl}
-                                                alt={project.student}
-                                                fill
-                                                unoptimized={shouldBypassImageOptimization(authorAvatarUrl)}
-                                                className="object-cover"
-                                            />
+                                            <SafeAvatar src={project.studentAvatar} name={project.student} sizes="28px" />
                                         </div>
                                         <div className="min-w-0 flex-1">
                                             <p className="text-[13px] font-bold text-white truncate">{project.student}</p>

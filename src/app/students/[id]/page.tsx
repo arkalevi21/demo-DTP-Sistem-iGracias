@@ -368,6 +368,13 @@ export default function StudentDetailPage() {
     const handleSaveCatatanPerkembangan = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!student) return;
+        const c1 = catatanPerkembangan.trim();
+        const c2 = rekomendasiPengembangan.trim();
+        const c3 = tindakLanjutPendampingan.trim();
+        if (!c1 && !c2 && !c3) {
+            setCatatanMsg('Isi minimal satu catatan perkembangan, rekomendasi, atau rencana tindak lanjut sebelum menyimpan.');
+            return;
+        }
         setIsSavingCatatan(true);
         setCatatanMsg(null);
         try {
@@ -396,13 +403,13 @@ export default function StudentDetailPage() {
     };
 
     const catStyles: Record<string, { bg: string; text: string; border: string; icon: typeof TrendingUp; iconColor: string; label: string }> = {
-        Fast: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: TrendingUp, iconColor: 'text-emerald-600', label: 'Advanced' },
-        fast: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: TrendingUp, iconColor: 'text-emerald-600', label: 'Advanced' },
-        Middle: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: Clock, iconColor: 'text-amber-600', label: 'On Track' },
-        middle: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: Clock, iconColor: 'text-amber-600', label: 'On Track' },
-        Slow: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: AlertTriangle, iconColor: 'text-red-600', label: 'Needs Support' },
-        slow: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: AlertTriangle, iconColor: 'text-red-600', label: 'Needs Support' },
-        belum_dipetakan: { bg: 'bg-neutral-100', text: 'text-neutral-600', border: 'border-neutral-200', icon: HelpCircle, iconColor: 'text-neutral-500', label: 'Not Yet Assessed' },
+        Fast: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: TrendingUp, iconColor: 'text-emerald-600', label: 'Melampaui Target' },
+        fast: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: TrendingUp, iconColor: 'text-emerald-600', label: 'Melampaui Target' },
+        Middle: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: Clock, iconColor: 'text-amber-600', label: 'Sesuai Target' },
+        middle: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: Clock, iconColor: 'text-amber-600', label: 'Sesuai Target' },
+        Slow: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: AlertTriangle, iconColor: 'text-red-600', label: 'Perlu Pendampingan' },
+        slow: { bg: 'bg-white', text: 'text-neutral-900', border: 'border-neutral-200/90', icon: AlertTriangle, iconColor: 'text-red-600', label: 'Perlu Pendampingan' },
+        belum_dipetakan: { bg: 'bg-neutral-100', text: 'text-neutral-600', border: 'border-neutral-200', icon: HelpCircle, iconColor: 'text-neutral-500', label: 'Belum Dinilai' },
     };
     const style = catStyles[analysis.category] || catStyles.Middle;
     const CatIcon = style.icon;
@@ -784,7 +791,7 @@ export default function StudentDetailPage() {
                             </div>
 
                             {canEditCatatan ? (
-                                <form onSubmit={handleSaveCatatanPerkembangan} className="space-y-3 bg-white rounded-xl border border-neutral-200/90 p-3.5 sm:p-4">
+                                <form onSubmit={handleSaveCatatanPerkembangan} noValidate className="space-y-3 bg-white rounded-xl border border-neutral-200/90 p-3.5 sm:p-4">
                                     <div>
                                         <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
                                             Catatan Perkembangan Kompetensi
@@ -823,7 +830,16 @@ export default function StudentDetailPage() {
                                     </div>
                                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                                         {catatanMsg ? (
-                                            <span className="text-[11px] font-semibold text-neutral-700">{catatanMsg}</span>
+                                            <span
+                                                className={clsx(
+                                                    'text-[11px] font-semibold',
+                                                    catatanMsg.includes('Isi minimal') || catatanMsg.includes('Gagal')
+                                                        ? 'text-[#D6001C]'
+                                                        : 'text-emerald-700'
+                                                )}
+                                            >
+                                                {catatanMsg}
+                                            </span>
                                         ) : (
                                             <span className="text-[10px] text-neutral-400">Tersimpan langsung ke profil siswa</span>
                                         )}
@@ -1147,7 +1163,7 @@ export default function StudentDetailPage() {
                                             <span className="font-mono text-neutral-500 text-[10px]">{log.date}</span>
                                             <div className="flex items-center gap-1.5">
                                                 <span className={clsx(
-                                                    "px-1.5 py-0.5 rounded text-[9px] font-bold font-mono text-white shadow-2xs",
+                                                    "px-1.5 py-0.5 rounded text-[11px] font-bold font-mono text-white shadow-2xs",
                                                     log.attendance === 'H' ? "bg-emerald-600" :
                                                     log.attendance === 'I' ? "bg-blue-600" :
                                                     log.attendance === 'S' ? "bg-amber-600" : "bg-[#D6001C]"
@@ -1194,14 +1210,14 @@ export default function StudentDetailPage() {
                                         {(log.isCandidate || log.needsRecovery) && (
                                             <div className="flex items-center gap-1.5 pt-0.5">
                                                 {log.isCandidate && (
-                                                    <span className="inline-flex items-center gap-1 text-[9px] font-semibold text-neutral-800 bg-white px-2 py-0.5 rounded border border-neutral-200 shadow-2xs">
-                                                        <span className="w-1 h-1 rounded-full bg-amber-500" />
+                                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-800 bg-white px-2 py-0.5 rounded border border-neutral-200 shadow-2xs">
+                                                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                                                         Kandidat Lomba
                                                     </span>
                                                 )}
                                                 {log.needsRecovery && (
-                                                    <span className="inline-flex items-center gap-1 text-[9px] font-semibold text-neutral-800 bg-white px-2 py-0.5 rounded border border-neutral-200 shadow-2xs">
-                                                        <span className="w-1 h-1 rounded-full bg-red-500" />
+                                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-800 bg-white px-2 py-0.5 rounded border border-neutral-200 shadow-2xs">
+                                                        <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
                                                         Perlu Pendampingan
                                                     </span>
                                                 )}
@@ -1277,15 +1293,15 @@ export default function StudentDetailPage() {
                                                 <td className="py-3 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-neutral-600 max-w-sm">
                                                     <p className="truncate">{log.note || 'Tuntas mengikuti materi.'}</p>
                                                     {log.isCandidate && (
-                                                        <span className="inline-flex items-center gap-1 mt-0.5 text-[9px] font-semibold text-neutral-800 bg-white px-2 py-0.5 rounded border border-neutral-200 shadow-2xs">
-                                                            <span className="w-1 h-1 rounded-full bg-amber-500" />
+                                                        <span className="inline-flex items-center gap-1 mt-0.5 text-[11px] font-semibold text-neutral-800 bg-white px-2 py-0.5 rounded border border-neutral-200 shadow-2xs">
+                                                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                                                             Kandidat Lomba
                                                         </span>
                                                     )}
                                                     {log.needsRecovery && (
-                                                        <span className="inline-flex items-center gap-1 mt-0.5 text-[9px] font-semibold text-neutral-800 bg-white px-2 py-0.5 rounded border border-neutral-200 shadow-2xs">
-                                                            <span className="w-1 h-1 rounded-full bg-red-500" />
-                                                            Butuh Recovery
+                                                        <span className="inline-flex items-center gap-1 mt-0.5 text-[11px] font-semibold text-neutral-800 bg-white px-2 py-0.5 rounded border border-neutral-200 shadow-2xs">
+                                                            <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                                                            Perlu Pendampingan
                                                         </span>
                                                     )}
                                                 </td>
@@ -1354,7 +1370,7 @@ export default function StudentDetailPage() {
                                                         {project.tags.slice(0, 3).map((tag, tIdx) => (
                                                             <span
                                                                 key={tIdx}
-                                                                className="px-1.5 py-0.2 rounded text-[9px] font-mono bg-white border border-neutral-200 text-neutral-700"
+                                                                className="px-1.5 py-0.5 rounded text-[11px] font-mono bg-white border border-neutral-200 text-neutral-700"
                                                             >
                                                                 {tag}
                                                             </span>
@@ -1530,7 +1546,7 @@ export default function StudentDetailPage() {
                                 Rekam Jejak Prestasi &amp; Kompetisi ({scopedStudentPrestasi.length})
                             </h3>
                             <p className="text-[10px] sm:text-xs text-neutral-500 mt-0.5">
-                                Riwayat kejuaraan LKS, Hackathon, dan sertifikasi keahlian yang telah diklaim.
+                                Riwayat kejuaraan LKS, Hackathon, dan sertifikasi keahlian yang telah ditambahkan.
                             </p>
                         </div>
                     </div>
@@ -1553,7 +1569,7 @@ export default function StudentDetailPage() {
                                             <span>Tingkat: <strong className="text-neutral-700">{comp.tingkat_lomba || comp.tingkat || 'Nasional'}</strong></span>
                                             <span>—</span>
                                             <span className="font-medium text-neutral-700">
-                                                {comp.lomba_id ? 'Info Lomba DTP' : 'Klaim Mandiri'}
+                                                {comp.lomba_id ? 'Info Lomba DTP' : 'Tambah Mandiri'}
                                             </span>
                                         </div>
                                         {getSafeExternalUrl(comp.file_sertifikat || comp.bukti_sertifikat) && (
@@ -1582,7 +1598,7 @@ export default function StudentDetailPage() {
                                             <th className="py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 font-semibold text-neutral-600 min-w-[240px]">Kejuaraan &amp; Kompetisi</th>
                                             <th className="py-3 px-3 font-semibold text-neutral-600 min-w-[130px]">Tingkat Lomba</th>
                                             <th className="py-3 px-3 text-center font-semibold text-neutral-600 min-w-[140px]">Capaian Prestasi</th>
-                                            <th className="py-3 px-3 text-center font-semibold text-neutral-600 min-w-[130px]">Sumber Klaim</th>
+                                            <th className="py-3 px-3 text-center font-semibold text-neutral-600 min-w-[130px]">Sumber Prestasi</th>
                                             <th className="py-3 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-right font-semibold text-neutral-600 min-w-[140px]">Berkas Sertifikat</th>
                                         </tr>
                                     </thead>
@@ -1616,7 +1632,7 @@ export default function StudentDetailPage() {
                                                 </td>
                                                 <td className="py-3 px-3 text-center whitespace-nowrap">
                                                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-neutral-100 text-neutral-700">
-                                                        {comp.lomba_id ? 'Info Lomba DTP' : 'Klaim Mandiri'}
+                                                        {comp.lomba_id ? 'Info Lomba DTP' : 'Tambah Mandiri'}
                                                     </span>
                                                 </td>
                                                 <td className="py-3 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-right whitespace-nowrap">
@@ -1646,7 +1662,7 @@ export default function StudentDetailPage() {
                             <Trophy className="h-8 w-8 sm:h-10 sm:w-10 text-neutral-300 mx-auto mb-2 sm:mb-3" />
                             <h4 className="text-xs sm:text-sm font-bold text-neutral-800">Belum Ada Riwayat Prestasi</h4>
                             <p className="text-[11px] sm:text-xs text-neutral-500 mt-1 max-w-sm mx-auto">
-                                Siswa belum mencatatkan klaim piagam atau kejuaraan kompetensi pada sistem.
+                                Siswa belum menambahkan piagam atau kejuaraan kompetensi pada sistem.
                             </p>
                         </div>
                     )}

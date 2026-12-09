@@ -501,7 +501,7 @@ export const StudentDashboard: React.FC = () => {
             icon: Trophy,
         },
         {
-            name: 'Klaim Prestasi',
+            name: 'Tambah Prestasi',
             href: '/prestasi',
             icon: Award,
         },

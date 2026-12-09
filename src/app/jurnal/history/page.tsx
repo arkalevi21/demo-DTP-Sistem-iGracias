@@ -585,7 +585,7 @@ export default function JurnalHistoryPage() {
             </div>
 
             {/* Strip Ringkasan Statistik Arsip */}
-            <div className="-mx-3.5 sm:mx-0 bg-white border-y sm:border border-neutral-200/90 sm:rounded-2xl sm:shadow-2xs px-3.5 sm:px-5 py-3 sm:py-4">
+            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 bg-white border-y border-neutral-200/90 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-3 sm:py-4">
                 <div className="grid grid-cols-4 divide-x divide-neutral-200/80">
                     <div className="pr-2 sm:pr-4 min-w-0">
                         <div className="flex items-center justify-between gap-1">
@@ -667,7 +667,7 @@ export default function JurnalHistoryPage() {
             )}
 
             {/* Switcher Tampilan (Riwayat vs Kelengkapan & Reminder vs Rekap & Kendala) */}
-            <div className="-mx-3.5 sm:mx-0 bg-white border-b sm:border border-neutral-200/90 sm:rounded-xl flex items-center overflow-x-auto">
+            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 bg-white border-b border-neutral-200/90 px-3.5 sm:px-6 lg:px-7 2xl:px-9 flex items-center overflow-x-auto">
                 {(
                     [
                         { key: 'riwayat', label: 'Daftar Jurnal', count: filteredEntries.length },
@@ -734,13 +734,13 @@ export default function JurnalHistoryPage() {
 
             {/* Konten Tab Utama */}
             {isLoading ? (
-                <div className="py-20 flex flex-col items-center justify-center gap-3 bg-white rounded-2xl border border-neutral-200 shadow-2xs">
+                <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 py-20 flex flex-col items-center justify-center gap-3 bg-white border-y border-neutral-200/80">
                     <Loader2 className="w-8 h-8 text-[#D6001C] animate-spin" />
                     <p className="text-xs font-medium text-neutral-500">Memuat riwayat jurnal mengajar...</p>
                 </div>
             ) : activeSection === 'kelengkapan' ? (
-                <div className="-mx-3.5 sm:mx-0 bg-white border-y sm:border border-neutral-200/90 sm:rounded-2xl overflow-hidden">
-                    <div className="px-4 py-3 sm:px-5 border-b border-neutral-100 flex flex-wrap items-center justify-between gap-2">
+                <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 bg-white border-y border-neutral-200/80 overflow-hidden">
+                    <div className="px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-3 border-b border-neutral-100 flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h2 className="text-sm font-bold text-neutral-900">
                                 Deteksi Pertemuan Belum Memiliki Jurnal ({completenessSummary.missingSlots.length})
@@ -811,8 +811,8 @@ export default function JurnalHistoryPage() {
             ) : activeSection === 'rekap' ? (
                 <div className="space-y-4">
                     {/* Tabel Rekap Agregat Bulanan/Semester */}
-                    <div className="-mx-3.5 sm:mx-0 bg-white border-y sm:border border-neutral-200/90 sm:rounded-2xl overflow-hidden">
-                        <div className="px-4 py-3 sm:px-5 border-b border-neutral-100 flex items-center gap-2">
+                    <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 bg-white border-y border-neutral-200/80 overflow-hidden">
+                        <div className="px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-3 border-b border-neutral-100 flex items-center gap-2">
                             <BarChart3 className="w-4 h-4 text-[#D6001C]" />
                             <h2 className="text-sm font-bold text-neutral-900">
                                 Rekap Agregat Jurnal per Bulan &amp; Semester
@@ -857,8 +857,8 @@ export default function JurnalHistoryPage() {
                     </div>
 
                     {/* Ringkasan Agregat Kendala Tiap Bidang */}
-                    <div className="-mx-3.5 sm:mx-0 bg-white border-y sm:border border-neutral-200/90 sm:rounded-2xl overflow-hidden">
-                        <div className="px-4 py-3 sm:px-5 border-b border-neutral-100 flex items-center gap-2">
+                    <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 bg-white border-y border-neutral-200/80 overflow-hidden">
+                        <div className="px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-3 border-b border-neutral-100 flex items-center gap-2">
                             <AlertTriangle className="w-4 h-4 text-amber-600" />
                             <h2 className="text-sm font-bold text-neutral-900">
                                 Ringkasan Kendala per Bidang
@@ -903,7 +903,7 @@ export default function JurnalHistoryPage() {
                     </div>
                 </div>
             ) : filteredEntries.length === 0 ? (
-                <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xs p-8 sm:p-12 text-center">
+                <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 bg-white border-y border-neutral-200/80 p-8 sm:p-12 text-center">
                     <EmptyState
                         icon={BookOpen}
                         title="Belum Ada Riwayat Jurnal Tersimpan"
@@ -914,15 +914,18 @@ export default function JurnalHistoryPage() {
                 </div>
             ) : (
                 <div className="space-y-3">
-                    <div className="-mx-3.5 sm:mx-0 bg-white border-y sm:border border-neutral-200/90 sm:rounded-2xl divide-y divide-neutral-100 overflow-hidden">
+                    <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 bg-white border-y border-neutral-200/80 divide-y divide-neutral-100 overflow-hidden">
                         {visibleEntries.map((entry) => {
                             const attStats = entry.attendanceStats;
                             const presensiList = entry.presensi || [];
+                            const assessedTotal = entry.assessedCount ?? 0;
                             const isActiveSession = entry.status_sesi === 'aktif' && !isAdmin;
                             const targetHref = isActiveSession ? '/jurnal' : `/jurnal/history/${entry.id}`;
                             const attendanceText = attStats
                                 ? `${attStats.hadir}/${attStats.total} Hadir`
                                 : `${presensiList.length} Siswa`;
+                            const assessmentText =
+                                assessedTotal > 0 ? `${assessedTotal} Dinilai` : 'Belum dinilai';
                             const followUpText =
                                 entry.followUpStatus === 'selesai'
                                     ? 'Tindak Lanjut Selesai'
@@ -999,6 +1002,15 @@ export default function JurnalHistoryPage() {
                                                 </span>
                                                 <span className="text-neutral-300 shrink-0">&bull;</span>
                                                 <span className="font-mono shrink-0">{attendanceText}</span>
+                                                <span className="text-neutral-300 shrink-0">&bull;</span>
+                                                <span
+                                                    className={clsx(
+                                                        'font-medium shrink-0',
+                                                        assessedTotal > 0 ? 'text-emerald-700' : 'text-neutral-400'
+                                                    )}
+                                                >
+                                                    {assessmentText}
+                                                </span>
                                                 {followUpText && (
                                                     <>
                                                         <span className="text-neutral-300 shrink-0">&bull;</span>

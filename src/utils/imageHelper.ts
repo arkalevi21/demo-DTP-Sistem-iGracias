@@ -94,6 +94,7 @@ export function shouldBypassImageOptimization(url?: string | null): boolean {
         s.startsWith('data:') ||
         s.startsWith('blob:') ||
         s.includes('ui-avatars.com') ||
+        s.includes('/storage/') ||
         s.includes('://localhost') ||
         s.includes('://127.0.0.1')
     );

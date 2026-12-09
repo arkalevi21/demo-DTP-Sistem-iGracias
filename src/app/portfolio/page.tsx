@@ -4,7 +4,6 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import {
     Plus,
     Trash2,
-    Save,
     Image as ImageIcon,
     Github,
     Figma,
@@ -18,7 +17,8 @@ import {
     Edit3,
     Share2,
     Layers,
-    Camera
+    Camera,
+    AlertTriangle
 } from 'lucide-react';
 import Image from 'next/image';
 import clsx from 'clsx';
@@ -26,8 +26,9 @@ import clsx from 'clsx';
 import { authService } from '@/services/authService';
 import { galleryService } from '@/services/galleryService';
 import { Project } from '@/types';
-import { getSafeAvatarUrl, getSafeImageUrl } from '@/utils/imageHelper';
-import { getSafeExternalUrl } from '@/utils/urlHelper';
+import { getSafeImageUrl } from '@/utils/imageHelper';
+import { getSafeExternalUrl, normalizeHttpUrlInput } from '@/utils/urlHelper';
+import { SafeAvatar } from '@/components/ui/SafeAvatar';
 
 const SUGGESTED_SKILLS = [
     'Fiber Optic Splicing',
@@ -49,13 +50,11 @@ const SUGGESTED_SKILLS = [
 
 export default function PortfolioManagerPage() {
     const [isLoading, setIsLoading] = useState(true);
-    const [isEditingBio, setIsEditingBio] = useState(false);
     const [currentUser, setCurrentUser] = useState<import('@/types').AppUserDTO | null>(null);
 
     const [profile, setProfile] = useState({
         name: 'Siswa DTP',
         role: 'Siswa DTP',
-        bio: 'Peserta program Digital Talent SMK Telkom Sidoarjo.',
         avatar: ''
     });
 
@@ -70,6 +69,7 @@ export default function PortfolioManagerPage() {
     const [editingProject, setEditingProject] = useState<Project | null>(null);
     const [showSkillModal, setShowSkillModal] = useState(false);
     const [customSkillInput, setCustomSkillInput] = useState('');
+    const [customSkillError, setCustomSkillError] = useState<string | null>(null);
     const [projectToDelete, setProjectToDelete] = useState<string | number | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -82,6 +82,7 @@ export default function PortfolioManagerPage() {
     const [uploadGithub, setUploadGithub] = useState('');
     const [uploadFile, setUploadFile] = useState<File | null>(null);
     const [uploadPreview, setUploadPreview] = useState<string | null>(null);
+    const [projectFormError, setProjectFormError] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -103,7 +104,6 @@ export default function PortfolioManagerPage() {
                 setProfile({
                     name: user.nama_lengkap || user.name || 'Siswa DTP',
                     role: `Siswa ${user.class || 'DTP'}`,
-                    bio: user.bio || 'Peserta program Digital Talent SMK Telkom Sidoarjo.',
                     avatar: user.foto_profil || user.avatar || ''
                 });
                 setSkills(Array.isArray(user.skills) ? user.skills : []);
@@ -128,20 +128,6 @@ export default function PortfolioManagerPage() {
         loadData();
     }, []);
 
-    const handleSaveBio = async () => {
-        setIsEditingBio(false);
-        try {
-            await authService.updateProfile({
-                name: profile.name,
-                nama_lengkap: profile.name,
-                bio: profile.bio,
-            });
-            showToast('Bio profil berhasil diperbarui.');
-        } catch {
-            showToast('Gagal memperbarui bio profil.');
-        }
-    };
-
     const persistSkills = async (nextSkills: string[], prevSkills: string[], successMsg: string) => {
         setSkills(nextSkills);
         try {
@@ -155,10 +141,17 @@ export default function PortfolioManagerPage() {
 
     const handleAddSkill = (skill: string) => {
         const trimmed = skill.trim();
-        if (trimmed && !skills.includes(trimmed)) {
-            const updated = [...skills, trimmed];
-            void persistSkills(updated, skills, 'Keahlian berhasil disimpan.');
+        if (!trimmed) {
+            setCustomSkillError('Tuliskan nama keahlian terlebih dahulu.');
+            return;
         }
+        if (skills.some((s) => s.toLowerCase() === trimmed.toLowerCase())) {
+            setCustomSkillError('Keahlian tersebut sudah ditambahkan.');
+            return;
+        }
+        setCustomSkillError(null);
+        const updated = [...skills, trimmed];
+        void persistSkills(updated, skills, 'Keahlian berhasil disimpan.');
         setCustomSkillInput('');
         setShowSkillModal(false);
     };
@@ -171,10 +164,23 @@ export default function PortfolioManagerPage() {
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (file) {
-            if (file.size > 5 * 1024 * 1024) {
-                showToast('Ukuran berkas thumbnail maksimal 5 MB.');
+            const validMimes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+            const validExt = /\.(jpe?g|png|webp)$/i.test(file.name);
+            if (!validMimes.includes(file.type) && !validExt) {
+                const msg = 'Format gambar thumbnail harus JPG, PNG, atau WebP.';
+                setProjectFormError(msg);
+                showToast(msg);
+                e.target.value = '';
                 return;
             }
+            if (file.size > 5 * 1024 * 1024) {
+                const msg = 'Ukuran berkas thumbnail maksimal 5 MB.';
+                setProjectFormError(msg);
+                showToast(msg);
+                e.target.value = '';
+                return;
+            }
+            setProjectFormError(null);
             setUploadFile(file);
             setUploadPreview(URL.createObjectURL(file));
         }
@@ -187,6 +193,7 @@ export default function PortfolioManagerPage() {
         setUploadLink('');
         setUploadGithub('');
         setUploadFile(null);
+        setProjectFormError(null);
         if (uploadPreview && !editingProject) {
             URL.revokeObjectURL(uploadPreview);
         }
@@ -199,6 +206,7 @@ export default function PortfolioManagerPage() {
     };
 
     const handleOpenEdit = (project: Project) => {
+        setProjectFormError(null);
         setEditingProject(project);
         setUploadTitle(project.title);
         setUploadDescription(project.description || '');
@@ -215,17 +223,63 @@ export default function PortfolioManagerPage() {
 
     const handleSubmitProject = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!uploadTitle.trim()) {
-            showToast('Judul karya wajib diisi.');
+        setProjectFormError(null);
+        const trimmedTitle = uploadTitle.trim();
+        if (!trimmedTitle) {
+            const msg = 'Judul karya wajib diisi.';
+            setProjectFormError(msg);
+            showToast(msg);
+            return;
+        }
+        if (trimmedTitle.length > 150) {
+            const msg = 'Judul karya maksimal 150 karakter.';
+            setProjectFormError(msg);
+            showToast(msg);
             return;
         }
         if (!editingProject && !uploadFile) {
-            showToast('Silakan pilih berkas foto / tangkapan layar thumbnail karya.');
+            const msg = 'Silakan pilih berkas foto / tangkapan layar thumbnail karya.';
+            setProjectFormError(msg);
+            showToast(msg);
+            return;
+        }
+
+        const rawDemo = uploadLink.trim();
+        const rawGithub = uploadGithub.trim();
+        let demoLink = '';
+        let githubLink = '';
+
+        if (rawDemo) {
+            const parsedDemo = normalizeHttpUrlInput(rawDemo);
+            if (!parsedDemo) {
+                const msg = 'Tautan Demo / Berkas tidak valid. Gunakan URL lengkap (contoh: https://...).';
+                setProjectFormError(msg);
+                showToast(msg);
+                return;
+            }
+            demoLink = parsedDemo;
+        }
+
+        if (rawGithub) {
+            const parsedGithub = normalizeHttpUrlInput(rawGithub);
+            if (!parsedGithub) {
+                const msg = 'Tautan GitHub tidak valid. Gunakan URL lengkap (contoh: https://github.com/...).';
+                setProjectFormError(msg);
+                showToast(msg);
+                return;
+            }
+            githubLink = parsedGithub;
+        }
+
+        if (uploadTags.trim().length > 255) {
+            const msg = 'Teknologi / peralatan digunakan maksimal 255 karakter.';
+            setProjectFormError(msg);
+            showToast(msg);
             return;
         }
 
         const formData = new FormData();
-        formData.append('judul_karya', uploadTitle.trim());
+        formData.append('judul_karya', trimmedTitle);
         if (uploadDescription.trim()) {
             formData.append('deskripsi', uploadDescription.trim());
         }
@@ -233,8 +287,6 @@ export default function PortfolioManagerPage() {
             formData.append('gambar_thumbnail', uploadFile);
         }
 
-        const demoLink = uploadLink.trim();
-        const githubLink = uploadGithub.trim();
         const primaryLink = demoLink || githubLink;
         if (primaryLink) {
             formData.append('link_karya', primaryLink);
@@ -266,7 +318,9 @@ export default function PortfolioManagerPage() {
             await loadData();
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : '';
-            showToast(msg || (editingProject ? 'Gagal memperbarui karya portofolio.' : 'Gagal menyimpan karya portofolio.'));
+            const finalMsg = msg || (editingProject ? 'Gagal memperbarui karya portofolio.' : 'Gagal menyimpan karya portofolio.');
+            setProjectFormError(finalMsg);
+            showToast(finalMsg);
         } finally {
             setIsSubmitting(false);
         }
@@ -319,12 +373,7 @@ export default function PortfolioManagerPage() {
                     {/* Foto Profil Bersih Tanpa Border Warna-Warni */}
                     <div className="shrink-0 relative">
                         <div className="w-28 h-28 md:w-32 md:h-32 rounded-full overflow-hidden bg-neutral-100 border border-neutral-200/90 shadow-2xs relative">
-                            <Image
-                                src={getSafeAvatarUrl(profile.avatar, profile.name)}
-                                alt={profile.name}
-                                fill
-                                className="object-cover"
-                            />
+                            <SafeAvatar src={profile.avatar} name={profile.name} sizes="128px" />
                         </div>
                     </div>
 
@@ -349,15 +398,8 @@ export default function PortfolioManagerPage() {
                                 </p>
                             </div>
 
-                            {/* Tombol Edit Bio & Tambah Karya Diberikan Rounded */}
+                            {/* Tombol Tambah Karya */}
                             <div className="flex items-center gap-2 shrink-0">
-                                <button
-                                    type="button"
-                                    onClick={() => setIsEditingBio(!isEditingBio)}
-                                    className="px-4 py-1.5 rounded-xl text-xs font-semibold bg-neutral-100 hover:bg-neutral-200 text-neutral-800 border border-neutral-200/80 transition-colors cursor-pointer"
-                                >
-                                    {isEditingBio ? 'Batal Edit' : 'Edit Bio'}
-                                </button>
                                 <button
                                     type="button"
                                     onClick={() => setShowUploadModal(true)}
@@ -385,44 +427,11 @@ export default function PortfolioManagerPage() {
                             </div>
                         </div>
 
-                        {/* Baris 3: Bio & Daftar Keahlian */}
+                        {/* Baris 3: Nama & Daftar Keahlian */}
                         <div className="space-y-1.5">
                             <p className="text-xs font-bold text-neutral-900">
                                 {currentUser?.nama_lengkap || profile.name}
                             </p>
-                            {isEditingBio ? (
-                                <div className="space-y-2 pt-1 max-w-lg">
-                                    <textarea
-                                        rows={2}
-                                        maxLength={160}
-                                        value={profile.bio}
-                                        onChange={e => setProfile(prev => ({ ...prev, bio: e.target.value }))}
-                                        className="w-full p-2.5 rounded-xl border border-neutral-300 text-xs text-neutral-900 bg-white focus:border-[#D6001C] focus:outline-none resize-none"
-                                        placeholder="Tulis bio singkat profil..."
-                                    />
-                                    <div className="flex items-center gap-2 justify-end">
-                                        <button
-                                            type="button"
-                                            onClick={() => setIsEditingBio(false)}
-                                            className="px-3 py-1 rounded-xl text-xs text-neutral-600 hover:text-neutral-900 cursor-pointer"
-                                        >
-                                            Batal
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={handleSaveBio}
-                                            className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold cursor-pointer"
-                                        >
-                                            <Save className="w-3 h-3" />
-                                            <span>Simpan Bio</span>
-                                        </button>
-                                    </div>
-                                </div>
-                            ) : (
-                                <p className="text-xs text-neutral-600 leading-relaxed max-w-2xl">
-                                    {profile.bio || 'Peserta program Digital Talent SMK Telkom Sidoarjo.'}
-                                </p>
-                            )}
 
                             {/* Daftar Keahlian Ringkas */}
                             <div className="flex items-center gap-1.5 flex-wrap pt-1">
@@ -463,12 +472,7 @@ export default function PortfolioManagerPage() {
                     <div className="flex items-center gap-4">
                         {/* Foto Profil Mobile Bersih Tanpa Border Warna-Warni */}
                         <div className="w-16 h-16 rounded-full overflow-hidden bg-neutral-100 border border-neutral-200 shrink-0 relative">
-                            <Image
-                                src={getSafeAvatarUrl(profile.avatar, profile.name)}
-                                alt={profile.name}
-                                fill
-                                className="object-cover"
-                            />
+                            <SafeAvatar src={profile.avatar} name={profile.name} sizes="64px" />
                         </div>
 
                         {/* Statistik 3 Kolom */}
@@ -503,40 +507,6 @@ export default function PortfolioManagerPage() {
                             )}
                         </p>
 
-                        {isEditingBio ? (
-                            <div className="space-y-2 pt-1">
-                                <textarea
-                                    rows={2}
-                                    maxLength={160}
-                                    value={profile.bio}
-                                    onChange={e => setProfile(prev => ({ ...prev, bio: e.target.value }))}
-                                    className="w-full p-2.5 rounded-xl border border-neutral-300 text-xs text-neutral-900 bg-white focus:border-[#D6001C] focus:outline-none resize-none"
-                                    placeholder="Tulis bio singkat profil..."
-                                />
-                                <div className="flex items-center gap-2 justify-end">
-                                    <button
-                                        type="button"
-                                        onClick={() => setIsEditingBio(false)}
-                                        className="px-3 py-1 rounded-xl text-xs text-neutral-600 hover:text-neutral-900"
-                                    >
-                                        Batal
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={handleSaveBio}
-                                        className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-neutral-900 text-white text-xs font-semibold"
-                                    >
-                                        <Save className="w-3 h-3" />
-                                        <span>Simpan</span>
-                                    </button>
-                                </div>
-                            </div>
-                        ) : (
-                            <p className="text-xs text-neutral-600 leading-relaxed pt-0.5">
-                                {profile.bio || 'Peserta program Digital Talent SMK Telkom Sidoarjo.'}
-                            </p>
-                        )}
-
                         {/* Keahlian Siswa di Mobile */}
                         <div className="flex items-center gap-1.5 flex-wrap pt-1.5">
                             {skills.map(s => (
@@ -565,19 +535,12 @@ export default function PortfolioManagerPage() {
                         </div>
                     </div>
 
-                    {/* Tombol Aksi Mobile Diberikan Rounded */}
+                    {/* Tombol Aksi Mobile */}
                     <div className="flex items-center gap-2 pt-1">
                         <button
                             type="button"
-                            onClick={() => setIsEditingBio(!isEditingBio)}
-                            className="flex-1 h-8 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-900 font-semibold text-xs transition-colors flex items-center justify-center cursor-pointer border border-neutral-200"
-                        >
-                            {isEditingBio ? 'Tutup Edit' : 'Edit Profil'}
-                        </button>
-                        <button
-                            type="button"
                             onClick={() => setShowUploadModal(true)}
-                            className="flex-1 h-8 rounded-xl bg-[#D6001C] hover:bg-[#A30015] text-white font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+                            className="w-full h-9 rounded-xl bg-[#D6001C] hover:bg-[#A30015] text-white font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
                         >
                             <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                             <span>Unggah Karya</span>
@@ -665,13 +628,13 @@ export default function PortfolioManagerPage() {
                                                 {project.tags.slice(0, 3).map(tag => (
                                                     <span
                                                         key={tag}
-                                                        className="text-[9px] sm:text-[10px] font-mono bg-white/20 backdrop-blur-2xs px-1.5 py-0.5 rounded-none"
+                                                        className="text-[11px] font-mono bg-white/20 backdrop-blur-2xs px-1.5 py-0.5 rounded-none"
                                                     >
                                                         {tag}
                                                     </span>
                                                 ))}
                                                 {project.tags.length > 3 && (
-                                                    <span className="text-[9px] font-mono bg-white/20 px-1 py-0.5 rounded-none">
+                                                    <span className="text-[11px] font-mono bg-white/20 px-1.5 py-0.5 rounded-none">
                                                         +{project.tags.length - 3}
                                                     </span>
                                                 )}
@@ -733,12 +696,7 @@ export default function PortfolioManagerPage() {
                                 <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
                                     <div className="flex items-center gap-2.5 min-w-0">
                                         <div className="w-9 h-9 rounded-full overflow-hidden bg-neutral-100 shrink-0 relative border border-neutral-200">
-                                            <Image
-                                                src={getSafeAvatarUrl(profile.avatar, profile.name)}
-                                                alt={profile.name}
-                                                fill
-                                                className="object-cover"
-                                            />
+                                            <SafeAvatar src={profile.avatar} name={profile.name} sizes="36px" />
                                         </div>
                                         <div className="min-w-0">
                                             <p className="text-xs font-bold text-neutral-900 truncate">{profile.name}</p>
@@ -936,7 +894,17 @@ export default function PortfolioManagerPage() {
                             </button>
                         </div>
 
-                        <form onSubmit={handleSubmitProject} className="space-y-3.5 text-xs">
+                        {projectFormError && (
+                            <div
+                                role="alert"
+                                className="mb-3.5 p-3 bg-red-50/70 border border-red-300 rounded-xl flex items-start gap-2 text-xs text-[#D6001C]"
+                            >
+                                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                                <span className="font-medium leading-relaxed">{projectFormError}</span>
+                            </div>
+                        )}
+
+                        <form onSubmit={handleSubmitProject} noValidate className="space-y-3.5 text-xs">
                             {/* Judul Project */}
                             <div>
                                 <label className="block font-semibold text-neutral-700 mb-1">
@@ -944,12 +912,19 @@ export default function PortfolioManagerPage() {
                                 </label>
                                 <input
                                     type="text"
-                                    required
                                     maxLength={150}
                                     placeholder="Contoh: Instalasi Kabel Drop Core FTTH & Terminasi OTB"
                                     value={uploadTitle}
-                                    onChange={e => setUploadTitle(e.target.value)}
-                                    className="w-full h-10 sm:h-9 px-3 bg-white border border-neutral-200 rounded-xl text-base sm:text-xs text-neutral-900 focus:border-[#D6001C] focus:outline-none transition-colors"
+                                    onChange={(e) => {
+                                        setUploadTitle(e.target.value);
+                                        if (projectFormError?.includes('Judul')) setProjectFormError(null);
+                                    }}
+                                    className={clsx(
+                                        'w-full h-10 sm:h-9 px-3 bg-white border rounded-xl text-base sm:text-xs text-neutral-900 focus:outline-none transition-colors',
+                                        projectFormError?.includes('Judul')
+                                            ? 'border-red-500 focus:border-red-600'
+                                            : 'border-neutral-200 focus:border-[#D6001C]'
+                                    )}
                                 />
                             </div>
 
@@ -1031,7 +1006,12 @@ export default function PortfolioManagerPage() {
                                 ) : (
                                     <div
                                         onClick={() => fileInputRef.current?.click()}
-                                        className="border-2 border-dashed border-neutral-200 hover:border-neutral-400 rounded-2xl p-5 text-center cursor-pointer transition-all bg-neutral-50/50 hover:bg-neutral-50 group"
+                                        className={clsx(
+                                            'border-2 border-dashed rounded-2xl p-5 text-center cursor-pointer transition-all bg-neutral-50/50 hover:bg-neutral-50 group',
+                                            projectFormError?.includes('thumbnail')
+                                                ? 'border-red-400 hover:border-red-500 bg-red-50/30'
+                                                : 'border-neutral-200 hover:border-neutral-400'
+                                        )}
                                     >
                                         <FileUp className="w-6 h-6 text-neutral-400 group-hover:text-neutral-700 mx-auto mb-1.5 transition-colors" />
                                         <p className="text-xs font-bold text-neutral-800">
@@ -1051,11 +1031,20 @@ export default function PortfolioManagerPage() {
                                         Tautan Demo / Berkas
                                     </label>
                                     <input
-                                        type="url"
+                                        type="text"
+                                        inputMode="url"
                                         placeholder="https://drive.google.com/... atau tautan..."
                                         value={uploadLink}
-                                        onChange={e => setUploadLink(e.target.value)}
-                                        className="w-full h-10 sm:h-9 px-3 bg-white border border-neutral-200 rounded-xl text-base sm:text-xs text-neutral-900 focus:border-[#D6001C] focus:outline-none transition-colors"
+                                        onChange={(e) => {
+                                            setUploadLink(e.target.value);
+                                            if (projectFormError?.includes('Demo')) setProjectFormError(null);
+                                        }}
+                                        className={clsx(
+                                            'w-full h-10 sm:h-9 px-3 bg-white border rounded-xl text-base sm:text-xs text-neutral-900 focus:outline-none transition-colors',
+                                            projectFormError?.includes('Demo')
+                                                ? 'border-red-500 focus:border-red-600'
+                                                : 'border-neutral-200 focus:border-[#D6001C]'
+                                        )}
                                     />
                                 </div>
                                 <div>
@@ -1063,11 +1052,20 @@ export default function PortfolioManagerPage() {
                                         Tautan GitHub (Opsional)
                                     </label>
                                     <input
-                                        type="url"
+                                        type="text"
+                                        inputMode="url"
                                         placeholder="https://github.com/..."
                                         value={uploadGithub}
-                                        onChange={e => setUploadGithub(e.target.value)}
-                                        className="w-full h-10 sm:h-9 px-3 bg-white border border-neutral-200 rounded-xl text-base sm:text-xs text-neutral-900 focus:border-[#D6001C] focus:outline-none transition-colors"
+                                        onChange={(e) => {
+                                            setUploadGithub(e.target.value);
+                                            if (projectFormError?.includes('GitHub')) setProjectFormError(null);
+                                        }}
+                                        className={clsx(
+                                            'w-full h-10 sm:h-9 px-3 bg-white border rounded-xl text-base sm:text-xs text-neutral-900 focus:outline-none transition-colors',
+                                            projectFormError?.includes('GitHub')
+                                                ? 'border-red-500 focus:border-red-600'
+                                                : 'border-neutral-200 focus:border-[#D6001C]'
+                                        )}
                                     />
                                 </div>
                             </div>
@@ -1079,10 +1077,19 @@ export default function PortfolioManagerPage() {
                                 </label>
                                 <input
                                     type="text"
+                                    maxLength={255}
                                     placeholder="Contoh: OTDR, Fusion Splicer, OTB, MikroTik"
                                     value={uploadTags}
-                                    onChange={e => setUploadTags(e.target.value)}
-                                    className="w-full h-10 sm:h-9 px-3 bg-white border border-neutral-200 rounded-xl text-base sm:text-xs text-neutral-900 focus:border-[#D6001C] focus:outline-none transition-colors"
+                                    onChange={(e) => {
+                                        setUploadTags(e.target.value);
+                                        if (projectFormError?.includes('Teknologi')) setProjectFormError(null);
+                                    }}
+                                    className={clsx(
+                                        'w-full h-10 sm:h-9 px-3 bg-white border rounded-xl text-base sm:text-xs text-neutral-900 focus:outline-none transition-colors',
+                                        projectFormError?.includes('Teknologi')
+                                            ? 'border-red-500 focus:border-red-600'
+                                            : 'border-neutral-200 focus:border-[#D6001C]'
+                                    )}
                                 />
                             </div>
 
@@ -1141,22 +1148,42 @@ export default function PortfolioManagerPage() {
                             </button>
                         </div>
 
-                        <div className="flex gap-2">
-                            <input
-                                type="text"
-                                placeholder="Tulis keahlian kustom..."
-                                value={customSkillInput}
-                                onChange={e => setCustomSkillInput(e.target.value)}
-                                onKeyDown={e => e.key === 'Enter' && customSkillInput.trim() && handleAddSkill(customSkillInput)}
-                                className="flex-1 h-10 sm:h-9 px-3 text-base sm:text-xs bg-white border border-neutral-200 rounded-xl focus:border-[#D6001C] focus:outline-none text-neutral-900"
-                            />
-                            <button
-                                type="button"
-                                onClick={() => customSkillInput.trim() && handleAddSkill(customSkillInput)}
-                                className="px-3.5 h-10 sm:h-9 bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl text-xs font-semibold cursor-pointer shrink-0 transition-colors"
-                            >
-                                Tambah
-                            </button>
+                        <div className="space-y-1.5">
+                            <div className="flex gap-2">
+                                <input
+                                    type="text"
+                                    placeholder="Tulis keahlian kustom..."
+                                    value={customSkillInput}
+                                    onChange={(e) => {
+                                        setCustomSkillInput(e.target.value);
+                                        if (customSkillError) setCustomSkillError(null);
+                                    }}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            handleAddSkill(customSkillInput);
+                                        }
+                                    }}
+                                    className={clsx(
+                                        'flex-1 h-10 sm:h-9 px-3 text-base sm:text-xs bg-white border rounded-xl focus:outline-none text-neutral-900 transition-colors',
+                                        customSkillError
+                                            ? 'border-red-500 focus:border-red-600'
+                                            : 'border-neutral-200 focus:border-[#D6001C]'
+                                    )}
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => handleAddSkill(customSkillInput)}
+                                    className="px-3.5 h-10 sm:h-9 bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl text-xs font-semibold cursor-pointer shrink-0 transition-colors"
+                                >
+                                    Tambah
+                                </button>
+                            </div>
+                            {customSkillError && (
+                                <p role="alert" className="text-[11px] font-medium text-[#D6001C]">
+                                    {customSkillError}
+                                </p>
+                            )}
                         </div>
 
                         <div>

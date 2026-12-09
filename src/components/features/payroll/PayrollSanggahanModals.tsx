@@ -20,6 +20,7 @@ export interface SanggahanModalState {
     buktiFile: File | null;
     buktiPreview: string | null;
     isSubmitting: boolean;
+    error?: string | null;
 }
 
 export interface AdminSanggahanModalState {
@@ -58,6 +59,7 @@ export function PayrollSanggahanModal({
             buktiFile: null,
             buktiPreview: null,
             isSubmitting: false,
+            error: null,
         });
     };
 
@@ -81,7 +83,7 @@ export function PayrollSanggahanModal({
                     <button
                         type="button"
                         onClick={onSubmit}
-                        disabled={sanggahanModal.isSubmitting || !sanggahanModal.catatan.trim()}
+                        disabled={sanggahanModal.isSubmitting}
                         className="inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-4 rounded-xl bg-neutral-900 hover:bg-black text-white text-[13px] sm:text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-50"
                     >
                         {sanggahanModal.isSubmitting ? (
@@ -96,6 +98,12 @@ export function PayrollSanggahanModal({
         >
             {item && (
                 <div className="space-y-4">
+                    {sanggahanModal.error && (
+                        <div role="alert" className="p-3 bg-red-50/70 border border-red-300 rounded-xl flex items-start gap-2 text-xs text-[#D6001C]">
+                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                            <span className="font-medium leading-relaxed">{sanggahanModal.error}</span>
+                        </div>
+                    )}
                     <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200/80 space-y-1.5 text-xs">
                         <div className="flex justify-between">
                             <span className="text-neutral-500">Pengajar:</span>
@@ -134,10 +142,15 @@ export function PayrollSanggahanModal({
                                 setSanggahanModal((prev) => ({
                                     ...prev,
                                     catatan: e.target.value,
+                                    error: null,
                                 }))
                             }
                             placeholder="Jelaskan ketidaksesuaian jumlah sesi mengajar yang terlaksana di bulan ini..."
-                            className="w-full p-3 rounded-xl border border-neutral-300 text-base sm:text-xs text-neutral-900 focus:outline-hidden focus:border-neutral-900 placeholder:text-neutral-400 resize-none"
+                            className={`w-full p-3 rounded-xl border text-base sm:text-xs text-neutral-900 focus:outline-hidden placeholder:text-neutral-400 resize-none ${
+                                sanggahanModal.error?.includes('Catatan')
+                                    ? 'border-red-500 focus:border-red-600'
+                                    : 'border-neutral-300 focus:border-neutral-900'
+                            }`}
                         />
                         <p className="text-xs text-neutral-500 mt-1">
                             Sanggahan ini akan langsung diteruskan ke Admin DTP untuk diverifikasi

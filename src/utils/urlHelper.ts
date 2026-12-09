@@ -42,3 +42,34 @@ export function getSafeExternalUrl(rawUrl?: string | null): string | null {
         return null;
     }
 }
+
+/**
+ * Normalisasi & validasi URL input formulir agar sesuai aturan URL HTTP/HTTPS backend.
+ * Mengembalikan URL lengkap (misal "github.com/repo" -> "https://github.com/repo"),
+ * atau null jika format bukan URL web yang valid.
+ */
+export function normalizeHttpUrlInput(rawUrl?: string | null): string | null {
+    if (!rawUrl || typeof rawUrl !== 'string') return null;
+    const stripped = rawUrl.replace(/[\u0000-\u001F\u007F]+/g, '').trim();
+    if (!stripped || /\s/.test(stripped)) return null;
+    if (stripped.startsWith('/') || stripped.startsWith('//')) return null;
+
+    const hasExplicitHttp = /^https?:\/\//i.test(stripped);
+    const hasOtherScheme = !hasExplicitHttp && /^([a-zA-Z][a-zA-Z0-9+.-]*):/.test(stripped);
+    if (hasOtherScheme) return null;
+
+    const candidate = hasExplicitHttp ? stripped : `https://${stripped}`;
+    try {
+        const parsed = new URL(candidate);
+        if (
+            (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
+            !parsed.hostname ||
+            !parsed.hostname.includes('.')
+        ) {
+            return null;
+        }
+        return parsed.toString();
+    } catch {
+        return null;
+    }
+}

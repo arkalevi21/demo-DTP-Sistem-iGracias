@@ -27,18 +27,17 @@ import { galleryService } from '@/services/galleryService';
 import { subjectService } from '@/services/subjectService';
 import { AppUserDTO, Project, SubjectDTO } from '@/types';
 import {
-    getSafeAvatarUrl,
     getSafeImageUrl,
     shouldBypassImageOptimization,
 } from '@/utils/imageHelper';
 import { getSafeExternalUrl } from '@/utils/urlHelper';
+import { SafeAvatar } from '@/components/ui/SafeAvatar';
 
 interface ViewedProfile {
     id: string;
     name: string;
     className: string;
     subject: string;
-    bio: string;
     avatar: string;
     skills: string[];
 }
@@ -156,9 +155,6 @@ export default function PortfolioPublicPage() {
                         name: resolvedName,
                         className: resolvedClass,
                         subject: resolvedSubject,
-                        bio:
-                            (isViewingSelf ? viewer?.bio : '') ||
-                            `Peserta program Digital Talent SMK Telkom Sidoarjo${resolvedSubject ? ` peminatan ${resolvedSubject}` : ''}.`,
                         avatar: resolvedAvatar,
                         skills: resolvedSkills || [],
                     });
@@ -243,7 +239,6 @@ export default function PortfolioPublicPage() {
         );
     }
 
-    const avatarUrl = getSafeAvatarUrl(profile.avatar, profile.name);
     const viewerId = String(currentUser?.id_user || currentUser?.id || '');
     const viewerRole = String(currentUser?.role || '').toLowerCase();
     const isOwnStudentProfile = Boolean(viewerId && viewerId === id && (viewerRole === 'student' || viewerRole === 'siswa'));
@@ -275,13 +270,7 @@ export default function PortfolioPublicPage() {
                 <div className="hidden sm:flex items-start gap-8 md:gap-10">
                     <div className="shrink-0 relative">
                         <div className="w-28 h-28 md:w-32 md:h-32 rounded-full overflow-hidden bg-neutral-100 border border-neutral-200/90 shadow-2xs relative">
-                            <Image
-                                src={avatarUrl}
-                                alt={profile.name}
-                                fill
-                                unoptimized={shouldBypassImageOptimization(avatarUrl)}
-                                className="object-cover"
-                            />
+                            <SafeAvatar src={profile.avatar} name={profile.name} sizes="128px" />
                         </div>
                     </div>
 
@@ -340,12 +329,9 @@ export default function PortfolioPublicPage() {
                             </div>
                         </div>
 
-                        {/* Baris 3: Bio & Daftar Keahlian */}
+                        {/* Baris 3: Nama & Daftar Keahlian */}
                         <div className="space-y-1.5">
                             <p className="text-xs font-bold text-neutral-900">{profile.name}</p>
-                            <p className="text-xs text-neutral-600 leading-relaxed max-w-2xl">
-                                {profile.bio}
-                            </p>
 
                             {profile.skills.length > 0 && (
                                 <div className="flex items-center gap-1.5 flex-wrap pt-1">
@@ -370,13 +356,7 @@ export default function PortfolioPublicPage() {
                 <div className="sm:hidden space-y-3 pb-2">
                     <div className="flex items-center gap-4">
                         <div className="w-16 h-16 rounded-full overflow-hidden bg-neutral-100 border border-neutral-200 shrink-0 relative">
-                            <Image
-                                src={avatarUrl}
-                                alt={profile.name}
-                                fill
-                                unoptimized={shouldBypassImageOptimization(avatarUrl)}
-                                className="object-cover"
-                            />
+                            <SafeAvatar src={profile.avatar} name={profile.name} sizes="64px" />
                         </div>
 
                         <div className="flex-1 grid grid-cols-3 text-center">
@@ -405,9 +385,6 @@ export default function PortfolioPublicPage() {
                                     <span>{profile.subject}</span>
                                 </>
                             )}
-                        </p>
-                        <p className="text-xs text-neutral-600 leading-relaxed pt-0.5">
-                            {profile.bio}
                         </p>
 
                         {profile.skills.length > 0 && (
@@ -518,13 +495,13 @@ export default function PortfolioPublicPage() {
                                                 {project.tags.slice(0, 3).map((tag) => (
                                                     <span
                                                         key={tag}
-                                                        className="text-[9px] sm:text-[10px] font-mono bg-white/20 backdrop-blur-2xs px-1.5 py-0.5 rounded-none"
+                                                        className="text-[11px] font-mono bg-white/20 backdrop-blur-2xs px-1.5 py-0.5 rounded-none"
                                                     >
                                                         {tag}
                                                     </span>
                                                 ))}
                                                 {project.tags.length > 3 && (
-                                                    <span className="text-[9px] font-mono bg-white/20 px-1 py-0.5 rounded-none">
+                                                    <span className="text-[11px] font-mono bg-white/20 px-1.5 py-0.5 rounded-none">
                                                         +{project.tags.length - 3}
                                                     </span>
                                                 )}
@@ -583,13 +560,7 @@ export default function PortfolioPublicPage() {
                                 <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
                                     <div className="flex items-center gap-2.5 min-w-0">
                                         <div className="w-9 h-9 rounded-full overflow-hidden bg-neutral-100 shrink-0 relative border border-neutral-200">
-                                            <Image
-                                                src={avatarUrl}
-                                                alt={profile.name}
-                                                fill
-                                                unoptimized={shouldBypassImageOptimization(avatarUrl)}
-                                                className="object-cover"
-                                            />
+                                            <SafeAvatar src={profile.avatar} name={profile.name} sizes="36px" />
                                         </div>
                                         <div className="min-w-0">
                                             <p className="text-xs font-bold text-neutral-900 truncate">{profile.name}</p>

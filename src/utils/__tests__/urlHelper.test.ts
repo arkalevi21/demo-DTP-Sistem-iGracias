@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { getSafeExternalUrl } from '../urlHelper.ts';
+import { getSafeExternalUrl, normalizeHttpUrlInput } from '../urlHelper.ts';
 
 describe('urlHelper', () => {
     it('allows safe http, https, and single-slash relative URLs', () => {
@@ -20,5 +20,16 @@ describe('urlHelper', () => {
         assert.equal(getSafeExternalUrl('//evil.example/phish'), null);
         assert.equal(getSafeExternalUrl(''), null);
         assert.equal(getSafeExternalUrl('#'), null);
+    });
+
+    it('normalizes valid form HTTP/HTTPS URLs and rejects invalid ones', () => {
+        assert.equal(normalizeHttpUrlInput('https://drive.google.com/file/d/abc'), 'https://drive.google.com/file/d/abc');
+        assert.equal(normalizeHttpUrlInput('github.com/arkalevi/dtp'), 'https://github.com/arkalevi/dtp');
+        assert.equal(normalizeHttpUrlInput('http://example.com/demo'), 'http://example.com/demo');
+        assert.equal(normalizeHttpUrlInput('bukan-url'), null);
+        assert.equal(normalizeHttpUrlInput('ada spasi.com/abc'), null);
+        assert.equal(normalizeHttpUrlInput('javascript:alert(1)'), null);
+        assert.equal(normalizeHttpUrlInput('/storage/relative.pdf'), null);
+        assert.equal(normalizeHttpUrlInput('   '), null);
     });
 });

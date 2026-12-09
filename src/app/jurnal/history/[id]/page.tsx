@@ -54,8 +54,20 @@ export default function DetailJurnalHistoryPage() {
     const [validasiNote, setValidasiNote] = useState('');
     const [isValidating, setIsValidating] = useState(false);
     const [validasiMsg, setValidasiMsg] = useState<string | null>(null);
+    const [followUpMsg, setFollowUpMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+    const [isSavingFollowUp, setIsSavingFollowUp] = useState(false);
 
     const isAdmin = userRole === 'admin';
+    const isMentor = userRole === 'internal_mentor' || userRole === 'industry_mentor';
+
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            const tabParam = new URLSearchParams(window.location.search).get('tab');
+            if (tabParam === 'siswa') {
+                setActiveTab('siswa');
+            }
+        }
+    }, []);
 
     useEffect(() => {
         let isMounted = true;
@@ -264,7 +276,26 @@ export default function DetailJurnalHistoryPage() {
                 </div>
 
                 {entry.catatan_validasi && !isAdmin && (
-                    <p className="text-xs text-neutral-700 leading-relaxed">{entry.catatan_validasi}</p>
+                    <div className="space-y-2">
+                        <p className="text-xs text-neutral-700 leading-relaxed">{entry.catatan_validasi}</p>
+                        {isMentor && entry.status_validasi === 'perlu_revisi' && (
+                            <Link
+                                href={`/jurnal?revisi=${encodeURIComponent(String(entry.id || entry.id_sesi || sessionId))}`}
+                                className="inline-flex items-center justify-center w-full h-9 px-3 rounded-xl bg-[#D6001C] hover:bg-[#B50017] text-white text-xs font-bold transition-colors"
+                            >
+                                Revisi Jurnal Sekarang
+                            </Link>
+                        )}
+                    </div>
+                )}
+
+                {!entry.catatan_validasi && !isAdmin && isMentor && entry.status_validasi === 'perlu_revisi' && (
+                    <Link
+                        href={`/jurnal?revisi=${encodeURIComponent(String(entry.id || entry.id_sesi || sessionId))}`}
+                        className="inline-flex items-center justify-center w-full h-9 px-3 rounded-xl bg-[#D6001C] hover:bg-[#B50017] text-white text-xs font-bold transition-colors"
+                    >
+                        Revisi Jurnal Sekarang
+                    </Link>
                 )}
 
                 {isAdmin && (
@@ -430,7 +461,7 @@ export default function DetailJurnalHistoryPage() {
                         {(
                             [
                                 { key: 'catatan', label: 'Catatan & Foto' },
-                                { key: 'siswa', label: `Daftar Siswa (${mergedStudents.length})` },
+                                { key: 'siswa', label: `Daftar Siswa & Penilaian (${mergedStudents.length})` },
                             ] as const
                         ).map((tab) => {
                             const isActive = activeTab === tab.key;
@@ -514,20 +545,36 @@ export default function DetailJurnalHistoryPage() {
                                         </span>
                                         <select
                                             value={entry.followUpStatus || 'belum_ditindaklanjuti'}
-                                            onChange={(e) => {
+                                            disabled={isSavingFollowUp}
+                                            onChange={async (e) => {
                                                 const next = e.target.value as JournalFollowUpStatus;
                                                 const targetId = String(entry.id || entry.id_sesi || sessionId);
-                                                saveJournalStructuredMeta(targetId, { followUpStatus: next });
                                                 setEntry((prev) => (prev ? { ...prev, followUpStatus: next } : prev));
+                                                setIsSavingFollowUp(true);
+                                                setFollowUpMsg(null);
+                                                try {
+                                                    await journalService.updateFollowUpStatus(targetId, next);
+                                                    setFollowUpMsg({ type: 'success', text: 'Status tindak lanjut tersimpan.' });
+                                                } catch {
+                                                    saveJournalStructuredMeta(targetId, { followUpStatus: next });
+                                                    setFollowUpMsg({ type: 'error', text: 'Gagal menyinkronkan ke server.' });
+                                                } finally {
+                                                    setIsSavingFollowUp(false);
+                                                }
                                             }}
                                             aria-label="Status tindak lanjut"
-                                            className="h-9 sm:h-8 px-2.5 rounded-lg border border-neutral-200 bg-white text-base sm:text-xs font-semibold text-neutral-800 focus:outline-none focus:border-neutral-900 cursor-pointer"
+                                            className="h-9 sm:h-8 px-2.5 rounded-lg border border-neutral-200 bg-white text-base sm:text-xs font-semibold text-neutral-800 focus:outline-none focus:border-neutral-900 cursor-pointer disabled:opacity-60"
                                         >
                                             <option value="belum_ditindaklanjuti">Belum Ditindaklanjuti</option>
                                             <option value="dalam_proses">Dalam Proses</option>
                                             <option value="selesai">Selesai</option>
                                         </select>
                                     </div>
+                                    {followUpMsg && (
+                                        <p className={clsx('text-[11px] font-semibold', followUpMsg.type === 'error' ? 'text-[#D6001C]' : 'text-emerald-700')}>
+                                            {followUpMsg.text}
+                                        </p>
+                                    )}
                                     {entry.rekomendasi_berikutnya && (
                                         <p className="text-neutral-800 leading-relaxed whitespace-pre-line">
                                             {entry.rekomendasi_berikutnya}

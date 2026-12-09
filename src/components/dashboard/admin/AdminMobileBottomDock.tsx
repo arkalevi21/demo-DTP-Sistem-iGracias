@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import clsx from 'clsx';
@@ -21,11 +21,22 @@ import {
     Users,
     X,
 } from 'lucide-react';
-import { NAVIGATION_MENUS } from '@/components/layout/navigationConfig';
+import { NAVIGATION_MENUS, isMenuItemActive, isOwnPortfolioPath } from '@/components/layout/navigationConfig';
 import { useSidebar } from '@/components/SidebarContext';
 import { authService } from '@/services/authService';
 import { authStorage } from '@/services/apiClient';
 import { UserRole } from '@/types';
+
+function subscribeStorage(cb: () => void): () => void {
+    if (typeof window === 'undefined') return () => {};
+    window.addEventListener('storage', cb);
+    return () => window.removeEventListener('storage', cb);
+}
+
+function getCurrentUserIdSnapshot(): string {
+    const u = authStorage.getUser();
+    return u ? String(u.id_user || u.id || '') : '';
+}
 
 interface DockTabItem {
     href: string;
@@ -62,7 +73,8 @@ const ROLE_DOCK_TABS: Record<UserRole, DockTabItem[]> = {
     ],
 };
 
-function isTabActive(pathname: string, tab: DockTabItem): boolean {
+function isTabActive(pathname: string, tab: DockTabItem, currentUserId?: string): boolean {
+    if (tab.href === '/portfolio') return isOwnPortfolioPath(pathname, currentUserId);
     if (tab.matchExact) return pathname === tab.href;
     return pathname === tab.href || pathname.startsWith(`${tab.href}/`);
 }
@@ -75,6 +87,7 @@ export function AdminMobileBottomDock({ role }: { role?: UserRole }) {
     const pathname = usePathname();
     const router = useRouter();
     const { userRole } = useSidebar();
+    const currentUserId = useSyncExternalStore(subscribeStorage, getCurrentUserIdSnapshot, () => '');
     const [isSheetOpen, setIsSheetOpen] = useState(false);
     const [confirmLogout, setConfirmLogout] = useState(false);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -104,7 +117,7 @@ export function AdminMobileBottomDock({ role }: { role?: UserRole }) {
             ? 'Guru Internal'
             : 'Siswa DTP';
 
-    const isOtherActive = !dockTabs.some((tab) => isTabActive(pathname, tab));
+    const isOtherActive = !dockTabs.some((tab) => isTabActive(pathname, tab, currentUserId));
 
     const closeSheet = () => {
         if (isLoggingOut) return;
@@ -163,9 +176,7 @@ export function AdminMobileBottomDock({ role }: { role?: UserRole }) {
                         <div className="grid grid-cols-4 gap-x-2 gap-y-3.5">
                             {roleMenus.map((item) => {
                                 const Icon = item.icon;
-                                const active =
-                                    pathname === item.href ||
-                                    (item.href !== '/' && pathname.startsWith(`${item.href}/`) && item.href !== '/jurnal');
+                                const active = isMenuItemActive(pathname, item.href, roleMenus, currentUserId);
                                 return (
                                     <Link
                                         key={item.href}
@@ -259,7 +270,7 @@ export function AdminMobileBottomDock({ role }: { role?: UserRole }) {
                 <div className="grid grid-cols-5 items-center gap-1">
                     {dockTabs.map((tab) => {
                         const Icon = tab.icon;
-                        const active = isTabActive(pathname, tab);
+                        const active = isTabActive(pathname, tab, currentUserId);
 
                         if (tab.isCenterPrimary) {
                             return (

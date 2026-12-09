@@ -168,6 +168,7 @@ export default function SchedulePage() {
     const [isEditingSchedule, setIsEditingSchedule] = useState(false);
     const [adjTimeRange, setAdjTimeRange] = useState('');
     const [adjNote, setAdjNote] = useState('');
+    const [adjError, setAdjError] = useState<string | null>(null);
 
     // Filter Hari (Semua / Rabu / Kamis) & Bidang Admin
     const [selectedDayFilter, setSelectedDayFilter] = useState<3 | 4 | 'all'>('all');
@@ -616,9 +617,15 @@ export default function SchedulePage() {
         setIsEditingSchedule(false);
         setAdjTimeRange(slot.adjustment?.timeRange || slot.timeRange);
         setAdjNote(slot.adjustment?.note || '');
+        setAdjError(null);
     };
 
     const handleSaveScheduleAdjustment = async (slot: ScheduleSessionItem) => {
+        if (!adjTimeRange.trim() && !adjNote.trim()) {
+            setAdjError('Isi minimal jam pengganti atau keterangan penyesuaian jadwal.');
+            return;
+        }
+        setAdjError(null);
         const key = `${slot.isoDate}:${slot.subjectId || 'all'}`;
         let savedId = adjustments[key]?.id;
         if (process.env.NEXT_PUBLIC_API_URL && slot.subjectId) {
@@ -698,11 +705,11 @@ export default function SchedulePage() {
 
     const renderMonthStepper = (align: 'left' | 'right', containerRef: React.RefObject<HTMLDivElement | null>) => (
         <div ref={containerRef} className="relative inline-flex items-center">
-            <div className="inline-flex items-center bg-white border border-neutral-200 rounded-xl p-0.5 shadow-2xs h-10 sm:h-9">
+            <div className="inline-flex items-center bg-white border border-neutral-200 rounded-xl p-0.5 shadow-2xs h-11 sm:h-9">
                 <button
                     type="button"
                     onClick={handlePrevMonth}
-                    className="w-8 h-8 sm:w-7 sm:h-7 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer flex items-center justify-center"
+                    className="w-9 h-9 sm:w-7 sm:h-7 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer flex items-center justify-center"
                     title="Bulan sebelumnya"
                 >
                     <ChevronLeft className="w-4 h-4" />
@@ -726,7 +733,7 @@ export default function SchedulePage() {
                 <button
                     type="button"
                     onClick={handleNextMonth}
-                    className="w-8 h-8 sm:w-7 sm:h-7 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer flex items-center justify-center"
+                    className="w-9 h-9 sm:w-7 sm:h-7 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer flex items-center justify-center"
                     title="Bulan berikutnya"
                 >
                     <ChevronRight className="w-4 h-4" />
@@ -1532,21 +1539,32 @@ export default function SchedulePage() {
                             )}
                         </div>
 
-                        {!isStudent && isEditingSchedule && (
+                        {isAdmin && isEditingSchedule && (
                             <div className="p-3.5 bg-neutral-50 rounded-xl border border-neutral-200 space-y-2.5 text-xs">
                                 <p className="font-bold text-neutral-800">Ubah / Catat Penyesuaian Jadwal</p>
+                                {adjError && (
+                                    <p role="alert" className="text-[11px] font-medium text-[#D6001C] bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5">
+                                        {adjError}
+                                    </p>
+                                )}
                                 <input
                                     type="text"
                                     placeholder="Jam (cth: 09:00 - 15:00 WIB)"
                                     value={adjTimeRange}
-                                    onChange={(e) => setAdjTimeRange(e.target.value)}
+                                    onChange={(e) => {
+                                        setAdjTimeRange(e.target.value);
+                                        if (adjError) setAdjError(null);
+                                    }}
                                     className="w-full h-10 sm:h-9 px-3 rounded-lg border border-neutral-300 bg-white text-base sm:text-xs font-mono"
                                 />
                                 <input
                                     type="text"
                                     placeholder="Keterangan penyesuaian (opsional)..."
                                     value={adjNote}
-                                    onChange={(e) => setAdjNote(e.target.value)}
+                                    onChange={(e) => {
+                                        setAdjNote(e.target.value);
+                                        if (adjError) setAdjError(null);
+                                    }}
                                     className="w-full h-10 sm:h-9 px-3 rounded-lg border border-neutral-300 bg-white text-base sm:text-xs"
                                 />
                                 <div className="flex items-center gap-2 pt-1">
@@ -1596,7 +1614,7 @@ export default function SchedulePage() {
                                 </Link>
                             ) : null}
 
-                            {!isStudent && !isEditingSchedule && (
+                            {isAdmin && !isEditingSchedule && (
                                 <button
                                     type="button"
                                     onClick={() => setIsEditingSchedule(true)}

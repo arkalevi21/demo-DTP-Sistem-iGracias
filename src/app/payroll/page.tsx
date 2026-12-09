@@ -87,6 +87,7 @@ export default function PayrollPage() {
         transferDate: '',
         paymentNotes: '',
         isSubmitting: false,
+        error: null,
     });
 
     const [previewProofModal, setPreviewProofModal] = useState<{
@@ -105,6 +106,7 @@ export default function PayrollPage() {
         buktiFile: null,
         buktiPreview: null,
         isSubmitting: false,
+        error: null,
     });
 
     // Modal Respon Sanggahan untuk Admin
@@ -254,6 +256,7 @@ export default function PayrollPage() {
             transferDate: item.tanggal_transfer || todayStr,
             paymentNotes: item.catatan_pembayaran || '',
             isSubmitting: false,
+            error: null,
         });
     };
 
@@ -267,6 +270,7 @@ export default function PayrollPage() {
             transferDate: '',
             paymentNotes: '',
             isSubmitting: false,
+            error: null,
         });
     };
 
@@ -274,7 +278,9 @@ export default function PayrollPage() {
         const file = e.target.files?.[0];
         if (file) {
             if (file.size > 5 * 1024 * 1024) {
-                showToast('Ukuran file bukti transfer maksimal 5 MB.');
+                const msg = 'Ukuran file bukti transfer maksimal 5 MB.';
+                setPayModal((prev) => ({ ...prev, error: msg }));
+                showToast(msg);
                 return;
             }
             const isImage = file.type.startsWith('image/');
@@ -282,6 +288,7 @@ export default function PayrollPage() {
                 ...prev,
                 file,
                 filePreview: isImage ? URL.createObjectURL(file) : null,
+                error: null,
             }));
         }
     };
@@ -291,11 +298,13 @@ export default function PayrollPage() {
         if (!payModal.item) return;
 
         if (!payModal.file && !payModal.item.bukti_transfer_url) {
-            showToast('Harap unggah berkas bukti transfer (JPG, PNG, atau PDF).');
+            const msg = 'Harap unggah berkas bukti transfer (JPG, PNG, atau PDF).';
+            setPayModal((prev) => ({ ...prev, error: msg }));
+            showToast(msg);
             return;
         }
 
-        setPayModal(prev => ({ ...prev, isSubmitting: true }));
+        setPayModal(prev => ({ ...prev, isSubmitting: true, error: null }));
         try {
             await payrollService.updateStatus(payModal.item.id, 'paid', payModal.file || undefined, {
                 nomor_referensi_bank: payModal.refNo.trim() || undefined,
@@ -305,11 +314,12 @@ export default function PayrollPage() {
             });
             (async () => { const { default: confetti } = await import('canvas-confetti'); confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } }); })();
             showToast(`Honorarium ${payModal.item.mentor} berhasil ditandai Dibayar dengan bukti transfer.`);
-            setPayModal({ isOpen: false, item: null, file: null, filePreview: null, refNo: '', transferDate: '', paymentNotes: '', isSubmitting: false });
+            setPayModal({ isOpen: false, item: null, file: null, filePreview: null, refNo: '', transferDate: '', paymentNotes: '', isSubmitting: false, error: null });
             await loadPayrollData();
         } catch (err: unknown) {
-            showToast((err instanceof Error ? err.message : '') || 'Gagal memproses pembayaran honor');
-            setPayModal(prev => ({ ...prev, isSubmitting: false }));
+            const msg = (err instanceof Error ? err.message : '') || 'Gagal memproses pembayaran honor';
+            showToast(msg);
+            setPayModal(prev => ({ ...prev, isSubmitting: false, error: msg }));
         }
     };
 
@@ -322,15 +332,19 @@ export default function PayrollPage() {
             buktiFile: null,
             buktiPreview: item.bukti_sanggahan_url || null,
             isSubmitting: false,
+            error: null,
         });
     };
 
     const handleSubmitSanggahan = async () => {
-        if (!sanggahanModal.item || !sanggahanModal.catatan.trim()) {
-            showToast('Catatan sanggahan tidak boleh kosong.');
+        if (!sanggahanModal.item) return;
+        if (!sanggahanModal.catatan.trim()) {
+            const msg = 'Catatan sanggahan / koreksi presensi wajib diisi.';
+            setSanggahanModal((prev) => ({ ...prev, error: msg }));
+            showToast(msg);
             return;
         }
-        setSanggahanModal(prev => ({ ...prev, isSubmitting: true }));
+        setSanggahanModal(prev => ({ ...prev, isSubmitting: true, error: null }));
         try {
             await payrollService.ajukanSanggahan(
                 sanggahanModal.item.id,
@@ -338,11 +352,12 @@ export default function PayrollPage() {
                 sanggahanModal.buktiFile
             );
             showToast('Sanggahan kehadiran sesi berhasil dikirim ke Admin DTP.');
-            setSanggahanModal({ isOpen: false, item: null, catatan: '', buktiFile: null, buktiPreview: null, isSubmitting: false });
+            setSanggahanModal({ isOpen: false, item: null, catatan: '', buktiFile: null, buktiPreview: null, isSubmitting: false, error: null });
             await loadPayrollData();
         } catch (err: unknown) {
-            showToast((err instanceof Error ? err.message : '') || 'Gagal mengajukan sanggahan');
-            setSanggahanModal(prev => ({ ...prev, isSubmitting: false }));
+            const msg = (err instanceof Error ? err.message : '') || 'Gagal mengajukan sanggahan';
+            showToast(msg);
+            setSanggahanModal(prev => ({ ...prev, isSubmitting: false, error: msg }));
         }
     };
 
@@ -648,7 +663,7 @@ export default function PayrollPage() {
             {isLoading ? (
                 <div className="py-20 flex flex-col items-center justify-center gap-2">
                     <Loader2 className="w-6 h-6 text-neutral-400 animate-spin" />
-                    <p className="text-xs text-neutral-500 font-medium">Memuat data payroll dari database backend...</p>
+                    <p className="text-xs text-neutral-500 font-medium">Memuat data honorarium...</p>
                 </div>
             ) : filteredPayrollList.length === 0 ? (
                 <div className="bg-white rounded-2xl border border-neutral-200/90 p-8 text-center space-y-4 shadow-2xs">

@@ -217,8 +217,8 @@ export default function StudentMappingPage() {
                     <div className="px-1.5 sm:px-4 text-left min-w-0">
                         <div className="flex items-center justify-between">
                             <span className="text-[10px] sm:text-[11px] font-bold text-neutral-800 uppercase tracking-wider block truncate">
-                                <span className="sm:hidden">Advanced</span>
-                                <span className="hidden sm:inline">Advanced</span>
+                                <span className="sm:hidden">Melampaui</span>
+                                <span className="hidden sm:inline">Melampaui Target</span>
                             </span>
                             <TrendingUp className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-600 shrink-0 hidden sm:block" />
                         </div>
@@ -237,8 +237,8 @@ export default function StudentMappingPage() {
                     <div className="px-1.5 sm:px-4 text-left min-w-0">
                         <div className="flex items-center justify-between">
                             <span className="text-[10px] sm:text-[11px] font-bold text-neutral-800 uppercase tracking-wider block truncate">
-                                <span className="sm:hidden">On Track</span>
-                                <span className="hidden sm:inline">On Track</span>
+                                <span className="sm:hidden">Sesuai</span>
+                                <span className="hidden sm:inline">Sesuai Target</span>
                             </span>
                             <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-600 shrink-0 hidden sm:block" />
                         </div>
@@ -257,8 +257,8 @@ export default function StudentMappingPage() {
                     <div className="px-1.5 sm:px-4 last:pr-0 text-left min-w-0">
                         <div className="flex items-center justify-between">
                             <span className="text-[10px] sm:text-[11px] font-bold text-neutral-800 uppercase tracking-wider block truncate">
-                                <span className="sm:hidden">Support</span>
-                                <span className="hidden sm:inline">Needs Support</span>
+                                <span className="sm:hidden">Bimbingan</span>
+                                <span className="hidden sm:inline">Perlu Pendampingan</span>
                             </span>
                             <AlertTriangle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-600 shrink-0 hidden sm:block" />
                         </div>
@@ -313,7 +313,7 @@ export default function StudentMappingPage() {
                     >
                         <SlidersHorizontal className={clsx('h-3.5 w-3.5', filter !== 'All' ? 'text-white' : 'text-neutral-500')} />
                         <span className="truncate max-w-[110px] sm:max-w-none">
-                            {filter === 'All' ? 'Semua' : filter === 'Fast' ? 'Advanced' : filter === 'Middle' ? 'On Track' : 'Needs Support'}
+                            {filter === 'All' ? 'Semua' : filter === 'Fast' ? 'Melampaui Target' : filter === 'Middle' ? 'Sesuai Target' : 'Perlu Pendampingan'}
                         </span>
                         <span className={clsx(
                             'font-mono text-[10px] px-1 py-0.2 rounded font-bold',
@@ -335,10 +335,10 @@ export default function StudentMappingPage() {
                                     tab === 'All'
                                         ? 'Semua Siswa'
                                         : tab === 'Fast'
-                                        ? 'Advanced (Siap Kerja)'
+                                        ? 'Melampaui Target (Siap Kerja)'
                                         : tab === 'Middle'
-                                        ? 'On Track'
-                                        : 'Needs Support';
+                                        ? 'Sesuai Target'
+                                        : 'Perlu Pendampingan';
                                 const dotColor =
                                     tab === 'Fast'
                                         ? 'bg-[#D6001C]'
@@ -425,12 +425,12 @@ export default function StudentMappingPage() {
                                             )}
                                             title={
                                                 student.category === 'Fast'
-                                                    ? 'Advanced'
+                                                    ? 'Melampaui Target'
                                                     : student.category === 'Middle'
-                                                    ? 'On Track'
+                                                    ? 'Sesuai Target'
                                                     : student.category === 'Slow'
-                                                    ? 'Needs Support'
-                                                    : 'Not Yet Assessed'
+                                                    ? 'Perlu Pendampingan'
+                                                    : 'Belum Dinilai'
                                             }
                                         />
                                     </div>
@@ -519,7 +519,7 @@ export default function StudentMappingPage() {
                                                 />
                                                 <div className="min-w-0">
                                                     <p className="font-bold text-neutral-900 text-sm lg:text-[15px] truncate">{student.name}</p>
-                                                    <p className="text-xs text-neutral-400 font-mono mt-0.5">
+                                                    <p className="text-xs text-neutral-500 font-mono mt-0.5">
                                                         {student.class || 'XI DTP'} • {student.subject || 'DTP Keahlian'}
                                                     </p>
                                                 </div>
@@ -528,21 +528,21 @@ export default function StudentMappingPage() {
                                         <td className="py-3.5 lg:py-4.5 px-3 lg:px-4 whitespace-nowrap">
                                             {student.category === 'Fast' && (
                                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#D6001C] text-white whitespace-nowrap shrink-0">
-                                                    Advanced
+                                                    Melampaui Target
                                                 </span>
                                             )}
                                             {student.category === 'Middle' && (
                                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-neutral-800 text-white whitespace-nowrap shrink-0">
-                                                    On Track
+                                                    Sesuai Target
                                                 </span>
                                             )}
                                             {student.category === 'Slow' && (
                                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-white text-[#D6001C] border border-red-300 whitespace-nowrap shrink-0">
-                                                    Needs Support
+                                                    Perlu Pendampingan
                                                 </span>
                                             )}
                                             {(!student.category || student.category === 'belum_dipetakan') && (
-                                                <span className="text-xs text-neutral-400 font-mono whitespace-nowrap">Not Yet Assessed</span>
+                                                <span className="text-xs text-neutral-500 font-mono whitespace-nowrap">Belum Dinilai</span>
                                             )}
                                         </td>
                                         <td className="py-3.5 lg:py-4.5 px-3 lg:px-4 text-center font-mono font-bold text-sm lg:text-base">
@@ -559,7 +559,7 @@ export default function StudentMappingPage() {
                                                     {student.attendance}%
                                                 </span>
                                             ) : (
-                                                <span className="text-neutral-400 font-normal text-xs font-mono">—</span>
+                                                <span className="text-neutral-500 font-normal text-xs font-mono">—</span>
                                             )}
                                         </td>
                                         {/* 1. Logbook Mandiri Siswa (H / K / M) */}
@@ -591,7 +591,7 @@ export default function StudentMappingPage() {
                                                     <CheckCircle2 className="w-3.5 h-3.5 text-neutral-600 shrink-0" /> Siap Industri
                                                 </span>
                                             ) : (
-                                                <span className="text-xs font-mono text-neutral-400 whitespace-nowrap">Dalam Proses</span>
+                                                <span className="text-xs font-mono text-neutral-500 whitespace-nowrap">Dalam Proses</span>
                                             )}
                                         </td>
                                         <td className="py-3.5 lg:py-4.5 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3.5 text-right">

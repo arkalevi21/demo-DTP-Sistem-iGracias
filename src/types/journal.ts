@@ -102,6 +102,7 @@ export interface JournalEntry {
         percentage: number;
     };
     evaluations: StudentJournalEvaluation[];
+    assessedCount?: number;
     stats?: {
         greenCount: number;
         yellowCount: number;

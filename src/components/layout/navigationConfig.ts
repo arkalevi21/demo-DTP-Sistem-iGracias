@@ -33,8 +33,10 @@ export const NAVIGATION_MENUS: Record<UserRole, MenuItem[]> = {
         { name: 'Kelola Pengguna', href: '/users', icon: UserCog, section: 'Manajemen Sistem' },
         { name: 'Kelola Materi', href: '/materials', icon: BookOpen, section: 'Manajemen Sistem' },
         { name: 'Riwayat Jurnal', href: '/jurnal/history', icon: History, section: 'Manajemen Sistem' },
+        { name: 'Jadwal KBM', href: '/schedule', icon: ClipboardList, section: 'Manajemen Sistem' },
         { name: 'Presensi', href: '/attendance', icon: CheckSquare, section: 'Manajemen Sistem' },
         { name: 'Pemetaan Siswa', href: '/students', icon: Users, section: 'Kesiswaan & Keuangan' },
+        { name: 'Galeri Karya', href: '/gallery', icon: ImageIcon, section: 'Kesiswaan & Keuangan' },
         { name: 'Kelola Lomba', href: '/competition', icon: Award, section: 'Kesiswaan & Keuangan' },
         { name: 'Prestasi Siswa', href: '/prestasi', icon: Trophy, section: 'Kesiswaan & Keuangan' },
         { name: 'Laporan Bidang', href: '/reports', icon: BarChart3, section: 'Kesiswaan & Keuangan' },
@@ -74,7 +76,7 @@ export const NAVIGATION_MENUS: Record<UserRole, MenuItem[]> = {
         { name: 'Portofolio Saya', href: '/portfolio', icon: ImageIcon, section: 'Karya & Prestasi' },
         { name: 'Galeri Sekolah', href: '/gallery', icon: ImageIcon, section: 'Karya & Prestasi' },
         { name: 'Info Lomba', href: '/competition', icon: Award, section: 'Karya & Prestasi' },
-        { name: 'Klaim Prestasi', href: '/prestasi', icon: Trophy, section: 'Karya & Prestasi' },
+        { name: 'Tambah Prestasi', href: '/prestasi', icon: Trophy, section: 'Karya & Prestasi' },
     ]
 };
 
@@ -116,4 +118,58 @@ export function canRoleAccessPath(role: UserRole, pathname: string): { allowed: 
         allowed: false,
         redirectTo: role === 'student' && rule.fallback ? rule.fallback : '/',
     };
+}
+
+/**
+ * Cek apakah rute `/portfolio/...` yang sedang dibuka merupakan profil milik pengguna sendiri.
+ */
+export function isOwnPortfolioPath(pathname: string, currentUserId?: string): boolean {
+    if (pathname === '/portfolio') return true;
+    if (!pathname.startsWith('/portfolio/') || !currentUserId) return false;
+    const viewedId = pathname.slice('/portfolio/'.length).split('/')[0];
+    return Boolean(viewedId && viewedId === String(currentUserId));
+}
+
+/**
+ * Penentu status aktif item menu di sidebar & navigasi mobile.
+ * Mengarahkan `/portfolio/[idSiswaLain]` agar menyorot menu Galeri, bukan Portofolio Saya.
+ */
+export function isMenuItemActive(
+    pathname: string | null | undefined,
+    itemHref: string,
+    menus: MenuItem[],
+    currentUserId?: string
+): boolean {
+    if (!pathname) return false;
+    if (itemHref === '/') {
+        return pathname === '/';
+    }
+
+    if (itemHref === '/portfolio') {
+        return isOwnPortfolioPath(pathname, currentUserId);
+    }
+
+    if (itemHref === '/gallery') {
+        if (pathname === '/gallery' || pathname.startsWith('/gallery/')) return true;
+        if (pathname.startsWith('/portfolio/') && !isOwnPortfolioPath(pathname, currentUserId)) {
+            return true;
+        }
+        return false;
+    }
+
+    if (pathname === itemHref) {
+        return true;
+    }
+
+    if (pathname.startsWith(itemHref + '/')) {
+        const hasMoreSpecificMatch = menus.some(
+            (other) =>
+                other.href !== itemHref &&
+                other.href.startsWith(itemHref + '/') &&
+                (pathname === other.href || pathname.startsWith(other.href + '/'))
+        );
+        return !hasMoreSpecificMatch;
+    }
+
+    return false;
 }

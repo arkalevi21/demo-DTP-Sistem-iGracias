@@ -556,6 +556,13 @@ export default function UserManagementPage() {
             return;
         }
 
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+            const err = 'Format email tidak sesuai (contoh: nama@smktelkom-sda.sch.id)';
+            setFormError(err);
+            showToast(err, 'error');
+            return;
+        }
+
         const trimmedPassword = (formData.password || '').trim();
         if (drawerState.mode === 'add' && trimmedPassword.length < 8) {
             const err = 'Kata sandi awal minimal 8 karakter';

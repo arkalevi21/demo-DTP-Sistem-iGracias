@@ -44,6 +44,7 @@ export default function JurnalPage() {
         is_active: false,
         sudah_check_in: false,
     });
+    const [revisionEntry, setRevisionEntry] = useState<JournalEntry | null>(null);
 
     const [justCompletedSession, setJustCompletedSession] = useState<CompletedSessionSummary | null>(null);
 
@@ -74,13 +75,16 @@ export default function JurnalPage() {
 
     // Jurnal Asesmen Siswa (Tab 2: Evaluasi Berkala / UC008)
     const [selectedPeriod, setSelectedPeriod] = useState<string>(() => ASESMEN_PERIODS[0]?.key || new Date().toISOString().slice(0, 7));
+    const [selectedAsesmenSesiId, setSelectedAsesmenSesiId] = useState<string>('');
     const [mappingFilter, setMappingFilter] = useState<'all' | 'fast' | 'middle' | 'slow'>('all');
     const [asesmenSearch, setAsesmenSearch] = useState('');
-    const [competency, setCompetency] = useState<Record<string, 'tercapai' | 'proses' | 'pendampingan'>>({});
-    const [portfolio, setPortfolio] = useState<Record<string, 'selesai' | 'proses' | 'belum'>>({});
+    const [competency, setCompetency] = useState<Record<string, '' | 'tercapai' | 'proses' | 'pendampingan'>>({});
+    const [portfolio, setPortfolio] = useState<Record<string, '' | 'selesai' | 'proses' | 'belum'>>({});
     const [candidates, setCandidates] = useState<Record<string, boolean>>({});
     const [recovery, setRecovery] = useState<Record<string, boolean>>({});
     const [assessmentNotes, setAssessmentNotes] = useState<Record<string, string>>({});
+    const [asesmenRowErrors, setAsesmenRowErrors] = useState<Record<string, string>>({});
+    const [savedAsesmenHistoryUrl, setSavedAsesmenHistoryUrl] = useState<string | null>(null);
     const [isSavingAsesmen, setIsSavingAsesmen] = useState(false);
 
     // Dialog & Feedback State
@@ -88,6 +92,12 @@ export default function JurnalPage() {
     const [showEndClassConfirm, setShowEndClassConfirm] = useState(false);
     const [submittingTarget, setSubmittingTarget] = useState<'dashboard' | 'asesmen' | null>(null);
     const [validationError, setValidationError] = useState<string | null>(null);
+    const [quickFieldErrors, setQuickFieldErrors] = useState<{
+        materi?: string;
+        ringkasan?: string;
+        activities?: string;
+        foto?: string;
+    }>({});
 
     const _semesterHint = useMemo(() => getCurrentSemesterLabel(), []);
     void _semesterHint;
@@ -149,13 +159,27 @@ export default function JurnalPage() {
                 setMateriList(combinedMaterials);
 
                 // Tentukan tanggal sesi aktif dari parameter URL (?date=YYYY-MM-DD), waktu_mulai, atau hari ini
-                const urlDateParam =
+                const urlParams =
                     typeof window !== 'undefined'
-                        ? new URLSearchParams(window.location.search).get('date')
+                        ? new URLSearchParams(window.location.search)
                         : null;
+                const urlDateParam = urlParams?.get('date') || null;
+                const urlRevisiParam = urlParams?.get('revisi') || null;
+
+                let revEntry: JournalEntry | null = null;
+                if (urlRevisiParam) {
+                    const fromList = (jList || []).find(
+                        (j) => String(j.id_sesi || j.id) === String(urlRevisiParam)
+                    );
+                    const fetched = await journalService.getById(urlRevisiParam).catch(() => null);
+                    revEntry = fetched || fromList || null;
+                }
+
                 const todayIso = new Date().toLocaleDateString('sv-SE');
                 const initialSessionDate =
-                    urlDateParam && /^\d{4}-\d{2}-\d{2}$/.test(urlDateParam)
+                    revEntry?.date
+                        ? revEntry.date
+                        : urlDateParam && /^\d{4}-\d{2}-\d{2}$/.test(urlDateParam)
                         ? urlDateParam
                         : sStatus.waktu_mulai
                         ? sStatus.waktu_mulai.split('T')[0]
@@ -204,45 +228,128 @@ export default function JurnalPage() {
                     });
                 }
 
+                if (revEntry?.presensi && Array.isArray(revEntry.presensi)) {
+                    revEntry.presensi.forEach((p) => {
+                        const sid = String(p.siswa_id || '');
+                        if (!sid) return;
+                        initialAtt[sid] = p.status_kehadiran;
+                        if (p.catatan) {
+                            initialNotes[sid] = p.catatan;
+                        }
+                        if (p.is_terlambat !== undefined) {
+                            initialLate[sid] = Boolean(p.is_terlambat);
+                        }
+                        if (p.menit_terlambat !== undefined && p.menit_terlambat !== null) {
+                            initialLateMins[sid] = Number(p.menit_terlambat) || 0;
+                        }
+                    });
+                }
+
                 setAttendance(initialAtt);
                 setAttendanceNotes(initialNotes);
                 setLateStatus(initialLate);
                 setLateMinutes(initialLateMins);
 
-                if (sStatus.materi_id) {
-                    setSelectedMateriId(String(sStatus.materi_id));
-                } else if (matchedOnDate) {
-                    setSelectedMateriId(String(matchedOnDate.id_materi || matchedOnDate.id));
-                } else if (combinedMaterials.length > 0) {
-                    setSelectedMateriId(String(combinedMaterials[0].id_materi || combinedMaterials[0].id));
+                if (revEntry) {
+                    setRevisionEntry(revEntry);
+                    if (revEntry.materi_id) {
+                        setSelectedMateriId(String(revEntry.materi_id));
+                    } else if (matchedOnDate) {
+                        setSelectedMateriId(String(matchedOnDate.id_materi || matchedOnDate.id));
+                    } else if (combinedMaterials.length > 0) {
+                        setSelectedMateriId(String(combinedMaterials[0].id_materi || combinedMaterials[0].id));
+                    }
+                    setRingkasanJurnal(revEntry.ringkasan_jurnal || revEntry.notes || '');
+                    setRekomendasiBerikutnya(revEntry.rekomendasi_berikutnya || '');
+                    setTheoryActivities(revEntry.theoryActivities || '');
+                    setPracticeActivities(revEntry.practiceActivities || '');
+                    setChallenges(revEntry.challenges || '');
+                    if (revEntry.followUpStatus) {
+                        setFollowUpStatus(revEntry.followUpStatus);
+                    }
+                } else {
+                    if (sStatus.materi_id) {
+                        setSelectedMateriId(String(sStatus.materi_id));
+                    } else if (matchedOnDate) {
+                        setSelectedMateriId(String(matchedOnDate.id_materi || matchedOnDate.id));
+                    } else if (combinedMaterials.length > 0) {
+                        setSelectedMateriId(String(combinedMaterials[0].id_materi || combinedMaterials[0].id));
+                    }
+
+                    if (sStatus.theoryActivities) setTheoryActivities(sStatus.theoryActivities);
+                    if (sStatus.practiceActivities) setPracticeActivities(sStatus.practiceActivities);
+                    if (sStatus.challenges) setChallenges(sStatus.challenges);
+                    if (sStatus.followUpStatus) setFollowUpStatus(sStatus.followUpStatus);
+
+                    if (sStatus.ringkasan_jurnal) {
+                        setRingkasanJurnal(sStatus.ringkasan_jurnal);
+                    }
+                    if (sStatus.rekomendasi_berikutnya) {
+                        setRekomendasiBerikutnya(sStatus.rekomendasi_berikutnya);
+                    }
                 }
 
-                if (sStatus.theoryActivities) setTheoryActivities(sStatus.theoryActivities);
-                if (sStatus.practiceActivities) setPracticeActivities(sStatus.practiceActivities);
-                if (sStatus.challenges) setChallenges(sStatus.challenges);
-                if (sStatus.followUpStatus) setFollowUpStatus(sStatus.followUpStatus);
+                // Inisialisasi data asesmen berkala hanya dari data tersimpan (tidak di-default-kan bila belum dinilai)
+                const initialSesiAsesmenId =
+                    (revEntry ? String(revEntry.id_sesi || revEntry.id) : '') ||
+                    (sStatus.id_sesi || sStatus.id ? String(sStatus.id_sesi || sStatus.id) : '') ||
+                    (jList && jList.length > 0 ? String(jList[0].id_sesi || jList[0].id) : '');
+                setSelectedAsesmenSesiId(initialSesiAsesmenId);
 
-                if (sStatus.ringkasan_jurnal) {
-                    setRingkasanJurnal(sStatus.ringkasan_jurnal);
-                }
-                if (sStatus.rekomendasi_berikutnya) {
-                    setRekomendasiBerikutnya(sStatus.rekomendasi_berikutnya);
+                const savedAsesmenMap = new Map<string, {
+                    capaian: '' | 'tercapai' | 'proses' | 'pendampingan';
+                    porto: '' | 'selesai' | 'proses' | 'belum';
+                    isCand: boolean;
+                    isRec: boolean;
+                    note: string;
+                }>();
+
+                if (Array.isArray(sStatus.jurnal_asesmen) && sStatus.jurnal_asesmen.length > 0) {
+                    sStatus.jurnal_asesmen.forEach((ja) => {
+                        const rec = asRecord(ja);
+                        const sid = String(rec.siswa_id || asRecord(rec.siswa).id_user || '');
+                        if (!sid) return;
+                        savedAsesmenMap.set(sid, {
+                            capaian: (optStr(rec.capaian_kompetensi) || '') as '' | 'tercapai' | 'proses' | 'pendampingan',
+                            porto: (optStr(rec.status_portofolio) || '') as '' | 'selesai' | 'proses' | 'belum',
+                            isCand: Boolean(rec.is_kandidat_lomba),
+                            isRec: Boolean(rec.is_perlu_recovery),
+                            note: optStr(rec.komentar) || '',
+                        });
+                    });
+                } else if (initialSesiAsesmenId && jList && jList.length > 0) {
+                    const matchedJournal = jList.find(
+                        (j) => String(j.id_sesi || j.id) === String(initialSesiAsesmenId)
+                    );
+                    if (matchedJournal && (matchedJournal.assessedCount ?? 0) > 0) {
+                        (matchedJournal.evaluations || []).forEach((ev) => {
+                            const sid = String(ev.studentId || ev.siswa_id || '');
+                            if (!sid) return;
+                            savedAsesmenMap.set(sid, {
+                                capaian: (ev.capaian_kompetensi || '') as '' | 'tercapai' | 'proses' | 'pendampingan',
+                                porto: (ev.status_portofolio || '') as '' | 'selesai' | 'proses' | 'belum',
+                                isCand: Boolean(ev.is_kandidat_lomba),
+                                isRec: Boolean(ev.is_perlu_recovery),
+                                note: ev.komentar || ev.note || '',
+                            });
+                        });
+                    }
                 }
 
-                // Inisialisasi data asesmen berkala
-                const initialComp: Record<string, 'tercapai' | 'proses' | 'pendampingan'> = {};
-                const initialPorto: Record<string, 'selesai' | 'proses' | 'belum'> = {};
+                const initialComp: Record<string, '' | 'tercapai' | 'proses' | 'pendampingan'> = {};
+                const initialPorto: Record<string, '' | 'selesai' | 'proses' | 'belum'> = {};
                 const initialCand: Record<string, boolean> = {};
                 const initialRec: Record<string, boolean> = {};
                 const initialAssessNotes: Record<string, string> = {};
 
                 (stList || []).forEach((s) => {
                     const sid = String(s.id_user || s.id);
-                    initialComp[sid] = (s.capaian_kompetensi || 'tercapai') as 'tercapai' | 'proses' | 'pendampingan';
-                    initialPorto[sid] = (s.status_portofolio || 'proses') as 'selesai' | 'proses' | 'belum';
-                    initialCand[sid] = Boolean(s.is_kandidat_lomba);
-                    initialRec[sid] = Boolean(s.is_perlu_recovery);
-                    initialAssessNotes[sid] = s.komentar || s.catatan || '';
+                    const saved = savedAsesmenMap.get(sid);
+                    initialComp[sid] = saved?.capaian || '';
+                    initialPorto[sid] = saved?.porto || '';
+                    initialCand[sid] = saved?.isCand ?? false;
+                    initialRec[sid] = saved?.isRec ?? false;
+                    initialAssessNotes[sid] = saved?.note || '';
                 });
 
                 setCompetency(initialComp);
@@ -250,6 +357,12 @@ export default function JurnalPage() {
                 setCandidates(initialCand);
                 setRecovery(initialRec);
                 setAssessmentNotes(initialAssessNotes);
+                setAsesmenRowErrors({});
+                setSavedAsesmenHistoryUrl(
+                    savedAsesmenMap.size > 0 && initialSesiAsesmenId
+                        ? `/jurnal/history/${initialSesiAsesmenId}?tab=siswa`
+                        : null
+                );
             } finally {
                 if (isMounted) setLoading(false);
             }
@@ -263,15 +376,18 @@ export default function JurnalPage() {
 
     // Live Student Mapping Formula (SRS UC008)
     const computeMappingCategory = useCallback((sid: string) => {
-        const c = competency[sid] || 'tercapai';
-        const p = portfolio[sid] || 'proses';
+        const c = competency[sid];
+        const p = portfolio[sid];
+        if (!c || !p) {
+            return { key: 'unassessed', label: 'Belum Dinilai', dotClass: 'bg-neutral-400' };
+        }
         if (c === 'tercapai' && p === 'selesai') {
-            return { key: 'fast', label: 'Advanced', dotClass: 'bg-emerald-500' };
+            return { key: 'fast', label: 'Melampaui Target', dotClass: 'bg-emerald-500' };
         }
         if (c === 'pendampingan' || p === 'belum') {
-            return { key: 'slow', label: 'Needs Support', dotClass: 'bg-[#D6001C]' };
+            return { key: 'slow', label: 'Perlu Pendampingan', dotClass: 'bg-[#D6001C]' };
         }
-        return { key: 'middle', label: 'On Track', dotClass: 'bg-blue-500' };
+        return { key: 'middle', label: 'Sesuai Target', dotClass: 'bg-blue-500' };
     }, [competency, portfolio]);
 
     // Filter siswa di Tab Jurnal Asesmen
@@ -311,6 +427,7 @@ export default function JurnalPage() {
         let fast = 0;
         let middle = 0;
         let slow = 0;
+        let unassessed = 0;
         let candCount = 0;
         let recCount = 0;
 
@@ -319,14 +436,42 @@ export default function JurnalPage() {
             const cat = computeMappingCategory(sid).key;
             if (cat === 'fast') fast++;
             else if (cat === 'slow') slow++;
-            else middle++;
+            else if (cat === 'middle') middle++;
+            else unassessed++;
 
             if (candidates[sid]) candCount++;
             if (recovery[sid]) recCount++;
         });
 
-        return { fast, middle, slow, candidates: candCount, recovery: recCount };
+        return { fast, middle, slow, unassessed, candidates: candCount, recovery: recCount };
     }, [students, computeMappingCategory, candidates, recovery]);
+
+    const scrollToElementId = (elementId: string) => {
+        if (typeof document === 'undefined') return;
+        const el = document.getElementById(elementId);
+        if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else if (typeof window !== 'undefined') {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    };
+
+    const effectiveSesiStatus = useMemo<SesiKelasStatus>(() => {
+        if (!revisionEntry) return sesiStatus;
+        const revId = String(revisionEntry.id_sesi || revisionEntry.id);
+        return {
+            ...sesiStatus,
+            id_sesi: revId,
+            id: revId,
+            is_active: true,
+            is_completed_today: false,
+            waktu_mulai: revisionEntry.waktu_mulai || sesiStatus.waktu_mulai,
+            materi_id: revisionEntry.materi_id || sesiStatus.materi_id,
+            foto_dokumentasi: revisionEntry.foto_dokumentasi || sesiStatus.foto_dokumentasi,
+            status_validasi: revisionEntry.status_validasi || 'perlu_revisi',
+            catatan_validasi: revisionEntry.catatan_validasi,
+        };
+    }, [sesiStatus, revisionEntry]);
 
     // Handler: Hadirkan Semua
     const handleMarkAllPresent = async () => {
@@ -337,8 +482,8 @@ export default function JurnalPage() {
         });
         setAttendance(next);
 
-        const targetSesiId = sesiStatus.id_sesi || sesiStatus.id;
-        if (targetSesiId && sesiStatus.is_active) {
+        const targetSesiId = effectiveSesiStatus.id_sesi || effectiveSesiStatus.id;
+        if (targetSesiId && effectiveSesiStatus.is_active) {
             try {
                 await Promise.all(
                     students.map((s) => {
@@ -367,8 +512,8 @@ export default function JurnalPage() {
             setLateStatus((prev) => ({ ...prev, [sid]: false }));
         }
 
-        const targetSesiId = sesiStatus.id_sesi || sesiStatus.id;
-        if (targetSesiId && sesiStatus.is_active) {
+        const targetSesiId = effectiveSesiStatus.id_sesi || effectiveSesiStatus.id;
+        if (targetSesiId && effectiveSesiStatus.is_active) {
             setPresensiSyncStatus((prev) => ({ ...prev, [sid]: 'saving' }));
             try {
                 await sesiBelajarService.simpanPresensiItem(targetSesiId, {
@@ -397,8 +542,8 @@ export default function JurnalPage() {
             setLateMinutes((prev) => ({ ...prev, [sid]: 15 }));
         }
 
-        const targetSesiId = sesiStatus.id_sesi || sesiStatus.id;
-        if (targetSesiId && sesiStatus.is_active) {
+        const targetSesiId = effectiveSesiStatus.id_sesi || effectiveSesiStatus.id;
+        if (targetSesiId && effectiveSesiStatus.is_active) {
             setPresensiSyncStatus((prev) => ({ ...prev, [sid]: 'saving' }));
             try {
                 await sesiBelajarService.simpanPresensiItem(targetSesiId, {
@@ -427,8 +572,8 @@ export default function JurnalPage() {
     };
 
     const handleNoteBlur = async (sid: string) => {
-        const targetSesiId = sesiStatus.id_sesi || sesiStatus.id;
-        if (targetSesiId && sesiStatus.is_active) {
+        const targetSesiId = effectiveSesiStatus.id_sesi || effectiveSesiStatus.id;
+        if (targetSesiId && effectiveSesiStatus.is_active) {
             setPresensiSyncStatus((prev) => ({ ...prev, [sid]: 'saving' }));
             try {
                 await sesiBelajarService.simpanPresensiItem(targetSesiId, {
@@ -493,6 +638,9 @@ export default function JurnalPage() {
             if (chosenMateriId) {
                 setSelectedMateriId(String(chosenMateriId));
             }
+            if (targetSesiId) {
+                setSelectedAsesmenSesiId(String(targetSesiId));
+            }
 
             if (targetSesiId) {
                 const stList = await sesiBelajarService.getDaftarSiswa(targetSesiId).catch(() => []);
@@ -519,6 +667,8 @@ export default function JurnalPage() {
             setFotoFile(file);
             const url = URL.createObjectURL(file);
             setFotoPreview(url);
+            setQuickFieldErrors((prev) => ({ ...prev, foto: undefined }));
+            setValidationError(null);
         }
     };
 
@@ -533,16 +683,91 @@ export default function JurnalPage() {
         }
     };
 
+    const validateQuickJournalBeforeEnd = () => {
+        const nextErrors: {
+            materi?: string;
+            ringkasan?: string;
+            activities?: string;
+            foto?: string;
+        } = {};
+
+        if (!selectedMateriId) {
+            nextErrors.materi = 'Pilih modul materi pembelajaran yang diajarkan.';
+        }
+        if (!ringkasanJurnal.trim()) {
+            nextErrors.ringkasan = 'Ringkasan materi & KBM wajib diisi.';
+        }
+        if (!theoryActivities.trim() && !practiceActivities.trim()) {
+            nextErrors.activities = 'Isi minimal Aktivitas Teori atau Aktivitas Praktik.';
+        }
+        if (!fotoFile && !effectiveSesiStatus.foto_dokumentasi) {
+            nextErrors.foto = 'Foto bukti dokumentasi KBM wajib dilampirkan.';
+        }
+
+        const missingLabels: string[] = [];
+        if (nextErrors.materi) missingLabels.push('Modul Pembelajaran');
+        if (nextErrors.ringkasan) missingLabels.push('Ringkasan Materi & KBM');
+        if (nextErrors.activities) missingLabels.push('Aktivitas Teori / Praktik');
+        if (nextErrors.foto) missingLabels.push('Foto Dokumentasi');
+
+        setQuickFieldErrors(nextErrors);
+        if (missingLabels.length > 0) {
+            const msg = `Lengkapi isian wajib berikut sebelum mengakhiri kelas: ${missingLabels.join(', ')}.`;
+            setValidationError(msg);
+            setStatusMessage({ type: 'error', text: msg });
+            setTimeout(() => setStatusMessage(null), 4000);
+            const firstId = nextErrors.materi
+                ? 'jurnal-field-materi'
+                : nextErrors.ringkasan
+                ? 'jurnal-field-ringkasan'
+                : nextErrors.activities
+                ? 'jurnal-field-activities'
+                : 'jurnal-field-foto';
+            scrollToElementId(firstId);
+            return false;
+        }
+
+        setValidationError(null);
+        return true;
+    };
+
     // Simpan Draft Quick Journal
     const handleSaveDraft = async () => {
-        const targetSesiId = sesiStatus.id_sesi || sesiStatus.id;
+        const targetSesiId = effectiveSesiStatus.id_sesi || effectiveSesiStatus.id;
         if (!targetSesiId) {
-            setStatusMessage({ type: 'error', text: 'Sesi kelas tidak ditemukan.' });
+            const msg = 'Sesi kelas tidak ditemukan. Silakan mulai kelas terlebih dahulu.';
+            setValidationError(msg);
+            setStatusMessage({ type: 'error', text: msg });
+            setTimeout(() => setStatusMessage(null), 3500);
+            return;
+        }
+
+        const hasAnyContent =
+            Boolean(selectedMateriId) ||
+            Boolean(ringkasanJurnal.trim()) ||
+            Boolean(theoryActivities.trim()) ||
+            Boolean(practiceActivities.trim()) ||
+            Boolean(challenges.trim()) ||
+            Boolean(rekomendasiBerikutnya.trim()) ||
+            Boolean(fotoFile || effectiveSesiStatus.foto_dokumentasi);
+
+        if (!hasAnyContent) {
+            const msg = 'Isi minimal Modul Pembelajaran atau Ringkasan Materi & KBM sebelum menyimpan draf.';
+            setQuickFieldErrors({
+                materi: !selectedMateriId ? 'Pilih modul materi atau isi catatan pembelajaran.' : undefined,
+                ringkasan: !ringkasanJurnal.trim() ? 'Tuliskan ringkasan/catatan pembelajaran.' : undefined,
+            });
+            setValidationError(msg);
+            setStatusMessage({ type: 'error', text: msg });
+            setTimeout(() => setStatusMessage(null), 3500);
+            scrollToElementId('jurnal-field-materi');
             return;
         }
 
         try {
             setSubmitting(true);
+            setValidationError(null);
+            setQuickFieldErrors({});
             const presensiPayload = students.map((s) => {
                 const sid = String(s.id_user || s.id);
                 const status = attendance[sid] || 'hadir';
@@ -579,48 +804,23 @@ export default function JurnalPage() {
 
     // Validasi & Buka Modal Konfirmasi Akhiri Kelas
     const handleOpenEndClassModal = () => {
-        if (!selectedMateriId) {
-            setValidationError('Pilih modul materi pembelajaran yang diajarkan hari ini.');
+        if (!validateQuickJournalBeforeEnd()) {
             return;
         }
-
-        if (!ringkasanJurnal.trim()) {
-            setValidationError('Tuliskan ringkasan pembelajaran sebelum mengakhiri kelas.');
-            return;
-        }
-
-        if (!fotoFile && !sesiStatus.foto_dokumentasi) {
-            setValidationError('Foto bukti dokumentasi KBM wajib dilampirkan sebelum mengakhiri kelas.');
-            return;
-        }
-
-        setValidationError(null);
         setShowEndClassConfirm(true);
     };
 
     // Akhiri Kelas & Simpan Quick Journal Sesi KBM (UC006)
     const handleConfirmEndClass = async (target: 'dashboard' | 'asesmen' = 'dashboard') => {
-        const targetSesiId = sesiStatus.id_sesi || sesiStatus.id;
+        const wasRevisionMode = Boolean(revisionEntry);
+        const targetSesiId = effectiveSesiStatus.id_sesi || effectiveSesiStatus.id;
         if (!targetSesiId) {
             setStatusMessage({ type: 'error', text: 'Sesi kelas tidak ditemukan.' });
             setShowEndClassConfirm(false);
             return;
         }
 
-        if (!selectedMateriId) {
-            setValidationError('Pilih modul materi pembelajaran yang diajarkan hari ini.');
-            setShowEndClassConfirm(false);
-            return;
-        }
-
-        if (!ringkasanJurnal.trim()) {
-            setValidationError('Tuliskan ringkasan pembelajaran sebelum mengakhiri kelas.');
-            setShowEndClassConfirm(false);
-            return;
-        }
-
-        if (!fotoFile && !sesiStatus.foto_dokumentasi) {
-            setValidationError('Foto bukti dokumentasi KBM wajib dilampirkan sebelum mengakhiri kelas.');
+        if (!validateQuickJournalBeforeEnd()) {
             setShowEndClassConfirm(false);
             return;
         }
@@ -657,16 +857,22 @@ export default function JurnalPage() {
             markJournalSlotFilledReminder(mentorBidangName, sessionDate);
 
             setShowEndClassConfirm(false);
+            setRevisionEntry(null);
+            setSelectedAsesmenSesiId(String(targetSesiId));
             setSesiStatus((prev) => ({
                 ...prev,
                 is_active: false,
                 is_completed_today: true,
                 waktu_selesai: new Date().toISOString(),
+                status_validasi: wasRevisionMode ? 'menunggu' : prev.status_validasi,
+                catatan_validasi: wasRevisionMode ? undefined : prev.catatan_validasi,
             }));
+
+            journalService.getAll().then((list) => setAllJournals(list || [])).catch(() => {});
 
             const selectedModuleObj = materiList.find((m) => String(m.id_materi || m.id) === String(selectedMateriId));
             setJustCompletedSession({
-                waktu_mulai: sesiStatus.waktu_mulai || '13:00 WIB',
+                waktu_mulai: effectiveSesiStatus.waktu_mulai || '13:00 WIB',
                 waktu_selesai: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB',
                 modul: selectedModuleObj?.judul_materi || selectedModuleObj?.judul || 'Materi Pembelajaran',
                 ringkasan: ringkasanJurnal,
@@ -675,9 +881,14 @@ export default function JurnalPage() {
 
             if (target === 'asesmen') {
                 setActiveTab('asesmen');
-                setStatusMessage({ type: 'success', text: 'Jurnal KBM berhasil disimpan. Silakan lanjutkan pengisian asesmen.' });
+                setStatusMessage({
+                    type: 'success',
+                    text: wasRevisionMode
+                        ? 'Revisi jurnal berhasil dikirim. Silakan lanjutkan pengisian asesmen.'
+                        : 'Jurnal KBM berhasil disimpan. Silakan lanjutkan pengisian asesmen.',
+                });
             } else {
-                router.push('/jurnal/history');
+                router.push(wasRevisionMode ? `/jurnal/history/${targetSesiId}` : '/jurnal/history');
             }
         } catch (err: unknown) {
             setStatusMessage({ type: 'error', text: (err instanceof Error ? err.message : '') || 'Gagal mengakhiri kelas.' });
@@ -688,20 +899,151 @@ export default function JurnalPage() {
         }
     };
 
+    const handleSelectAsesmenSesi = (sesiId: string) => {
+        setSelectedAsesmenSesiId(sesiId);
+        setAsesmenRowErrors({});
+        setValidationError(null);
+
+        const matchedJournal = allJournals.find((j) => String(j.id_sesi || j.id) === String(sesiId));
+        const hasTodaySesiMatch = String(sesiStatus.id_sesi || sesiStatus.id || '') === String(sesiId);
+
+        const nextMap = new Map<string, {
+            capaian: '' | 'tercapai' | 'proses' | 'pendampingan';
+            porto: '' | 'selesai' | 'proses' | 'belum';
+            isCand: boolean;
+            isRec: boolean;
+            note: string;
+        }>();
+
+        if (hasTodaySesiMatch && Array.isArray(sesiStatus.jurnal_asesmen) && sesiStatus.jurnal_asesmen.length > 0) {
+            sesiStatus.jurnal_asesmen.forEach((ja) => {
+                const rec = asRecord(ja);
+                const sid = String(rec.siswa_id || asRecord(rec.siswa).id_user || '');
+                if (!sid) return;
+                nextMap.set(sid, {
+                    capaian: (optStr(rec.capaian_kompetensi) || '') as '' | 'tercapai' | 'proses' | 'pendampingan',
+                    porto: (optStr(rec.status_portofolio) || '') as '' | 'selesai' | 'proses' | 'belum',
+                    isCand: Boolean(rec.is_kandidat_lomba),
+                    isRec: Boolean(rec.is_perlu_recovery),
+                    note: optStr(rec.komentar) || '',
+                });
+            });
+        } else if (matchedJournal && (matchedJournal.assessedCount ?? 0) > 0) {
+            (matchedJournal.evaluations || []).forEach((ev) => {
+                const sid = String(ev.studentId || ev.siswa_id || '');
+                if (!sid) return;
+                nextMap.set(sid, {
+                    capaian: (ev.capaian_kompetensi || '') as '' | 'tercapai' | 'proses' | 'pendampingan',
+                    porto: (ev.status_portofolio || '') as '' | 'selesai' | 'proses' | 'belum',
+                    isCand: Boolean(ev.is_kandidat_lomba),
+                    isRec: Boolean(ev.is_perlu_recovery),
+                    note: ev.komentar || ev.note || '',
+                });
+            });
+        }
+
+        const nextComp: Record<string, '' | 'tercapai' | 'proses' | 'pendampingan'> = {};
+        const nextPorto: Record<string, '' | 'selesai' | 'proses' | 'belum'> = {};
+        const nextCand: Record<string, boolean> = {};
+        const nextRec: Record<string, boolean> = {};
+        const nextNotes: Record<string, string> = {};
+
+        students.forEach((s) => {
+            const sid = String(s.id_user || s.id);
+            const saved = nextMap.get(sid);
+            nextComp[sid] = saved?.capaian || '';
+            nextPorto[sid] = saved?.porto || '';
+            nextCand[sid] = saved?.isCand ?? false;
+            nextRec[sid] = saved?.isRec ?? false;
+            nextNotes[sid] = saved?.note || '';
+        });
+
+        setCompetency(nextComp);
+        setPortfolio(nextPorto);
+        setCandidates(nextCand);
+        setRecovery(nextRec);
+        setAssessmentNotes(nextNotes);
+        setSavedAsesmenHistoryUrl(
+            nextMap.size > 0 && sesiId ? `/jurnal/history/${sesiId}?tab=siswa` : null
+        );
+    };
+
     // Simpan Penilaian Asesmen Siswa (UC008)
     const handleSaveAsesmen = async () => {
-        const targetSesiId = sesiStatus.id_sesi || sesiStatus.id || 'current';
+        const targetSesiId = selectedAsesmenSesiId || (sesiStatus.id_sesi ? String(sesiStatus.id_sesi) : '');
+        if (!targetSesiId) {
+            const msg = 'Belum ada sesi Jurnal Kelas yang dipilih/tersedia. Mulai dan simpan Jurnal Kelas terlebih dahulu.';
+            setValidationError(msg);
+            setStatusMessage({ type: 'error', text: msg });
+            setTimeout(() => setStatusMessage(null), 4000);
+            scrollToElementId('asesmen-field-sesi');
+            return;
+        }
+
+        if (students.length === 0) {
+            const msg = 'Belum ada daftar siswa di bidang ini untuk dinilai.';
+            setValidationError(msg);
+            setStatusMessage({ type: 'error', text: msg });
+            setTimeout(() => setStatusMessage(null), 4000);
+            return;
+        }
+
+        const rowErrors: Record<string, string> = {};
+        let hasAnyComment = false;
+
+        students.forEach((s) => {
+            const sid = String(s.id_user || s.id);
+            const comp = competency[sid] || '';
+            const porto = portfolio[sid] || '';
+            const note = (assessmentNotes[sid] || '').trim();
+            if (note) hasAnyComment = true;
+
+            if (!comp && !porto) {
+                rowErrors[sid] = 'Pilih Capaian Kompetensi & Status Portofolio.';
+            } else if (!comp) {
+                rowErrors[sid] = 'Pilih Capaian Kompetensi siswa.';
+            } else if (!porto) {
+                rowErrors[sid] = 'Pilih Status Portofolio siswa.';
+            } else if (!note && (comp === 'pendampingan' || recovery[sid] || candidates[sid])) {
+                rowErrors[sid] = 'Isi masukan evaluasi untuk siswa yang ditandai.';
+            }
+        });
+
+        if (Object.keys(rowErrors).length === 0 && !hasAnyComment) {
+            students.forEach((s) => {
+                const sid = String(s.id_user || s.id);
+                rowErrors[sid] = 'Isi minimal masukan evaluasi / catatan penilaian siswa.';
+            });
+        }
+
+        if (Object.keys(rowErrors).length > 0) {
+            setAsesmenRowErrors(rowErrors);
+            const count = Object.keys(rowErrors).length;
+            const msg = !hasAnyComment
+                ? 'Isi Capaian, Status Portofolio, dan minimal satu masukan evaluasi siswa sebelum menyimpan penilaian.'
+                : `${count} siswa belum lengkap penilaiannya. Lengkapi pilihan Capaian, Portofolio, dan masukan evaluasi yang ditandai merah.`;
+            setValidationError(msg);
+            setStatusMessage({ type: 'error', text: msg });
+            setTimeout(() => setStatusMessage(null), 4500);
+            const firstBadSid = Object.keys(rowErrors)[0];
+            scrollToElementId(`asesmen-row-desktop-${firstBadSid}`);
+            return;
+        }
+
+        setAsesmenRowErrors({});
+        setValidationError(null);
+
         try {
             setIsSavingAsesmen(true);
             const assessmentPayload = students.map((s) => {
                 const sid = String(s.id_user || s.id);
                 return {
                     siswa_id: s.id_user || s.id,
-                    capaian_kompetensi: competency[sid] || 'tercapai',
-                    status_portofolio: portfolio[sid] || 'proses',
+                    capaian_kompetensi: competency[sid] as 'tercapai' | 'proses' | 'pendampingan',
+                    status_portofolio: portfolio[sid] as 'selesai' | 'proses' | 'belum',
                     is_kandidat_lomba: Boolean(candidates[sid]),
                     is_perlu_recovery: Boolean(recovery[sid]),
-                    komentar: assessmentNotes[sid] || undefined,
+                    komentar: assessmentNotes[sid]?.trim() || undefined,
                 };
             });
 
@@ -709,16 +1051,20 @@ export default function JurnalPage() {
                 siswa: assessmentPayload,
             });
 
+            const historyHref = `/jurnal/history/${targetSesiId}?tab=siswa`;
+            setSavedAsesmenHistoryUrl(historyHref);
+            journalService.getAll().then((list) => setAllJournals(list || [])).catch(() => {});
+
             const periodObj = ASESMEN_PERIODS.find((p) => p.key === selectedPeriod);
             setStatusMessage({
                 type: 'success',
-                text: `Penilaian asesmen periode ${periodObj?.label || selectedPeriod} berhasil disimpan.`,
+                text: `Penilaian periode ${periodObj?.label || selectedPeriod} tersimpan ke Riwayat Jurnal.`,
             });
         } catch (err: unknown) {
             setStatusMessage({ type: 'error', text: (err instanceof Error ? err.message : '') || 'Gagal menyimpan penilaian asesmen.' });
         } finally {
             setIsSavingAsesmen(false);
-            setTimeout(() => setStatusMessage(null), 3500);
+            setTimeout(() => setStatusMessage(null), 4000);
         }
     };
 
@@ -806,13 +1152,98 @@ export default function JurnalPage() {
     }, [allJournals, sesiStatus.id_sesi, sesiStatus.id, sessionDate]);
 
     const effectiveValidationStatus =
-        sesiStatus.status_validasi || matchedSessionJournal?.status_validasi || 'menunggu';
+        effectiveSesiStatus.status_validasi || matchedSessionJournal?.status_validasi || 'menunggu';
     const effectiveValidationNote =
-        sesiStatus.catatan_validasi || matchedSessionJournal?.catatan_validasi || '';
+        effectiveSesiStatus.catatan_validasi || matchedSessionJournal?.catatan_validasi || '';
+
+    const handleStartRevision = useCallback(async () => {
+        const targetId = String(
+            sesiStatus.id_sesi ||
+            sesiStatus.id ||
+            matchedSessionJournal?.id_sesi ||
+            matchedSessionJournal?.id ||
+            ''
+        );
+        if (!targetId) return;
+
+        const entry =
+            (await journalService.getById(targetId).catch(() => null)) ||
+            matchedSessionJournal;
+        if (!entry) return;
+
+        setRevisionEntry(entry);
+        setJustCompletedSession(null);
+        setValidationError(null);
+        setQuickFieldErrors({});
+        if (entry.date) setSessionDate(entry.date);
+        if (entry.materi_id) setSelectedMateriId(String(entry.materi_id));
+        setRingkasanJurnal(entry.ringkasan_jurnal || entry.notes || '');
+        setRekomendasiBerikutnya(entry.rekomendasi_berikutnya || '');
+        setTheoryActivities(entry.theoryActivities || '');
+        setPracticeActivities(entry.practiceActivities || '');
+        setChallenges(entry.challenges || '');
+        if (entry.followUpStatus) setFollowUpStatus(entry.followUpStatus);
+        if (entry.presensi && entry.presensi.length > 0) {
+            const nextAtt: Record<string, 'hadir' | 'izin' | 'sakit' | 'alfa'> = {};
+            const nextNotes: Record<string, string> = {};
+            const nextLate: Record<string, boolean> = {};
+            const nextLateMins: Record<string, number> = {};
+            entry.presensi.forEach((p) => {
+                const sid = String(p.siswa_id || '');
+                if (!sid) return;
+                nextAtt[sid] = p.status_kehadiran;
+                if (p.catatan) nextNotes[sid] = p.catatan;
+                nextLate[sid] = Boolean(p.is_terlambat);
+                nextLateMins[sid] = p.menit_terlambat ?? 0;
+            });
+            setAttendance((prev) => ({ ...prev, ...nextAtt }));
+            setAttendanceNotes((prev) => ({ ...prev, ...nextNotes }));
+            setLateStatus((prev) => ({ ...prev, ...nextLate }));
+            setLateMinutes((prev) => ({ ...prev, ...nextLateMins }));
+        }
+    }, [sesiStatus.id_sesi, sesiStatus.id, matchedSessionJournal]);
 
     const isNotTeachingDay = sesiStatus.reason_code === 'NOT_TEACHING_DAY' || sesiStatus.is_teaching_day === false;
     const isBeforeHours = sesiStatus.reason_code === 'BEFORE_HOURS' || sesiStatus.is_before_hours === true;
     const isNoMaterials = sesiStatus.reason_code === 'NO_MATERIALS' || sesiStatus.has_materials === false || (materiList.length === 0 && !sesiStatus.has_schedule);
+
+    const asesmenSesiOptions = useMemo(() => {
+        const list: Array<{ id: string; label: string }> = [];
+        const seen = new Set<string>();
+
+        const activeOrTodayId = sesiStatus.id_sesi || sesiStatus.id;
+        if (activeOrTodayId) {
+            const idStr = String(activeOrTodayId);
+            const activeTopic =
+                materiList.find((m) => String(m.id_materi || m.id) === String(selectedMateriId))?.judul_materi ||
+                sesiStatus.completed_session?.materi?.judul_materi ||
+                sesiStatus.topik ||
+                'Sesi Hari Ini';
+            list.push({
+                id: idStr,
+                label: `${formatReadableDate(sessionDate)} — ${activeTopic}${sesiStatus.is_active ? ' (Aktif)' : ''}`,
+            });
+            seen.add(idStr);
+        }
+
+        const myUid = String(currentUser?.id_user || currentUser?.id || '');
+        const myBidangId = currentUser?.bidang_id ? String(currentUser.bidang_id) : '';
+        allJournals.forEach((j) => {
+            const jid = String(j.id_sesi || j.id || '');
+            if (!jid || seen.has(jid)) return;
+            const sameOwner = myUid && String(j.mentorId || j.pengajar_id || '') === myUid;
+            const sameBidang = myBidangId && String(j.subjectId || '') === myBidangId;
+            if (myUid && !sameOwner && !sameBidang) return;
+            const dateStr = j.date ? formatReadableDate(j.date) : 'Sesi KBM';
+            list.push({
+                id: jid,
+                label: `${dateStr} — ${j.topic || 'Pembelajaran DTP'}`,
+            });
+            seen.add(jid);
+        });
+
+        return list;
+    }, [sesiStatus, allJournals, materiList, selectedMateriId, sessionDate, currentUser]);
 
     if (loading) {
         return (
@@ -938,8 +1369,8 @@ export default function JurnalPage() {
             {/* TAB 1: QUICK JOURNAL (SESI KBM HARIAN) */}
             {activeTab === 'quick' && (
                 <JurnalQuickFormTab
-                    sesiStatus={sesiStatus}
-                    justCompletedSession={justCompletedSession}
+                    sesiStatus={effectiveSesiStatus}
+                    justCompletedSession={revisionEntry ? null : justCompletedSession}
                     mentorBidangName={mentorBidangName}
                     targetDayName={targetDayName}
                     isNotTeachingDay={isNotTeachingDay}
@@ -953,24 +1384,47 @@ export default function JurnalPage() {
                     partnerRoleLabel={partnerRoleLabel}
                     materiList={materiList}
                     selectedMateriId={selectedMateriId}
-                    setSelectedMateriId={setSelectedMateriId}
+                    setSelectedMateriId={(id) => {
+                        setSelectedMateriId(id);
+                        setQuickFieldErrors((prev) => ({ ...prev, materi: undefined }));
+                        setValidationError(null);
+                    }}
                     teacherDisplayName={teacherDisplayName}
                     validationStatus={effectiveValidationStatus}
                     validationNote={effectiveValidationNote}
+                    isRevisionMode={Boolean(revisionEntry)}
+                    onStartRevision={
+                        !revisionEntry && effectiveValidationStatus === 'perlu_revisi' && (sesiStatus.id_sesi || sesiStatus.id || matchedSessionJournal?.id)
+                            ? handleStartRevision
+                            : undefined
+                    }
                     theoryActivities={theoryActivities}
-                    setTheoryActivities={setTheoryActivities}
+                    setTheoryActivities={(val) => {
+                        setTheoryActivities(val);
+                        setQuickFieldErrors((prev) => ({ ...prev, activities: undefined }));
+                        setValidationError(null);
+                    }}
                     practiceActivities={practiceActivities}
-                    setPracticeActivities={setPracticeActivities}
+                    setPracticeActivities={(val) => {
+                        setPracticeActivities(val);
+                        setQuickFieldErrors((prev) => ({ ...prev, activities: undefined }));
+                        setValidationError(null);
+                    }}
                     challenges={challenges}
                     setChallenges={setChallenges}
                     followUpStatus={followUpStatus}
                     setFollowUpStatus={setFollowUpStatus}
                     ringkasanJurnal={ringkasanJurnal}
-                    setRingkasanJurnal={setRingkasanJurnal}
+                    setRingkasanJurnal={(val) => {
+                        setRingkasanJurnal(val);
+                        setQuickFieldErrors((prev) => ({ ...prev, ringkasan: undefined }));
+                        setValidationError(null);
+                    }}
                     rekomendasiBerikutnya={rekomendasiBerikutnya}
                     setRekomendasiBerikutnya={setRekomendasiBerikutnya}
                     fileInputRef={fileInputRef}
                     fotoFile={fotoFile}
+                    fieldErrors={quickFieldErrors}
                     students={students}
                     attendance={attendance}
                     attendanceNotes={attendanceNotes}
@@ -1000,6 +1454,9 @@ export default function JurnalPage() {
                 <JurnalAsesmenTab
                     selectedPeriod={selectedPeriod}
                     setSelectedPeriod={setSelectedPeriod}
+                    sesiOptions={asesmenSesiOptions}
+                    selectedSesiId={selectedAsesmenSesiId}
+                    onSelectSesiId={handleSelectAsesmenSesi}
                     mappingStats={mappingStats}
                     mappingFilter={mappingFilter}
                     setMappingFilter={setMappingFilter}
@@ -1017,6 +1474,16 @@ export default function JurnalPage() {
                     setRecovery={setRecovery}
                     assessmentNotes={assessmentNotes}
                     setAssessmentNotes={setAssessmentNotes}
+                    asesmenRowErrors={asesmenRowErrors}
+                    clearRowError={(sid) => {
+                        setAsesmenRowErrors((prev) => {
+                            if (!prev[sid]) return prev;
+                            const next = { ...prev };
+                            delete next[sid];
+                            return next;
+                        });
+                    }}
+                    savedHistoryUrl={savedAsesmenHistoryUrl}
                     isSavingAsesmen={isSavingAsesmen}
                     computeMappingCategory={computeMappingCategory}
                     onSaveAsesmen={handleSaveAsesmen}
@@ -1031,6 +1498,7 @@ export default function JurnalPage() {
                 attendanceStats={attendanceStats}
                 submitting={submitting}
                 submittingTarget={submittingTarget}
+                isRevisionMode={Boolean(revisionEntry)}
                 onClose={() => setShowEndClassConfirm(false)}
                 onConfirm={handleConfirmEndClass}
             />

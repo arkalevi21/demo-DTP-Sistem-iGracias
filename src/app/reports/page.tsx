@@ -94,10 +94,10 @@ export default function ReportsPage() {
             'Total Siswa',
             'Modul Ajar',
             'Rata-rata Presensi (%)',
-            'Advanced',
-            'On Track',
-            'Needs Support',
-            'Not Yet Assessed',
+            'Melampaui Target',
+            'Sesuai Target',
+            'Perlu Pendampingan',
+            'Belum Dinilai',
         ];
         const rows = filteredSubjects.map((sub) => {
             const subStudents = getSubjectStudents(sub.id);
@@ -314,7 +314,7 @@ export default function ReportsPage() {
                                                             : subAvgAtt >= 75
                                                             ? "text-neutral-700"
                                                             : "text-red-700"
-                                                        : "text-neutral-400 font-normal"
+                                                        : "text-neutral-500 font-normal"
                                                 )}>
                                                     {subAvgAtt !== null ? `${subAvgAtt}%` : '—'}
                                                 </span>
@@ -347,15 +347,15 @@ export default function ReportsPage() {
                                                     )}
                                                 </div>
                                                 <div className="text-xs font-mono text-neutral-500 flex items-center justify-end gap-1">
-                                                    <span className="text-emerald-700 font-bold">{fast}F</span>
+                                                    <span className="text-emerald-700 font-bold">{fast}C</span>
                                                     <span className="text-neutral-300">•</span>
                                                     <span className="text-blue-700 font-medium">{mid}M</span>
                                                     <span className="text-neutral-300">•</span>
-                                                    <span className="text-amber-700 font-medium">{slow}S</span>
+                                                    <span className="text-amber-700 font-medium">{slow}P</span>
                                                 </div>
                                             </div>
                                         ) : (
-                                            <span className="text-xs font-mono text-neutral-400 italic">0 Siswa</span>
+                                            <span className="text-xs font-mono text-neutral-500 italic">0 Siswa</span>
                                         )}
                                         <ChevronRight className="w-4 h-4 text-neutral-400 shrink-0" />
                                     </div>
@@ -410,7 +410,7 @@ export default function ReportsPage() {
                                                         <p className="font-bold text-neutral-900 text-sm group-hover:text-[#D6001C] transition-colors truncate">
                                                             {sub.name}
                                                         </p>
-                                                        <p className="text-xs text-neutral-400 line-clamp-1">
+                                                        <p className="text-xs text-neutral-500 line-clamp-1">
                                                             {sub.description || 'Bidang keahlian DTP'}
                                                         </p>
                                                     </div>
@@ -433,7 +433,7 @@ export default function ReportsPage() {
                                                         : subAvgAtt >= 75
                                                         ? "text-neutral-800"
                                                         : "text-red-700"
-                                                    : "text-neutral-400 font-normal"
+                                                    : "text-neutral-500 font-normal"
                                             )}>
                                                 {subAvgAtt !== null ? `${subAvgAtt}%` : '—'}
                                             </td>
@@ -475,7 +475,7 @@ export default function ReportsPage() {
                                                     </div>
                                                 ) : (
                                                     <div className="text-center">
-                                                        <span className="text-xs text-neutral-400 italic">-</span>
+                                                        <span className="text-xs text-neutral-500 italic">-</span>
                                                     </div>
                                                 )}
                                             </td>

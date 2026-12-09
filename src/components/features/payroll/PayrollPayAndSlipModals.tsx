@@ -27,6 +27,7 @@ export interface PayModalState {
     transferDate: string;
     paymentNotes: string;
     isSubmitting: boolean;
+    error?: string | null;
 }
 
 interface PayrollPayModalProps {
@@ -91,6 +92,12 @@ export function PayrollPayModal({
         >
             {item && (
                 <div className="space-y-4">
+                    {payModal.error && (
+                        <div role="alert" className="p-3 bg-red-50/70 border border-red-300 rounded-xl flex items-start gap-2 text-xs text-[#D6001C]">
+                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                            <span className="font-medium leading-relaxed">{payModal.error}</span>
+                        </div>
+                    )}
                     <div className="divide-y divide-neutral-100 py-1 text-xs">
                         <div className="flex justify-between py-1.5">
                             <span className="text-neutral-500">Penerima Honor:</span>
@@ -221,7 +228,11 @@ export function PayrollPayModal({
                         ) : (
                             <div
                                 onClick={() => fileInputRef.current?.click()}
-                                className="border-2 border-dashed border-neutral-200 hover:border-neutral-400 rounded-xl p-5 sm:p-6 text-center cursor-pointer transition-colors bg-neutral-50/50"
+                                className={`border-2 border-dashed rounded-xl p-5 sm:p-6 text-center cursor-pointer transition-colors ${
+                                    payModal.error?.includes('bukti')
+                                        ? 'border-red-400 hover:border-red-500 bg-red-50/30'
+                                        : 'border-neutral-200 hover:border-neutral-400 bg-neutral-50/50'
+                                }`}
                             >
                                 <Upload className="w-6 h-6 text-neutral-400 mx-auto mb-2" />
                                 <p className="text-xs font-semibold text-neutral-700">

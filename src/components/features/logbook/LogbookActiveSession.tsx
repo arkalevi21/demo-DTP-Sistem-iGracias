@@ -483,7 +483,7 @@ export function LogbookActiveSession({
                                 </div>
                             ) : (
                                 /* FORM PENGISIAN LOGBOOK */
-                                <form onSubmit={handleSubmit} onPaste={handleFormPaste} className="space-y-5 md:space-y-4">
+                                <form onSubmit={handleSubmit} onPaste={handleFormPaste} noValidate className="space-y-5 md:space-y-4">
                                     <div className="flex items-center justify-between pb-1.5 border-b border-neutral-100">
                                         <h3 className="text-sm font-bold text-neutral-900">
                                             {isEditing
