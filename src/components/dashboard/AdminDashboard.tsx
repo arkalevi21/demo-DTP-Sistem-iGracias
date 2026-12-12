@@ -39,7 +39,6 @@ import { journalService } from '@/services/journalService';
 import { competitionService, KlaimPrestasiDTO } from '@/services/competitionService';
 import { formatRupiah } from '@/utils/formatters';
 import { getSafeAvatarUrl } from '@/utils/imageHelper';
-import { getAcademicYearOptions, matchesAcademicPeriodDate } from '@/utils/dateHelpers';
 import type { AppUserDTO, Competition, JournalEntry, Material, PayrollItem, Student, SubjectDTO } from '@/types';
 import {
     AdminBidangRow,
@@ -50,10 +49,7 @@ import {
     getJournalWeekdayFromEntry,
     matchesSubjectRecord,
 } from './admin/adminDashboardHelpers';
-import {
-    buildMentorAttendanceRecords,
-    getManualMentorAttendanceLogs,
-} from '@/components/features/attendance/mentorAttendanceHelpers';
+import { buildMentorAttendanceRecords } from '@/components/features/attendance/mentorAttendanceHelpers';
 import { AdminBidangDetailSheet } from './admin/AdminBidangDetailSheet';
 
 const MOBILE_APP_MENU = [
@@ -112,9 +108,6 @@ export const AdminDashboard: React.FC = () => {
 
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedTab, setSelectedTab] = useState<'all' | 'ready' | 'attention'>('all');
-    const [selectedAcademicYear, setSelectedAcademicYear] = useState<string>('all');
-    const [selectedSemester, setSelectedSemester] = useState<'all' | 'ganjil' | 'genap'>('all');
-    const [selectedAngkatan, setSelectedAngkatan] = useState<string>('all');
     const [selectedBidang, setSelectedBidang] = useState<string>('all');
     const [selectedBidangSheet, setSelectedBidangSheet] = useState<AdminBidangRow | null>(null);
 
@@ -240,20 +233,9 @@ export const AdminDashboard: React.FC = () => {
         [scopedUsers]
     );
 
-    const availableAngkatans = useMemo(() => {
-        const set = new Set<string>();
-        students.forEach((s) => {
-            if (s.angkatan && s.angkatan.trim()) set.add(s.angkatan.trim());
-        });
-        return Array.from(set).sort((a, b) => b.localeCompare(a));
-    }, [students]);
-
     const scopedStudents = useMemo(
         () =>
             students.filter((s) => {
-                if (selectedAngkatan !== 'all' && (s.angkatan || '').trim() !== selectedAngkatan) {
-                    return false;
-                }
                 if (
                     selectedBidangSubject &&
                     !matchesSubjectRecord(s.bidang_id, s.subject, selectedBidangSubject)
@@ -262,7 +244,7 @@ export const AdminDashboard: React.FC = () => {
                 }
                 return true;
             }),
-        [students, selectedAngkatan, selectedBidangSubject]
+        [students, selectedBidangSubject]
     );
 
     const studentMapping = useMemo(() => {
@@ -285,21 +267,9 @@ export const AdminDashboard: React.FC = () => {
         );
     }, [scopedStudents]);
 
-    const availableAcademicYears = useMemo(
-        () =>
-            getAcademicYearOptions([
-                ...journals.map((j) => j.waktu_mulai || j.date),
-                ...materials.map((m) => m.date || m.tanggal_sesi),
-            ]),
-        [journals, materials]
-    );
-
     const scopedJournals = useMemo(
         () =>
             journals.filter((j) => {
-                if (!matchesAcademicPeriodDate(j.waktu_mulai || j.date, selectedAcademicYear, selectedSemester)) {
-                    return false;
-                }
                 if (
                     selectedBidangSubject &&
                     !matchesSubjectRecord(j.subjectId, j.subject, selectedBidangSubject)
@@ -308,15 +278,12 @@ export const AdminDashboard: React.FC = () => {
                 }
                 return true;
             }),
-        [journals, selectedAcademicYear, selectedSemester, selectedBidangSubject]
+        [journals, selectedBidangSubject]
     );
 
     const scopedMaterials = useMemo(
         () =>
             materials.filter((m) => {
-                if (!matchesAcademicPeriodDate(m.date || m.tanggal_sesi, selectedAcademicYear, selectedSemester)) {
-                    return false;
-                }
                 if (
                     selectedBidangSubject &&
                     !matchesSubjectRecord(m.bidang_id, m.subject, selectedBidangSubject)
@@ -325,7 +292,7 @@ export const AdminDashboard: React.FC = () => {
                 }
                 return true;
             }),
-        [materials, selectedAcademicYear, selectedSemester, selectedBidangSubject]
+        [materials, selectedBidangSubject]
     );
 
     const bidangMatrix = useMemo(
@@ -346,28 +313,16 @@ export const AdminDashboard: React.FC = () => {
     );
 
     const todoList = useMemo(() => {
-        const base = buildAdminTodoList({
+        return buildAdminTodoList({
             matrix: bidangMatrix,
             payrolls,
             students: scopedStudents,
             prestasiList,
+            materials: scopedMaterials,
+            journals: scopedJournals,
+            todayIso,
         });
-        const pendingValidationCount = scopedJournals.filter(
-            (j) => j.status_sesi === 'selesai' && (!j.status_validasi || j.status_validasi === 'menunggu')
-        ).length;
-        if (pendingValidationCount > 0) {
-            base.unshift({
-                id: 'jurnal-validasi',
-                title: 'Jurnal Menunggu Validasi Admin',
-                description: `${pendingValidationCount} jurnal sesi KBM menunggu pemeriksaan & validasi koordinator`,
-                count: pendingValidationCount,
-                severity: 'warning',
-                href: '/jurnal/history',
-                ctaLabel: 'Validasi Jurnal',
-            });
-        }
-        return base;
-    }, [bidangMatrix, payrolls, scopedStudents, prestasiList, scopedJournals]);
+    }, [bidangMatrix, payrolls, scopedStudents, prestasiList, scopedMaterials, scopedJournals, todayIso]);
 
     const urgentTodosCount = useMemo(
         () => todoList.filter((t) => t.severity === 'urgent' || t.severity === 'warning').length,
@@ -395,12 +350,11 @@ export const AdminDashboard: React.FC = () => {
                 users: scopedUsers,
                 journals: scopedJournals,
                 payrolls,
-                manualLogs: getManualMentorAttendanceLogs(),
-                periodMode: selectedSemester === 'all' ? 'monthly' : 'semester',
+                periodMode: 'monthly',
                 monthCode: monthPrefix,
                 selectedBidangName: selectedBidangSubject?.name,
             }),
-        [scopedUsers, scopedJournals, payrolls, selectedSemester, monthPrefix, selectedBidangSubject]
+        [scopedUsers, scopedJournals, payrolls, monthPrefix, selectedBidangSubject]
     );
 
     const payrollStats = useMemo(() => {
@@ -632,44 +586,6 @@ export const AdminDashboard: React.FC = () => {
                     </div>
 
                     <div className="flex items-center flex-wrap gap-2 shrink-0">
-                        <select
-                            value={selectedAcademicYear}
-                            onChange={(e) => setSelectedAcademicYear(e.target.value)}
-                            className="h-9.5 px-3 rounded-xl border border-neutral-300 bg-white text-xs font-semibold text-neutral-800 outline-none focus:border-[#D6001C] cursor-pointer"
-                            aria-label="Filter tahun ajaran dashboard"
-                        >
-                            <option value="all">Semua Th. Ajaran</option>
-                            {availableAcademicYears.map((ay) => (
-                                <option key={ay} value={ay}>
-                                    TA {ay}
-                                </option>
-                            ))}
-                        </select>
-                        <select
-                            value={selectedSemester}
-                            onChange={(e) => setSelectedSemester(e.target.value as 'all' | 'ganjil' | 'genap')}
-                            className="h-9.5 px-3 rounded-xl border border-neutral-300 bg-white text-xs font-semibold text-neutral-800 outline-none focus:border-[#D6001C] cursor-pointer"
-                            aria-label="Filter semester dashboard"
-                        >
-                            <option value="all">Semua Semester</option>
-                            <option value="ganjil">Sem. Ganjil</option>
-                            <option value="genap">Sem. Genap</option>
-                        </select>
-                        {availableAngkatans.length > 0 && (
-                            <select
-                                value={selectedAngkatan}
-                                onChange={(e) => setSelectedAngkatan(e.target.value)}
-                                className="h-9.5 px-3 rounded-xl border border-neutral-300 bg-white text-xs font-semibold text-neutral-800 outline-none focus:border-[#D6001C] cursor-pointer"
-                                aria-label="Filter angkatan dashboard"
-                            >
-                                <option value="all">Semua Angkatan</option>
-                                {availableAngkatans.map((ang) => (
-                                    <option key={ang} value={ang}>
-                                        Angkatan {ang}
-                                    </option>
-                                ))}
-                            </select>
-                        )}
                         {subjects.length > 0 && (
                             <select
                                 value={selectedBidang}
@@ -1002,53 +918,12 @@ export const AdminDashboard: React.FC = () => {
                         </div>
 
                         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                            <div className="grid grid-cols-2 md:hidden gap-2">
-                                <select
-                                    value={selectedAcademicYear}
-                                    onChange={(e) => setSelectedAcademicYear(e.target.value)}
-                                    className="h-10 px-3 rounded-xl border border-neutral-200 bg-white text-base font-semibold text-neutral-800 outline-none focus:border-[#D6001C]"
-                                    aria-label="Filter tahun ajaran mobile"
-                                >
-                                    <option value="all">Semua Th. Ajaran</option>
-                                    {availableAcademicYears.map((ay) => (
-                                        <option key={ay} value={ay}>
-                                            TA {ay}
-                                        </option>
-                                    ))}
-                                </select>
-                                <select
-                                    value={selectedSemester}
-                                    onChange={(e) => setSelectedSemester(e.target.value as 'all' | 'ganjil' | 'genap')}
-                                    className="h-10 px-3 rounded-xl border border-neutral-200 bg-white text-base font-semibold text-neutral-800 outline-none focus:border-[#D6001C]"
-                                    aria-label="Filter semester mobile"
-                                >
-                                    <option value="all">Semua Semester</option>
-                                    <option value="ganjil">Sem. Ganjil</option>
-                                    <option value="genap">Sem. Genap</option>
-                                </select>
-                                {availableAngkatans.length > 0 && (
-                                    <select
-                                        value={selectedAngkatan}
-                                        onChange={(e) => setSelectedAngkatan(e.target.value)}
-                                        className="h-10 px-3 rounded-xl border border-neutral-200 bg-white text-base font-semibold text-neutral-800 outline-none focus:border-[#D6001C]"
-                                        aria-label="Filter angkatan mobile"
-                                    >
-                                        <option value="all">Semua Angkatan</option>
-                                        {availableAngkatans.map((ang) => (
-                                            <option key={ang} value={ang}>
-                                                Angkatan {ang}
-                                            </option>
-                                        ))}
-                                    </select>
-                                )}
-                                {subjects.length > 0 && (
+                            {subjects.length > 0 && (
+                                <div className="md:hidden">
                                     <select
                                         value={selectedBidang}
                                         onChange={(e) => setSelectedBidang(e.target.value)}
-                                        className={clsx(
-                                            'h-10 px-3 rounded-xl border border-neutral-200 bg-white text-base font-semibold text-neutral-800 outline-none focus:border-[#D6001C]',
-                                            availableAngkatans.length === 0 && 'col-span-2'
-                                        )}
+                                        className="w-full h-10 px-3 rounded-xl border border-neutral-200 bg-white text-base font-semibold text-neutral-800 outline-none focus:border-[#D6001C]"
                                         aria-label="Filter bidang mobile"
                                     >
                                         <option value="all">Semua Bidang</option>
@@ -1058,8 +933,8 @@ export const AdminDashboard: React.FC = () => {
                                             </option>
                                         ))}
                                     </select>
-                                )}
-                            </div>
+                                </div>
+                            )}
                             <div className="relative flex-1 sm:w-52">
                                 <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                                 <input

@@ -62,6 +62,7 @@ interface MentorDashboardShellProps {
     mentorName: string;
     mentorAvatar?: string | null;
     mentorBidang: string;
+    targetKompetensi?: string;
     dayLabel: 'Rabu' | 'Kamis';
     isTeachingDay: boolean;
     sesiStatus: SesiKelasStatus;
@@ -71,13 +72,6 @@ interface MentorDashboardShellProps {
     hasAlertDot?: boolean;
     quickStats: [MentorQuickStatItem, MentorQuickStatItem, MentorQuickStatItem];
     onOpenCheckIn: () => void;
-    periodFilter?: {
-        selectedAcademicYear: string;
-        onAcademicYearChange: (value: string) => void;
-        academicYearOptions: string[];
-        selectedSemester: 'all' | 'ganjil' | 'genap';
-        onSemesterChange: (value: 'all' | 'ganjil' | 'genap') => void;
-    };
     children: React.ReactNode;
 }
 
@@ -90,6 +84,7 @@ export function MentorDashboardShell({
     mentorName,
     mentorAvatar,
     mentorBidang,
+    targetKompetensi,
     dayLabel,
     isTeachingDay,
     sesiStatus,
@@ -99,7 +94,6 @@ export function MentorDashboardShell({
     hasAlertDot = false,
     quickStats,
     onOpenCheckIn,
-    periodFilter,
     children,
 }: MentorDashboardShellProps) {
     const now = useMemo(() => new Date(), []);
@@ -288,37 +282,6 @@ export function MentorDashboardShell({
                     </div>
                 </section>
 
-                {/* ── FILTER TAHUN AJARAN & SEMESTER (MOBILE) ── */}
-                {periodFilter && (
-                    <div className="md:hidden grid grid-cols-2 gap-2">
-                        <select
-                            value={periodFilter.selectedAcademicYear}
-                            onChange={(e) => periodFilter.onAcademicYearChange(e.target.value)}
-                            aria-label="Filter tahun ajaran mobile"
-                            className="h-10 px-3 rounded-xl border border-neutral-200 bg-white text-base font-semibold text-neutral-800 outline-none focus:border-[#D6001C]"
-                        >
-                            <option value="all">Semua Th. Ajaran</option>
-                            {periodFilter.academicYearOptions.map((ay) => (
-                                <option key={ay} value={ay}>
-                                    TA {ay}
-                                </option>
-                            ))}
-                        </select>
-                        <select
-                            value={periodFilter.selectedSemester}
-                            onChange={(e) =>
-                                periodFilter.onSemesterChange(e.target.value as 'all' | 'ganjil' | 'genap')
-                            }
-                            aria-label="Filter semester mobile"
-                            className="h-10 px-3 rounded-xl border border-neutral-200 bg-white text-base font-semibold text-neutral-800 outline-none focus:border-[#D6001C]"
-                        >
-                            <option value="all">Semua Semester</option>
-                            <option value="ganjil">Sem. Ganjil</option>
-                            <option value="genap">Sem. Genap</option>
-                        </select>
-                    </div>
-                )}
-
                 {/* ── DESKTOP EXECUTIVE HEADER (Seragam dengan AdminDashboard) ── */}
                 <div className="hidden md:flex items-center justify-between gap-4 pb-3.5 border-b border-neutral-200/80">
                     <div className="flex items-center gap-3.5 min-w-0">
@@ -340,37 +303,18 @@ export function MentorDashboardShell({
                             </p>
                         </div>
                     </div>
-
-                    {periodFilter && (
-                        <div className="flex items-center gap-2 shrink-0">
-                            <select
-                                value={periodFilter.selectedAcademicYear}
-                                onChange={(e) => periodFilter.onAcademicYearChange(e.target.value)}
-                                aria-label="Filter tahun ajaran dashboard pengajar"
-                                className="h-9.5 px-3 rounded-xl border border-neutral-300 bg-white text-xs font-semibold text-neutral-800 outline-none focus:border-[#D6001C] cursor-pointer"
-                            >
-                                <option value="all">Semua Th. Ajaran</option>
-                                {periodFilter.academicYearOptions.map((ay) => (
-                                    <option key={ay} value={ay}>
-                                        TA {ay}
-                                    </option>
-                                ))}
-                            </select>
-                            <select
-                                value={periodFilter.selectedSemester}
-                                onChange={(e) =>
-                                    periodFilter.onSemesterChange(e.target.value as 'all' | 'ganjil' | 'genap')
-                                }
-                                aria-label="Filter semester dashboard pengajar"
-                                className="h-9.5 px-3 rounded-xl border border-neutral-300 bg-white text-xs font-semibold text-neutral-800 outline-none focus:border-[#D6001C] cursor-pointer"
-                            >
-                                <option value="all">Semua Semester</option>
-                                <option value="ganjil">Sem. Ganjil</option>
-                                <option value="genap">Sem. Genap</option>
-                            </select>
-                        </div>
-                    )}
                 </div>
+
+                {targetKompetensi && (
+                    <div className="bg-white rounded-xl border border-neutral-200 border-l-4 border-l-neutral-800 px-3.5 py-2.5 sm:px-4 sm:py-3">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 block">
+                            Target Kompetensi {mentorBidang}
+                        </span>
+                        <p className="text-xs sm:text-[13px] text-neutral-800 mt-0.5 leading-relaxed">
+                            {targetKompetensi}
+                        </p>
+                    </div>
+                )}
 
                 {children}
             </div>

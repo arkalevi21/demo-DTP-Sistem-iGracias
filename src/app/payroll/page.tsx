@@ -4,7 +4,6 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
     Download,
     Calculator,
-    CheckCircle2,
     ChevronLeft,
     ChevronRight,
     ChevronDown,
@@ -17,6 +16,7 @@ import {
     FileCheck,
     AlertCircle,
     Check,
+    CheckCircle2,
     Clock
 } from 'lucide-react';
 import Image from 'next/image';
@@ -30,8 +30,10 @@ import { getSafeAvatarUrl } from '@/utils/imageHelper';
 import { PayrollItem } from '@/types';
 import { AppUserDTO } from '@/types/api';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Toast } from '@/components/ui/Toast';
 import { generateMonthOptions, getDefaultCurrentMonthIndex } from '@/utils/dateHelpers';
 import { downloadCsv } from '@/utils/csvExport';
+import { PROOF_UPLOAD_EXTENSIONS, validateUploadFile } from '@/utils/fileValidation';
 import {
     PayrollPayModal,
     PayrollPreviewProofModal,
@@ -69,7 +71,8 @@ export default function PayrollPage() {
     const [showConfig, setShowConfig] = useState(false);
     const [isExporting, setIsExporting] = useState(false);
     const [isGenerating, setIsGenerating] = useState(false);
-    const [toastMessage, setToastMessage] = useState<string | null>(null);
+    const [actioningPayrollId, setActioningPayrollId] = useState<string | number | null>(null);
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
     const isAdmin = currentUser?.role === 'admin';
 
@@ -116,6 +119,7 @@ export default function PayrollPage() {
         penyesuaianSesi: 0,
         tanggapanAdmin: '',
         isSubmitting: false,
+        error: null,
     });
 
     useEffect(() => {
@@ -130,9 +134,9 @@ export default function PayrollPage() {
         };
     }, []);
 
-    const showToast = (msg: string) => {
-        setToastMessage(msg);
-        setTimeout(() => setToastMessage(null), 3500);
+    const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
+        setToast({ message: msg, type });
+        setTimeout(() => setToast(null), 3500);
     };
 
     useEffect(() => {
@@ -150,10 +154,17 @@ export default function PayrollPage() {
             const activeUser = currentUser || authStorage.getUser();
             const userIsAdmin = activeUser?.role === 'admin' || isAdmin;
 
+            let payrollLoadError = false;
             const [data, mentors] = await Promise.all([
-                payrollService.getPayrollList(selectedMonthObj.code).catch(() => []),
+                payrollService.getPayrollList(selectedMonthObj.code).catch(() => {
+                    payrollLoadError = true;
+                    return [];
+                }),
                 userIsAdmin ? userService.getAll('industry_mentor').catch(() => []) : Promise.resolve([] as AppUserDTO[]),
             ]);
+            if (payrollLoadError) {
+                showToast('Gagal memuat daftar honor dari server.', 'error');
+            }
 
             // Filter ketat: HANYA pengajar industri yang boleh ada di Payroll & Konfigurasi Tarif
             const industryPayrollOnly = (data || []).filter(
@@ -186,8 +197,8 @@ export default function PayrollPage() {
     // Simpan tarif honor spesifik untuk satu pengajar industri ke dtp_users.tarif_per_sesi
     const handleSaveMentorRate = async (mentorId: string) => {
         const rate = mentorRates[mentorId];
-        if (!rate || rate <= 0) {
-            showToast('Tarif honor per sesi harus lebih dari Rp 0');
+        if (rate === undefined || !Number.isFinite(rate) || !Number.isInteger(rate) || rate <= 0) {
+            showToast('Tarif honor per sesi harus berupa bilangan bulat lebih dari Rp 0', 'error');
             return;
         }
 
@@ -201,7 +212,7 @@ export default function PayrollPage() {
                 setIndustryMentors(updatedMentors.filter((m) => m.role === 'industry_mentor'));
             }
         } catch (err: unknown) {
-            showToast((err instanceof Error ? err.message : '') || 'Gagal menyimpan tarif honor');
+            showToast((err instanceof Error ? err.message : '') || 'Gagal menyimpan tarif honor', 'error');
         } finally {
             setSavingMentorId(null);
         }
@@ -216,7 +227,7 @@ export default function PayrollPage() {
             showToast(`Payroll periode ${selectedMonth} berhasil di-generate dari sesi mengajar.`);
             await loadPayrollData();
         } catch (err: unknown) {
-            showToast((err instanceof Error ? err.message : '') || 'Gagal men-generate payroll');
+            showToast((err instanceof Error ? err.message : '') || 'Gagal men-generate payroll', 'error');
         } finally {
             setIsGenerating(false);
         }
@@ -224,23 +235,31 @@ export default function PayrollPage() {
 
     // Aksi 1: Setujui / Validasi Sesi (Ubah status jadi 'validated')
     const handleValidateStatus = async (payrollId: number | string) => {
+        if (actioningPayrollId !== null) return;
+        setActioningPayrollId(payrollId);
         try {
             await payrollService.updateStatus(payrollId, 'validated');
             showToast('Honor berhasil divalidasi dan siap dibayar.');
             await loadPayrollData();
         } catch (err: unknown) {
-            showToast((err instanceof Error ? err.message : '') || 'Gagal memvalidasi status honor');
+            showToast((err instanceof Error ? err.message : '') || 'Gagal memvalidasi status honor', 'error');
+        } finally {
+            setActioningPayrollId(null);
         }
     };
 
     // Aksi 2: Tolak / Kembalikan ke Pending (Ubah status jadi 'pending')
     const handleRejectToPending = async (payrollId: number | string) => {
+        if (actioningPayrollId !== null) return;
+        setActioningPayrollId(payrollId);
         try {
             await payrollService.updateStatus(payrollId, 'pending');
             showToast('Honor dikembalikan ke status menunggu untuk ditinjau ulang.');
             await loadPayrollData();
         } catch (err: unknown) {
-            showToast((err instanceof Error ? err.message : '') || 'Gagal mengembalikan status honor');
+            showToast((err instanceof Error ? err.message : '') || 'Gagal mengembalikan status honor', 'error');
+        } finally {
+            setActioningPayrollId(null);
         }
     };
 
@@ -277,11 +296,19 @@ export default function PayrollPage() {
     const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (file) {
-            if (file.size > 5 * 1024 * 1024) {
-                const msg = 'Ukuran file bukti transfer maksimal 5 MB.';
-                setPayModal((prev) => ({ ...prev, error: msg }));
-                showToast(msg);
+            const fileErr = validateUploadFile(file, {
+                allowedExtensions: PROOF_UPLOAD_EXTENSIONS,
+                maxSizeMb: 5,
+                label: 'Bukti transfer',
+            });
+            if (fileErr) {
+                setPayModal((prev) => ({ ...prev, error: fileErr }));
+                showToast(fileErr, 'error');
+                e.target.value = '';
                 return;
+            }
+            if (payModal.filePreview?.startsWith('blob:')) {
+                URL.revokeObjectURL(payModal.filePreview);
             }
             const isImage = file.type.startsWith('image/');
             setPayModal(prev => ({
@@ -297,10 +324,17 @@ export default function PayrollPage() {
     const handleConfirmPayment = async () => {
         if (!payModal.item) return;
 
+        if (!payModal.transferDate.trim()) {
+            const msg = 'Tanggal transfer wajib diisi.';
+            setPayModal((prev) => ({ ...prev, error: msg }));
+            showToast(msg, 'error');
+            return;
+        }
+
         if (!payModal.file && !payModal.item.bukti_transfer_url) {
             const msg = 'Harap unggah berkas bukti transfer (JPG, PNG, atau PDF).';
             setPayModal((prev) => ({ ...prev, error: msg }));
-            showToast(msg);
+            showToast(msg, 'error');
             return;
         }
 
@@ -318,7 +352,7 @@ export default function PayrollPage() {
             await loadPayrollData();
         } catch (err: unknown) {
             const msg = (err instanceof Error ? err.message : '') || 'Gagal memproses pembayaran honor';
-            showToast(msg);
+            showToast(msg, 'error');
             setPayModal(prev => ({ ...prev, isSubmitting: false, error: msg }));
         }
     };
@@ -341,7 +375,7 @@ export default function PayrollPage() {
         if (!sanggahanModal.catatan.trim()) {
             const msg = 'Catatan sanggahan / koreksi presensi wajib diisi.';
             setSanggahanModal((prev) => ({ ...prev, error: msg }));
-            showToast(msg);
+            showToast(msg, 'error');
             return;
         }
         setSanggahanModal(prev => ({ ...prev, isSubmitting: true, error: null }));
@@ -356,7 +390,7 @@ export default function PayrollPage() {
             await loadPayrollData();
         } catch (err: unknown) {
             const msg = (err instanceof Error ? err.message : '') || 'Gagal mengajukan sanggahan';
-            showToast(msg);
+            showToast(msg, 'error');
             setSanggahanModal(prev => ({ ...prev, isSubmitting: false, error: msg }));
         }
     };
@@ -369,12 +403,22 @@ export default function PayrollPage() {
             penyesuaianSesi: item.sessions || 0,
             tanggapanAdmin: item.tanggapan_admin_sanggahan || '',
             isSubmitting: false,
+            error: null,
         });
     };
 
     const handleResolveAdminSanggahan = async (status: 'disetujui' | 'ditolak') => {
         if (!adminSanggahanModal.item) return;
-        setAdminSanggahanModal(prev => ({ ...prev, isSubmitting: true }));
+        if (status === 'disetujui') {
+            const sesiNum = Number(adminSanggahanModal.penyesuaianSesi);
+            if (!Number.isFinite(sesiNum) || !Number.isInteger(sesiNum) || sesiNum < 0 || sesiNum > 50) {
+                const errMsg = 'Total sesi penyesuaian harus bilangan bulat antara 0 sampai 50.';
+                setAdminSanggahanModal((prev) => ({ ...prev, error: errMsg }));
+                showToast(errMsg, 'error');
+                return;
+            }
+        }
+        setAdminSanggahanModal(prev => ({ ...prev, isSubmitting: true, error: null }));
         try {
             await payrollService.tanggapiSanggahan(adminSanggahanModal.item.id, {
                 status_sanggahan: status,
@@ -382,11 +426,12 @@ export default function PayrollPage() {
                 penyesuaian_sesi: status === 'disetujui' ? Number(adminSanggahanModal.penyesuaianSesi) : undefined,
             });
             showToast(`Sanggahan ${status === 'disetujui' ? 'disetujui & sesi disesuaikan' : 'ditolak'}.`);
-            setAdminSanggahanModal({ isOpen: false, item: null, penyesuaianSesi: 0, tanggapanAdmin: '', isSubmitting: false });
+            setAdminSanggahanModal({ isOpen: false, item: null, penyesuaianSesi: 0, tanggapanAdmin: '', isSubmitting: false, error: null });
             await loadPayrollData();
         } catch (err: unknown) {
-            showToast((err instanceof Error ? err.message : '') || 'Gagal memproses tanggapan sanggahan');
-            setAdminSanggahanModal(prev => ({ ...prev, isSubmitting: false }));
+            const errMsg = (err instanceof Error ? err.message : '') || 'Gagal memproses tanggapan sanggahan';
+            showToast(errMsg, 'error');
+            setAdminSanggahanModal(prev => ({ ...prev, isSubmitting: false, error: errMsg }));
         }
     };
 
@@ -445,11 +490,12 @@ export default function PayrollPage() {
     return (
         <div className="w-full max-w-[1680px] mx-auto space-y-3 sm:space-y-4 pb-16">
             {/* Toast Notification */}
-            {toastMessage && (
-                <div className="fixed bottom-22 left-4 right-4 sm:left-auto sm:right-6 md:bottom-6 z-50 bg-neutral-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-xl border border-neutral-700 animate-in fade-in duration-200 flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>{toastMessage}</span>
-                </div>
+            {toast && (
+                <Toast
+                    message={toast.message}
+                    variant={toast.type}
+                    onClose={() => setToast(null)}
+                />
             )}
 
             {/* Header: Flat & Seamless (judul disembunyikan di mobile karena tampil di app bar) */}
@@ -792,8 +838,9 @@ export default function PayrollPage() {
                                                         <>
                                                             <button
                                                                 type="button"
+                                                                disabled={actioningPayrollId === item.id}
                                                                 onClick={() => handleValidateStatus(item.id)}
-                                                                className="h-8 px-3 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
+                                                                className="h-8 px-3 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs disabled:opacity-50"
                                                             >
                                                                 <Check className="w-3.5 h-3.5" />
                                                                 <span>Validasi</span>
@@ -821,8 +868,9 @@ export default function PayrollPage() {
                                                             </button>
                                                             <button
                                                                 type="button"
+                                                                disabled={actioningPayrollId === item.id}
                                                                 onClick={() => handleRejectToPending(item.id)}
-                                                                className="h-8 px-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-600 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1"
+                                                                className="h-8 px-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-600 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1 disabled:opacity-50"
                                                             >
                                                                 <RotateCcw className="w-3 h-3" />
                                                                 <span>Tolak</span>
@@ -1061,8 +1109,9 @@ export default function PayrollPage() {
                                                                 <>
                                                                     <button
                                                                         type="button"
+                                                                        disabled={actioningPayrollId === item.id}
                                                                         onClick={() => handleValidateStatus(item.id)}
-                                                                        className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                                                                        className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
                                                                         title="Setujui dan Validasi Honor"
                                                                     >
                                                                         <Check className="w-3.5 h-3.5" />
@@ -1093,8 +1142,9 @@ export default function PayrollPage() {
                                                                     </button>
                                                                     <button
                                                                         type="button"
+                                                                        disabled={actioningPayrollId === item.id}
                                                                         onClick={() => handleRejectToPending(item.id)}
-                                                                        className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-neutral-200 hover:bg-neutral-50 text-neutral-600 text-xs font-medium shadow-2xs transition-colors cursor-pointer"
+                                                                        className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-neutral-200 hover:bg-neutral-50 text-neutral-600 text-xs font-medium shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
                                                                         title="Kembalikan ke Status Menunggu"
                                                                     >
                                                                         <RotateCcw className="w-3 h-3" />

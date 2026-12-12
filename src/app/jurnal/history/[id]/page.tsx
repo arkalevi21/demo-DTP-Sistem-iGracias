@@ -16,9 +16,9 @@ import {
     User,
 } from 'lucide-react';
 import clsx from 'clsx';
-import { journalService, saveJournalStructuredMeta } from '@/services/journalService';
+import { journalService } from '@/services/journalService';
 import { useSidebar } from '@/components/SidebarContext';
-import { JournalEntry, JournalFollowUpStatus } from '@/types';
+import { JournalEntry } from '@/types';
 import { getSafeAvatarUrl } from '@/utils/imageHelper';
 import { EmptyState } from '@/components/ui/EmptyState';
 
@@ -51,14 +51,6 @@ export default function DetailJurnalHistoryPage() {
     const [studentSearch, setStudentSearch] = useState('');
     const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState<'catatan' | 'siswa'>('catatan');
-    const [validasiNote, setValidasiNote] = useState('');
-    const [isValidating, setIsValidating] = useState(false);
-    const [validasiMsg, setValidasiMsg] = useState<string | null>(null);
-    const [followUpMsg, setFollowUpMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-    const [isSavingFollowUp, setIsSavingFollowUp] = useState(false);
-
-    const isAdmin = userRole === 'admin';
-    const isMentor = userRole === 'internal_mentor' || userRole === 'industry_mentor';
 
     useEffect(() => {
         if (typeof window !== 'undefined') {
@@ -78,7 +70,6 @@ export default function DetailJurnalHistoryPage() {
                 const data = await journalService.getById(sessionId);
                 if (isMounted) {
                     setEntry(data);
-                    setValidasiNote(data?.catatan_validasi || '');
                 }
             } catch {
                 if (isMounted) {
@@ -120,30 +111,6 @@ export default function DetailJurnalHistoryPage() {
         if (tStart && tEnd) return `${dateLabel}, ${tStart}–${tEnd} WIB`;
         if (tStart) return `${dateLabel}, ${tStart} WIB`;
         return dateLabel;
-    };
-
-    const handleValidateJournal = async (status: 'disetujui' | 'perlu_revisi') => {
-        if (!entry) return;
-        const targetId = String(entry.id || entry.id_sesi || sessionId);
-        setIsValidating(true);
-        setValidasiMsg(null);
-        try {
-            const updated = await journalService.validateJournal(targetId, status, validasiNote.trim() || undefined);
-            setEntry((prev) =>
-                prev
-                    ? {
-                          ...prev,
-                          status_validasi: updated?.status_validasi || status,
-                          catatan_validasi: updated?.catatan_validasi ?? (validasiNote.trim() || undefined),
-                      }
-                    : prev
-            );
-            setValidasiMsg(status === 'disetujui' ? 'Tervalidasi.' : 'Permintaan revisi terkirim.');
-        } catch {
-            setValidasiMsg('Gagal menyimpan validasi.');
-        } finally {
-            setIsValidating(false);
-        }
     };
 
     const evaluations = useMemo(() => entry?.evaluations || [], [entry?.evaluations]);
@@ -255,82 +222,10 @@ export default function DetailJurnalHistoryPage() {
     const kandidatCount = evaluations.filter((e) => e.is_kandidat_lomba).length;
     const recoveryCount = evaluations.filter((e) => e.is_perlu_recovery).length;
 
-    const validasiBadge =
+    const sessionStatusBadge =
         entry.status_sesi === 'aktif'
             ? { label: 'Berlangsung', cls: 'text-[#D6001C] border-red-300' }
-            : entry.status_validasi === 'disetujui'
-            ? { label: 'Tervalidasi', cls: 'text-emerald-700 border-emerald-300' }
-            : entry.status_validasi === 'perlu_revisi'
-            ? { label: 'Perlu Revisi', cls: 'text-amber-700 border-amber-300' }
-            : { label: 'Menunggu Validasi', cls: 'text-neutral-600 border-neutral-300' };
-
-    const renderValidationSection = () => {
-        if (!isAdmin && !entry.catatan_validasi) return null;
-        return (
-            <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-neutral-900">Validasi Admin</span>
-                    <span className={clsx('px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-white', validasiBadge.cls)}>
-                        {validasiBadge.label}
-                    </span>
-                </div>
-
-                {entry.catatan_validasi && !isAdmin && (
-                    <div className="space-y-2">
-                        <p className="text-xs text-neutral-700 leading-relaxed">{entry.catatan_validasi}</p>
-                        {isMentor && entry.status_validasi === 'perlu_revisi' && (
-                            <Link
-                                href={`/jurnal?revisi=${encodeURIComponent(String(entry.id || entry.id_sesi || sessionId))}`}
-                                className="inline-flex items-center justify-center w-full h-9 px-3 rounded-xl bg-[#D6001C] hover:bg-[#B50017] text-white text-xs font-bold transition-colors"
-                            >
-                                Revisi Jurnal Sekarang
-                            </Link>
-                        )}
-                    </div>
-                )}
-
-                {!entry.catatan_validasi && !isAdmin && isMentor && entry.status_validasi === 'perlu_revisi' && (
-                    <Link
-                        href={`/jurnal?revisi=${encodeURIComponent(String(entry.id || entry.id_sesi || sessionId))}`}
-                        className="inline-flex items-center justify-center w-full h-9 px-3 rounded-xl bg-[#D6001C] hover:bg-[#B50017] text-white text-xs font-bold transition-colors"
-                    >
-                        Revisi Jurnal Sekarang
-                    </Link>
-                )}
-
-                {isAdmin && (
-                    <div className="space-y-2">
-                        <input
-                            type="text"
-                            placeholder="Catatan validasi atau revisi..."
-                            value={validasiNote}
-                            onChange={(e) => setValidasiNote(e.target.value)}
-                            className="w-full h-10 sm:h-9 px-3 rounded-xl border border-neutral-200 bg-white text-base sm:text-xs text-neutral-800 focus:outline-none focus:border-neutral-900"
-                        />
-                        <div className="flex flex-wrap items-center gap-2">
-                            <button
-                                type="button"
-                                disabled={isValidating}
-                                onClick={() => handleValidateJournal('disetujui')}
-                                className="flex-1 h-8.5 px-3 bg-neutral-900 hover:bg-black text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                            >
-                                Validasi
-                            </button>
-                            <button
-                                type="button"
-                                disabled={isValidating}
-                                onClick={() => handleValidateJournal('perlu_revisi')}
-                                className="flex-1 h-8.5 px-3 bg-white hover:bg-neutral-50 text-amber-700 border border-amber-300 text-xs font-semibold rounded-xl transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                            >
-                                Minta Revisi
-                            </button>
-                        </div>
-                        {validasiMsg && <p className="text-[11px] font-semibold text-neutral-700">{validasiMsg}</p>}
-                    </div>
-                )}
-            </div>
-        );
-    };
+            : { label: 'Selesai', cls: 'text-emerald-700 border-emerald-300' };
 
     const getAttendancePill = (status?: string) => {
         const st = (status || '').toLowerCase();
@@ -400,8 +295,8 @@ export default function DetailJurnalHistoryPage() {
                         <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-neutral-100 text-neutral-800">
                             {entry.subject || 'Bidang DTP'}
                         </span>
-                        <span className={clsx('inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-white', validasiBadge.cls)}>
-                            {validasiBadge.label}
+                        <span className={clsx('inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-white', sessionStatusBadge.cls)}>
+                            {sessionStatusBadge.label}
                         </span>
                     </div>
 
@@ -536,50 +431,15 @@ export default function DetailJurnalHistoryPage() {
                                 </div>
                             )}
 
-                            {/* Rekomendasi & Status Catatan Tindak Lanjut */}
-                            {(entry.rekomendasi_berikutnya || entry.challenges || entry.followUpStatus) && (
-                                <div className="pt-1 pb-4 space-y-2.5">
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 block">
-                                            Catatan &amp; Status Tindak Lanjut
-                                        </span>
-                                        <select
-                                            value={entry.followUpStatus || 'belum_ditindaklanjuti'}
-                                            disabled={isSavingFollowUp}
-                                            onChange={async (e) => {
-                                                const next = e.target.value as JournalFollowUpStatus;
-                                                const targetId = String(entry.id || entry.id_sesi || sessionId);
-                                                setEntry((prev) => (prev ? { ...prev, followUpStatus: next } : prev));
-                                                setIsSavingFollowUp(true);
-                                                setFollowUpMsg(null);
-                                                try {
-                                                    await journalService.updateFollowUpStatus(targetId, next);
-                                                    setFollowUpMsg({ type: 'success', text: 'Status tindak lanjut tersimpan.' });
-                                                } catch {
-                                                    saveJournalStructuredMeta(targetId, { followUpStatus: next });
-                                                    setFollowUpMsg({ type: 'error', text: 'Gagal menyinkronkan ke server.' });
-                                                } finally {
-                                                    setIsSavingFollowUp(false);
-                                                }
-                                            }}
-                                            aria-label="Status tindak lanjut"
-                                            className="h-9 sm:h-8 px-2.5 rounded-lg border border-neutral-200 bg-white text-base sm:text-xs font-semibold text-neutral-800 focus:outline-none focus:border-neutral-900 cursor-pointer disabled:opacity-60"
-                                        >
-                                            <option value="belum_ditindaklanjuti">Belum Ditindaklanjuti</option>
-                                            <option value="dalam_proses">Dalam Proses</option>
-                                            <option value="selesai">Selesai</option>
-                                        </select>
-                                    </div>
-                                    {followUpMsg && (
-                                        <p className={clsx('text-[11px] font-semibold', followUpMsg.type === 'error' ? 'text-[#D6001C]' : 'text-emerald-700')}>
-                                            {followUpMsg.text}
-                                        </p>
-                                    )}
-                                    {entry.rekomendasi_berikutnya && (
-                                        <p className="text-neutral-800 leading-relaxed whitespace-pre-line">
-                                            {entry.rekomendasi_berikutnya}
-                                        </p>
-                                    )}
+                            {/* Rekomendasi Sesi Berikutnya */}
+                            {entry.rekomendasi_berikutnya && (
+                                <div className="pt-1 pb-4">
+                                    <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 block mb-1.5">
+                                        Rekomendasi Sesi Berikutnya
+                                    </span>
+                                    <p className="text-neutral-800 leading-relaxed whitespace-pre-line">
+                                        {entry.rekomendasi_berikutnya}
+                                    </p>
                                 </div>
                             )}
 
@@ -610,9 +470,6 @@ export default function DetailJurnalHistoryPage() {
                                 </div>
                             )}
 
-                            {(isAdmin || entry.catatan_validasi) && (
-                                <div className="pt-4 lg:hidden">{renderValidationSection()}</div>
-                            )}
                         </div>
                     )}
 
@@ -845,11 +702,6 @@ export default function DetailJurnalHistoryPage() {
                             <span className="font-mono font-semibold text-neutral-900">{mergedStudents.length} siswa</span>
                         </div>
                     </div>
-
-                    {/* Panel Validasi Admin */}
-                    {(isAdmin || entry.catatan_validasi) && (
-                        <div className="p-4">{renderValidationSection()}</div>
-                    )}
                 </aside>
             </div>
 

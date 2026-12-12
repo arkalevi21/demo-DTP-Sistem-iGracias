@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { FormNotice } from '@/components/ui/Toast';
 import {
-    CheckCircle2,
-    AlertCircle,
-    UploadCloud,
-} from 'lucide-react';
+    validateUploadFile,
+    IMAGE_UPLOAD_EXTENSIONS,
+    PRACTICE_FILE_EXTENSIONS,
+} from '@/utils/fileValidation';
+import { normalizeHttpUrlInput } from '@/utils/urlHelper';
 import { logbookService, LogbookEntryDTO } from '@/services/logbookService';
 import { materialService } from '@/services/materialService';
 import { ApiValidationError, authStorage } from '@/services/apiClient';
@@ -172,7 +174,6 @@ export default function DailyWorkbenchPage() {
     // Filter Riwayat Arsip
     const [filterStatus, setFilterStatus] = useState<'all' | 'hijau' | 'kuning' | 'merah'>('all');
     const [selectedMonthKey, setSelectedMonthKey] = useState<string>('all');
-    const [selectedSemester, setSelectedSemester] = useState<'all' | 'ganjil' | 'genap'>('all');
     const [searchQuery, setSearchQuery] = useState('');
 
     const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -289,7 +290,10 @@ export default function DailyWorkbenchPage() {
                     });
                     fetchData();
                 } catch {
-                    // Coba lagi berikutnya
+                    setStatusMessage({
+                        type: 'error',
+                        text: 'Sinkronisasi otomatis logbook offline gagal. Akan dicoba kembali atau Anda dapat mengirim ulang.',
+                    });
                 }
             }
         };
@@ -307,13 +311,23 @@ export default function DailyWorkbenchPage() {
             if (isMounted) setUser(currentUser);
 
             try {
+                let loadFailed = false;
                 const [lbData, matData] = await Promise.all([
-                    logbookService.getAll().catch(() => []),
+                    logbookService.getAll().catch(() => {
+                        loadFailed = true;
+                        return [];
+                    }),
                     materialService.getAll().catch(() => []),
                 ]);
                 if (isMounted) {
                     setLogbooks(Array.isArray(lbData) ? lbData : []);
                     setMaterials(Array.isArray(matData) ? matData : []);
+                    if (loadFailed) {
+                        setStatusMessage({
+                            type: 'error',
+                            text: 'Gagal memuat riwayat logbook dari server. Periksa koneksi lalu muat ulang halaman.',
+                        });
+                    }
                 }
             } finally {
                 if (isMounted) setLoading(false);
@@ -357,13 +371,6 @@ export default function DailyWorkbenchPage() {
             }
             if (rawDay.includes('rabu') || rawDay.includes('internal')) {
                 setScheduleDay('Rabu');
-                return;
-            }
-        }
-        if (typeof window !== 'undefined') {
-            const saved = localStorage.getItem('dtp_student_schedule_day');
-            if (saved === 'Rabu' || saved === 'Kamis') {
-                setScheduleDay(saved);
                 return;
             }
         }
@@ -545,8 +552,14 @@ export default function DailyWorkbenchPage() {
     const handleUrlBlur = () => {
         const trimmed = linkBuktiKarya.trim();
         if (!trimmed) return;
-        if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(trimmed)) {
-            setLinkBuktiKarya(`https://${trimmed}`);
+        const normalized = normalizeHttpUrlInput(trimmed);
+        if (normalized) {
+            setLinkBuktiKarya(normalized);
+        } else {
+            setStatusMessage({
+                type: 'error',
+                text: 'Format tautan tidak valid. Masukkan URL web yang benar (misal: https://github.com/username/repo).',
+            });
         }
     };
 
@@ -675,10 +688,17 @@ export default function DailyWorkbenchPage() {
     };
 
     const processImageFile = async (file: File) => {
-        if (!file.type.startsWith('image/')) {
+        const fileErr = validateUploadFile(file, {
+            allowedExtensions: IMAGE_UPLOAD_EXTENSIONS,
+            maxSizeMb: 8,
+            label: 'Foto praktik',
+        });
+        if (fileErr) {
+            if (cameraInputRef.current) cameraInputRef.current.value = '';
+            if (galleryInputRef.current) galleryInputRef.current.value = '';
             setStatusMessage({
                 type: 'error',
-                text: 'Berkas harus berupa gambar (JPG, PNG, atau WebP).',
+                text: fileErr,
             });
             return;
         }
@@ -722,10 +742,16 @@ export default function DailyWorkbenchPage() {
     const handlePracticeFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        if (file.size > 5 * 1024 * 1024) {
+        const fileErr = validateUploadFile(file, {
+            allowedExtensions: PRACTICE_FILE_EXTENSIONS,
+            maxSizeMb: 5,
+            label: 'Berkas praktik',
+        });
+        if (fileErr) {
+            e.target.value = '';
             setStatusMessage({
                 type: 'error',
-                text: 'Ukuran berkas melebihi 5 MB. Kompres atau unggah lewat tautan Drive/GitHub.',
+                text: fileErr,
             });
             return;
         }
@@ -779,13 +805,29 @@ export default function DailyWorkbenchPage() {
             text += `\n`;
         });
 
-        if (navigator.clipboard) {
-            navigator.clipboard.writeText(text);
+        if (navigator.clipboard?.writeText) {
+            navigator.clipboard
+                .writeText(text)
+                .then(() => {
+                    setStatusMessage({
+                        type: 'success',
+                        text: 'Ringkasan portofolio berhasil disalin.',
+                    });
+                    setTimeout(() => setStatusMessage(null), 3000);
+                })
+                .catch(() => {
+                    setStatusMessage({
+                        type: 'error',
+                        text: 'Gagal menyalin teks ke clipboard. Periksa izin browser Anda.',
+                    });
+                    setTimeout(() => setStatusMessage(null), 3500);
+                });
+        } else {
             setStatusMessage({
-                type: 'success',
-                text: 'Ringkasan portofolio berhasil disalin.',
+                type: 'error',
+                text: 'Fitur salin otomatis tidak didukung pada browser ini.',
             });
-            setTimeout(() => setStatusMessage(null), 3000);
+            setTimeout(() => setStatusMessage(null), 3500);
         }
     };
 
@@ -934,8 +976,16 @@ export default function DailyWorkbenchPage() {
                 : buktiType === 'url'
                 ? linkBuktiKarya.trim()
                 : '';
-        if (buktiType === 'url' && finalLink && !/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(finalLink)) {
-            finalLink = `https://${finalLink}`;
+        if (buktiType === 'url' && finalLink) {
+            const normalizedUrl = normalizeHttpUrlInput(finalLink);
+            if (!normalizedUrl) {
+                setStatusMessage({
+                    type: 'error',
+                    text: 'Tautan bukti karya tidak valid. Gunakan URL http:// atau https:// yang benar (misal: https://github.com/nama/repo).',
+                });
+                return;
+            }
+            finalLink = normalizedUrl;
             setLinkBuktiKarya(finalLink);
         }
 
@@ -1107,12 +1157,6 @@ export default function DailyWorkbenchPage() {
     // Filter Linimasa Sesi
     const filteredSessions = useMemo(() => {
         return unifiedSessions.filter((item) => {
-            if (selectedSemester !== 'all') {
-                const m = Number(item.monthKey.split('-')[1] || 0);
-                if (selectedSemester === 'ganjil' && m < 7) return false;
-                if (selectedSemester === 'genap' && m >= 7) return false;
-            }
-
             if (selectedMonthKey !== 'all' && item.monthKey !== selectedMonthKey) {
                 return false;
             }
@@ -1139,7 +1183,7 @@ export default function DailyWorkbenchPage() {
 
             return true;
         });
-    }, [unifiedSessions, selectedSemester, selectedMonthKey, filterStatus, searchQuery]);
+    }, [unifiedSessions, selectedMonthKey, filterStatus, searchQuery]);
 
     const liveArtifactMeta = useMemo(() => {
         if (buktiType === 'photo' && photoDataUrl) {
@@ -1233,32 +1277,12 @@ export default function DailyWorkbenchPage() {
 
             {/* Alert Status Global (Bersih tanpa latar pastel) */}
             {statusMessage && (
-                <div
-                    className={`p-3 rounded-xl text-xs sm:text-sm bg-white border border-neutral-200 border-l-4 flex items-center justify-between gap-3 shadow-2xs animate-in fade-in duration-150 ${
-                        statusMessage.type === 'success'
-                            ? 'border-l-emerald-600 text-neutral-900'
-                            : statusMessage.type === 'info'
-                            ? 'border-l-blue-600 text-neutral-900'
-                            : 'border-l-[#D6001C] text-neutral-900'
-                    }`}
+                <FormNotice
+                    variant={statusMessage.type}
+                    onClose={() => setStatusMessage(null)}
                 >
-                    <div className="flex items-center gap-2 min-w-0">
-                        {statusMessage.type === 'success' ? (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                        ) : statusMessage.type === 'info' ? (
-                            <UploadCloud className="w-4 h-4 text-blue-600 shrink-0" />
-                        ) : (
-                            <AlertCircle className="w-4 h-4 text-[#D6001C] shrink-0" />
-                        )}
-                        <span className="font-medium leading-snug">{statusMessage.text}</span>
-                    </div>
-                    <button
-                        onClick={() => setStatusMessage(null)}
-                        className="text-xs font-bold text-neutral-500 hover:text-neutral-900 hover:underline cursor-pointer shrink-0"
-                    >
-                        Tutup
-                    </button>
-                </div>
+                    {statusMessage.text}
+                </FormNotice>
             )}
 
             {/* ── 2. SEKSI UTAMA: SESI AKTIF / SUSULAN ATAU INFO JADWAL ── */}
@@ -1341,8 +1365,6 @@ export default function DailyWorkbenchPage() {
                 setFilterStatus={setFilterStatus}
                 selectedMonthKey={selectedMonthKey}
                 setSelectedMonthKey={setSelectedMonthKey}
-                selectedSemester={selectedSemester}
-                setSelectedSemester={setSelectedSemester}
                 monthOptions={monthOptions}
                 stats={stats}
                 expandedIds={expandedIds}

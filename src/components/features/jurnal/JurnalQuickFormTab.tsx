@@ -20,7 +20,7 @@ import {
     X,
 } from 'lucide-react';
 import { OpsiMateriItem, SesiKelasStatus, SiswaSesiItem } from '@/services/sesiBelajarService';
-import { JournalEntry, JournalFollowUpStatus } from '@/types';
+import { JournalEntry } from '@/types';
 import { formatJournalDateId } from '@/components/dashboard/mentor/mentorDashboardHelpers';
 import { getSafeAvatarUrl } from '@/utils/imageHelper';
 import { CompletedSessionSummary, JurnalTab } from './types';
@@ -44,18 +44,12 @@ interface JurnalQuickFormTabProps {
     selectedMateriId: string;
     setSelectedMateriId: (id: string) => void;
     teacherDisplayName: string;
-    validationStatus?: string;
-    validationNote?: string;
-    isRevisionMode?: boolean;
-    onStartRevision?: () => void;
     theoryActivities: string;
     setTheoryActivities: (val: string) => void;
     practiceActivities: string;
     setPracticeActivities: (val: string) => void;
     challenges: string;
     setChallenges: (val: string) => void;
-    followUpStatus: JournalFollowUpStatus;
-    setFollowUpStatus: (val: JournalFollowUpStatus) => void;
     ringkasanJurnal: string;
     setRingkasanJurnal: (val: string) => void;
     rekomendasiBerikutnya: string;
@@ -113,18 +107,12 @@ export function JurnalQuickFormTab({
     selectedMateriId,
     setSelectedMateriId,
     teacherDisplayName,
-    validationStatus = 'menunggu',
-    validationNote,
-    isRevisionMode = false,
-    onStartRevision,
     theoryActivities,
     setTheoryActivities,
     practiceActivities,
     setPracticeActivities,
     challenges,
     setChallenges,
-    followUpStatus,
-    setFollowUpStatus,
     ringkasanJurnal,
     setRingkasanJurnal,
     rekomendasiBerikutnya,
@@ -159,13 +147,6 @@ export function JurnalQuickFormTab({
               (ev) => ev.is_perlu_recovery || ev.capaian_kompetensi === 'pendampingan' || ev.flag === 'red'
           ).length
         : 0;
-
-    const validationMeta =
-        validationStatus === 'disetujui'
-            ? { label: 'Tervalidasi Admin', cls: 'bg-white text-emerald-700 border-emerald-300' }
-            : validationStatus === 'perlu_revisi'
-              ? { label: 'Perlu Revisi Admin', cls: 'bg-white text-[#D6001C] border-red-300' }
-              : { label: 'Menunggu Validasi', cls: 'bg-white text-neutral-700 border-neutral-300' };
 
     return (
         <div className="space-y-4">
@@ -245,9 +226,6 @@ export function JurnalQuickFormTab({
                                 <span className="w-2 h-2 rounded-full bg-emerald-500" />
                                 <span>Sesi KBM Selesai</span>
                             </span>
-                            <span className={clsx('inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border', validationMeta.cls)}>
-                                {validationMeta.label}
-                            </span>
                         </div>
                         <h2 className="text-base sm:text-xl font-bold text-neutral-900 tracking-tight">
                             Jurnal Kelas Disimpan
@@ -255,11 +233,6 @@ export function JurnalQuickFormTab({
                         <p className="text-xs text-neutral-500 max-w-md mx-auto leading-relaxed">
                             Jurnal oleh <strong className="text-neutral-800">{teacherDisplayName}</strong> &amp; presensi terkunci. Sesi berikutnya: <strong>hari {targetDayName}</strong>.
                         </p>
-                        {validationNote && (
-                            <p className="text-xs text-[#D6001C] max-w-md mx-auto">
-                                Catatan Admin: {validationNote}
-                            </p>
-                        )}
                     </div>
 
                     <div className="p-3 sm:p-4 text-xs text-left max-w-md mx-auto space-y-2 rounded-xl bg-neutral-50 border border-neutral-200/80 font-mono">
@@ -282,16 +255,6 @@ export function JurnalQuickFormTab({
                     </div>
 
                     <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 sm:gap-3">
-                        {validationStatus === 'perlu_revisi' && onStartRevision && (
-                            <button
-                                type="button"
-                                onClick={onStartRevision}
-                                className="w-full sm:w-auto px-5 h-11 sm:h-10 bg-[#D6001C] hover:bg-[#B50017] text-white text-[13px] sm:text-xs font-bold rounded-xl shadow-2xs transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
-                            >
-                                <span>Revisi Jurnal Sekarang</span>
-                            </button>
-                        )}
-
                         <button
                             type="button"
                             onClick={() => onSwitchTab('asesmen')}
@@ -454,18 +417,7 @@ export function JurnalQuickFormTab({
             {/* KONDISI 3: SESI KBM AKTIF (FORM QUICK JOURNAL) */}
             {sesiStatus.is_active && (
                 <div className="space-y-3.5">
-                    {isRevisionMode && (
-                        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs space-y-1">
-                            <p className="font-bold">Mode Revisi Jurnal Mengajar</p>
-                            <p className="text-amber-900">
-                                {validationNote
-                                    ? `Catatan Admin: ${validationNote}`
-                                    : 'Perbarui materi, catatan KBM, dokumentasi, atau presensi siswa lalu kirim ulang untuk divalidasi.'}
-                            </p>
-                        </div>
-                    )}
-
-                    {/* Bar Informasi Sesi Aktif + Nama Pengajar Otomatis & Status Validasi Admin */}
+                    {/* Bar Informasi Sesi Aktif + Nama Pengajar Otomatis */}
                     <div className="p-3 sm:px-4 bg-neutral-900 text-white rounded-xl flex flex-wrap items-center justify-between gap-2.5 shadow-2xs">
                         <div className="flex items-center gap-2.5 min-w-0">
                             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
@@ -478,15 +430,7 @@ export function JurnalQuickFormTab({
                                     <span className="text-[11px] sm:text-xs text-neutral-300 font-mono shrink-0">
                                         Mulai {formatStartTime(sesiStatus.waktu_mulai || sesiStatus.waktu_check_in)}
                                     </span>
-                                    <span className={clsx('px-2 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap', validationMeta.cls)}>
-                                        {validationMeta.label}
-                                    </span>
                                 </div>
-                                {validationNote && (
-                                    <p className="text-[11px] text-amber-300 mt-0.5 truncate">
-                                        Catatan Admin: {validationNote}
-                                    </p>
-                                )}
                             </div>
                         </div>
 
@@ -508,7 +452,7 @@ export function JurnalQuickFormTab({
                                 className="h-9 sm:h-8 px-3.5 text-xs font-bold text-white bg-[#D6001C] hover:bg-[#B50017] rounded-lg transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                             >
                                 <CheckCheck className="w-3.5 h-3.5" />
-                                <span>{isRevisionMode ? 'Kirim Revisi' : 'Akhiri'}</span>
+                                <span>Akhiri</span>
                             </button>
                         </div>
                     </div>
@@ -547,7 +491,7 @@ export function JurnalQuickFormTab({
                                     onChange={(e) => setSelectedMateriId(e.target.value)}
                                     className={clsx(
                                         'w-full h-11 sm:h-9 px-3 rounded-lg border text-base sm:text-xs text-neutral-900 focus:outline-none focus:border-neutral-900 bg-white',
-                                        fieldErrors.materi ? 'border-[#D6001C] bg-red-50/20' : 'border-neutral-200'
+                                        fieldErrors.materi ? 'border-[#D6001C] bg-neutral-50/50' : 'border-neutral-200'
                                     )}
                                 >
                                     <option value="">Pilih Modul</option>
@@ -592,7 +536,7 @@ export function JurnalQuickFormTab({
                                     placeholder="Ringkasan singkat pertemuan..."
                                     className={clsx(
                                         'w-full h-11 sm:h-9 px-3 rounded-lg border text-base sm:text-xs text-neutral-900 focus:outline-none focus:border-neutral-900 placeholder:text-neutral-400',
-                                        fieldErrors.ringkasan ? 'border-[#D6001C] bg-red-50/20' : 'border-neutral-200'
+                                        fieldErrors.ringkasan ? 'border-[#D6001C] bg-neutral-50/50' : 'border-neutral-200'
                                     )}
                                 />
                                 {fieldErrors.ringkasan && (
@@ -615,7 +559,7 @@ export function JurnalQuickFormTab({
                                         placeholder="Penjelasan konsep atau diskusi..."
                                         className={clsx(
                                             'w-full px-3 py-2 rounded-lg border text-base sm:text-xs text-neutral-900 focus:outline-none focus:border-neutral-900 placeholder:text-neutral-400 resize-none',
-                                            fieldErrors.activities ? 'border-[#D6001C] bg-red-50/20' : 'border-neutral-200'
+                                            fieldErrors.activities ? 'border-[#D6001C] bg-neutral-50/50' : 'border-neutral-200'
                                         )}
                                     />
                                 </div>
@@ -630,7 +574,7 @@ export function JurnalQuickFormTab({
                                         placeholder="Lab, simulasi, atau pengerjaan..."
                                         className={clsx(
                                             'w-full px-3 py-2 rounded-lg border text-base sm:text-xs text-neutral-900 focus:outline-none focus:border-neutral-900 placeholder:text-neutral-400 resize-none',
-                                            fieldErrors.activities ? 'border-[#D6001C] bg-red-50/20' : 'border-neutral-200'
+                                            fieldErrors.activities ? 'border-[#D6001C] bg-neutral-50/50' : 'border-neutral-200'
                                         )}
                                     />
                                 </div>
@@ -640,7 +584,7 @@ export function JurnalQuickFormTab({
                             )}
                         </div>
 
-                        {/* Kendala, Ruang, Tindak Lanjut & Rekomendasi */}
+                        {/* Kendala & Rekomendasi Sesi Berikutnya */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-3 pt-1 border-t border-neutral-100">
                             <div className="space-y-1.5">
                                 <label className="block text-xs font-semibold text-neutral-700">
@@ -656,21 +600,7 @@ export function JurnalQuickFormTab({
                             </div>
                             <div className="space-y-1.5">
                                 <label className="block text-xs font-semibold text-neutral-700">
-                                    Status Tindak Lanjut
-                                </label>
-                                <select
-                                    value={followUpStatus}
-                                    onChange={(e) => setFollowUpStatus(e.target.value as JournalFollowUpStatus)}
-                                    className="w-full h-11 sm:h-9 px-3 rounded-lg border border-neutral-200 text-base sm:text-xs text-neutral-900 focus:outline-none focus:border-neutral-900 bg-white"
-                                >
-                                    <option value="belum_ditindaklanjuti">Belum Ditindaklanjuti</option>
-                                    <option value="dalam_proses">Dalam Proses</option>
-                                    <option value="selesai">Selesai</option>
-                                </select>
-                            </div>
-                            <div className="space-y-1.5">
-                                <label className="block text-xs font-semibold text-neutral-700">
-                                    Catatan Tindak Lanjut
+                                    Rekomendasi Sesi Berikutnya
                                 </label>
                                 <input
                                     type="text"
@@ -700,7 +630,7 @@ export function JurnalQuickFormTab({
                                         fotoFile || sesiStatus.foto_dokumentasi
                                             ? 'bg-neutral-100 text-neutral-900 border-neutral-300'
                                             : fieldErrors.foto
-                                            ? 'bg-red-50/30 text-[#D6001C] border-[#D6001C]'
+                                            ? 'bg-neutral-50 text-[#D6001C] border-[#D6001C]'
                                             : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-50'
                                     )}
                                 >
@@ -1045,7 +975,7 @@ export function JurnalQuickFormTab({
                                 className="h-11 sm:h-9 px-4 bg-[#D6001C] hover:bg-[#B50017] text-white text-[13px] sm:text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                             >
                                 <CheckCheck className="w-3.5 h-3.5" />
-                                <span>{isRevisionMode ? 'Kirim Revisi Jurnal' : 'Akhiri Kelas'}</span>
+                                <span>Akhiri Kelas</span>
                             </button>
                         </div>
                     </div>

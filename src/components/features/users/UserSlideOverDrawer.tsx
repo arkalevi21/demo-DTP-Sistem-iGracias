@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import clsx from 'clsx';
 import {
-    AlertCircle,
     ArrowLeft,
     Building2,
     ChevronRight,
@@ -17,6 +16,7 @@ import {
 } from 'lucide-react';
 import { AppUserDTO, SubjectDTO, UserRole } from '@/types/api';
 import { getSafeAvatarUrl } from '@/utils/imageHelper';
+import { FormNotice } from '@/components/ui/Toast';
 import { ROLE_LABELS, ROLE_OPTIONS, UserFormData } from './types';
 
 interface UserSlideOverDrawerProps {
@@ -236,14 +236,9 @@ export function UserSlideOverDrawer({
                                     </div>
                                     <div>
                                         <span className="text-[11px] text-neutral-400 font-medium block">Role Akun</span>
-                                        <div className="flex items-center gap-2 mt-0.5">
-                                            <p className="text-xs sm:text-sm font-semibold text-neutral-900">
-                                                {ROLE_LABELS[activeUser.role]}
-                                            </p>
-                                            <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-neutral-100 text-neutral-600 border border-neutral-200 font-mono">
-                                                {activeUser.role}
-                                            </span>
-                                        </div>
+                                        <p className="text-xs sm:text-sm font-semibold text-neutral-900 mt-0.5">
+                                            {ROLE_LABELS[activeUser.role]}
+                                        </p>
                                     </div>
                                     {activeUser.role === 'student' && (
                                         <div>
@@ -394,10 +389,9 @@ export function UserSlideOverDrawer({
                         <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none p-4 sm:p-6 space-y-5 bg-white">
                             {/* ERROR BANNER AF3.2 & AF3.3 */}
                             {formError && (
-                                <div className="flex items-center gap-2.5 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs animate-in fade-in duration-150">
-                                    <AlertCircle className="h-4 w-4 text-red-600 shrink-0" />
-                                    <span className="font-semibold">{formError}</span>
-                                </div>
+                                <FormNotice variant="error" onClose={() => setFormError(null)}>
+                                    {formError}
+                                </FormNotice>
                             )}
 
                             {/* SECTION 1: INFORMASI PROFIL PENGGUNA */}
@@ -453,12 +447,15 @@ export function UserSlideOverDrawer({
                                     </label>
                                     <input
                                         type="text"
-                                        inputMode="numeric"
-                                        placeholder="202611001"
+                                        inputMode={formData.role === 'student' ? 'numeric' : 'text'}
+                                        placeholder={formData.role === 'student' ? '202611001' : 'NIP / ID Pengajar'}
                                         value={formData.identifier}
                                         onChange={(e) => {
-                                            const numericOnly = e.target.value.replace(/\D/g, '');
-                                            setFormData({ ...formData, identifier: numericOnly });
+                                            const nextVal =
+                                                formData.role === 'student'
+                                                    ? e.target.value.replace(/\D/g, '')
+                                                    : e.target.value;
+                                            setFormData({ ...formData, identifier: nextVal });
                                             setFormError(null);
                                         }}
                                         className="w-full h-9 px-3 rounded-xl border border-neutral-200 bg-white text-xs sm:text-sm font-semibold font-mono text-neutral-900 focus:border-[#D6001C] focus:outline-none transition-colors"
@@ -576,6 +573,7 @@ export function UserSlideOverDrawer({
                                                         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-neutral-400">Rp</span>
                                                         <input
                                                             type="number"
+                                                            min={0}
                                                             placeholder="0"
                                                             value={formData.tarif_per_sesi}
                                                             onChange={(e) => setFormData({ ...formData, tarif_per_sesi: Number(e.target.value) })}
@@ -618,10 +616,14 @@ export function UserSlideOverDrawer({
                                                         Kelas Siswa <span className="text-[#D6001C]">*</span>
                                                     </label>
                                                     <select
-                                                        value={formData.class || 'XI DTP 1'}
-                                                        onChange={(e) => setFormData({ ...formData, class: e.target.value })}
+                                                        value={formData.class}
+                                                        onChange={(e) => {
+                                                            setFormData({ ...formData, class: e.target.value });
+                                                            setFormError(null);
+                                                        }}
                                                         className="w-full h-9 px-3 rounded-xl border border-neutral-200 bg-white text-xs font-semibold text-neutral-900 focus:border-[#D6001C] focus:outline-none cursor-pointer"
                                                     >
+                                                        <option value="">-- Pilih Kelas Siswa --</option>
                                                         {Array.from(
                                                             new Set([
                                                                 'XI DTP 1',

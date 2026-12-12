@@ -11,7 +11,6 @@ interface JurnalEndClassModalProps {
     attendanceStats: { hadir: number; izin: number; sakit: number; alfa: number };
     submitting: boolean;
     submittingTarget: 'dashboard' | 'asesmen' | null;
-    isRevisionMode?: boolean;
     onClose: () => void;
     onConfirm: (target: 'dashboard' | 'asesmen') => void;
 }
@@ -26,7 +25,6 @@ export function JurnalEndClassModal({
     attendanceStats,
     submitting,
     submittingTarget,
-    isRevisionMode = false,
     onClose,
     onConfirm,
 }: JurnalEndClassModalProps) {
@@ -42,12 +40,10 @@ export function JurnalEndClassModal({
                 <div className="flex items-start justify-between gap-2.5">
                     <div className="min-w-0 space-y-0.5">
                         <h3 className="text-sm sm:text-[15px] font-bold text-neutral-900 leading-tight">
-                            {isRevisionMode ? 'Kirim Revisi Jurnal KBM' : 'Akhiri Kelas & Simpan Jurnal'}
+                            Akhiri Kelas &amp; Simpan Jurnal
                         </h3>
                         <p className="text-xs text-neutral-600 leading-snug">
-                            {isRevisionMode
-                                ? 'Revisi jurnal akan dikirim ke Admin untuk validasi ulang. Lanjut ke penilaian?'
-                                : 'Lanjut isi penilaian siswa setelah menyimpan?'}
+                            Lanjut isi penilaian siswa setelah menyimpan?
                         </p>
                     </div>
                     <button

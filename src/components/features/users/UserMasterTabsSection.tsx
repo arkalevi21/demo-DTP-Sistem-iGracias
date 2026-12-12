@@ -3,16 +3,11 @@
 import React, { useMemo, useState } from 'react';
 import {
     Download,
-    History,
     Search,
     Users,
 } from 'lucide-react';
 import { AppUserDTO, SubjectDTO } from '@/types/api';
-import {
-    UserAuditLogEntry,
-    getBidangQuotas,
-    getDefaultQuotaForBidangName,
-} from '@/utils/dtpMasterExtensions';
+import { getDefaultQuotaForBidangName } from '@/utils/dtpMasterExtensions';
 import { downloadExcel } from '@/utils/excelExport';
 
 interface MappingPanelProps {
@@ -28,7 +23,6 @@ export function MappingTerpaduPanel({
 }: MappingPanelProps) {
     const [search, setSearch] = useState('');
     const [expandedBidangIds, setExpandedBidangIds] = useState<Record<string, boolean>>({});
-    const quotas = getBidangQuotas();
 
     const rowsByBidang = useMemo(() => {
         const q = search.trim().toLowerCase();
@@ -48,7 +42,7 @@ export function MappingTerpaduPanel({
                     (u) => u.role === 'student' && matchUserToSubject(u)
                 );
                 const quota =
-                    subject.kuota_siswa ?? quotas[subject.id] ?? getDefaultQuotaForBidangName(subject.name);
+                    subject.kuota_siswa ?? getDefaultQuotaForBidangName(subject.name);
 
                 return { subject, internalMentors, industryMentors, students, quota };
             })
@@ -62,7 +56,7 @@ export function MappingTerpaduPanel({
                     students.some((s) => (s.name || '').toLowerCase().includes(q))
                 );
             });
-    }, [subjects, users, search, quotas]);
+    }, [subjects, users, search]);
 
     const handleExportMappingExcel = async () => {
         const headers = [
@@ -235,81 +229,6 @@ export function MappingTerpaduPanel({
                         </div>
                         );
                     })
-                )}
-            </div>
-        </div>
-    );
-}
-
-interface AuditLogPanelProps {
-    auditLogs: UserAuditLogEntry[];
-}
-
-const ACTION_LABELS: Record<UserAuditLogEntry['action'], string> = {
-    create: 'Tambah Akun',
-    update: 'Ubah Akun',
-    delete: 'Hapus Akun',
-    import: 'Impor Massal',
-    mapping: 'Pemetaan',
-};
-
-export function AuditLogPanel({ auditLogs }: AuditLogPanelProps) {
-    return (
-        <div className="space-y-0 !mt-0">
-            {/* Riwayat Perubahan / Audit Log */}
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 bg-white border-b border-neutral-200/80">
-                <div className="px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-3 border-b border-neutral-200/80 bg-neutral-50/60 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                        <History className="h-4 w-4 text-neutral-600 shrink-0" />
-                        <div>
-                            <h3 className="text-sm font-bold text-neutral-900">
-                                Audit Log Perubahan Data
-                            </h3>
-                            <p className="text-[11px] text-neutral-500">
-                                Riwayat penambahan, pembaruan, impor massal, penghapusan akun, dan pemetaan siswa oleh server.
-                            </p>
-                        </div>
-                    </div>
-                    <span className="font-mono text-xs text-neutral-500">
-                        {auditLogs.length} Catatan
-                    </span>
-                </div>
-
-                {auditLogs.length === 0 ? (
-                    <div className="py-10 text-center text-xs text-neutral-400">
-                        Belum ada aktivitas perubahan data pengguna yang tercatat.
-                    </div>
-                ) : (
-                    <div className="divide-y divide-neutral-100 max-h-96 overflow-y-auto">
-                        {auditLogs.map((log) => (
-                            <div
-                                key={log.id}
-                                className="px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs"
-                            >
-                                <div className="min-w-0">
-                                    <div className="flex items-center gap-2 flex-wrap">
-                                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#D6001C]">
-                                            {ACTION_LABELS[log.action]}
-                                        </span>
-                                        <span className="font-semibold text-neutral-900">{log.targetName}</span>
-                                        {log.targetRole && (
-                                            <span className="text-[11px] text-neutral-500">• {log.targetRole}</span>
-                                        )}
-                                    </div>
-                                    <p className="text-[11px] text-neutral-600 mt-0.5">{log.detail}</p>
-                                </div>
-                                <div className="text-[11px] text-neutral-400 font-mono shrink-0 sm:text-right">
-                                    {log.actorName} •{' '}
-                                    {new Date(log.timestamp).toLocaleString('id-ID', {
-                                        day: '2-digit',
-                                        month: 'short',
-                                        hour: '2-digit',
-                                        minute: '2-digit',
-                                    })}
-                                </div>
-                            </div>
-                        ))}
-                    </div>
                 )}
             </div>
         </div>

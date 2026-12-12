@@ -11,15 +11,12 @@ import {
     Users,
     ChevronDown,
     SlidersHorizontal,
-    CheckCircle2,
-    AlertCircle,
     UserCheck,
     ArrowRight,
     RotateCcw,
     FileSpreadsheet,
     Download,
     Layers,
-    History,
     MoreVertical,
     Check,
 } from 'lucide-react';
@@ -27,66 +24,55 @@ import clsx from 'clsx';
 import { getSafeAvatarUrl } from '@/utils/imageHelper';
 import { downloadCsv } from '@/utils/csvExport';
 import { downloadExcel } from '@/utils/excelExport';
+import { FormNotice, Toast } from '@/components/ui/Toast';
+import {
+    SPREADSHEET_UPLOAD_EXTENSIONS,
+    isValidUsernameFormat,
+    validateUploadFile,
+} from '@/utils/fileValidation';
 import { UserDeleteModal } from '@/components/features/users/UserDeleteModal';
 import { ImportTargetRole, UserImportModal } from '@/components/features/users/UserImportModal';
 import { UserListSection } from '@/components/features/users/UserListSection';
 import { UserSlideOverDrawer } from '@/components/features/users/UserSlideOverDrawer';
-import {
-    AuditLogPanel,
-    MappingTerpaduPanel,
-} from '@/components/features/users/UserMasterTabsSection';
+import { MappingTerpaduPanel } from '@/components/features/users/UserMasterTabsSection';
 import { ROLE_LABELS, UserFormData } from '@/components/features/users/types';
 import { userService } from '@/services/userService';
 import { subjectService } from '@/services/subjectService';
-import { ApiValidationError, authStorage, getApiBaseUrl } from '@/services/apiClient';
+import { ApiValidationError, getApiBaseUrl } from '@/services/apiClient';
 import { AppUserDTO, UserRole, SubjectDTO } from '@/types/api';
-import {
-    UserAuditLogEntry,
-    appendUserAuditLog,
-    getUserAuditLogs,
-    fetchUserAuditLogs,
-} from '@/utils/dtpMasterExtensions';
 
 export default function UserManagementPage() {
-    const sessionActor = authStorage.getUser();
-    const currentActorName = sessionActor?.nama_lengkap || sessionActor?.name || 'Admin DTP';
-    const [activeMasterTab, setActiveMasterTab] = useState<'users' | 'mapping' | 'audit'>('users');
+    const [activeMasterTab, setActiveMasterTab] = useState<'users' | 'mapping'>('users');
     const [users, setUsers] = useState<AppUserDTO[]>([]);
     const [subjects, setSubjects] = useState<SubjectDTO[]>([]);
-    const [auditLogs, setAuditLogs] = useState<UserAuditLogEntry[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const [roleFilter, setRoleFilter] = useState<'all' | UserRole>('all');
     const [isMobileActionOpen, setIsMobileActionOpen] = useState(false);
-    const [mobileFilterSheet, setMobileFilterSheet] = useState<'role' | 'bidang' | 'class' | 'angkatan' | 'status' | 'mitra' | null>(null);
+    const [mobileFilterSheet, setMobileFilterSheet] = useState<'role' | 'bidang' | 'class' | 'status' | 'mitra' | null>(null);
     const mobileActionRef = useRef<HTMLDivElement>(null);
 
-    // Contextual filters (Bidang/Kelas/Angkatan untuk Siswa, Mitra untuk Mentor Industri, Status untuk semua)
+    // Contextual filters (Bidang/Kelas untuk Siswa, Mitra untuk Mentor Industri, Status untuk semua)
     const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
     const [mitraFilter, setMitraFilter] = useState<string>('all');
     const [selectedBidang, setSelectedBidang] = useState<string>('all');
     const [selectedClass, setSelectedClass] = useState<string>('all');
-    const [selectedAngkatan, setSelectedAngkatan] = useState<string>('all');
     const [isStatusFilterOpen, setIsStatusFilterOpen] = useState(false);
     const [isMitraFilterOpen, setIsMitraFilterOpen] = useState(false);
     const [isBidangFilterOpen, setIsBidangFilterOpen] = useState(false);
     const [isClassFilterOpen, setIsClassFilterOpen] = useState(false);
-    const [isAngkatanFilterOpen, setIsAngkatanFilterOpen] = useState(false);
     const statusFilterRef = useRef<HTMLDivElement>(null);
     const mitraFilterRef = useRef<HTMLDivElement>(null);
     const bidangFilterRef = useRef<HTMLDivElement>(null);
     const classFilterRef = useRef<HTMLDivElement>(null);
-    const angkatanFilterRef = useRef<HTMLDivElement>(null);
 
     const handleSelectRole = (newRole: 'all' | UserRole) => {
         setRoleFilter(newRole);
         if (newRole !== 'student') {
             setSelectedBidang('all');
             setSelectedClass('all');
-            setSelectedAngkatan('all');
             setIsBidangFilterOpen(false);
             setIsClassFilterOpen(false);
-            setIsAngkatanFilterOpen(false);
         }
         if (newRole !== 'industry_mentor') {
             setMitraFilter('all');
@@ -111,9 +97,6 @@ export default function UserManagementPage() {
             }
             if (classFilterRef.current && !classFilterRef.current.contains(target)) {
                 setIsClassFilterOpen(false);
-            }
-            if (angkatanFilterRef.current && !angkatanFilterRef.current.contains(target)) {
-                setIsAngkatanFilterOpen(false);
             }
         }
         document.addEventListener('mousedown', handleClickOutside);
@@ -173,6 +156,7 @@ export default function UserManagementPage() {
         userId: '',
         userName: '',
     });
+    const [isDeletingUser, setIsDeletingUser] = useState(false);
 
     // AF3.6: Modal Bulk Import Data Pengguna
     const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -198,13 +182,16 @@ export default function UserManagementPage() {
             setAuthError(null);
             const [usersData, subjectsData] = await Promise.all([
                 userService.getAll(),
-                subjectService.getAll().catch(() => []),
+                subjectService.getAll().catch(() => null),
             ]);
             setUsers(usersData);
-            // Hanya gunakan bidang murni dari database (dtp_bidang_kompetensi)
-            setSubjects(subjectsData || []);
-            setAuditLogs(getUserAuditLogs());
-            void fetchUserAuditLogs().then(setAuditLogs);
+            if (subjectsData === null) {
+                setSubjects([]);
+                showToast('Daftar bidang gagal dimuat dari server.', 'error');
+            } else {
+                // Hanya gunakan bidang murni dari database (dtp_bidang_kompetensi)
+                setSubjects(subjectsData);
+            }
         } catch (err: unknown) {
             if (err instanceof ApiValidationError) {
                 if (err.status === 401) {
@@ -292,19 +279,6 @@ export default function UserManagementPage() {
         return Array.from(set).sort();
     }, [users]);
 
-    // Daftar opsi angkatan untuk filter kontekstual siswa
-    const availableAngkatans = useMemo(() => {
-        const set = new Set<string>();
-        users
-            .filter((u) => u.role === 'student')
-            .forEach((u) => {
-                if (u.angkatan && u.angkatan.trim()) {
-                    set.add(u.angkatan.trim());
-                }
-            });
-        return Array.from(set).sort();
-    }, [users]);
-
     // Filter daftar pengguna berdasarkan search, role, status, mitra industri, dan filter siswa
     const filteredUsers = users.filter((u) => {
         const query = searchQuery.toLowerCase();
@@ -334,7 +308,6 @@ export default function UserManagementPage() {
 
         let matchBidang = true;
         let matchClass = true;
-        let matchAngkatan = true;
 
         if (roleFilter === 'student') {
             if (selectedBidang !== 'all') {
@@ -346,12 +319,9 @@ export default function UserManagementPage() {
                 const uClass = (u.class || u.kelas || '').toLowerCase();
                 matchClass = uClass === selectedClass.toLowerCase();
             }
-            if (selectedAngkatan !== 'all') {
-                matchAngkatan = (u.angkatan || '').trim().toLowerCase() === selectedAngkatan.toLowerCase();
-            }
         }
 
-        return matchSearch && matchRole && matchStatus && matchMitra && matchBidang && matchClass && matchAngkatan;
+        return matchSearch && matchRole && matchStatus && matchMitra && matchBidang && matchClass;
     });
 
     const availableMitras = Array.from(
@@ -520,6 +490,13 @@ export default function UserManagementPage() {
             return;
         }
 
+        if (!isValidUsernameFormat(trimmedUsername)) {
+            const err = 'Username harus 3–50 karakter dan hanya boleh huruf, angka, titik, underscore, atau strip';
+            setFormError(err);
+            showToast(err, 'error');
+            return;
+        }
+
         if (!trimmedIdentifier) {
             const err = 'Nomor Induk / NIM wajib diisi';
             setFormError(err);
@@ -541,8 +518,15 @@ export default function UserManagementPage() {
                 showToast(err, 'error');
                 return;
             }
-            if (!formData.tarif_per_sesi || Number(formData.tarif_per_sesi) <= 0) {
-                const err = 'Tarif honor per sesi harus lebih dari Rp 0';
+            if (formData.no_rekening.trim() && !/^[0-9\s-]{5,30}$/.test(formData.no_rekening.trim())) {
+                const err = 'Nomor rekening hanya boleh berisi angka, spasi, atau tanda hubung (minimal 5 digit)';
+                setFormError(err);
+                showToast(err, 'error');
+                return;
+            }
+            const parsedTarif = Number(formData.tarif_per_sesi);
+            if (!Number.isFinite(parsedTarif) || parsedTarif <= 0) {
+                const err = 'Tarif honor per sesi harus berupa angka lebih dari Rp 0';
                 setFormError(err);
                 showToast(err, 'error');
                 return;
@@ -578,9 +562,23 @@ export default function UserManagementPage() {
             return;
         }
 
-        // Khusus Siswa: jika database sudah ada bidang, wajib pilih bidang
+        // Khusus Siswa: jika database sudah ada bidang, wajib pilih bidang & kelas
         if (selectedRole === 'student' && subjects.length > 0 && !formData.bidang_id) {
             const err = 'Bidang keahlian wajib dipilih untuk siswa';
+            setFormError(err);
+            showToast(err, 'error');
+            return;
+        }
+
+        if (selectedRole === 'student' && !formData.class.trim()) {
+            const err = 'Kelas siswa wajib dipilih';
+            setFormError(err);
+            showToast(err, 'error');
+            return;
+        }
+
+        if (selectedRole === 'student' && formData.angkatan.trim() && !/^\d{4}$/.test(formData.angkatan.trim())) {
+            const err = 'Angkatan siswa harus berupa 4 digit tahun (contoh: 2026)';
             setFormError(err);
             showToast(err, 'error');
             return;
@@ -641,23 +639,6 @@ export default function UserManagementPage() {
                     : getSafeAvatarUrl(trimmedName),
         };
 
-        const recordAudit = (
-            action: UserAuditLogEntry['action'],
-            targetName: string,
-            targetRole: string | undefined,
-            detail: string
-        ) => {
-            const nextLogs = appendUserAuditLog({
-                actorName: currentActorName || 'Admin DTP',
-                action,
-                targetName,
-                targetRole,
-                detail,
-            });
-            setAuditLogs(nextLogs);
-            void fetchUserAuditLogs().then(setAuditLogs);
-        };
-
         try {
             setIsSaving(true);
             if (drawerState.mode === 'edit') {
@@ -669,12 +650,6 @@ export default function UserManagementPage() {
                         u.id === targetId || u.id_user === targetId ? updated : u
                     )
                 );
-                recordAudit(
-                    'update',
-                    updated.name,
-                    ROLE_LABELS[updated.role] || updated.role,
-                    `Memperbarui data akun (${updated.subject || 'tanpa bidang'}${updated.mitra ? `, mitra: ${updated.mitra}` : ''})`
-                );
                 showToast('Data Berhasil Disimpan', 'success');
                 setDrawerState({
                     isOpen: true,
@@ -684,12 +659,6 @@ export default function UserManagementPage() {
             } else if (drawerState.mode === 'add') {
                 const created = await userService.create(payload);
                 setUsers((prev) => [created, ...prev]);
-                recordAudit(
-                    'create',
-                    created.name,
-                    ROLE_LABELS[created.role] || created.role,
-                    `Menambahkan akun baru (${created.username})`
-                );
                 showToast('Data Berhasil Disimpan', 'success');
                 setDrawerState({
                     isOpen: true,
@@ -723,35 +692,27 @@ export default function UserManagementPage() {
     };
 
     const handleConfirmDelete = async () => {
-        if (!deleteModal.userId) return;
+        if (!deleteModal.userId || isDeletingUser) return;
         const targetId = deleteModal.userId;
-        const targetName = deleteModal.userName;
-        const targetUser = users.find((u) => u.id === targetId || u.id_user === targetId);
         try {
+            setIsDeletingUser(true);
             await userService.delete(targetId);
             setUsers((prev) => prev.filter((u) => u.id !== targetId && u.id_user !== targetId));
-            setAuditLogs(
-                appendUserAuditLog({
-                    actorName: currentActorName || 'Admin DTP',
-                    action: 'delete',
-                    targetName: targetName || targetUser?.name || targetId,
-                    targetRole: targetUser ? ROLE_LABELS[targetUser.role] : undefined,
-                    detail: 'Menghapus akun pengguna dari daftar aktif',
-                })
-            );
             if (drawerState.userId === targetId) {
                 handleCloseDrawer();
             }
+            setDeleteModal({ isOpen: false, userId: '', userName: '' });
             showToast('Data Berhasil Dihapus', 'success');
         } catch (err: unknown) {
             const msg = (err instanceof Error ? err.message : '') || 'Gagal menghapus pengguna';
             showToast(msg, 'error');
         } finally {
-            setDeleteModal({ isOpen: false, userId: '', userName: '' });
+            setIsDeletingUser(false);
         }
     };
 
     const handleCancelDelete = () => {
+        if (isDeletingUser) return;
         setDeleteModal({ isOpen: false, userId: '', userName: '' });
     };
 
@@ -792,17 +753,15 @@ export default function UserManagementPage() {
         setImportError(null);
         const file = e.target.files?.[0];
         if (!file) return;
-        const lowerName = file.name.toLowerCase();
-        const isAllowedExt =
-            lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls') || lowerName.endsWith('.csv');
-        if (!isAllowedExt) {
+        const fileErr = validateUploadFile(file, {
+            allowedExtensions: SPREADSHEET_UPLOAD_EXTENSIONS,
+            maxSizeMb: 5,
+            label: 'Berkas impor',
+        });
+        if (fileErr) {
             setImportFile(null);
-            setImportError('Format berkas harus .xlsx, .xls, atau .csv.');
-            return;
-        }
-        if (file.size > 5 * 1024 * 1024) {
-            setImportFile(null);
-            setImportError('Ukuran berkas melebihi batas maksimal 5MB.');
+            setImportError(fileErr);
+            e.target.value = '';
             return;
         }
         setImportFile(file);
@@ -847,7 +806,6 @@ export default function UserManagementPage() {
             ]);
             setUsers(freshUsers);
             if (freshSubjects) setSubjects(freshSubjects);
-            void fetchUserAuditLogs().then(setAuditLogs);
 
             setIsImportModalOpen(false);
             setImportFile(null);
@@ -935,21 +893,11 @@ export default function UserManagementPage() {
         <div className="w-full space-y-3 sm:space-y-4 pb-12">
             {/* TOAST FEEDBACK (Success & Error AF3) */}
             {toast && (
-                <div
-                    className={clsx(
-                        'fixed bottom-22 left-3.5 right-3.5 sm:left-auto md:bottom-6 sm:right-6 sm:max-w-sm z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-xl shadow-xl text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 duration-200 border',
-                        toast.type === 'error'
-                            ? 'bg-neutral-900 text-red-400 border-red-900/50'
-                            : 'bg-neutral-900 text-white border-neutral-800'
-                    )}
-                >
-                    {toast.type === 'error' ? (
-                        <AlertCircle className="h-4 w-4 text-red-400 shrink-0" />
-                    ) : (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                    )}
-                    <span className="min-w-0 break-words">{toast.message}</span>
-                </div>
+                <Toast
+                    message={toast.message}
+                    variant={toast.type}
+                    onClose={() => setToast(null)}
+                />
             )}
 
             {/* TOP HEADER (Desktop/Tablet md+ — di mobile App Bar + Toolbar ringkas menggantikan header & bar tombol bertumpuk) */}
@@ -1100,13 +1048,12 @@ export default function UserManagementPage() {
                 </div>
             </div>
 
-            {/* SECTION TABS MASTER PENGGUNA: Daftar Pengguna | Pemetaan Terpadu | Audit Log */}
+            {/* SECTION TABS MASTER PENGGUNA: Daftar Pengguna | Pemetaan Terpadu */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-white flex items-center gap-1 overflow-x-auto no-scrollbar !mt-0">
                 {(
                     [
                         { key: 'users' as const, label: 'Daftar Pengguna', icon: Users },
                         { key: 'mapping' as const, label: `Pemetaan Terpadu (${subjects.length})`, icon: Layers },
-                        { key: 'audit' as const, label: 'Audit Log', icon: History },
                     ] as const
                 ).map((tab) => {
                     const Icon = tab.icon;
@@ -1132,37 +1079,35 @@ export default function UserManagementPage() {
 
             {/* ALERT JIKA ADA KENDALA TOKEN HANGUS (401) ATAU ROLE BUKAN ADMIN (403): Flush edge-to-edge */}
             {authError && (
-                <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-4 border-b border-red-200 bg-red-50/40 !mt-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs animate-in fade-in duration-200">
-                    <div className="flex items-start gap-3 min-w-0">
-                        <div className="h-8 w-8 rounded-full bg-white text-[#D6001C] flex items-center justify-center shrink-0 mt-0.5 border border-red-200">
-                            <AlertCircle className="h-4 w-4" />
-                        </div>
-                        <div className="space-y-1 min-w-0">
-                            <h4 className="font-bold text-red-900 text-sm break-words">{authError.title}</h4>
-                            <p className="text-red-700 leading-relaxed max-w-3xl break-words">
-                                {authError.message}
-                            </p>
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
-                        {authError.actionUrl === '#retry' ? (
-                            <button
-                                type="button"
-                                onClick={loadInitialData}
-                                className="px-4 py-2 bg-neutral-900 hover:bg-black text-white font-semibold rounded-xl text-xs shadow-2xs transition-all cursor-pointer"
-                            >
-                                {authError.actionLabel}
-                            </button>
-                        ) : (
-                            <Link
-                                href={authError.actionUrl}
-                                className="px-4 py-2 bg-[#D6001C] hover:bg-[#A30015] text-white font-semibold rounded-xl text-xs shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1.5"
-                            >
-                                <span>{authError.actionLabel}</span>
-                                <ArrowRight className="h-3.5 w-3.5" />
-                            </Link>
-                        )}
-                    </div>
+                <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-3.5 border-b border-neutral-200 border-l-4 border-l-[#D6001C] bg-white !mt-0">
+                    <FormNotice
+                        variant="error"
+                        title={authError.title}
+                        className="border-0 shadow-none px-0 py-0"
+                        action={
+                            authError.actionUrl === '#retry' ? (
+                                <button
+                                    type="button"
+                                    onClick={loadInitialData}
+                                    className="px-3.5 py-2 bg-neutral-900 hover:bg-black text-white font-semibold rounded-lg text-xs transition-all cursor-pointer"
+                                >
+                                    {authError.actionLabel}
+                                </button>
+                            ) : (
+                                <Link
+                                    href={authError.actionUrl}
+                                    className="px-3.5 py-2 bg-[#D6001C] hover:bg-[#A30015] text-white font-semibold rounded-lg text-xs transition-all cursor-pointer inline-flex items-center gap-1.5"
+                                >
+                                    <span>{authError.actionLabel}</span>
+                                    <ArrowRight className="h-3.5 w-3.5" />
+                                </Link>
+                            )
+                        }
+                    >
+                        <p className="text-neutral-600 leading-relaxed max-w-3xl break-words">
+                            {authError.message}
+                        </p>
+                    </FormNotice>
                 </div>
             )}
 
@@ -1304,7 +1249,7 @@ export default function UserManagementPage() {
                                 </div>
                             </div>
 
-                            {/* DESKTOP/TABLET (md+): Filter Status, Mitra Industri, & Bidang/Kelas/Angkatan */}
+                            {/* DESKTOP/TABLET (md+): Filter Status, Mitra Industri, & Bidang/Kelas */}
                             <div className="hidden md:flex items-center gap-1.5 shrink-0">
                                 {roleFilter === 'student' && (
                                     <>
@@ -1314,7 +1259,6 @@ export default function UserManagementPage() {
                                                 onClick={() => {
                                                     setIsBidangFilterOpen((prev) => !prev);
                                                     setIsClassFilterOpen(false);
-                                                    setIsAngkatanFilterOpen(false);
                                                     setIsStatusFilterOpen(false);
                                                 }}
                                                 className={clsx(
@@ -1400,7 +1344,6 @@ export default function UserManagementPage() {
                                                     onClick={() => {
                                                         setIsClassFilterOpen((prev) => !prev);
                                                         setIsBidangFilterOpen(false);
-                                                        setIsAngkatanFilterOpen(false);
                                                         setIsStatusFilterOpen(false);
                                                     }}
                                                     className={clsx(
@@ -1478,93 +1421,12 @@ export default function UserManagementPage() {
                                             </div>
                                         )}
 
-                                        {availableAngkatans.length > 0 && (
-                                            <div className="relative shrink-0" ref={angkatanFilterRef}>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setIsAngkatanFilterOpen((prev) => !prev);
-                                                        setIsBidangFilterOpen(false);
-                                                        setIsClassFilterOpen(false);
-                                                        setIsStatusFilterOpen(false);
-                                                    }}
-                                                    className={clsx(
-                                                        'h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer',
-                                                        selectedAngkatan !== 'all'
-                                                            ? 'bg-neutral-900 text-white border-neutral-900 shadow-2xs'
-                                                            : 'bg-neutral-50 hover:bg-neutral-100 text-neutral-700 border-neutral-200/90 hover:text-black'
-                                                    )}
-                                                >
-                                                    <span className="truncate max-w-[100px]">
-                                                        {selectedAngkatan === 'all' ? 'Angkatan' : `Angk. ${selectedAngkatan}`}
-                                                    </span>
-                                                    <ChevronDown
-                                                        className={clsx(
-                                                            'h-3 w-3 transition-transform duration-150 shrink-0',
-                                                            isAngkatanFilterOpen && 'rotate-180',
-                                                            selectedAngkatan !== 'all' ? 'text-white/80' : 'text-neutral-400'
-                                                        )}
-                                                    />
-                                                </button>
-
-                                                {isAngkatanFilterOpen && (
-                                                    <div className="absolute right-0 top-full mt-1.5 w-44 bg-white border border-neutral-200 rounded-xl shadow-lg py-1 z-40 animate-in fade-in zoom-in-95 duration-100">
-                                                        <div className="px-3 py-1.5 text-[10px] font-semibold text-neutral-400 uppercase tracking-wider border-b border-neutral-100">
-                                                            Filter Angkatan
-                                                        </div>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => {
-                                                                setSelectedAngkatan('all');
-                                                                setIsAngkatanFilterOpen(false);
-                                                            }}
-                                                            className={clsx(
-                                                                'w-full px-3 py-2 text-left text-xs flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer',
-                                                                selectedAngkatan === 'all' ? 'text-[#D6001C] font-semibold bg-neutral-50' : 'text-neutral-700'
-                                                            )}
-                                                        >
-                                                            <span>Semua Angkatan</span>
-                                                            <span className="text-[10px] font-mono text-neutral-400 font-bold">
-                                                                {roleCounts.student}
-                                                            </span>
-                                                        </button>
-                                                        {availableAngkatans.map((angk) => {
-                                                            const isSelected = selectedAngkatan === angk;
-                                                            const count = users.filter(
-                                                                (u) => u.role === 'student' && (u.angkatan || '').trim() === angk
-                                                            ).length;
-                                                            return (
-                                                                <button
-                                                                    key={angk}
-                                                                    type="button"
-                                                                    onClick={() => {
-                                                                        setSelectedAngkatan(angk);
-                                                                        setIsAngkatanFilterOpen(false);
-                                                                    }}
-                                                                    className={clsx(
-                                                                        'w-full px-3 py-2 text-left text-xs flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer',
-                                                                        isSelected ? 'text-[#D6001C] font-semibold bg-neutral-50' : 'text-neutral-700'
-                                                                    )}
-                                                                >
-                                                                    <span>Angkatan {angk}</span>
-                                                                    <span className="text-[10px] font-mono px-1.5 py-0.2 rounded font-bold bg-neutral-100 text-neutral-600 shrink-0">
-                                                                        {count}
-                                                                    </span>
-                                                                </button>
-                                                            );
-                                                        })}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        )}
-
-                                        {(selectedBidang !== 'all' || selectedClass !== 'all' || selectedAngkatan !== 'all') && (
+                                        {(selectedBidang !== 'all' || selectedClass !== 'all') && (
                                             <button
                                                 type="button"
                                                 onClick={() => {
                                                     setSelectedBidang('all');
                                                     setSelectedClass('all');
-                                                    setSelectedAngkatan('all');
                                                 }}
                                                 className="h-8 px-2 text-xs font-semibold text-neutral-500 hover:text-neutral-800 inline-flex items-center gap-1 rounded-lg hover:bg-neutral-200/60 cursor-pointer shrink-0"
                                                 title="Reset filter siswa"
@@ -1584,7 +1446,6 @@ export default function UserManagementPage() {
                                             setIsMitraFilterOpen(false);
                                             setIsBidangFilterOpen(false);
                                             setIsClassFilterOpen(false);
-                                            setIsAngkatanFilterOpen(false);
                                         }}
                                         className={clsx(
                                             'h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer',
@@ -1801,22 +1662,6 @@ export default function UserManagementPage() {
                                             <ChevronDown className="h-3 w-3 opacity-70 shrink-0" />
                                         </button>
                                     )}
-
-                                    {availableAngkatans.length > 0 && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setMobileFilterSheet('angkatan')}
-                                            className={clsx(
-                                                'h-7 px-2.5 rounded-full border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors',
-                                                selectedAngkatan !== 'all'
-                                                    ? 'bg-neutral-900 text-white border-neutral-900'
-                                                    : 'bg-white text-neutral-700 border-neutral-200'
-                                            )}
-                                        >
-                                            <span>{selectedAngkatan === 'all' ? 'Angkatan' : `Angk. ${selectedAngkatan}`}</span>
-                                            <ChevronDown className="h-3 w-3 opacity-70 shrink-0" />
-                                        </button>
-                                    )}
                                 </>
                             )}
 
@@ -1865,7 +1710,6 @@ export default function UserManagementPage() {
                             {(roleFilter !== 'all' ||
                                 selectedBidang !== 'all' ||
                                 selectedClass !== 'all' ||
-                                selectedAngkatan !== 'all' ||
                                 statusFilter !== 'all' ||
                                 mitraFilter !== 'all') && (
                                 <button
@@ -1908,10 +1752,6 @@ export default function UserManagementPage() {
                 />
             )}
 
-            {activeMasterTab === 'audit' && (
-                <AuditLogPanel auditLogs={auditLogs} />
-            )}
-
             <UserSlideOverDrawer
                 isOpen={drawerState.isOpen}
                 mode={drawerState.mode}
@@ -1936,6 +1776,7 @@ export default function UserManagementPage() {
             <UserDeleteModal
                 isOpen={deleteModal.isOpen}
                 userName={deleteModal.userName}
+                isDeleting={isDeletingUser}
                 onCancel={handleCancelDelete}
                 onConfirm={handleConfirmDelete}
             />
@@ -1969,7 +1810,6 @@ export default function UserManagementPage() {
                                 {mobileFilterSheet === 'role' && 'Filter Role Pengguna'}
                                 {mobileFilterSheet === 'bidang' && 'Filter Bidang Siswa'}
                                 {mobileFilterSheet === 'class' && 'Filter Kelas Siswa'}
-                                {mobileFilterSheet === 'angkatan' && 'Filter Angkatan Siswa'}
                                 {mobileFilterSheet === 'status' && 'Filter Status Akun'}
                                 {mobileFilterSheet === 'mitra' && 'Filter Mitra Industri'}
                             </h3>
@@ -2101,54 +1941,6 @@ export default function UserManagementPage() {
                                                 )}
                                             >
                                                 <span>{clsName}</span>
-                                                <div className="flex items-center gap-2">
-                                                    <span className="text-xs font-mono text-neutral-400">{count}</span>
-                                                    {active && <Check className="h-4 w-4 text-[#D6001C]" />}
-                                                </div>
-                                            </button>
-                                        );
-                                    })}
-                                </>
-                            )}
-
-                            {mobileFilterSheet === 'angkatan' && (
-                                <>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setSelectedAngkatan('all');
-                                            setMobileFilterSheet(null);
-                                        }}
-                                        className={clsx(
-                                            'w-full px-4 py-3 text-left text-sm flex items-center justify-between cursor-pointer',
-                                            selectedAngkatan === 'all' ? 'bg-red-50/50 text-[#D6001C] font-semibold' : 'text-neutral-800'
-                                        )}
-                                    >
-                                        <span>Semua Angkatan</span>
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-xs font-mono text-neutral-400">{roleCounts.student}</span>
-                                            {selectedAngkatan === 'all' && <Check className="h-4 w-4 text-[#D6001C]" />}
-                                        </div>
-                                    </button>
-                                    {availableAngkatans.map((angk) => {
-                                        const active = selectedAngkatan === angk;
-                                        const count = users.filter(
-                                            (u) => u.role === 'student' && (u.angkatan || '').trim() === angk
-                                        ).length;
-                                        return (
-                                            <button
-                                                key={angk}
-                                                type="button"
-                                                onClick={() => {
-                                                    setSelectedAngkatan(angk);
-                                                    setMobileFilterSheet(null);
-                                                }}
-                                                className={clsx(
-                                                    'w-full px-4 py-3 text-left text-sm flex items-center justify-between cursor-pointer',
-                                                    active ? 'bg-red-50/50 text-[#D6001C] font-semibold' : 'text-neutral-800'
-                                                )}
-                                            >
-                                                <span>Angkatan {angk}</span>
                                                 <div className="flex items-center gap-2">
                                                     <span className="text-xs font-mono text-neutral-400">{count}</span>
                                                     {active && <Check className="h-4 w-4 text-[#D6001C]" />}

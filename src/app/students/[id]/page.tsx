@@ -26,6 +26,7 @@ import { getSafeAvatarUrl, getSafeImageUrl } from '@/utils/imageHelper';
 import { getSafeExternalUrl } from '@/utils/urlHelper';
 import { asRecord, extractArray, optStr, str } from '@/utils/apiHelpers';
 import { getArtifactMeta, parseStructuredReflection } from '@/components/features/logbook/types';
+import { FormNotice } from '@/components/ui/Toast';
 
 interface StudentJournalLog {
     journalId: string;
@@ -60,15 +61,33 @@ interface MonthlyAttendance {
     hadir: number;
 }
 
-function matchesStudentSemester(
-    rawDate: string | undefined,
-    semester: 'all' | 'ganjil' | 'genap'
-): boolean {
-    if (semester === 'all' || !rawDate) return true;
-    const match = String(rawDate).match(/(\d{4})-(\d{2})/);
-    const m = match ? Number(match[2]) : new Date(rawDate).getMonth() + 1;
-    if (!m || Number.isNaN(m)) return true;
-    return semester === 'ganjil' ? m >= 7 : m <= 6;
+interface PerkembanganRiwayatItem {
+    id: string;
+    mentorName: string;
+    kategoriMapping?: string;
+    catatanPerkembangan?: string;
+    kekuatanKompetensi?: string;
+    areaPenguatan?: string;
+    rekomendasiPengembangan?: string;
+    tindakLanjutPendampingan?: string;
+    createdAt?: string;
+}
+
+function mapPerkembanganRiwayat(rows: unknown[]): PerkembanganRiwayatItem[] {
+    return rows.map((raw, idx) => {
+        const r = asRecord(raw);
+        return {
+            id: str(r.id_riwayat_perkembangan ?? r.id ?? `riwayat-${idx}`),
+            mentorName: optStr(r.mentor_name) || 'Pengajar DTP',
+            kategoriMapping: optStr(r.kategori_mapping),
+            catatanPerkembangan: optStr(r.catatan_perkembangan),
+            kekuatanKompetensi: optStr(r.kekuatan_kompetensi),
+            areaPenguatan: optStr(r.area_penguatan),
+            rekomendasiPengembangan: optStr(r.rekomendasi_pengembangan),
+            tindakLanjutPendampingan: optStr(r.tindak_lanjut_pendampingan),
+            createdAt: optStr(r.created_at),
+        };
+    });
 }
 
 export default function StudentDetailPage() {
@@ -84,12 +103,16 @@ export default function StudentDetailPage() {
     const [studentLogbooks, setStudentLogbooks] = useState<StudentLogbookLog[]>([]);
     const [monthlyTrend, setMonthlyTrend] = useState<MonthlyAttendance[]>([]);
     const [isLoading, setIsLoading] = useState<boolean>(Boolean(studentId));
+    const [loadError, setLoadError] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState<'overview' | 'logbook' | 'journal' | 'portfolio' | 'competitions'>('overview');
-    const [selectedSemester, setSelectedSemester] = useState<'all' | 'ganjil' | 'genap'>('all');
 
     const [catatanPerkembangan, setCatatanPerkembangan] = useState('');
+    const [kekuatanKompetensi, setKekuatanKompetensi] = useState('');
+    const [areaPenguatan, setAreaPenguatan] = useState('');
     const [rekomendasiPengembangan, setRekomendasiPengembangan] = useState('');
     const [tindakLanjutPendampingan, setTindakLanjutPendampingan] = useState('');
+    const [perkembanganHistory, setPerkembanganHistory] = useState<PerkembanganRiwayatItem[]>([]);
+    const [showAllRiwayat, setShowAllRiwayat] = useState(false);
     const [isSavingCatatan, setIsSavingCatatan] = useState(false);
     const [catatanMsg, setCatatanMsg] = useState<string | null>(null);
 
@@ -103,7 +126,8 @@ export default function StudentDetailPage() {
                 journalService.getAll().catch(() => [] as JournalEntry[]),
                 attendanceService.getRekapPresensi().catch(() => null),
                 logbookService.getAll().catch(() => []),
-            ]).then(([sData, allProjects, allPrestasi, allJournals, rekapData, logbookData]) => {
+                canEditCatatan ? userService.getPerkembanganRiwayat(studentId).catch(() => []) : Promise.resolve([]),
+            ]).then(([sData, allProjects, allPrestasi, allJournals, rekapData, logbookData, riwayatRaw]) => {
                 if (isMounted) {
                     // Presensi riil dari database presensi_siswa (Quick Journal)
                     const rekapList = extractArray(rekapData);
@@ -265,17 +289,22 @@ export default function StudentDetailPage() {
                     setCatatanPerkembangan(sData?.catatan_perkembangan || '');
                     setRekomendasiPengembangan(sData?.rekomendasi_pengembangan || '');
                     setTindakLanjutPendampingan(sData?.tindak_lanjut_pendampingan || '');
+                    const mappedRiwayat = mapPerkembanganRiwayat(Array.isArray(riwayatRaw) ? riwayatRaw : []);
+                    setPerkembanganHistory(mappedRiwayat);
+                    setKekuatanKompetensi(mappedRiwayat[0]?.kekuatanKompetensi || '');
+                    setAreaPenguatan(mappedRiwayat[0]?.areaPenguatan || '');
                     setStudentJournals(matchingJournals);
                     setIsLoading(false);
                 }
             }).catch(() => {
                 if (isMounted) {
                     setStudent(null);
+                    setLoadError('Gagal memuat data detail siswa dari server. Periksa koneksi lalu muat ulang.');
                     setIsLoading(false);
                 }
             });
         return () => { isMounted = false; };
-    }, [studentId]);
+    }, [studentId, canEditCatatan]);
 
     if (isLoading) {
         return (
@@ -289,11 +318,15 @@ export default function StudentDetailPage() {
     if (!student) {
         return (
             <div className="w-full max-w-[1680px] mx-auto py-20 text-center">
-                <div className="h-14 w-14 rounded-full bg-white text-[#D6001C] flex items-center justify-center mx-auto mb-3 border border-red-300">
+                <div className="h-14 w-14 rounded-full bg-white text-[#D6001C] flex items-center justify-center mx-auto mb-3 border border-neutral-200 border-t-2 border-t-[#D6001C]">
                     <AlertTriangle className="h-6 w-6" />
                 </div>
-                <h2 className="text-lg font-bold text-neutral-900 mb-1">Siswa Tidak Ditemukan</h2>
-                <p className="text-xs text-neutral-500 mb-5">ID siswa &ldquo;{studentId}&rdquo; tidak terdaftar atau belum dapat diakses oleh akun Anda.</p>
+                <h2 className="text-lg font-bold text-neutral-900 mb-1">
+                    {loadError ? 'Gagal Memuat Data Siswa' : 'Siswa Tidak Ditemukan'}
+                </h2>
+                <p className="text-xs text-neutral-500 mb-5">
+                    {loadError || `ID siswa "${studentId}" tidak terdaftar atau belum dapat diakses oleh akun Anda.`}
+                </p>
                 <Link
                     href="/students"
                     className="inline-flex items-center gap-1.5 px-4 py-2 bg-neutral-900 hover:bg-black text-white text-xs font-semibold rounded-xl transition-all shadow-2xs"
@@ -305,96 +338,70 @@ export default function StudentDetailPage() {
         );
     }
 
-    const scopedStudentJournals = studentJournals.filter((j) =>
-        matchesStudentSemester(j.date, selectedSemester)
-    );
-    const scopedStudentLogbooks = studentLogbooks.filter((lb) =>
-        matchesStudentSemester(lb.date, selectedSemester)
-    );
-    const scopedMonthlyTrend = monthlyTrend.filter((m) =>
-        matchesStudentSemester(m.monthKey, selectedSemester)
-    );
-    const scopedStudentPrestasi = studentPrestasi.filter((pr) =>
-        matchesStudentSemester(pr.created_at, selectedSemester)
-    );
-
     const analysis = analyzeStudent(student);
-    const baseAssessment = student.assessment || { tercapai: 0, proses: 0, pendampingan: 0 };
-    const assessmentStats =
-        selectedSemester === 'all'
-            ? baseAssessment
-            : scopedStudentJournals.reduce(
-                  (acc, j) => {
-                      if (j.understanding === 'green' || j.capaian === 'tercapai') acc.tercapai += 1;
-                      else if (j.understanding === 'red' || j.capaian === 'pendampingan') acc.pendampingan += 1;
-                      else acc.proses += 1;
-                      return acc;
-                  },
-                  { tercapai: 0, proses: 0, pendampingan: 0 }
-              );
+    const assessmentStats = student.assessment || { tercapai: 0, proses: 0, pendampingan: 0 };
     const totalAssessment = assessmentStats.tercapai + assessmentStats.proses + assessmentStats.pendampingan;
     const assessmentPassPct = totalAssessment > 0 ? Math.round((assessmentStats.tercapai / totalAssessment) * 100) : 0;
 
-    const baseLogbookStats = student.logbook || { green: 0, yellow: 0, red: 0 };
-    const logbookStats =
-        selectedSemester === 'all'
-            ? baseLogbookStats
-            : scopedStudentLogbooks.reduce(
-                  (acc, lb) => {
-                      if (lb.status === 'hijau' || lb.status === 'green') acc.green += 1;
-                      else if (lb.status === 'merah' || lb.status === 'red') acc.red += 1;
-                      else acc.yellow += 1;
-                      return acc;
-                  },
-                  { green: 0, yellow: 0, red: 0 }
-              );
+    const logbookStats = student.logbook || { green: 0, yellow: 0, red: 0 };
     const totalLogbook = logbookStats.green + logbookStats.yellow + logbookStats.red;
     const logbookGreenPct = totalLogbook > 0 ? Math.round((logbookStats.green / totalLogbook) * 100) : 0;
 
-    const scopedAttendancePct = (() => {
-        if (selectedSemester === 'all') return student.attendance ?? null;
-        if (scopedMonthlyTrend.length > 0) {
-            const totalSesi = scopedMonthlyTrend.reduce((acc, m) => acc + m.total, 0);
-            const totalHadir = scopedMonthlyTrend.reduce((acc, m) => acc + m.hadir, 0);
-            return totalSesi > 0 ? Math.round((totalHadir / totalSesi) * 100) : null;
-        }
-        if (scopedStudentJournals.length > 0) {
-            const hadirCount = scopedStudentJournals.filter((j) => j.attendance === 'H').length;
-            return Math.round((hadirCount / scopedStudentJournals.length) * 100);
-        }
-        return null;
-    })();
+    const attendancePct = student.attendance ?? null;
 
     const handleSaveCatatanPerkembangan = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!student) return;
         const c1 = catatanPerkembangan.trim();
+        const cStrength = kekuatanKompetensi.trim();
+        const cImprove = areaPenguatan.trim();
         const c2 = rekomendasiPengembangan.trim();
         const c3 = tindakLanjutPendampingan.trim();
-        if (!c1 && !c2 && !c3) {
-            setCatatanMsg('Isi minimal satu catatan perkembangan, rekomendasi, atau rencana tindak lanjut sebelum menyimpan.');
+        if (!c1 && !cStrength && !cImprove && !c2 && !c3) {
+            setCatatanMsg('Isi minimal satu kolom catatan, kekuatan, area penguatan, rekomendasi, atau tindak lanjut sebelum menyimpan.');
             return;
         }
         setIsSavingCatatan(true);
         setCatatanMsg(null);
         try {
             const updated = await userService.updateCatatanPerkembangan(student.id, {
-                catatan_perkembangan: catatanPerkembangan.trim(),
-                rekomendasi_pengembangan: rekomendasiPengembangan.trim(),
-                tindak_lanjut_pendampingan: tindakLanjutPendampingan.trim(),
+                catatan_perkembangan: c1,
+                kekuatan_kompetensi: cStrength,
+                area_penguatan: cImprove,
+                rekomendasi_pengembangan: c2,
+                tindak_lanjut_pendampingan: c3,
             });
             setStudent((prev) =>
                 prev
                     ? {
                           ...prev,
-                          catatan_perkembangan: updated?.catatan_perkembangan ?? catatanPerkembangan.trim(),
-                          rekomendasi_pengembangan: updated?.rekomendasi_pengembangan ?? rekomendasiPengembangan.trim(),
-                          tindak_lanjut_pendampingan: updated?.tindak_lanjut_pendampingan ?? tindakLanjutPendampingan.trim(),
+                          catatan_perkembangan: updated?.catatan_perkembangan ?? c1,
+                          rekomendasi_pengembangan: updated?.rekomendasi_pengembangan ?? c2,
+                          tindak_lanjut_pendampingan: updated?.tindak_lanjut_pendampingan ?? c3,
                           updated_by_mentor: updated?.updated_by_mentor ?? prev.updated_by_mentor,
                       }
                     : null
             );
-            setCatatanMsg('Catatan & tindak lanjut berhasil disimpan.');
+            const freshHistory = await userService.getPerkembanganRiwayat(student.id).catch(() => []);
+            const mappedFresh = mapPerkembanganRiwayat(freshHistory);
+            if (mappedFresh.length > 0) {
+                setPerkembanganHistory(mappedFresh);
+            } else {
+                setPerkembanganHistory((prev) => [
+                    {
+                        id: `riwayat-${Date.now()}`,
+                        mentorName: updated?.updated_by_mentor || student.updated_by_mentor || 'Pengajar DTP',
+                        catatanPerkembangan: c1,
+                        kekuatanKompetensi: cStrength,
+                        areaPenguatan: cImprove,
+                        rekomendasiPengembangan: c2,
+                        tindakLanjutPendampingan: c3,
+                        createdAt: new Date().toISOString(),
+                    },
+                    ...prev,
+                ]);
+            }
+            setCatatanMsg('Catatan & riwayat perkembangan berhasil disimpan.');
         } catch {
             setCatatanMsg('Gagal menyimpan catatan perkembangan siswa.');
         } finally {
@@ -418,8 +425,8 @@ export default function StudentDetailPage() {
         {
             title: 'Kehadiran Sesi Belajar',
             threshold: '≥ 90%',
-            current: scopedAttendancePct !== null ? `${scopedAttendancePct}%` : '—',
-            met: scopedAttendancePct !== null && scopedAttendancePct >= 90,
+            current: attendancePct !== null ? `${attendancePct}%` : '—',
+            met: attendancePct !== null && attendancePct >= 90,
         },
         {
             title: 'Capaian Asesmen KBM',
@@ -444,10 +451,10 @@ export default function StudentDetailPage() {
 
     const tabs = [
         { key: 'overview' as const, label: 'Kualifikasi & Profil', count: null },
-        { key: 'logbook' as const, label: 'Logbook Siswa (H/K/M)', count: scopedStudentLogbooks.length },
-        { key: 'journal' as const, label: 'Asesmen KBM (T/P/P)', count: scopedStudentJournals.length },
+        { key: 'logbook' as const, label: 'Logbook Siswa (H/K/M)', count: studentLogbooks.length },
+        { key: 'journal' as const, label: 'Asesmen KBM (T/P/P)', count: studentJournals.length },
         { key: 'portfolio' as const, label: 'Karya Portofolio', count: studentProjects.length },
-        { key: 'competitions' as const, label: 'Prestasi & Lomba', count: scopedStudentPrestasi.length },
+        { key: 'competitions' as const, label: 'Prestasi & Lomba', count: studentPrestasi.length },
     ];
 
     return (
@@ -559,36 +566,6 @@ export default function StudentDetailPage() {
                 </div>
             </div>
 
-            {/* ── SWITCHER SEMESTER RIWAYAT PERKEMBANGAN ── */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <span className="text-xs font-semibold text-neutral-600">
-                    Periode Perkembangan:
-                </span>
-                <div className="inline-flex items-center p-0.5 bg-neutral-100 border border-neutral-200 rounded-xl">
-                    {(
-                        [
-                            { key: 'all', label: 'Semua Semester' },
-                            { key: 'ganjil', label: 'Sem. Ganjil (Jul–Des)' },
-                            { key: 'genap', label: 'Sem. Genap (Jan–Jun)' },
-                        ] as const
-                    ).map((opt) => (
-                        <button
-                            key={opt.key}
-                            type="button"
-                            onClick={() => setSelectedSemester(opt.key)}
-                            className={clsx(
-                                'h-8.5 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap',
-                                selectedSemester === opt.key
-                                    ? 'bg-white text-neutral-900 shadow-2xs font-bold'
-                                    : 'text-neutral-600 hover:text-neutral-900'
-                            )}
-                        >
-                            {opt.label}
-                        </button>
-                    ))}
-                </div>
-            </div>
-
             {/* ── 4 KPI METRICS: Compact Flush Edge-to-Edge Strip ── */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-2 sm:py-3 mt-2 sm:mt-3">
                 <div className="grid grid-cols-4 divide-x divide-neutral-200/80 text-center">
@@ -599,12 +576,12 @@ export default function StudentDetailPage() {
                         </span>
                         <div className="mt-0.5 flex items-baseline justify-center gap-0.5">
                             <span className="text-sm sm:text-2xl font-black font-mono text-neutral-900 tracking-tight">
-                                {scopedAttendancePct !== null ? `${scopedAttendancePct}%` : '—'}
+                                {attendancePct !== null ? `${attendancePct}%` : '—'}
                             </span>
                         </div>
                         <p className="hidden sm:block text-[11px] text-neutral-500 truncate mt-0.5">
-                            {scopedAttendancePct !== null
-                                ? (scopedAttendancePct >= 90 ? 'Target ≥90%' : 'Bimbingan')
+                            {attendancePct !== null
+                                ? (attendancePct >= 90 ? 'Target ≥90%' : 'Bimbingan')
                                 : 'Belum Ada'}
                         </p>
                     </div>
@@ -667,7 +644,7 @@ export default function StudentDetailPage() {
                             <span className="hidden sm:inline text-xs font-semibold text-neutral-400">Karya</span>
                         </div>
                         <p className="hidden sm:block text-[11px] text-neutral-500 truncate mt-0.5">
-                            {scopedStudentPrestasi.length > 0 ? `${scopedStudentPrestasi.length} Prestasi` : 'Target ≥2 Karya'}
+                            {studentPrestasi.length > 0 ? `${studentPrestasi.length} Prestasi` : 'Target ≥2 Karya'}
                         </p>
                     </div>
                 </div>
@@ -792,12 +769,41 @@ export default function StudentDetailPage() {
 
                             {canEditCatatan ? (
                                 <form onSubmit={handleSaveCatatanPerkembangan} noValidate className="space-y-3 bg-white rounded-xl border border-neutral-200/90 p-3.5 sm:p-4">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-emerald-800 mb-1">
+                                                Kekuatan Kompetensi (Strength)
+                                            </label>
+                                            <textarea
+                                                rows={2}
+                                                maxLength={1000}
+                                                value={kekuatanKompetensi}
+                                                onChange={(e) => setKekuatanKompetensi(e.target.value)}
+                                                placeholder="Kelebihan atau kompetensi yang sudah menonjol..."
+                                                className="w-full p-2.5 rounded-lg border border-neutral-200 text-base sm:text-xs text-neutral-800 focus:outline-none focus:border-neutral-900 resize-none"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-amber-800 mb-1">
+                                                Kompetensi Perlu Diperkuat
+                                            </label>
+                                            <textarea
+                                                rows={2}
+                                                maxLength={1000}
+                                                value={areaPenguatan}
+                                                onChange={(e) => setAreaPenguatan(e.target.value)}
+                                                placeholder="Materi atau keterampilan yang perlu diperkuat..."
+                                                className="w-full p-2.5 rounded-lg border border-neutral-200 text-base sm:text-xs text-neutral-800 focus:outline-none focus:border-neutral-900 resize-none"
+                                            />
+                                        </div>
+                                    </div>
                                     <div>
                                         <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
                                             Catatan Perkembangan Kompetensi
                                         </label>
                                         <textarea
                                             rows={2}
+                                            maxLength={1000}
                                             value={catatanPerkembangan}
                                             onChange={(e) => setCatatanPerkembangan(e.target.value)}
                                             placeholder="Ringkasan perkembangan siswa..."
@@ -810,6 +816,7 @@ export default function StudentDetailPage() {
                                         </label>
                                         <textarea
                                             rows={2}
+                                            maxLength={1000}
                                             value={rekomendasiPengembangan}
                                             onChange={(e) => setRekomendasiPengembangan(e.target.value)}
                                             placeholder="Rekomendasi lomba atau fokus keahlian..."
@@ -822,27 +829,23 @@ export default function StudentDetailPage() {
                                         </label>
                                         <textarea
                                             rows={2}
+                                            maxLength={1000}
                                             value={tindakLanjutPendampingan}
                                             onChange={(e) => setTindakLanjutPendampingan(e.target.value)}
                                             placeholder="Langkah pendampingan sesi berikutnya..."
                                             className="w-full p-2.5 rounded-lg border border-neutral-200 text-base sm:text-xs text-neutral-800 focus:outline-none focus:border-neutral-900 resize-none"
                                         />
                                     </div>
-                                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                                        {catatanMsg ? (
-                                            <span
-                                                className={clsx(
-                                                    'text-[11px] font-semibold',
-                                                    catatanMsg.includes('Isi minimal') || catatanMsg.includes('Gagal')
-                                                        ? 'text-[#D6001C]'
-                                                        : 'text-emerald-700'
-                                                )}
-                                            >
-                                                {catatanMsg}
-                                            </span>
-                                        ) : (
-                                            <span className="text-[10px] text-neutral-400">Tersimpan langsung ke profil siswa</span>
-                                        )}
+                                    {catatanMsg && (
+                                        <FormNotice
+                                            variant={catatanMsg.includes('Isi minimal') || catatanMsg.includes('Gagal') ? 'error' : 'success'}
+                                            onClose={() => setCatatanMsg(null)}
+                                        >
+                                            {catatanMsg}
+                                        </FormNotice>
+                                    )}
+                                    <div className="flex items-center justify-between gap-2 pt-1">
+                                        <span className="text-[10px] text-neutral-400">Tersimpan langsung ke profil &amp; riwayat siswa</span>
                                         <button
                                             type="submit"
                                             disabled={isSavingCatatan}
@@ -854,6 +857,18 @@ export default function StudentDetailPage() {
                                 </form>
                             ) : (
                                 <div className="space-y-2 bg-neutral-50/70 rounded-xl border border-neutral-200/80 p-3.5 text-xs">
+                                    {(kekuatanKompetensi || areaPenguatan) && (
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pb-2 border-b border-neutral-200/70">
+                                            <div>
+                                                <span className="text-[10px] font-bold uppercase text-emerald-700 block">Kekuatan Kompetensi</span>
+                                                <p className="text-neutral-800 mt-0.5">{kekuatanKompetensi || 'Belum diisi.'}</p>
+                                            </div>
+                                            <div>
+                                                <span className="text-[10px] font-bold uppercase text-amber-700 block">Perlu Diperkuat</span>
+                                                <p className="text-neutral-800 mt-0.5">{areaPenguatan || 'Belum diisi.'}</p>
+                                            </div>
+                                        </div>
+                                    )}
                                     <div>
                                         <span className="text-[10px] font-bold uppercase text-neutral-400 block">Catatan Perkembangan</span>
                                         <p className="text-neutral-800 mt-0.5">{student.catatan_perkembangan || 'Belum ada catatan perkembangan.'}</p>
@@ -865,6 +880,68 @@ export default function StudentDetailPage() {
                                     <div>
                                         <span className="text-[10px] font-bold uppercase text-neutral-400 block">Tindak Lanjut Pendampingan</span>
                                         <p className="text-neutral-800 mt-0.5">{student.tindak_lanjut_pendampingan || 'Belum ada rencana tindak lanjut.'}</p>
+                                    </div>
+                                </div>
+                            )}
+
+                            {perkembanganHistory.length > 0 && (
+                                <div className="space-y-2 pt-2">
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                                            Riwayat Catatan Perkembangan ({perkembanganHistory.length})
+                                        </span>
+                                        {perkembanganHistory.length > 2 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowAllRiwayat((prev) => !prev)}
+                                                className="text-[11px] font-semibold text-[#D6001C] hover:underline cursor-pointer"
+                                            >
+                                                {showAllRiwayat ? 'Ringkas' : `Lihat Semua (${perkembanganHistory.length})`}
+                                            </button>
+                                        )}
+                                    </div>
+                                    <div className="divide-y divide-neutral-100 border border-neutral-200/80 rounded-xl bg-white overflow-hidden">
+                                        {(showAllRiwayat ? perkembanganHistory : perkembanganHistory.slice(0, 2)).map((item) => (
+                                            <div key={item.id} className="p-3 space-y-1.5 text-xs">
+                                                <div className="flex items-center justify-between gap-2 text-[11px] text-neutral-500">
+                                                    <span className="font-semibold text-neutral-800">{item.mentorName}</span>
+                                                    <span className="font-mono text-[10px]">
+                                                        {item.createdAt
+                                                            ? new Date(item.createdAt).toLocaleDateString('id-ID', {
+                                                                  day: '2-digit',
+                                                                  month: 'short',
+                                                                  year: 'numeric',
+                                                              })
+                                                            : 'Tercatat'}
+                                                    </span>
+                                                </div>
+                                                {item.kekuatanKompetensi && (
+                                                    <p className="text-[11px] text-neutral-700">
+                                                        <span className="font-semibold text-emerald-700">Kekuatan:</span> {item.kekuatanKompetensi}
+                                                    </p>
+                                                )}
+                                                {item.areaPenguatan && (
+                                                    <p className="text-[11px] text-neutral-700">
+                                                        <span className="font-semibold text-amber-700">Perlu Diperkuat:</span> {item.areaPenguatan}
+                                                    </p>
+                                                )}
+                                                {item.catatanPerkembangan && (
+                                                    <p className="text-[11px] text-neutral-700">
+                                                        <span className="font-semibold text-neutral-800">Catatan:</span> {item.catatanPerkembangan}
+                                                    </p>
+                                                )}
+                                                {item.rekomendasiPengembangan && (
+                                                    <p className="text-[11px] text-neutral-600">
+                                                        <span className="font-semibold text-neutral-700">Rekomendasi:</span> {item.rekomendasiPengembangan}
+                                                    </p>
+                                                )}
+                                                {item.tindakLanjutPendampingan && (
+                                                    <p className="text-[11px] text-neutral-600">
+                                                        <span className="font-semibold text-neutral-700">Tindak Lanjut:</span> {item.tindakLanjutPendampingan}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        ))}
                                     </div>
                                 </div>
                             )}
@@ -975,21 +1052,21 @@ export default function StudentDetailPage() {
                                 <h3 className="font-bold text-xs sm:text-sm text-neutral-900">
                                     Tren Kehadiran Bulanan
                                 </h3>
-                                {scopedMonthlyTrend.length > 0 && (
+                                {monthlyTrend.length > 0 && (
                                     <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-neutral-700 bg-white border border-neutral-200 px-2 py-0.5 rounded">
                                         <span className={clsx(
                                             "w-1.5 h-1.5 rounded-full",
-                                            (scopedAttendancePct ?? 0) >= 90 ? "bg-emerald-500" : "bg-amber-500"
+                                            (attendancePct ?? 0) >= 90 ? "bg-emerald-500" : "bg-amber-500"
                                         )} />
-                                        {(scopedAttendancePct ?? 0) >= 90 ? 'Konsisten (≥90%)' : 'Perlu Pendampingan'}
+                                        {(attendancePct ?? 0) >= 90 ? 'Konsisten (≥90%)' : 'Perlu Pendampingan'}
                                     </span>
                                 )}
                             </div>
 
                             {/* Bar Chart Bars */}
-                            {scopedMonthlyTrend.length > 0 ? (
+                            {monthlyTrend.length > 0 ? (
                                 <div className="flex items-end justify-between gap-2 sm:gap-3 pt-2 pb-1 h-28 sm:h-32 px-1 border-b border-neutral-100">
-                                    {scopedMonthlyTrend.map((m, idx) => {
+                                    {monthlyTrend.map((m, idx) => {
                                         const isTargetMet = m.value >= 90;
                                         return (
                                             <div key={idx} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
@@ -1021,7 +1098,7 @@ export default function StudentDetailPage() {
                             <div className="flex items-center justify-between text-[11px] text-neutral-500 pt-0.5">
                                 <span>Rata-rata Kehadiran</span>
                                 <span className="font-mono font-bold text-neutral-900">
-                                    {scopedAttendancePct !== null ? `${scopedAttendancePct}%` : '—'}
+                                    {attendancePct !== null ? `${attendancePct}%` : '—'}
                                 </span>
                             </div>
                         </div>
@@ -1035,7 +1112,7 @@ export default function StudentDetailPage() {
                     <div className="flex items-center justify-between pb-1">
                         <div>
                             <h3 className="text-xs sm:text-sm font-bold text-neutral-900">
-                                Logbook Mandiri Siswa ({scopedStudentLogbooks.length})
+                                Logbook Mandiri Siswa ({studentLogbooks.length})
                             </h3>
                             <p className="text-[10px] sm:text-xs text-neutral-500 mt-0.5">
                                 Riwayat refleksi mandiri, solusi, dan bukti praktik siswa.
@@ -1043,9 +1120,9 @@ export default function StudentDetailPage() {
                         </div>
                     </div>
 
-                    {scopedStudentLogbooks.length > 0 ? (
+                    {studentLogbooks.length > 0 ? (
                         <div className="-mx-3.5 sm:mx-0 bg-white border-y sm:border border-neutral-200/90 sm:rounded-2xl divide-y divide-neutral-100">
-                            {scopedStudentLogbooks.map((lb) => {
+                            {studentLogbooks.map((lb) => {
                                 const isGreen = lb.status === 'hijau' || lb.status === 'green';
                                 const isRed = lb.status === 'merah' || lb.status === 'red';
                                 const parsed = parseStructuredReflection(lb.activity);
@@ -1145,7 +1222,7 @@ export default function StudentDetailPage() {
                     <div className="flex items-center justify-between pb-1">
                         <div>
                             <h3 className="text-xs sm:text-sm font-bold text-neutral-900">
-                                Asesmen KBM Pengajar ({scopedStudentJournals.length})
+                                Asesmen KBM Pengajar ({studentJournals.length})
                             </h3>
                             <p className="text-[10px] sm:text-xs text-neutral-500 mt-0.5">
                                 Daftar evaluasi objektif dan penilaian capaian kompetensi oleh pengajar pada setiap sesi KBM.
@@ -1153,11 +1230,11 @@ export default function StudentDetailPage() {
                         </div>
                     </div>
 
-                    {scopedStudentJournals.length > 0 ? (
+                    {studentJournals.length > 0 ? (
                         <>
                             {/* Mobile Feed View (block md:hidden, Edge-to-Edge Clean List) */}
                             <div className="block md:hidden -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 divide-y divide-neutral-100 border-t border-b border-neutral-200/80 bg-white">
-                                {scopedStudentJournals.map((log, index) => (
+                                {studentJournals.map((log, index) => (
                                     <div key={index} className="py-3 space-y-1.5">
                                         <div className="flex items-center justify-between text-[11px]">
                                             <span className="font-mono text-neutral-500 text-[10px]">{log.date}</span>
@@ -1241,7 +1318,7 @@ export default function StudentDetailPage() {
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-neutral-100 bg-white">
-                                        {scopedStudentJournals.map((log, index) => (
+                                        {studentJournals.map((log, index) => (
                                             <tr key={index} className="hover:bg-neutral-50/70 transition-colors">
                                                 <td className="py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 font-mono text-neutral-700 whitespace-nowrap">
                                                     {log.date}
@@ -1547,7 +1624,7 @@ export default function StudentDetailPage() {
                     <div className="flex items-center justify-between pb-1">
                         <div>
                             <h3 className="text-xs sm:text-sm font-bold text-neutral-900">
-                                Rekam Jejak Prestasi &amp; Kompetisi ({scopedStudentPrestasi.length})
+                                Rekam Jejak Prestasi &amp; Kompetisi ({studentPrestasi.length})
                             </h3>
                             <p className="text-[10px] sm:text-xs text-neutral-500 mt-0.5">
                                 Riwayat kejuaraan LKS, Hackathon, dan sertifikasi keahlian yang telah ditambahkan.
@@ -1555,11 +1632,11 @@ export default function StudentDetailPage() {
                         </div>
                     </div>
 
-                    {scopedStudentPrestasi.length > 0 ? (
+                    {studentPrestasi.length > 0 ? (
                         <>
                             {/* Mobile Feed View */}
                             <div className="block md:hidden -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 divide-y divide-neutral-100 border-t border-b border-neutral-200/80 bg-white">
-                                {scopedStudentPrestasi.map((comp) => (
+                                {studentPrestasi.map((comp) => (
                                     <div key={comp.id_riwayat || comp.id} className="py-3 space-y-1.5">
                                         <div className="flex items-center justify-between gap-2">
                                             <h4 className="text-xs font-bold text-neutral-900 truncate">
@@ -1607,7 +1684,7 @@ export default function StudentDetailPage() {
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-neutral-100 bg-white">
-                                        {scopedStudentPrestasi.map((comp) => (
+                                        {studentPrestasi.map((comp) => (
                                             <tr key={comp.id_riwayat || comp.id} className="hover:bg-neutral-50/70 transition-colors">
                                                 <td className="py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3">
                                                     <div className="flex items-center gap-3">

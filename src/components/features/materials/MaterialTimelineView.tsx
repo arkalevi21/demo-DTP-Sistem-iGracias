@@ -162,7 +162,6 @@ function MaterialItemContent({
     const hasLink = Boolean(mat.contentUrl && mat.contentUrl !== '#');
     const attachmentCount = mat.lampiran?.length || (hasLink ? 1 : 0);
     const typeLabel = summarizeMaterialAttachments(mat);
-    const modeLabel = mat.learningMode === 'praktik' ? 'Praktik' : mat.learningMode === 'teori' ? 'Teori' : null;
 
     return (
         <div className="flex items-center justify-between gap-2.5 sm:gap-3.5 py-0.5">
@@ -199,12 +198,6 @@ function MaterialItemContent({
                         <>
                             <span className="text-neutral-300">·</span>
                             <span>{mat.subject}</span>
-                        </>
-                    )}
-                    {modeLabel && (
-                        <>
-                            <span className="text-neutral-300">·</span>
-                            <span className="font-medium text-neutral-700">{modeLabel}</span>
                         </>
                     )}
                     {typeLabel && (

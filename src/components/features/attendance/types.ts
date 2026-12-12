@@ -96,6 +96,11 @@ export interface StatusConfig {
     symbolClass: string;
 }
 
+export function isPendingCorrectionSession(statusKoreksi?: string | null): boolean {
+    const s = String(statusKoreksi || '').toLowerCase();
+    return s === 'diajukan' || s === 'menunggu';
+}
+
 export const STATUS_CONFIG: Record<string, StatusConfig> = {
     hadir: {
         label: 'Hadir',

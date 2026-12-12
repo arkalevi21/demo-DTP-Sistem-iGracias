@@ -61,6 +61,7 @@ interface StudentDashboardUser extends AppUserDTO {
         id_bidang?: string;
         kode_bidang?: string;
         nama_bidang?: string;
+        target_kompetensi?: string;
         pengajar?: StudentTeacherInfo[];
     };
     rekomendasi_pengembangan?: string;
@@ -135,7 +136,7 @@ export const StudentDashboard: React.FC = () => {
                 let resolvedBidang: Partial<SubjectDTO> | null = currentUser?.bidang_kompetensi || null;
                 let teachersList: StudentTeacherInfo[] = currentUser?.bidang_kompetensi?.pengajar || [];
 
-                if (studentBidangId && teachersList.length === 0) {
+                if (studentBidangId && (teachersList.length === 0 || !resolvedBidang?.target_kompetensi)) {
                     try {
                         const fetchedBidang = await subjectService.getById(studentBidangId);
                         if (fetchedBidang) {
@@ -298,6 +299,8 @@ export const StudentDashboard: React.FC = () => {
         (user?.subject && user.subject !== 'Bidang Keahlian' ? user.subject : '') ||
         'Belum memilih bidang';
     const studentBidangCode = bidang?.kode_bidang || user?.bidang_kompetensi?.kode_bidang || 'DTP';
+    const targetKompetensi =
+        bidang?.target_kompetensi || user?.bidang_kompetensi?.target_kompetensi || '';
     const studentIdentifier =
         user?.nomor_induk && user.nomor_induk !== '-'
             ? user.nomor_induk
@@ -804,7 +807,17 @@ export const StudentDashboard: React.FC = () => {
                             )}
                         </div>
 
-                        {/* Progres Capaian Kurikulum */}
+                        {/* Target Kompetensi Bidang & Progres Capaian Kurikulum */}
+                        {targetKompetensi && (
+                            <div className="pt-2 border-t border-neutral-100 space-y-1">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block">
+                                    Target Kompetensi {studentBidangCode}
+                                </span>
+                                <p className="text-xs text-neutral-700 leading-relaxed">
+                                    {targetKompetensi}
+                                </p>
+                            </div>
+                        )}
                         <div className="pt-2 border-t border-neutral-100 space-y-1.5">
                             <div className="flex items-center justify-between text-[11px] font-mono">
                                 <span className="font-bold text-neutral-700">Progres Modul Kejuruan</span>

@@ -54,6 +54,59 @@ export interface JournalMonthSummary {
     thursdayCount: number;
 }
 
+export interface MissingJournalSessionItem {
+    bidangName: string;
+    dateIso: string;
+    materialTitle: string;
+    trackLabel: 'Rabu • Internal' | 'Kamis • Industri';
+}
+
+/**
+ * Mendeteksi sesi materi terjadwal yang tanggalnya sudah lewat namun belum memiliki jurnal mengajar.
+ */
+export function findMissingJournalSessions(params: {
+    materials: Material[];
+    journals: JournalEntry[];
+    todayIso: string;
+}): MissingJournalSessionItem[] {
+    const { materials, journals, todayIso } = params;
+    const seen = new Set<string>();
+    const missing: MissingJournalSessionItem[] = [];
+
+    materials.forEach((m) => {
+        const matDate = String(m.date || m.tanggal_sesi || '').split('T')[0];
+        if (!matDate || !/^\d{4}-\d{2}-\d{2}$/.test(matDate) || matDate >= todayIso) {
+            return;
+        }
+
+        const bidangKey = String(m.bidang_id || m.subject || 'dtp').trim().toLowerCase();
+        const dedupKey = `${bidangKey}:${matDate}`;
+        if (seen.has(dedupKey)) return;
+
+        const hasMatchingJournal = journals.some((j) => {
+            const jDate = String(j.date || j.waktu_mulai || '').split('T')[0];
+            const sameMateri = Boolean(m.id && j.materi_id && String(j.materi_id) === String(m.id));
+            const sameSubject =
+                (m.bidang_id && j.subjectId && String(m.bidang_id) === String(j.subjectId)) ||
+                (m.subject && j.subject && m.subject.trim().toLowerCase() === j.subject.trim().toLowerCase());
+            return sameMateri || (jDate === matDate && sameSubject);
+        });
+
+        if (!hasMatchingJournal) {
+            seen.add(dedupKey);
+            const isIndustry = m.type === 'Industrial' || m.dayOfWeek === 'Kamis';
+            missing.push({
+                bidangName: m.subject || 'Bidang DTP',
+                dateIso: matDate,
+                materialTitle: m.title || m.judul_materi || 'Materi Terjadwal',
+                trackLabel: isIndustry ? 'Kamis • Industri' : 'Rabu • Internal',
+            });
+        }
+    });
+
+    return missing.sort((a, b) => b.dateIso.localeCompare(a.dateIso));
+}
+
 export function getJournalWeekdayFromEntry(journal: JournalEntry): number | null {
     const raw = journal.date || (journal.waktu_mulai ? String(journal.waktu_mulai).split('T')[0] : '');
     if (!raw) return null;
@@ -214,8 +267,19 @@ export function buildAdminTodoList(params: {
     payrolls: PayrollItem[];
     students: Student[];
     prestasiList?: KlaimPrestasiDTO[];
+    materials?: Material[];
+    journals?: JournalEntry[];
+    todayIso?: string;
 }): AdminTodoItem[] {
-    const { matrix, payrolls, students, prestasiList = [] } = params;
+    const {
+        matrix,
+        payrolls,
+        students,
+        prestasiList = [],
+        materials = [],
+        journals = [],
+        todayIso,
+    } = params;
     const todos: AdminTodoItem[] = [];
 
     const disputedPayrollCount = payrolls.filter(
@@ -260,6 +324,22 @@ export function buildAdminTodoList(params: {
             severity: 'urgent',
             href: '/attendance',
             ctaLabel: 'Cek Presensi',
+        });
+    }
+
+    const missingJournals = todayIso
+        ? findMissingJournalSessions({ materials, journals, todayIso })
+        : [];
+    if (missingJournals.length > 0) {
+        const previewBidangs = Array.from(new Set(missingJournals.map((m) => m.bidangName))).slice(0, 2);
+        todos.push({
+            id: 'missing-session-journals',
+            title: 'Sesi Terjadwal Belum Ada Jurnal',
+            description: `${missingJournals.length} sesi terlewat belum diisi jurnal (${previewBidangs.join(', ')})`,
+            count: missingJournals.length,
+            severity: 'warning',
+            href: '/schedule',
+            ctaLabel: 'Cek Jadwal',
         });
     }
 

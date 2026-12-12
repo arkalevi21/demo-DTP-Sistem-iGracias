@@ -214,10 +214,6 @@ interface HistoryFilterBarProps {
     selectedPeriod: string;
     onPeriodChange: (val: string) => void;
     periodOptions: FilterOptionItem[];
-    dateFrom: string;
-    onDateFromChange: (val: string) => void;
-    dateTo: string;
-    onDateToChange: (val: string) => void;
     selectedMentor: string;
     onMentorChange: (val: string) => void;
     mentorOptions: FilterOptionItem[];
@@ -245,10 +241,6 @@ export function HistoryFilterBar({
     selectedPeriod,
     onPeriodChange,
     periodOptions,
-    dateFrom,
-    onDateFromChange,
-    dateTo,
-    onDateToChange,
     selectedMentor,
     onMentorChange,
     mentorOptions,
@@ -266,7 +258,6 @@ export function HistoryFilterBar({
 
     const activeDropdownCount =
         (selectedPeriod !== 'all' ? 1 : 0) +
-        (dateFrom || dateTo ? 1 : 0) +
         (selectedMentor !== 'all' ? 1 : 0) +
         (isAdmin && selectedBidang !== 'all' ? 1 : 0);
 
@@ -407,24 +398,6 @@ export function HistoryFilterBar({
                             onChange={onPeriodChange}
                         />
 
-                        <div className="inline-flex items-center gap-1 h-9 px-2.5 bg-white border border-neutral-200/90 rounded-xl shadow-2xs shrink-0">
-                            <input
-                                type="date"
-                                value={dateFrom}
-                                onChange={(e) => onDateFromChange(e.target.value)}
-                                aria-label="Tanggal mulai"
-                                className="text-xs font-mono text-neutral-800 bg-transparent focus:outline-none cursor-pointer w-[112px]"
-                            />
-                            <span className="text-neutral-300 text-xs">–</span>
-                            <input
-                                type="date"
-                                value={dateTo}
-                                onChange={(e) => onDateToChange(e.target.value)}
-                                aria-label="Tanggal akhir"
-                                className="text-xs font-mono text-neutral-800 bg-transparent focus:outline-none cursor-pointer w-[112px]"
-                            />
-                        </div>
-
                         {mentorOptions.length > 0 && (
                             <CustomFilterDropdown
                                 icon={User}
@@ -551,33 +524,8 @@ export function HistoryFilterBar({
                         </div>
 
                         <div className="flex-1 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none p-4 space-y-5">
-                            {/* Rentang Tanggal Spesifik */}
+                            {/* Periode (Bulan) */}
                             <div className="space-y-2">
-                                <span className="text-xs font-bold text-neutral-900 block">Rentang Tanggal</span>
-                                <div className="grid grid-cols-2 gap-2">
-                                    <div className="space-y-1">
-                                        <span className="text-[11px] text-neutral-500 block">Dari</span>
-                                        <input
-                                            type="date"
-                                            value={dateFrom}
-                                            onChange={(e) => onDateFromChange(e.target.value)}
-                                            className="w-full h-10 px-2.5 rounded-xl border border-neutral-200 bg-white text-base font-mono text-neutral-800 focus:outline-none focus:border-neutral-900"
-                                        />
-                                    </div>
-                                    <div className="space-y-1">
-                                        <span className="text-[11px] text-neutral-500 block">Sampai</span>
-                                        <input
-                                            type="date"
-                                            value={dateTo}
-                                            onChange={(e) => onDateToChange(e.target.value)}
-                                            className="w-full h-10 px-2.5 rounded-xl border border-neutral-200 bg-white text-base font-mono text-neutral-800 focus:outline-none focus:border-neutral-900"
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Periode (Semester + Bulan) */}
-                            <div className="space-y-2 pt-3 border-t border-neutral-100">
                                 <span className="text-xs font-bold text-neutral-900 block">Periode</span>
                                 <div className="flex flex-wrap gap-1.5">
                                     <button

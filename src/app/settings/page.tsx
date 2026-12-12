@@ -8,7 +8,6 @@ import {
     User,
     Lock,
     KeyRound,
-    AlertCircle,
     Loader2,
     Camera,
     Hash,
@@ -17,7 +16,6 @@ import {
     Check,
     LogOut,
     X,
-    CheckCircle2
 } from 'lucide-react';
 import clsx from 'clsx';
 import { authService } from '@/services/authService';
@@ -25,6 +23,12 @@ import { authStorage } from '@/services/apiClient';
 import { userService } from '@/services/userService';
 import { AppUserDTO } from '@/types';
 import { getSafeAvatarUrl } from '@/utils/imageHelper';
+import { FormNotice, Toast } from '@/components/ui/Toast';
+import {
+    IMAGE_UPLOAD_EXTENSIONS,
+    isValidUsernameFormat,
+    validateUploadFile,
+} from '@/utils/fileValidation';
 
 type TabKey = 'profile' | 'security';
 
@@ -122,7 +126,7 @@ export default function SettingsPage() {
                 });
             }
         } catch {
-            // Keep default state
+            showToast('Gagal memuat profil terbaru dari server.', 'error');
         } finally {
             setIsLoading(false);
         }
@@ -153,8 +157,14 @@ export default function SettingsPage() {
     const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (file) {
-            if (file.size > 5 * 1024 * 1024) {
-                showToast('Ukuran foto maksimal 5 MB', 'error');
+            const fileErr = validateUploadFile(file, {
+                allowedExtensions: IMAGE_UPLOAD_EXTENSIONS,
+                maxSizeMb: 5,
+                label: 'Foto profil',
+            });
+            if (fileErr) {
+                showToast(fileErr, 'error');
+                if (fileInputRef.current) fileInputRef.current.value = '';
                 return;
             }
             setSelectedPhoto(file);
@@ -176,6 +186,13 @@ export default function SettingsPage() {
                 : !trimmedName
                 ? 'Nama lengkap wajib diisi.'
                 : 'Username akun wajib diisi.';
+            setProfileFormError(msg);
+            showToast(msg, 'error');
+            return;
+        }
+
+        if (!isValidUsernameFormat(trimmedUsername)) {
+            const msg = 'Username harus 3–50 karakter dan hanya boleh huruf, angka, titik, underscore, atau strip.';
             setProfileFormError(msg);
             showToast(msg, 'error');
             return;
@@ -233,7 +250,7 @@ export default function SettingsPage() {
         e.preventDefault();
         setPasswordFormError(null);
 
-        if (!passwordData.new || !passwordData.confirm) {
+        if (!passwordData.new.trim() || !passwordData.confirm.trim()) {
             const msg = 'Harap isi kata sandi baru dan konfirmasi kata sandi.';
             setPasswordFormError(msg);
             showToast(msg, 'error');
@@ -345,23 +362,13 @@ export default function SettingsPage() {
                 </div>
             </div>
 
-            {/* Toast Notification (Bersih, Berbasis Putih dengan Aksen) */}
+            {/* Toast Notification (Bersih, Putih dengan Garis Aksen Warna) */}
             {toast && (
-                <div
-                    className={clsx(
-                        'fixed bottom-22 left-4 right-4 sm:left-auto sm:right-6 md:bottom-6 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 duration-200 border bg-white',
-                        toast.type === 'error'
-                            ? 'text-red-700 border-red-200 shadow-red-100'
-                            : 'text-neutral-800 border-neutral-200 shadow-neutral-100'
-                    )}
-                >
-                    {toast.type === 'error' ? (
-                        <AlertCircle className="h-4 w-4 text-[#D6001C] shrink-0" />
-                    ) : (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                    )}
-                    <span>{toast.message}</span>
-                </div>
+                <Toast
+                    message={toast.message}
+                    variant={toast.type}
+                    onClose={() => setToast(null)}
+                />
             )}
 
             {/* Modal Konfirmasi Logout */}
@@ -592,10 +599,9 @@ export default function SettingsPage() {
 
                                 <form onSubmit={handleSaveProfile} noValidate className="space-y-4">
                                     {profileFormError && (
-                                        <div role="alert" className="p-3 rounded-xl bg-red-50/70 border border-red-300 text-xs text-[#D6001C] flex items-center gap-2">
-                                            <AlertCircle className="w-4 h-4 shrink-0" />
-                                            <span className="font-medium">{profileFormError}</span>
-                                        </div>
+                                        <FormNotice variant="error" onClose={() => setProfileFormError(null)}>
+                                            {profileFormError}
+                                        </FormNotice>
                                     )}
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                         <div>
@@ -737,10 +743,9 @@ export default function SettingsPage() {
 
                             <form onSubmit={handleSavePassword} noValidate className="space-y-4 max-w-xl">
                                 {passwordFormError && (
-                                    <div role="alert" className="p-3 rounded-xl bg-red-50/70 border border-red-300 text-xs text-[#D6001C] flex items-center gap-2">
-                                        <AlertCircle className="w-4 h-4 shrink-0" />
-                                        <span className="font-medium">{passwordFormError}</span>
-                                    </div>
+                                    <FormNotice variant="error" onClose={() => setPasswordFormError(null)}>
+                                        {passwordFormError}
+                                    </FormNotice>
                                 )}
                                 <div>
                                     <label className="block text-xs font-bold text-neutral-700 mb-1.5">

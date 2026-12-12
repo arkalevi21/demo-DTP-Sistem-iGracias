@@ -41,7 +41,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
                             'pl-3.5 pr-10 py-2.5',
                             'disabled:bg-neutral-50 disabled:text-neutral-400 disabled:cursor-not-allowed',
                             error
-                                ? 'border-red-400 bg-red-50/30 text-red-900 focus:border-red-500 focus:ring-red-200'
+                                ? 'border-[#D6001C] bg-white text-neutral-900 focus:border-[#D6001C] focus:ring-[#D6001C]/15'
                                 : 'border-neutral-200 bg-white text-neutral-900 focus:border-brand-red focus:ring-brand-red/20',
                             className
                         )}

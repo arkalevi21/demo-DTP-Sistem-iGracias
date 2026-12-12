@@ -1,15 +1,18 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import clsx from 'clsx';
 import { X } from 'lucide-react';
+import { FormNotice } from '@/components/ui/Toast';
 import { getSafeAvatarUrl } from '@/utils/imageHelper';
 import {
     AcademicMonth,
     AcademicSession,
     FormattedStudentAttendance,
+    RawSessionDetail,
     getStatusConfig,
+    isPendingCorrectionSession,
 } from './types';
 
 interface AttendanceDetailDrawerProps {
@@ -42,10 +45,184 @@ export function AttendanceDetailDrawer({
     const [tanggapanNote, setTanggapanNote] = useState<Record<string, string>>({});
     const [newStatusChoice, setNewStatusChoice] = useState<Record<string, 'hadir' | 'izin' | 'sakit' | 'alfa'>>({});
     const [submittingId, setSubmittingId] = useState<string | null>(null);
+    const [drawerError, setDrawerError] = useState<string | null>(null);
+
+    useEffect(() => {
+        setDrawerError(null);
+    }, [student?.id]);
 
     if (!student) return null;
 
     const recordedSessions = student.rawSessions || [];
+    const pendingCorrections = recordedSessions.filter((ses) =>
+        isPendingCorrectionSession(ses.status_koreksi)
+    );
+
+    const renderCorrectionCard = (ses: RawSessionDetail, showSessionHeader: boolean) => {
+        const pId = ses.id_presensi || '';
+        const chosenSt = newStatusChoice[pId] || 'hadir';
+        const cfg = getStatusConfig(ses.status);
+        const isPending = isPendingCorrectionSession(ses.status_koreksi);
+        return (
+            <div className="space-y-2.5 text-xs">
+                {showSessionHeader && (
+                    <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                            <p className="font-semibold text-neutral-900 truncate">
+                                {ses.judul_materi} • Sesi {ses.sesi_ke}
+                            </p>
+                            <p className="text-[11px] font-mono text-neutral-500 mt-0.5">
+                                {ses.tanggal} · Status saat ini: <span className="font-semibold text-neutral-800">{cfg.label}</span>
+                            </p>
+                        </div>
+                    </div>
+                )}
+
+                <div className="border-l-2 border-neutral-800 pl-2.5 py-0.5 space-y-1">
+                    {!showSessionHeader && (
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className="font-semibold text-neutral-700">Ajuan Koreksi</span>
+                            <span
+                                className={clsx(
+                                    'font-semibold',
+                                    ses.status_koreksi === 'disetujui'
+                                        ? 'text-emerald-700'
+                                        : ses.status_koreksi === 'ditolak'
+                                        ? 'text-[#D6001C]'
+                                        : 'text-neutral-600'
+                                )}
+                            >
+                                {ses.status_koreksi === 'disetujui'
+                                    ? 'Disetujui'
+                                    : ses.status_koreksi === 'ditolak'
+                                    ? 'Ditolak'
+                                    : 'Menunggu'}
+                            </span>
+                        </div>
+                    )}
+                    <p className="text-neutral-800 leading-relaxed">{ses.alasan_koreksi}</p>
+                    {ses.tanggapan_koreksi && (
+                        <p className="text-[11px] text-neutral-500">
+                            Tanggapan: {ses.tanggapan_koreksi}
+                        </p>
+                    )}
+                </div>
+
+                {canRespondCorrection && onRespondCorrection && pId && isPending && (
+                    <div className="space-y-2 pt-1">
+                        <div className="space-y-1">
+                            <span className="text-[11px] text-neutral-500 font-medium block">
+                                Status pengganti
+                            </span>
+                            <div className="grid grid-cols-4 gap-1 p-0.5 bg-neutral-100 border border-neutral-200/80 rounded-lg">
+                                {(
+                                    [
+                                        { key: 'hadir' as const, label: 'Hadir' },
+                                        { key: 'izin' as const, label: 'Izin' },
+                                        { key: 'sakit' as const, label: 'Sakit' },
+                                        { key: 'alfa' as const, label: 'Alpa' },
+                                    ]
+                                ).map((opt) => (
+                                    <button
+                                        key={opt.key}
+                                        type="button"
+                                        onClick={() =>
+                                            setNewStatusChoice((prev) => ({
+                                                ...prev,
+                                                [pId]: opt.key,
+                                            }))
+                                        }
+                                        className={clsx(
+                                            'h-8 sm:h-7 rounded-md text-xs font-semibold transition-colors cursor-pointer',
+                                            chosenSt === opt.key
+                                                ? 'bg-white text-neutral-900 shadow-2xs font-bold'
+                                                : 'text-neutral-600 hover:text-neutral-900'
+                                        )}
+                                    >
+                                        {opt.label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <input
+                            type="text"
+                            maxLength={300}
+                            placeholder="Catatan untuk siswa (opsional)"
+                            value={tanggapanNote[pId] || ''}
+                            onChange={(e) => {
+                                setTanggapanNote((prev) => ({ ...prev, [pId]: e.target.value }));
+                                if (drawerError) setDrawerError(null);
+                            }}
+                            className="w-full h-9 sm:h-8 px-2.5 rounded-lg border border-neutral-200 bg-white text-base sm:text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-neutral-900"
+                        />
+
+                        <div className="flex items-center justify-end gap-2 pt-0.5">
+                            <button
+                                type="button"
+                                disabled={submittingId === pId}
+                                onClick={async () => {
+                                    setSubmittingId(pId);
+                                    setDrawerError(null);
+                                    try {
+                                        const cleanNote = (tanggapanNote[pId] || '').trim() || undefined;
+                                        const ok = await onRespondCorrection(pId, {
+                                            status_koreksi: 'ditolak',
+                                            tanggapan_koreksi: cleanNote,
+                                        });
+                                        if (!ok) {
+                                            setDrawerError('Gagal menolak koreksi presensi. Silakan coba lagi.');
+                                        }
+                                    } catch (err) {
+                                        setDrawerError(
+                                            err instanceof Error && err.message
+                                                ? err.message
+                                                : 'Terjadi kesalahan saat memproses koreksi presensi.'
+                                        );
+                                    } finally {
+                                        setSubmittingId(null);
+                                    }
+                                }}
+                                className="h-9 sm:h-8 px-3.5 bg-white hover:bg-neutral-50 text-neutral-700 hover:text-[#D6001C] border border-neutral-200 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+                            >
+                                Tolak
+                            </button>
+                            <button
+                                type="button"
+                                disabled={submittingId === pId}
+                                onClick={async () => {
+                                    setSubmittingId(pId);
+                                    setDrawerError(null);
+                                    try {
+                                        const cleanNote = (tanggapanNote[pId] || '').trim() || undefined;
+                                        const ok = await onRespondCorrection(pId, {
+                                            status_koreksi: 'disetujui',
+                                            status_kehadiran: chosenSt,
+                                            tanggapan_koreksi: cleanNote,
+                                        });
+                                        if (!ok) {
+                                            setDrawerError('Gagal menyetujui koreksi presensi. Silakan coba lagi.');
+                                        }
+                                    } catch (err) {
+                                        setDrawerError(
+                                            err instanceof Error && err.message
+                                                ? err.message
+                                                : 'Terjadi kesalahan saat memproses koreksi presensi.'
+                                        );
+                                    } finally {
+                                        setSubmittingId(null);
+                                    }
+                                }}
+                                className="h-9 sm:h-8 px-4 bg-neutral-900 hover:bg-black text-white rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+                            >
+                                Setujui Koreksi
+                            </button>
+                        </div>
+                    </div>
+                )}
+            </div>
+        );
+    };
 
     return (
         <div
@@ -94,6 +271,30 @@ export function AttendanceDetailDrawer({
                             </p>
                         </div>
                     </div>
+
+                    {/* Pending Correction Pinned at Top (Flat Editorial Section) */}
+                    {canRespondCorrection && pendingCorrections.length > 0 && (
+                        <div className="-mx-4 sm:-mx-5 px-4 sm:px-5 py-3.5 bg-neutral-50/70 border-y border-neutral-200 space-y-3">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-700">
+                                    Koreksi Menunggu Tanggapan ({pendingCorrections.length})
+                                </span>
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#D6001C] shrink-0" />
+                            </div>
+                            {drawerError && (
+                                <FormNotice variant="error" onClose={() => setDrawerError(null)}>
+                                    {drawerError}
+                                </FormNotice>
+                            )}
+                            <div className="divide-y divide-neutral-200/80 space-y-3">
+                                {pendingCorrections.map((ses, idx) => (
+                                    <div key={ses.id_presensi || ses.sesi_id || `pending-${idx}`} className={idx > 0 ? 'pt-3' : ''}>
+                                        {renderCorrectionCard(ses, true)}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
 
                     {/* Qualification Status */}
                     <div className="py-3.5 border-y border-neutral-200 flex items-center justify-between text-xs">
@@ -160,8 +361,9 @@ export function AttendanceDetailDrawer({
                             {recordedSessions.length > 0 ? (
                                 recordedSessions.map((ses, idx) => {
                                     const cfg = getStatusConfig(ses.status);
-                                    const pId = ses.id_presensi || '';
-                                    const chosenSt = newStatusChoice[pId] || 'hadir';
+                                    const showCardInHistory =
+                                        ses.alasan_koreksi &&
+                                        !(canRespondCorrection && isPendingCorrectionSession(ses.status_koreksi));
                                     return (
                                         <div key={ses.id_presensi || ses.sesi_id || idx} className="py-3 space-y-2 text-xs">
                                             <div className="flex items-center justify-between gap-2">
@@ -180,108 +382,7 @@ export function AttendanceDetailDrawer({
                                                 </div>
                                             </div>
 
-                                            {ses.alasan_koreksi && (
-                                                <div className="bg-neutral-50/70 border border-neutral-200 rounded-xl p-3 space-y-2.5">
-                                                    <div className="flex items-center justify-between gap-2">
-                                                        <span className="text-xs font-bold text-neutral-800">
-                                                            Pengajuan Koreksi Siswa
-                                                        </span>
-                                                        <span
-                                                            className={clsx(
-                                                                'px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-white',
-                                                                ses.status_koreksi === 'disetujui'
-                                                                    ? 'text-emerald-700 border-emerald-300'
-                                                                    : ses.status_koreksi === 'ditolak'
-                                                                    ? 'text-[#D6001C] border-red-300'
-                                                                    : 'text-amber-700 border-amber-300'
-                                                            )}
-                                                        >
-                                                            {ses.status_koreksi === 'disetujui'
-                                                                ? 'Disetujui'
-                                                                : ses.status_koreksi === 'ditolak'
-                                                                ? 'Ditolak'
-                                                                : 'Menunggu'}
-                                                        </span>
-                                                    </div>
-                                                    <p className="text-xs text-neutral-700">{ses.alasan_koreksi}</p>
-                                                    {ses.tanggapan_koreksi && (
-                                                        <p className="text-xs text-neutral-500 italic">
-                                                            Tanggapan: {ses.tanggapan_koreksi}
-                                                        </p>
-                                                    )}
-
-                                                    {canRespondCorrection && onRespondCorrection && pId && (ses.status_koreksi === 'diajukan' || ses.status_koreksi === 'menunggu') && (
-                                                        <div className="space-y-2.5 pt-2 border-t border-neutral-200/80">
-                                                            <div className="flex items-center gap-2.5">
-                                                                <label className="text-xs text-neutral-600 shrink-0 font-medium">Ubah jadi:</label>
-                                                                <select
-                                                                    value={chosenSt}
-                                                                    onChange={(e) =>
-                                                                        setNewStatusChoice((prev) => ({
-                                                                            ...prev,
-                                                                            [pId]: e.target.value as 'hadir' | 'izin' | 'sakit' | 'alfa',
-                                                                        }))
-                                                                    }
-                                                                    className="h-9 sm:h-8 px-2.5 rounded-lg border border-neutral-300 bg-white text-base sm:text-xs font-semibold text-neutral-900"
-                                                                >
-                                                                    <option value="hadir">Hadir</option>
-                                                                    <option value="izin">Izin</option>
-                                                                    <option value="sakit">Sakit</option>
-                                                                    <option value="alfa">Alpa</option>
-                                                                </select>
-                                                            </div>
-                                                            <input
-                                                                type="text"
-                                                                placeholder="Catatan tanggapan (opsional)..."
-                                                                value={tanggapanNote[pId] || ''}
-                                                                onChange={(e) =>
-                                                                    setTanggapanNote((prev) => ({ ...prev, [pId]: e.target.value }))
-                                                                }
-                                                                className="w-full h-9 sm:h-8 px-3 rounded-lg border border-neutral-300 bg-white text-base sm:text-xs text-neutral-900 focus:outline-none focus:border-neutral-900"
-                                                            />
-                                                            <div className="flex items-center gap-2">
-                                                                <button
-                                                                    type="button"
-                                                                    disabled={submittingId === pId}
-                                                                    onClick={async () => {
-                                                                        setSubmittingId(pId);
-                                                                        try {
-                                                                            await onRespondCorrection(pId, {
-                                                                                status_koreksi: 'disetujui',
-                                                                                status_kehadiran: chosenSt,
-                                                                                tanggapan_koreksi: tanggapanNote[pId] || undefined,
-                                                                            });
-                                                                        } finally {
-                                                                            setSubmittingId(null);
-                                                                        }
-                                                                    }}
-                                                                    className="flex-1 h-9 sm:h-8 bg-neutral-900 hover:bg-black text-white rounded-lg text-[13px] sm:text-xs font-semibold cursor-pointer disabled:opacity-50"
-                                                                >
-                                                                    Setujui
-                                                                </button>
-                                                                <button
-                                                                    type="button"
-                                                                    disabled={submittingId === pId}
-                                                                    onClick={async () => {
-                                                                        setSubmittingId(pId);
-                                                                        try {
-                                                                            await onRespondCorrection(pId, {
-                                                                                status_koreksi: 'ditolak',
-                                                                                tanggapan_koreksi: tanggapanNote[pId] || undefined,
-                                                                            });
-                                                                        } finally {
-                                                                            setSubmittingId(null);
-                                                                        }
-                                                                    }}
-                                                                    className="flex-1 h-9 sm:h-8 bg-white hover:bg-neutral-100 text-[#D6001C] border border-red-300 rounded-lg text-[13px] sm:text-xs font-semibold cursor-pointer disabled:opacity-50"
-                                                                >
-                                                                    Tolak
-                                                                </button>
-                                                            </div>
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            )}
+                                            {showCardInHistory && renderCorrectionCard(ses, false)}
                                         </div>
                                     );
                                 })

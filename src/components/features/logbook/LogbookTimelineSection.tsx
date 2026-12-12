@@ -32,8 +32,6 @@ interface LogbookTimelineSectionProps {
     setFilterStatus: (value: 'all' | 'hijau' | 'kuning' | 'merah') => void;
     selectedMonthKey: string;
     setSelectedMonthKey: (value: string) => void;
-    selectedSemester: 'all' | 'ganjil' | 'genap';
-    setSelectedSemester: (value: 'all' | 'ganjil' | 'genap') => void;
     monthOptions: Array<{ key: string; label: string }>;
     stats: { green: number; yellow: number; red: number };
     expandedIds: Record<string | number, boolean>;
@@ -59,8 +57,6 @@ export function LogbookTimelineSection({
     setFilterStatus,
     selectedMonthKey,
     setSelectedMonthKey,
-    selectedSemester,
-    setSelectedSemester,
     monthOptions,
     stats,
     expandedIds,
@@ -102,20 +98,6 @@ export function LogbookTimelineSection({
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                        <select
-                            value={selectedSemester}
-                            onChange={(e) => {
-                                setSelectedSemester(e.target.value as 'all' | 'ganjil' | 'genap');
-                                setSelectedMonthKey('all');
-                            }}
-                            aria-label="Filter semester riwayat"
-                            className="h-10 md:h-8 px-3 md:px-2.5 text-base md:text-xs font-semibold rounded-xl md:rounded-lg border border-neutral-200 bg-white text-neutral-800 shadow-2xs focus:border-[#D6001C] focus:outline-hidden cursor-pointer"
-                        >
-                            <option value="all">Semua Semester</option>
-                            <option value="ganjil">Sem. Ganjil (Jul–Des)</option>
-                            <option value="genap">Sem. Genap (Jan–Jun)</option>
-                        </select>
-
                         {monthOptions.length > 1 && (
                             <select
                                 value={selectedMonthKey}

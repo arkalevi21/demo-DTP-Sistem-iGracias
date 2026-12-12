@@ -21,8 +21,6 @@ interface MaterialFormDrawerProps {
     onDateChange: (value: string) => void;
     formTeachingType: 'Internal' | 'Industrial';
     setFormTeachingType: (value: 'Internal' | 'Industrial') => void;
-    formLearningMode: 'teori' | 'praktik';
-    setFormLearningMode: (value: 'teori' | 'praktik') => void;
     formTitle: string;
     setFormTitle: (value: string) => void;
     formDescription: string;
@@ -53,8 +51,6 @@ export function MaterialFormDrawer({
     onDateChange,
     formTeachingType,
     setFormTeachingType,
-    formLearningMode,
-    setFormLearningMode,
     formTitle,
     setFormTitle,
     formDescription,
@@ -123,6 +119,7 @@ export function MaterialFormDrawer({
                                         : 'border-neutral-200 focus:border-[#D6001C]'
                                 )}
                             >
+                                <option value="">-- Pilih Bidang Keahlian --</option>
                                 {subjects.map((s) => (
                                     <option key={s.id} value={s.id}>
                                         {s.name} ({s.code || 'DTP'})
@@ -179,33 +176,6 @@ export function MaterialFormDrawer({
                         </div>
                     </div>
 
-                    {/* Format Pembelajaran: Teori vs Praktik */}
-                    <div>
-                        <label className="block text-[13px] md:text-xs font-bold text-neutral-700 mb-1.5">
-                            Format Pembelajaran
-                        </label>
-                        <div className="grid grid-cols-2 gap-1.5 p-1 bg-neutral-100 rounded-xl">
-                            {[
-                                { key: 'teori' as const, label: 'Teori & Konsep' },
-                                { key: 'praktik' as const, label: 'Praktik & Studi Kasus' },
-                            ].map((opt) => (
-                                <button
-                                    key={opt.key}
-                                    type="button"
-                                    onClick={() => setFormLearningMode(opt.key)}
-                                    className={clsx(
-                                        'min-h-[40px] md:min-h-[34px] py-2 md:py-1.5 rounded-lg text-[13px] md:text-xs font-semibold transition-all cursor-pointer text-center',
-                                        formLearningMode === opt.key
-                                            ? 'bg-white text-neutral-900 shadow-2xs font-bold'
-                                            : 'text-neutral-500 hover:text-neutral-800'
-                                    )}
-                                >
-                                    {opt.label}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
                     {/* Judul Materi */}
                     <div>
                         <label className="block text-[13px] md:text-xs font-bold text-neutral-700 mb-1.5">
@@ -213,6 +183,7 @@ export function MaterialFormDrawer({
                         </label>
                         <input
                             type="text"
+                            maxLength={150}
                             placeholder="Judul materi..."
                             value={formTitle}
                             onChange={(e) => setFormTitle(e.target.value)}
@@ -232,6 +203,7 @@ export function MaterialFormDrawer({
                         </label>
                         <textarea
                             rows={3}
+                            maxLength={1000}
                             placeholder="Ringkasan materi..."
                             value={formDescription}
                             onChange={(e) => setFormDescription(e.target.value)}
@@ -246,6 +218,7 @@ export function MaterialFormDrawer({
                         </label>
                         <textarea
                             rows={2}
+                            maxLength={1000}
                             placeholder="Instruksi latihan (jika ada)..."
                             value={formChallenge}
                             onChange={(e) => setFormChallenge(e.target.value)}

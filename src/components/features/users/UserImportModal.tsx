@@ -1,8 +1,9 @@
 'use client';
 
 import React from 'react';
-import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Loader2, Sparkles, Upload } from 'lucide-react';
+import { Download, FileSpreadsheet, Loader2, Sparkles, Upload } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
+import { FormNotice } from '@/components/ui/Toast';
 
 export type ImportTargetRole = 'auto' | 'student' | 'internal_mentor' | 'industry_mentor';
 
@@ -82,28 +83,22 @@ export function UserImportModal({
         >
             <div className="space-y-4">
                 {importError && (
-                    <div className="flex items-start gap-2 p-3 rounded-xl bg-white border border-red-300 text-[#D6001C] text-xs">
-                        <AlertCircle className="h-4 w-4 shrink-0 text-[#D6001C] mt-0.5" />
-                        <span>{importError}</span>
-                    </div>
+                    <FormNotice variant="error">{importError}</FormNotice>
                 )}
 
                 {!hasSubjects ? (
-                    <div className="p-3 rounded-xl bg-amber-50/90 border border-amber-200 space-y-2">
-                        <div className="flex items-start gap-2">
-                            <Sparkles className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
-                            <div className="text-[11px] text-amber-900 leading-relaxed">
-                                <p className="font-semibold">Master 9 Bidang DTP belum ada di database.</p>
-                                <p className="text-amber-800/90 mt-0.5">
-                                    Anda dapat menyiapkan 9 bidang sekarang atau langsung impor (bidang resmi yang cocok akan otomatis dibuatkan).
-                                </p>
-                            </div>
-                        </div>
+                    <FormNotice
+                        variant="warning"
+                        title="Master 9 Bidang DTP belum ada di database."
+                    >
+                        <p className="mt-0.5 text-neutral-600">
+                            Anda dapat menyiapkan 9 bidang sekarang atau langsung impor (bidang resmi yang cocok akan otomatis dibuatkan).
+                        </p>
                         <button
                             type="button"
                             disabled={isInitializingBidang || isImporting}
                             onClick={onInitOfficialBidangs}
-                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                            className="mt-2 inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-neutral-900 hover:bg-black text-white text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
                         >
                             {isInitializingBidang ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -112,12 +107,11 @@ export function UserImportModal({
                             )}
                             <span>{isInitializingBidang ? 'Menyiapkan...' : 'Siapkan 9 Bidang DTP Resmi'}</span>
                         </button>
-                    </div>
+                    </FormNotice>
                 ) : (
-                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200/80 text-[11px] text-emerald-900">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                        <span>Master bidang siap — kolom Bidang DTP akan otomatis dipetakan.</span>
-                    </div>
+                    <FormNotice variant="success">
+                        Master bidang siap — kolom Bidang DTP akan otomatis dipetakan.
+                    </FormNotice>
                 )}
 
                 <div className="space-y-1.5">

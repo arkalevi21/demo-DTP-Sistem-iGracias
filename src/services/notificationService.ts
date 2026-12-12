@@ -1,5 +1,5 @@
 import { authStorage } from './apiClient';
-import { getJournalReminders, journalService } from './journalService';
+import { journalService } from './journalService';
 import { payrollService } from './payrollService';
 import { competitionService } from './competitionService';
 import { materialService } from './materialService';
@@ -160,27 +160,7 @@ export async function fetchRoleNotifications(role: UserRole): Promise<DtpNotific
         }
     }
 
-    // 2. Pengingat Jurnal Belum Terisi & Aktivitas Jurnal Mengajar Real
-    if (role === 'internal_mentor' || role === 'industry_mentor') {
-        const reminders = getJournalReminders().filter((r) => {
-            if (r.mentorId && currentUserId && String(r.mentorId) === currentUserId) return true;
-            if (r.subjectId && currentMentorBidangId && String(r.subjectId) === currentMentorBidangId) return true;
-            return !r.mentorId && !r.subjectId;
-        });
-        for (const rem of reminders) {
-            const { dateGroup } = resolveDateGroup(rem.createdAt);
-            items.push({
-                id: rem.id,
-                type: 'jurnal',
-                title: `Pengingat Jurnal Belum Terisi (${rem.subjectName})`,
-                message: `Sesi tanggal ${rem.dateIso} belum memiliki catatan jurnal${rem.senderName ? ` — diingatkan oleh ${rem.senderName}` : ''}.`,
-                time: rem.dateIso,
-                dateGroup,
-                href: `/jurnal?date=${rem.dateIso}`,
-            });
-        }
-    }
-
+    // 2. Aktivitas Jurnal Mengajar Real
     const scopedJournals =
         role === 'admin'
             ? journals

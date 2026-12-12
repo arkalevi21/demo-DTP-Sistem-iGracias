@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Loader2, Play, X } from 'lucide-react';
+import { FormNotice } from '@/components/ui/Toast';
 import { Material } from '@/types';
 
 interface MentorCheckInModalProps {
@@ -54,7 +55,7 @@ export function MentorCheckInModal({
 
                 <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-xl bg-red-50 text-[#D6001C] flex items-center justify-center shrink-0">
+                        <div className="w-9 h-9 rounded-xl bg-neutral-100 border border-neutral-200 text-[#D6001C] flex items-center justify-center shrink-0">
                             <Play className="w-4 h-4 fill-current" />
                         </div>
                         <div>
@@ -118,9 +119,9 @@ export function MentorCheckInModal({
                 </div>
 
                 {errorMessage && (
-                    <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-[#D6001C] font-medium">
+                    <FormNotice variant="error">
                         {errorMessage}
-                    </div>
+                    </FormNotice>
                 )}
 
                 <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-neutral-100">

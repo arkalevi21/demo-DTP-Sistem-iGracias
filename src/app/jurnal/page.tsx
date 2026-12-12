@@ -4,23 +4,21 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-    AlertCircle,
-    CheckCircle2,
     BookOpen,
     Loader2,
     History,
-    X,
     GraduationCap,
-    AlertTriangle,
 } from 'lucide-react';
 import clsx from 'clsx';
+import { Toast, FormNotice } from '@/components/ui/Toast';
+import { validateUploadFile, IMAGE_UPLOAD_EXTENSIONS } from '@/utils/fileValidation';
 import { sesiBelajarService, SesiKelasStatus, SiswaSesiItem, OpsiMateriItem } from '@/services/sesiBelajarService';
 import { materialService } from '@/services/materialService';
-import { journalService, markJournalSlotFilledReminder } from '@/services/journalService';
+import { journalService } from '@/services/journalService';
 import { subjectService } from '@/services/subjectService';
 import { authStorage } from '@/services/apiClient';
 import { useSidebar } from '@/components/SidebarContext';
-import { AppUserDTO, JournalEntry, JournalFollowUpStatus, SubjectDTO } from '@/types';
+import { AppUserDTO, JournalEntry, SubjectDTO } from '@/types';
 import { asRecord, optStr } from '@/utils/apiHelpers';
 import { getCurrentSemesterLabel } from '@/utils/dateHelpers';
 import { findLatestPartnerJournal } from '@/components/dashboard/mentor/mentorDashboardHelpers';
@@ -45,7 +43,6 @@ export default function JurnalPage() {
         is_active: false,
         sudah_check_in: false,
     });
-    const [revisionEntry, setRevisionEntry] = useState<JournalEntry | null>(null);
 
     const [justCompletedSession, setJustCompletedSession] = useState<CompletedSessionSummary | null>(null);
 
@@ -63,7 +60,6 @@ export default function JurnalPage() {
     const [theoryActivities, setTheoryActivities] = useState('');
     const [practiceActivities, setPracticeActivities] = useState('');
     const [challenges, setChallenges] = useState('');
-    const [followUpStatus, setFollowUpStatus] = useState<JournalFollowUpStatus>('belum_ditindaklanjuti');
     const [fotoFile, setFotoFile] = useState<File | null>(null);
     const [fotoPreview, setFotoPreview] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -91,6 +87,8 @@ export default function JurnalPage() {
 
     // Dialog & Feedback State
     const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+    const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const [loadError, setLoadError] = useState<string | null>(null);
     const [showEndClassConfirm, setShowEndClassConfirm] = useState(false);
     const [submittingTarget, setSubmittingTarget] = useState<'dashboard' | 'asesmen' | null>(null);
     const [validationError, setValidationError] = useState<string | null>(null);
@@ -100,6 +98,21 @@ export default function JurnalPage() {
         activities?: string;
         foto?: string;
     }>({});
+
+    const showStatusMessage = useCallback(
+        (type: 'success' | 'error', text: string, durationMs = 3500) => {
+            if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
+            setStatusMessage({ type, text });
+            statusTimerRef.current = setTimeout(() => setStatusMessage(null), durationMs);
+        },
+        []
+    );
+
+    useEffect(() => {
+        return () => {
+            if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
+        };
+    }, []);
 
     const _semesterHint = useMemo(() => getCurrentSemesterLabel(), []);
     void _semesterHint;
@@ -114,15 +127,24 @@ export default function JurnalPage() {
 
         async function initPageData() {
             setLoading(true);
+            setLoadError(null);
             try {
-                const sStatus = await sesiBelajarService.statusHariIni().catch((): SesiKelasStatus => ({
-                    is_active: false,
-                    sudah_check_in: false,
-                }));
+                let statusFailed = false;
+                const sStatus = await sesiBelajarService.statusHariIni().catch((): SesiKelasStatus => {
+                    statusFailed = true;
+                    return {
+                        is_active: false,
+                        sudah_check_in: false,
+                    };
+                });
 
+                let listFailed = false;
                 const targetSesiId = sStatus.id_sesi || sStatus.id;
                 const [stList, mList, allMats, jList, subList] = await Promise.all([
-                    sesiBelajarService.getDaftarSiswa(targetSesiId).catch(() => []),
+                    sesiBelajarService.getDaftarSiswa(targetSesiId).catch(() => {
+                        listFailed = true;
+                        return [];
+                    }),
                     sesiBelajarService.getOpsiMateri().catch(() => []),
                     materialService.getAll().catch(() => []),
                     journalService.getAll().catch(() => [] as JournalEntry[]),
@@ -130,6 +152,9 @@ export default function JurnalPage() {
                 ]);
 
                 if (!isMounted) return;
+                if (statusFailed && listFailed) {
+                    setLoadError('Gagal memuat status sesi dan daftar siswa dari server. Periksa koneksi Anda lalu muat ulang.');
+                }
                 setAllJournals(jList || []);
                 setSubjects(subList || []);
 
@@ -168,22 +193,10 @@ export default function JurnalPage() {
                         ? new URLSearchParams(window.location.search)
                         : null;
                 const urlDateParam = urlParams?.get('date') || null;
-                const urlRevisiParam = urlParams?.get('revisi') || null;
-
-                let revEntry: JournalEntry | null = null;
-                if (urlRevisiParam) {
-                    const fromList = (jList || []).find(
-                        (j) => String(j.id_sesi || j.id) === String(urlRevisiParam)
-                    );
-                    const fetched = await journalService.getById(urlRevisiParam).catch(() => null);
-                    revEntry = fetched || fromList || null;
-                }
 
                 const todayIso = new Date().toLocaleDateString('sv-SE');
                 const initialSessionDate =
-                    revEntry?.date
-                        ? revEntry.date
-                        : urlDateParam && /^\d{4}-\d{2}-\d{2}$/.test(urlDateParam)
+                    urlDateParam && /^\d{4}-\d{2}-\d{2}$/.test(urlDateParam)
                         ? urlDateParam
                         : sStatus.waktu_mulai
                         ? sStatus.waktu_mulai.split('T')[0]
@@ -232,70 +245,32 @@ export default function JurnalPage() {
                     });
                 }
 
-                if (revEntry?.presensi && Array.isArray(revEntry.presensi)) {
-                    revEntry.presensi.forEach((p) => {
-                        const sid = String(p.siswa_id || '');
-                        if (!sid) return;
-                        initialAtt[sid] = p.status_kehadiran;
-                        if (p.catatan) {
-                            initialNotes[sid] = p.catatan;
-                        }
-                        if (p.is_terlambat !== undefined) {
-                            initialLate[sid] = Boolean(p.is_terlambat);
-                        }
-                        if (p.menit_terlambat !== undefined && p.menit_terlambat !== null) {
-                            initialLateMins[sid] = Number(p.menit_terlambat) || 0;
-                        }
-                    });
-                }
-
                 setAttendance(initialAtt);
                 setAttendanceNotes(initialNotes);
                 setLateStatus(initialLate);
                 setLateMinutes(initialLateMins);
 
-                if (revEntry) {
-                    setRevisionEntry(revEntry);
-                    if (revEntry.materi_id) {
-                        setSelectedMateriId(String(revEntry.materi_id));
-                    } else if (matchedOnDate) {
-                        setSelectedMateriId(String(matchedOnDate.id_materi || matchedOnDate.id));
-                    } else if (combinedMaterials.length > 0) {
-                        setSelectedMateriId(String(combinedMaterials[0].id_materi || combinedMaterials[0].id));
-                    }
-                    setRingkasanJurnal(revEntry.ringkasan_jurnal || revEntry.notes || '');
-                    setRekomendasiBerikutnya(revEntry.rekomendasi_berikutnya || '');
-                    setTheoryActivities(revEntry.theoryActivities || '');
-                    setPracticeActivities(revEntry.practiceActivities || '');
-                    setChallenges(revEntry.challenges || '');
-                    if (revEntry.followUpStatus) {
-                        setFollowUpStatus(revEntry.followUpStatus);
-                    }
-                } else {
-                    if (sStatus.materi_id) {
-                        setSelectedMateriId(String(sStatus.materi_id));
-                    } else if (matchedOnDate) {
-                        setSelectedMateriId(String(matchedOnDate.id_materi || matchedOnDate.id));
-                    } else if (combinedMaterials.length > 0) {
-                        setSelectedMateriId(String(combinedMaterials[0].id_materi || combinedMaterials[0].id));
-                    }
+                if (sStatus.materi_id) {
+                    setSelectedMateriId(String(sStatus.materi_id));
+                } else if (matchedOnDate) {
+                    setSelectedMateriId(String(matchedOnDate.id_materi || matchedOnDate.id));
+                } else if (combinedMaterials.length > 0) {
+                    setSelectedMateriId(String(combinedMaterials[0].id_materi || combinedMaterials[0].id));
+                }
 
-                    if (sStatus.theoryActivities) setTheoryActivities(sStatus.theoryActivities);
-                    if (sStatus.practiceActivities) setPracticeActivities(sStatus.practiceActivities);
-                    if (sStatus.challenges) setChallenges(sStatus.challenges);
-                    if (sStatus.followUpStatus) setFollowUpStatus(sStatus.followUpStatus);
+                if (sStatus.theoryActivities) setTheoryActivities(sStatus.theoryActivities);
+                if (sStatus.practiceActivities) setPracticeActivities(sStatus.practiceActivities);
+                if (sStatus.challenges) setChallenges(sStatus.challenges);
 
-                    if (sStatus.ringkasan_jurnal) {
-                        setRingkasanJurnal(sStatus.ringkasan_jurnal);
-                    }
-                    if (sStatus.rekomendasi_berikutnya) {
-                        setRekomendasiBerikutnya(sStatus.rekomendasi_berikutnya);
-                    }
+                if (sStatus.ringkasan_jurnal) {
+                    setRingkasanJurnal(sStatus.ringkasan_jurnal);
+                }
+                if (sStatus.rekomendasi_berikutnya) {
+                    setRekomendasiBerikutnya(sStatus.rekomendasi_berikutnya);
                 }
 
                 // Inisialisasi data asesmen berkala hanya dari data tersimpan (tidak di-default-kan bila belum dinilai)
                 const initialSesiAsesmenId =
-                    (revEntry ? String(revEntry.id_sesi || revEntry.id) : '') ||
                     (sStatus.id_sesi || sStatus.id ? String(sStatus.id_sesi || sStatus.id) : '') ||
                     (jList && jList.length > 0 ? String(jList[0].id_sesi || jList[0].id) : '');
                 setSelectedAsesmenSesiId(initialSesiAsesmenId);
@@ -367,6 +342,11 @@ export default function JurnalPage() {
                         ? `/jurnal/history/${initialSesiAsesmenId}?tab=siswa`
                         : null
                 );
+            } catch (err) {
+                console.error('Gagal memuat data halaman jurnal:', err);
+                if (isMounted) {
+                    setLoadError('Gagal memuat halaman jurnal. Silakan muat ulang halaman.');
+                }
             } finally {
                 if (isMounted) setLoading(false);
             }
@@ -460,23 +440,6 @@ export default function JurnalPage() {
         }
     };
 
-    const effectiveSesiStatus = useMemo<SesiKelasStatus>(() => {
-        if (!revisionEntry) return sesiStatus;
-        const revId = String(revisionEntry.id_sesi || revisionEntry.id);
-        return {
-            ...sesiStatus,
-            id_sesi: revId,
-            id: revId,
-            is_active: true,
-            is_completed_today: false,
-            waktu_mulai: revisionEntry.waktu_mulai || sesiStatus.waktu_mulai,
-            materi_id: revisionEntry.materi_id || sesiStatus.materi_id,
-            foto_dokumentasi: revisionEntry.foto_dokumentasi || sesiStatus.foto_dokumentasi,
-            status_validasi: revisionEntry.status_validasi || 'perlu_revisi',
-            catatan_validasi: revisionEntry.catatan_validasi,
-        };
-    }, [sesiStatus, revisionEntry]);
-
     // Handler: Hadirkan Semua
     const handleMarkAllPresent = async () => {
         const next: Record<string, 'hadir' | 'izin' | 'sakit' | 'alfa'> = {};
@@ -486,8 +449,8 @@ export default function JurnalPage() {
         });
         setAttendance(next);
 
-        const targetSesiId = effectiveSesiStatus.id_sesi || effectiveSesiStatus.id;
-        if (targetSesiId && effectiveSesiStatus.is_active) {
+        const targetSesiId = sesiStatus.id_sesi || sesiStatus.id;
+        if (targetSesiId && sesiStatus.is_active) {
             try {
                 await Promise.all(
                     students.map((s) => {
@@ -499,14 +462,13 @@ export default function JurnalPage() {
                         });
                     })
                 );
-                setStatusMessage({ type: 'success', text: 'Semua siswa ditandai Hadir dan tersimpan di database.' });
+                showStatusMessage('success', 'Semua siswa ditandai Hadir dan tersimpan di database.', 3000);
             } catch {
-                setStatusMessage({ type: 'error', text: 'Gagal menyinkronkan sebagian presensi ke database.' });
+                showStatusMessage('error', 'Gagal menyinkronkan sebagian presensi ke database.', 3500);
             }
         } else {
-            setStatusMessage({ type: 'success', text: 'Semua siswa ditandai Hadir.' });
+            showStatusMessage('success', 'Semua siswa ditandai Hadir.', 3000);
         }
-        setTimeout(() => setStatusMessage(null), 3000);
     };
 
     // Handler Presensi Harian
@@ -516,8 +478,8 @@ export default function JurnalPage() {
             setLateStatus((prev) => ({ ...prev, [sid]: false }));
         }
 
-        const targetSesiId = effectiveSesiStatus.id_sesi || effectiveSesiStatus.id;
-        if (targetSesiId && effectiveSesiStatus.is_active) {
+        const targetSesiId = sesiStatus.id_sesi || sesiStatus.id;
+        if (targetSesiId && sesiStatus.is_active) {
             setPresensiSyncStatus((prev) => ({ ...prev, [sid]: 'saving' }));
             try {
                 await sesiBelajarService.simpanPresensiItem(targetSesiId, {
@@ -525,7 +487,7 @@ export default function JurnalPage() {
                     status_kehadiran: status,
                     catatan: attendanceNotes[sid] || undefined,
                     is_terlambat: status === 'hadir' ? Boolean(lateStatus[sid]) : false,
-                    menit_terlambat: status === 'hadir' && lateStatus[sid] ? (lateMinutes[sid] || 15) : 0,
+                    menit_terlambat: status === 'hadir' && lateStatus[sid] ? (lateMinutes[sid] ?? 15) : 0,
                 });
                 setPresensiSyncStatus((prev) => ({ ...prev, [sid]: 'saved' }));
                 setTimeout(() => {
@@ -534,20 +496,21 @@ export default function JurnalPage() {
             } catch (err) {
                 console.error('Error syncing presensi to database:', err);
                 setPresensiSyncStatus((prev) => ({ ...prev, [sid]: 'error' }));
+                showStatusMessage('error', 'Gagal menyimpan perubahan status kehadiran siswa.', 3500);
             }
         }
     };
 
     const handleLateToggle = async (sid: string) => {
         const nextLate = !lateStatus[sid];
-        const nextMins = nextLate ? (lateMinutes[sid] || 15) : 0;
+        const nextMins = nextLate ? (lateMinutes[sid] ?? 15) : 0;
         setLateStatus((prev) => ({ ...prev, [sid]: nextLate }));
-        if (nextLate && !lateMinutes[sid]) {
+        if (nextLate && lateMinutes[sid] === undefined) {
             setLateMinutes((prev) => ({ ...prev, [sid]: 15 }));
         }
 
-        const targetSesiId = effectiveSesiStatus.id_sesi || effectiveSesiStatus.id;
-        if (targetSesiId && effectiveSesiStatus.is_active) {
+        const targetSesiId = sesiStatus.id_sesi || sesiStatus.id;
+        if (targetSesiId && sesiStatus.is_active) {
             setPresensiSyncStatus((prev) => ({ ...prev, [sid]: 'saving' }));
             try {
                 await sesiBelajarService.simpanPresensiItem(targetSesiId, {
@@ -563,6 +526,7 @@ export default function JurnalPage() {
                 }, 2000);
             } catch {
                 setPresensiSyncStatus((prev) => ({ ...prev, [sid]: 'error' }));
+                showStatusMessage('error', 'Gagal menyimpan status keterlambatan siswa.', 3500);
             }
         }
     };
@@ -576,8 +540,8 @@ export default function JurnalPage() {
     };
 
     const handleNoteBlur = async (sid: string) => {
-        const targetSesiId = effectiveSesiStatus.id_sesi || effectiveSesiStatus.id;
-        if (targetSesiId && effectiveSesiStatus.is_active) {
+        const targetSesiId = sesiStatus.id_sesi || sesiStatus.id;
+        if (targetSesiId && sesiStatus.is_active) {
             setPresensiSyncStatus((prev) => ({ ...prev, [sid]: 'saving' }));
             try {
                 await sesiBelajarService.simpanPresensiItem(targetSesiId, {
@@ -585,7 +549,7 @@ export default function JurnalPage() {
                     status_kehadiran: attendance[sid] || 'hadir',
                     catatan: attendanceNotes[sid] || undefined,
                     is_terlambat: (attendance[sid] || 'hadir') === 'hadir' ? Boolean(lateStatus[sid]) : false,
-                    menit_terlambat: (attendance[sid] || 'hadir') === 'hadir' && lateStatus[sid] ? (lateMinutes[sid] || 15) : 0,
+                    menit_terlambat: (attendance[sid] || 'hadir') === 'hadir' && lateStatus[sid] ? (lateMinutes[sid] ?? 15) : 0,
                 });
                 setPresensiSyncStatus((prev) => ({ ...prev, [sid]: 'saved' }));
                 setTimeout(() => {
@@ -593,6 +557,7 @@ export default function JurnalPage() {
                 }, 2000);
             } catch {
                 setPresensiSyncStatus((prev) => ({ ...prev, [sid]: 'error' }));
+                showStatusMessage('error', 'Gagal menyimpan catatan presensi siswa.', 3500);
             }
         }
     };
@@ -653,27 +618,40 @@ export default function JurnalPage() {
                 }
             }
 
-            setStatusMessage({
-                type: 'success',
-                text: 'Presensi masuk berhasil. Sesi kelas aktif dan presensi siswa siap diisi.',
-            });
+            showStatusMessage(
+                'success',
+                'Presensi masuk berhasil. Sesi kelas aktif dan presensi siswa siap diisi.',
+                3500
+            );
         } catch (err: unknown) {
-            setStatusMessage({ type: 'error', text: (err instanceof Error ? err.message : '') || 'Gagal memulai sesi kelas.' });
+            showStatusMessage('error', (err instanceof Error ? err.message : '') || 'Gagal memulai sesi kelas.', 3500);
         } finally {
             setIsCheckingIn(false);
-            setTimeout(() => setStatusMessage(null), 3500);
         }
     };
 
     const handleFotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
-        if (file) {
-            setFotoFile(file);
-            const url = URL.createObjectURL(file);
-            setFotoPreview(url);
-            setQuickFieldErrors((prev) => ({ ...prev, foto: undefined }));
-            setValidationError(null);
+        if (!file) return;
+        const fileErr = validateUploadFile(file, {
+            allowedExtensions: IMAGE_UPLOAD_EXTENSIONS,
+            maxSizeMb: 5,
+            label: 'Foto dokumentasi',
+        });
+        if (fileErr) {
+            e.target.value = '';
+            setQuickFieldErrors((prev) => ({ ...prev, foto: fileErr }));
+            showStatusMessage('error', fileErr, 4000);
+            return;
         }
+        if (fotoPreview) {
+            URL.revokeObjectURL(fotoPreview);
+        }
+        setFotoFile(file);
+        const url = URL.createObjectURL(file);
+        setFotoPreview(url);
+        setQuickFieldErrors((prev) => ({ ...prev, foto: undefined }));
+        setValidationError(null);
     };
 
     const handleRemoveFoto = () => {
@@ -704,7 +682,7 @@ export default function JurnalPage() {
         if (!theoryActivities.trim() && !practiceActivities.trim()) {
             nextErrors.activities = 'Isi minimal Aktivitas Teori atau Aktivitas Praktik.';
         }
-        if (!fotoFile && !effectiveSesiStatus.foto_dokumentasi) {
+        if (!fotoFile && !sesiStatus.foto_dokumentasi) {
             nextErrors.foto = 'Foto bukti dokumentasi KBM wajib dilampirkan.';
         }
 
@@ -718,8 +696,7 @@ export default function JurnalPage() {
         if (missingLabels.length > 0) {
             const msg = `Lengkapi isian wajib berikut sebelum mengakhiri kelas: ${missingLabels.join(', ')}.`;
             setValidationError(msg);
-            setStatusMessage({ type: 'error', text: msg });
-            setTimeout(() => setStatusMessage(null), 4000);
+            showStatusMessage('error', msg, 4000);
             const firstId = nextErrors.materi
                 ? 'jurnal-field-materi'
                 : nextErrors.ringkasan
@@ -737,12 +714,11 @@ export default function JurnalPage() {
 
     // Simpan Draft Quick Journal
     const handleSaveDraft = async () => {
-        const targetSesiId = effectiveSesiStatus.id_sesi || effectiveSesiStatus.id;
+        const targetSesiId = sesiStatus.id_sesi || sesiStatus.id;
         if (!targetSesiId) {
             const msg = 'Sesi kelas tidak ditemukan. Silakan mulai kelas terlebih dahulu.';
             setValidationError(msg);
-            setStatusMessage({ type: 'error', text: msg });
-            setTimeout(() => setStatusMessage(null), 3500);
+            showStatusMessage('error', msg, 3500);
             return;
         }
 
@@ -753,7 +729,7 @@ export default function JurnalPage() {
             Boolean(practiceActivities.trim()) ||
             Boolean(challenges.trim()) ||
             Boolean(rekomendasiBerikutnya.trim()) ||
-            Boolean(fotoFile || effectiveSesiStatus.foto_dokumentasi);
+            Boolean(fotoFile || sesiStatus.foto_dokumentasi);
 
         if (!hasAnyContent) {
             const msg = 'Isi minimal Modul Pembelajaran atau Ringkasan Materi & KBM sebelum menyimpan draf.';
@@ -762,8 +738,7 @@ export default function JurnalPage() {
                 ringkasan: !ringkasanJurnal.trim() ? 'Tuliskan ringkasan/catatan pembelajaran.' : undefined,
             });
             setValidationError(msg);
-            setStatusMessage({ type: 'error', text: msg });
-            setTimeout(() => setStatusMessage(null), 3500);
+            showStatusMessage('error', msg, 3500);
             scrollToElementId('jurnal-field-materi');
             return;
         }
@@ -780,29 +755,27 @@ export default function JurnalPage() {
                     status_kehadiran: status,
                     catatan: attendanceNotes[sid] || undefined,
                     is_terlambat: status === 'hadir' ? Boolean(lateStatus[sid]) : false,
-                    menit_terlambat: status === 'hadir' && lateStatus[sid] ? (lateMinutes[sid] || 15) : 0,
+                    menit_terlambat: status === 'hadir' && lateStatus[sid] ? (lateMinutes[sid] ?? 15) : 0,
                 };
             });
 
             await sesiBelajarService.simpanJournal(targetSesiId, {
                 materi_id: selectedMateriId || null,
-                ringkasan_jurnal: ringkasanJurnal,
+                ringkasan_jurnal: ringkasanJurnal.trim(),
                 rekomendasi_berikutnya: rekomendasiBerikutnya.trim() || undefined,
                 theoryActivities: theoryActivities.trim() || undefined,
                 practiceActivities: practiceActivities.trim() || undefined,
                 challenges: challenges.trim() || undefined,
-                followUpStatus,
                 foto_dokumentasi: fotoFile,
                 presensi: presensiPayload,
                 finalisasi: false,
             });
 
-            setStatusMessage({ type: 'success', text: 'Draf jurnal kelas berhasil disimpan.' });
+            showStatusMessage('success', 'Draf jurnal kelas berhasil disimpan.', 3500);
         } catch (err: unknown) {
-            setStatusMessage({ type: 'error', text: (err instanceof Error ? err.message : '') || 'Gagal menyimpan draft.' });
+            showStatusMessage('error', (err instanceof Error ? err.message : '') || 'Gagal menyimpan draft.', 3500);
         } finally {
             setSubmitting(false);
-            setTimeout(() => setStatusMessage(null), 3500);
         }
     };
 
@@ -816,10 +789,9 @@ export default function JurnalPage() {
 
     // Akhiri Kelas & Simpan Quick Journal Sesi KBM (UC006)
     const handleConfirmEndClass = async (target: 'dashboard' | 'asesmen' = 'dashboard') => {
-        const wasRevisionMode = Boolean(revisionEntry);
-        const targetSesiId = effectiveSesiStatus.id_sesi || effectiveSesiStatus.id;
+        const targetSesiId = sesiStatus.id_sesi || sesiStatus.id;
         if (!targetSesiId) {
-            setStatusMessage({ type: 'error', text: 'Sesi kelas tidak ditemukan.' });
+            showStatusMessage('error', 'Sesi kelas tidak ditemukan.', 3500);
             setShowEndClassConfirm(false);
             return;
         }
@@ -842,41 +814,36 @@ export default function JurnalPage() {
                     status_kehadiran: status,
                     catatan: attendanceNotes[sid] || undefined,
                     is_terlambat: status === 'hadir' ? Boolean(lateStatus[sid]) : false,
-                    menit_terlambat: status === 'hadir' && lateStatus[sid] ? (lateMinutes[sid] || 15) : 0,
+                    menit_terlambat: status === 'hadir' && lateStatus[sid] ? (lateMinutes[sid] ?? 15) : 0,
                 };
             });
 
             await sesiBelajarService.simpanJournal(targetSesiId, {
                 materi_id: selectedMateriId,
-                ringkasan_jurnal: ringkasanJurnal,
+                ringkasan_jurnal: ringkasanJurnal.trim(),
                 rekomendasi_berikutnya: rekomendasiBerikutnya.trim() || undefined,
                 theoryActivities: theoryActivities.trim() || undefined,
                 practiceActivities: practiceActivities.trim() || undefined,
                 challenges: challenges.trim() || undefined,
-                followUpStatus,
                 foto_dokumentasi: fotoFile,
                 presensi: presensiPayload,
                 finalisasi: true,
             });
-            markJournalSlotFilledReminder(mentorBidangName, sessionDate);
 
             setShowEndClassConfirm(false);
-            setRevisionEntry(null);
             setSelectedAsesmenSesiId(String(targetSesiId));
             setSesiStatus((prev) => ({
                 ...prev,
                 is_active: false,
                 is_completed_today: true,
                 waktu_selesai: new Date().toISOString(),
-                status_validasi: wasRevisionMode ? 'menunggu' : prev.status_validasi,
-                catatan_validasi: wasRevisionMode ? undefined : prev.catatan_validasi,
             }));
 
             journalService.getAll().then((list) => setAllJournals(list || [])).catch(() => {});
 
             const selectedModuleObj = materiList.find((m) => String(m.id_materi || m.id) === String(selectedMateriId));
             setJustCompletedSession({
-                waktu_mulai: effectiveSesiStatus.waktu_mulai || '13:00 WIB',
+                waktu_mulai: sesiStatus.waktu_mulai || '13:00 WIB',
                 waktu_selesai: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB',
                 modul: selectedModuleObj?.judul_materi || selectedModuleObj?.judul || 'Materi Pembelajaran',
                 ringkasan: ringkasanJurnal,
@@ -885,17 +852,16 @@ export default function JurnalPage() {
 
             if (target === 'asesmen') {
                 setActiveTab('asesmen');
-                setStatusMessage({
-                    type: 'success',
-                    text: wasRevisionMode
-                        ? 'Revisi jurnal berhasil dikirim. Silakan lanjutkan pengisian asesmen.'
-                        : 'Jurnal KBM berhasil disimpan. Silakan lanjutkan pengisian asesmen.',
-                });
+                showStatusMessage(
+                    'success',
+                    'Jurnal KBM berhasil disimpan. Silakan lanjutkan pengisian asesmen.',
+                    4000
+                );
             } else {
-                router.push(wasRevisionMode ? `/jurnal/history/${targetSesiId}` : '/jurnal/history');
+                router.push('/jurnal/history');
             }
         } catch (err: unknown) {
-            setStatusMessage({ type: 'error', text: (err instanceof Error ? err.message : '') || 'Gagal mengakhiri kelas.' });
+            showStatusMessage('error', (err instanceof Error ? err.message : '') || 'Gagal mengakhiri kelas.', 4000);
             setShowEndClassConfirm(false);
         } finally {
             setSubmitting(false);
@@ -978,8 +944,7 @@ export default function JurnalPage() {
         if (!targetSesiId) {
             const msg = 'Belum ada sesi Jurnal Kelas yang dipilih/tersedia. Mulai dan simpan Jurnal Kelas terlebih dahulu.';
             setValidationError(msg);
-            setStatusMessage({ type: 'error', text: msg });
-            setTimeout(() => setStatusMessage(null), 4000);
+            showStatusMessage('error', msg, 4000);
             scrollToElementId('asesmen-field-sesi');
             return;
         }
@@ -987,8 +952,7 @@ export default function JurnalPage() {
         if (students.length === 0) {
             const msg = 'Belum ada daftar siswa di bidang ini untuk dinilai.';
             setValidationError(msg);
-            setStatusMessage({ type: 'error', text: msg });
-            setTimeout(() => setStatusMessage(null), 4000);
+            showStatusMessage('error', msg, 4000);
             return;
         }
 
@@ -1027,10 +991,10 @@ export default function JurnalPage() {
                 ? 'Isi Capaian, Status Portofolio, dan minimal satu masukan evaluasi siswa sebelum menyimpan penilaian.'
                 : `${count} siswa belum lengkap penilaiannya. Lengkapi pilihan Capaian, Portofolio, dan masukan evaluasi yang ditandai merah.`;
             setValidationError(msg);
-            setStatusMessage({ type: 'error', text: msg });
-            setTimeout(() => setStatusMessage(null), 4500);
+            showStatusMessage('error', msg, 4500);
             const firstBadSid = Object.keys(rowErrors)[0];
-            scrollToElementId(`asesmen-row-desktop-${firstBadSid}`);
+            const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 768;
+            scrollToElementId(`${isMobileViewport ? 'asesmen-row-mobile' : 'asesmen-row-desktop'}-${firstBadSid}`);
             return;
         }
 
@@ -1060,15 +1024,15 @@ export default function JurnalPage() {
             journalService.getAll().then((list) => setAllJournals(list || [])).catch(() => {});
 
             const periodObj = ASESMEN_PERIODS.find((p) => p.key === selectedPeriod);
-            setStatusMessage({
-                type: 'success',
-                text: `Penilaian periode ${periodObj?.label || selectedPeriod} tersimpan ke Riwayat Jurnal.`,
-            });
+            showStatusMessage(
+                'success',
+                `Penilaian periode ${periodObj?.label || selectedPeriod} tersimpan ke Riwayat Jurnal.`,
+                4000
+            );
         } catch (err: unknown) {
-            setStatusMessage({ type: 'error', text: (err instanceof Error ? err.message : '') || 'Gagal menyimpan penilaian asesmen.' });
+            showStatusMessage('error', (err instanceof Error ? err.message : '') || 'Gagal menyimpan penilaian asesmen.', 4000);
         } finally {
             setIsSavingAsesmen(false);
-            setTimeout(() => setStatusMessage(null), 4000);
         }
     };
 
@@ -1160,69 +1124,6 @@ export default function JurnalPage() {
         currentUser?.name ||
         sesiStatus.pengajar_nama ||
         'Pengajar DTP';
-
-    const matchedSessionJournal = useMemo(() => {
-        const sid = sesiStatus.id_sesi || sesiStatus.id;
-        return (
-            allJournals.find(
-                (j) =>
-                    (sid && String(j.id_sesi || j.id) === String(sid)) ||
-                    (j.date && j.date === sessionDate)
-            ) || null
-        );
-    }, [allJournals, sesiStatus.id_sesi, sesiStatus.id, sessionDate]);
-
-    const effectiveValidationStatus =
-        effectiveSesiStatus.status_validasi || matchedSessionJournal?.status_validasi || 'menunggu';
-    const effectiveValidationNote =
-        effectiveSesiStatus.catatan_validasi || matchedSessionJournal?.catatan_validasi || '';
-
-    const handleStartRevision = useCallback(async () => {
-        const targetId = String(
-            sesiStatus.id_sesi ||
-            sesiStatus.id ||
-            matchedSessionJournal?.id_sesi ||
-            matchedSessionJournal?.id ||
-            ''
-        );
-        if (!targetId) return;
-
-        const entry =
-            (await journalService.getById(targetId).catch(() => null)) ||
-            matchedSessionJournal;
-        if (!entry) return;
-
-        setRevisionEntry(entry);
-        setJustCompletedSession(null);
-        setValidationError(null);
-        setQuickFieldErrors({});
-        if (entry.date) setSessionDate(entry.date);
-        if (entry.materi_id) setSelectedMateriId(String(entry.materi_id));
-        setRingkasanJurnal(entry.ringkasan_jurnal || entry.notes || '');
-        setRekomendasiBerikutnya(entry.rekomendasi_berikutnya || '');
-        setTheoryActivities(entry.theoryActivities || '');
-        setPracticeActivities(entry.practiceActivities || '');
-        setChallenges(entry.challenges || '');
-        if (entry.followUpStatus) setFollowUpStatus(entry.followUpStatus);
-        if (entry.presensi && entry.presensi.length > 0) {
-            const nextAtt: Record<string, 'hadir' | 'izin' | 'sakit' | 'alfa'> = {};
-            const nextNotes: Record<string, string> = {};
-            const nextLate: Record<string, boolean> = {};
-            const nextLateMins: Record<string, number> = {};
-            entry.presensi.forEach((p) => {
-                const sid = String(p.siswa_id || '');
-                if (!sid) return;
-                nextAtt[sid] = p.status_kehadiran;
-                if (p.catatan) nextNotes[sid] = p.catatan;
-                nextLate[sid] = Boolean(p.is_terlambat);
-                nextLateMins[sid] = p.menit_terlambat ?? 0;
-            });
-            setAttendance((prev) => ({ ...prev, ...nextAtt }));
-            setAttendanceNotes((prev) => ({ ...prev, ...nextNotes }));
-            setLateStatus((prev) => ({ ...prev, ...nextLate }));
-            setLateMinutes((prev) => ({ ...prev, ...nextLateMins }));
-        }
-    }, [sesiStatus.id_sesi, sesiStatus.id, matchedSessionJournal]);
 
     const isNotTeachingDay = sesiStatus.reason_code === 'NOT_TEACHING_DAY' || sesiStatus.is_teaching_day === false;
     const isBeforeHours = sesiStatus.reason_code === 'BEFORE_HOURS' || sesiStatus.is_before_hours === true;
@@ -1352,46 +1253,29 @@ export default function JurnalPage() {
             </div>
 
             {/* Toast Notifikasi */}
-            {statusMessage && (
-                <div
-                    className={clsx(
-                        'fixed bottom-22 left-4 right-4 sm:left-auto sm:right-6 md:bottom-6 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-xl shadow-xl text-xs font-semibold border animate-in fade-in',
-                        statusMessage.type === 'error'
-                            ? 'bg-neutral-900 text-red-400 border-red-900/50'
-                            : 'bg-neutral-900 text-white border-neutral-800'
-                    )}
-                >
-                    {statusMessage.type === 'error' ? (
-                        <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
-                    ) : (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    )}
-                    <span>{statusMessage.text}</span>
-                </div>
+            <Toast
+                message={statusMessage?.text ?? null}
+                variant={statusMessage?.type}
+                onClose={() => setStatusMessage(null)}
+            />
+
+            {loadError && (
+                <FormNotice variant="error" onClose={() => setLoadError(null)}>
+                    {loadError}
+                </FormNotice>
             )}
 
             {validationError && (
-                <div className="p-3.5 rounded-xl text-xs font-medium flex items-center justify-between gap-2 border border-neutral-200 bg-neutral-900 text-white shadow-lg animate-in fade-in">
-                    <div className="flex items-center gap-2">
-                        <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
-                        <span>{validationError}</span>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={() => setValidationError(null)}
-                        className="text-neutral-400 hover:text-white p-2 -mr-1 rounded-lg cursor-pointer shrink-0"
-                        aria-label="Tutup peringatan"
-                    >
-                        <X className="w-4 h-4" />
-                    </button>
-                </div>
+                <FormNotice variant="warning" onClose={() => setValidationError(null)}>
+                    {validationError}
+                </FormNotice>
             )}
 
             {/* TAB 1: QUICK JOURNAL (SESI KBM HARIAN) */}
             {activeTab === 'quick' && (
                 <JurnalQuickFormTab
-                    sesiStatus={effectiveSesiStatus}
-                    justCompletedSession={revisionEntry ? null : justCompletedSession}
+                    sesiStatus={sesiStatus}
+                    justCompletedSession={justCompletedSession}
                     mentorBidangName={mentorBidangName}
                     targetDayName={targetDayName}
                     isNotTeachingDay={isNotTeachingDay}
@@ -1412,14 +1296,6 @@ export default function JurnalPage() {
                         setValidationError(null);
                     }}
                     teacherDisplayName={teacherDisplayName}
-                    validationStatus={effectiveValidationStatus}
-                    validationNote={effectiveValidationNote}
-                    isRevisionMode={Boolean(revisionEntry)}
-                    onStartRevision={
-                        !revisionEntry && effectiveValidationStatus === 'perlu_revisi' && (sesiStatus.id_sesi || sesiStatus.id || matchedSessionJournal?.id)
-                            ? handleStartRevision
-                            : undefined
-                    }
                     theoryActivities={theoryActivities}
                     setTheoryActivities={(val) => {
                         setTheoryActivities(val);
@@ -1434,8 +1310,6 @@ export default function JurnalPage() {
                     }}
                     challenges={challenges}
                     setChallenges={setChallenges}
-                    followUpStatus={followUpStatus}
-                    setFollowUpStatus={setFollowUpStatus}
                     ringkasanJurnal={ringkasanJurnal}
                     setRingkasanJurnal={(val) => {
                         setRingkasanJurnal(val);
@@ -1520,7 +1394,6 @@ export default function JurnalPage() {
                 attendanceStats={attendanceStats}
                 submitting={submitting}
                 submittingTarget={submittingTarget}
-                isRevisionMode={Boolean(revisionEntry)}
                 onClose={() => setShowEndClassConfirm(false)}
                 onConfirm={handleConfirmEndClass}
             />

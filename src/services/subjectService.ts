@@ -247,17 +247,20 @@ export const subjectService = {
               };
     },
 
-    async restoreBulk(ids: string[]): Promise<SubjectDTO[]> {
-        const results: SubjectDTO[] = [];
+    async restoreBulk(ids: string[]): Promise<{ restored: SubjectDTO[]; failedCount: number; lastError?: string }> {
+        const restored: SubjectDTO[] = [];
+        let failedCount = 0;
+        let lastError: string | undefined;
         for (const id of ids) {
             try {
-                const restored = await this.restore(id);
-                results.push(restored);
-            } catch {
-                // Ignore individual error
+                const item = await this.restore(id);
+                restored.push(item);
+            } catch (err) {
+                failedCount += 1;
+                lastError = err instanceof Error ? err.message : lastError;
             }
         }
-        return results;
+        return { restored, failedCount, lastError };
     },
 
     async initOfficial(): Promise<SubjectDTO[]> {

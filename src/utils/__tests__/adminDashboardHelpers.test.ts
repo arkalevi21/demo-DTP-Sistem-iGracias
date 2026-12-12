@@ -6,6 +6,7 @@ import {
     buildAdminNearestAgendas,
     buildAdminTodoList,
     computeJournalMonthSummary,
+    findMissingJournalSessions,
 } from '../../components/dashboard/admin/adminDashboardHelpers.ts';
 import type {
     AppUserDTO,
@@ -239,5 +240,35 @@ describe('adminDashboardHelpers', () => {
         assert.equal(summary.totalMonth, 2);
         assert.equal(summary.wednesdayCount, 1);
         assert.equal(summary.thursdayCount, 1);
+    });
+
+    it('detects past scheduled material sessions missing a journal for admin monitoring', () => {
+        const materials: Material[] = [
+            makeMaterial({ id: 'm-missing', title: 'Routing BGP', date: '2026-12-02', subject: 'Fiber Optic' }),
+            makeMaterial({ id: 'm-filled', title: 'OTDR', date: '2026-12-03', type: 'Industrial', dayOfWeek: 'Kamis', subject: 'Fiber Optic' }),
+            makeMaterial({ id: 'm-future', title: 'Next Session', date: '2026-12-16', subject: 'Fiber Optic' }),
+        ];
+        const journals: JournalEntry[] = [
+            makeJournal({ id: 'j-ok', date: '2026-12-03', subject: 'Fiber Optic' }),
+        ];
+
+        const missing = findMissingJournalSessions({
+            materials,
+            journals,
+            todayIso: '2026-12-12',
+        });
+        assert.equal(missing.length, 1);
+        assert.equal(missing[0].dateIso, '2026-12-02');
+        assert.equal(missing[0].bidangName, 'Fiber Optic');
+
+        const todos = buildAdminTodoList({
+            matrix: [],
+            payrolls: [],
+            students: [],
+            materials,
+            journals,
+            todayIso: '2026-12-12',
+        });
+        assert.ok(todos.some((t) => t.id === 'missing-session-journals' && t.count === 1));
     });
 });

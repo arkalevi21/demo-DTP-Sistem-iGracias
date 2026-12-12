@@ -11,7 +11,9 @@ import {
     X,
 } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
+import { FormNotice } from '@/components/ui/Toast';
 import { PayrollItem } from '@/types';
+import { PROOF_UPLOAD_EXTENSIONS, validateUploadFile } from '@/utils/fileValidation';
 
 export interface SanggahanModalState {
     isOpen: boolean;
@@ -29,6 +31,7 @@ export interface AdminSanggahanModalState {
     penyesuaianSesi: number;
     tanggapanAdmin: string;
     isSubmitting: boolean;
+    error?: string | null;
 }
 
 interface PayrollSanggahanModalProps {
@@ -99,10 +102,7 @@ export function PayrollSanggahanModal({
             {item && (
                 <div className="space-y-4">
                     {sanggahanModal.error && (
-                        <div role="alert" className="p-3 bg-red-50/70 border border-red-300 rounded-xl flex items-start gap-2 text-xs text-[#D6001C]">
-                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                            <span className="font-medium leading-relaxed">{sanggahanModal.error}</span>
-                        </div>
+                        <FormNotice variant="error">{sanggahanModal.error}</FormNotice>
                     )}
                     <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200/80 space-y-1.5 text-xs">
                         <div className="flex justify-between">
@@ -169,10 +169,27 @@ export function PayrollSanggahanModal({
                             onChange={(e) => {
                                 const file = e.target.files?.[0];
                                 if (file) {
+                                    const fileErr = validateUploadFile(file, {
+                                        allowedExtensions: PROOF_UPLOAD_EXTENSIONS,
+                                        maxSizeMb: 5,
+                                        label: 'Bukti pendukung',
+                                    });
+                                    if (fileErr) {
+                                        setSanggahanModal((prev) => ({
+                                            ...prev,
+                                            error: fileErr,
+                                        }));
+                                        e.target.value = '';
+                                        return;
+                                    }
+                                    if (sanggahanModal.buktiPreview?.startsWith('blob:')) {
+                                        URL.revokeObjectURL(sanggahanModal.buktiPreview);
+                                    }
                                     setSanggahanModal((prev) => ({
                                         ...prev,
                                         buktiFile: file,
                                         buktiPreview: URL.createObjectURL(file),
+                                        error: null,
                                     }));
                                 }
                             }}
@@ -291,6 +308,9 @@ export function PayrollAdminSanggahanModal({
         >
             {item && (
                 <div className="space-y-4">
+                    {adminSanggahanModal.error && (
+                        <FormNotice variant="error">{adminSanggahanModal.error}</FormNotice>
+                    )}
                     <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200 space-y-2 text-xs">
                         <div className="flex justify-between items-center text-xs text-neutral-900 font-semibold">
                             <span>Catatan dari Pengajar Industri:</span>
@@ -351,6 +371,7 @@ export function PayrollAdminSanggahanModal({
                                         setAdminSanggahanModal((prev) => ({
                                             ...prev,
                                             penyesuaianSesi: Number(e.target.value),
+                                            error: null,
                                         }))
                                     }
                                     className="w-24 h-10 sm:h-9 px-3 rounded-lg border border-neutral-300 text-base sm:text-xs font-mono font-bold text-neutral-900 focus:outline-hidden focus:border-neutral-900"
@@ -361,7 +382,7 @@ export function PayrollAdminSanggahanModal({
                                     <span className="font-mono font-bold text-neutral-900">
                                         Rp{' '}
                                         {(
-                                            adminSanggahanModal.penyesuaianSesi *
+                                            Math.max(0, Number(adminSanggahanModal.penyesuaianSesi) || 0) *
                                             (item.nominal_tarif_dasar || 0)
                                         ).toLocaleString('id-ID')}
                                     </span>

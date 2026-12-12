@@ -5,6 +5,7 @@ import clsx from 'clsx';
 import { FileText, Link2, Plus, Trash2, Upload, Video, CheckCircle2 } from 'lucide-react';
 import { Material, MaterialAttachmentInput, MaterialAttachmentMode } from '@/types';
 import { normalizeHttpUrlInput } from '@/utils/urlHelper';
+import { validateUploadFile, MATERIAL_UPLOAD_EXTENSIONS } from '@/utils/fileValidation';
 
 export const MAX_MATERIAL_ATTACHMENTS = 5;
 export const MAX_MATERIAL_FILE_BYTES = 15 * 1024 * 1024;
@@ -102,11 +103,18 @@ export function validateAttachmentDrafts(
                     attachments: [],
                 };
             }
-            if (item.file && item.file.size > MAX_MATERIAL_FILE_BYTES) {
-                return {
-                    error: `Ukuran berkas pada Lampiran ${num} maksimal 15 MB.`,
-                    attachments: [],
-                };
+            if (item.file) {
+                const fileErr = validateUploadFile(item.file, {
+                    allowedExtensions: MATERIAL_UPLOAD_EXTENSIONS,
+                    maxSizeMb: 15,
+                    label: 'Berkas materi',
+                });
+                if (fileErr) {
+                    return {
+                        error: `Lampiran ${num}: ${fileErr}`,
+                        attachments: [],
+                    };
+                }
             }
 
             const existingBaseName = item.existingUrl
@@ -209,8 +217,13 @@ export function MaterialAttachmentListEditor({
     const handleFilePicked = (item: AttachmentDraftItem, e: React.ChangeEvent<HTMLInputElement>) => {
         const picked = e.target.files?.[0];
         if (!picked) return;
-        if (picked.size > MAX_MATERIAL_FILE_BYTES) {
-            onError?.('Ukuran berkas maksimal 15 MB.');
+        const fileErr = validateUploadFile(picked, {
+            allowedExtensions: MATERIAL_UPLOAD_EXTENSIONS,
+            maxSizeMb: 15,
+            label: 'Berkas materi',
+        });
+        if (fileErr) {
+            onError?.(fileErr);
             e.target.value = '';
             return;
         }
@@ -323,9 +336,9 @@ export function MaterialAttachmentListEditor({
                                     className={clsx(
                                         'block p-3.5 border border-dashed rounded-xl text-center cursor-pointer transition-colors bg-white',
                                         hasAttachmentError && !item.file && !item.existingUrl
-                                            ? 'border-red-400 bg-red-50/30'
+                                            ? 'border-[#D6001C] bg-neutral-50/50'
                                             : item.file
-                                            ? 'border-emerald-400 bg-emerald-50/20'
+                                            ? 'border-emerald-600 bg-neutral-50/50'
                                             : 'border-neutral-300 hover:border-neutral-400'
                                     )}
                                 >

@@ -4,11 +4,11 @@ import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
     Plus,
     ChevronDown,
-    ChevronRight, ChevronLeft, Check, X,
-    AlertCircle, CheckCircle2,
+    ChevronRight, ChevronLeft, Check, CheckCircle2, X,
     Search,
 } from 'lucide-react';
 import clsx from 'clsx';
+import { Toast, FormNotice } from '@/components/ui/Toast';
 import { useSidebar } from '@/components/SidebarContext';
 import { MaterialTimelineView, MaterialSessionSlot } from '@/components/features/materials/MaterialTimelineView';
 import { MaterialFormDrawer } from '@/components/features/materials/MaterialFormDrawer';
@@ -84,13 +84,11 @@ export default function MaterialsPage() {
     }) | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
-    // Filter Utama: Bidang, Jenis Materi (Rabu/Kamis), Format (Teori/Praktik), Periode Semester, dan Pencarian
+    // Filter Utama: Bidang, Jenis Materi (Rabu/Kamis), dan Pencarian
     const [selectedFilterSubject, setSelectedFilterSubject] = useState<string>('all');
     const [selectedTeachingType, setSelectedTeachingType] = useState<'all' | 'Internal' | 'Industrial'>(
         defaultTeachingType
     );
-    const [selectedLearningMode, setSelectedLearningMode] = useState<'all' | 'teori' | 'praktik'>('all');
-    const [selectedSemester, setSelectedSemester] = useState<'all' | 'ganjil' | 'genap'>('all');
     const [searchQuery, setSearchQuery] = useState('');
     const [viewMode, setViewMode] = useState<'roadmap' | 'all'>('roadmap');
 
@@ -121,7 +119,6 @@ export default function MaterialsPage() {
     const [formSubjectId, setFormSubjectId] = useState('');
     const [formDate, setFormDate] = useState('');
     const [formTeachingType, setFormTeachingType] = useState<'Internal' | 'Industrial'>('Internal');
-    const [formLearningMode, setFormLearningMode] = useState<'teori' | 'praktik'>('teori');
     const [formTitle, setFormTitle] = useState('');
     const [formDescription, setFormDescription] = useState('');
     const [formChallenge, setFormChallenge] = useState('');
@@ -139,18 +136,32 @@ export default function MaterialsPage() {
 
     // Toast Feedback
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const [loadError, setLoadError] = useState<string | null>(null);
 
     const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
         setToast({ message, type });
-        setTimeout(() => setToast(null), 3200);
+        toastTimerRef.current = setTimeout(() => setToast(null), 3500);
     };
+
+    useEffect(() => {
+        return () => {
+            if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        };
+    }, []);
 
     // Load Data Materi, Bidang & User Sesi
     const loadData = useCallback(async () => {
         setIsLoading(true);
+        setLoadError(null);
         try {
+            let matFailed = false;
             const [mats, subs, user] = await Promise.all([
-                materialService.getAll().catch(() => []),
+                materialService.getAll().catch(() => {
+                    matFailed = true;
+                    return [];
+                }),
                 subjectService.getAll().catch(() => []),
                 authService.getCurrentUser().catch(() => authStorage.getUser()),
             ]);
@@ -163,8 +174,12 @@ export default function MaterialsPage() {
             if (subs && subs.length > 0) {
                 setFormSubjectId((prev) => prev || subs[0].id);
             }
+            if (matFailed) {
+                setLoadError('Gagal memuat daftar materi pembelajaran dari server. Periksa koneksi lalu muat ulang.');
+            }
         } catch {
             setMaterials([]);
+            setLoadError('Gagal memuat daftar materi pembelajaran. Silakan coba lagi.');
         } finally {
             setIsLoading(false);
         }
@@ -243,24 +258,20 @@ export default function MaterialsPage() {
     useEffect(() => {
         if (userRole === 'internal_mentor') {
             setFormTeachingType('Internal');
-            setFormLearningMode('teori');
         } else if (userRole === 'industry_mentor') {
             setFormTeachingType('Industrial');
-            setFormLearningMode('praktik');
         }
     }, [userRole]);
 
-    // Deteksi hari saat tanggal di form diubah (Rabu = Internal/Teori, Kamis = Industri/Praktik)
+    // Deteksi hari saat tanggal di form diubah (Rabu = Internal, Kamis = Industri)
     const handleDateChange = (dateVal: string) => {
         setFormDate(dateVal);
         if (!dateVal) return;
         const dayNum = parseLocalWeekday(dateVal);
         if (dayNum === 4) {
             setFormTeachingType('Industrial');
-            setFormLearningMode('praktik');
         } else if (dayNum === 3) {
             setFormTeachingType('Internal');
-            setFormLearningMode('teori');
         }
     };
 
@@ -298,6 +309,12 @@ export default function MaterialsPage() {
         const trimmedTitle = formTitle.trim();
         if (!trimmedTitle) {
             const msg = 'Judul materi pembelajaran wajib diisi';
+            setFormError(msg);
+            showToast(msg, 'error');
+            return;
+        }
+        if (trimmedTitle.length > 150) {
+            const msg = 'Judul materi pembelajaran maksimal 150 karakter';
             setFormError(msg);
             showToast(msg, 'error');
             return;
@@ -345,7 +362,6 @@ export default function MaterialsPage() {
                 deskripsi: formDescription.trim(),
                 description: formDescription.trim(),
                 latihan_challenge: formChallenge.trim() || undefined,
-                learningMode: formLearningMode,
                 dayOfWeek,
                 type: formTeachingType,
                 subject: subjectName,
@@ -425,21 +441,6 @@ export default function MaterialsPage() {
             });
         }
 
-        // Filter Format Pembelajaran (Teori vs Praktik)
-        if (selectedLearningMode !== 'all') {
-            list = list.filter((m) => (m.learningMode || (m.type === 'Industrial' ? 'praktik' : 'teori')) === selectedLearningMode);
-        }
-
-        // Filter Semester saat mode arsip 'Semua Bulan'
-        if (viewMode === 'all' && selectedSemester !== 'all') {
-            list = list.filter((m) => {
-                const rawDate = String(m.date || m.tanggal_sesi || '').split('T')[0];
-                const monthPart = parseInt(rawDate.split('-')[1] || '0', 10);
-                if (!monthPart) return true;
-                return selectedSemester === 'ganjil' ? monthPart >= 7 && monthPart <= 12 : monthPart >= 1 && monthPart <= 6;
-            });
-        }
-
         // Filter Kata Kunci Pencarian
         if (searchQuery.trim()) {
             const q = searchQuery.toLowerCase().trim();
@@ -453,7 +454,7 @@ export default function MaterialsPage() {
         }
 
         return list;
-    }, [materials, selectedFilterSubject, selectedTeachingType, selectedLearningMode, selectedSemester, viewMode, searchQuery, isAdmin, teacherBidang]);
+    }, [materials, selectedFilterSubject, selectedTeachingType, searchQuery, isAdmin, teacherBidang]);
 
     // Deteksi hari aktif KBM (Rabu = 3, Kamis = 4) untuk filter bidang & jenis yang dipilih
     const activeDaysForFilter = useMemo((): number[] => {
@@ -575,15 +576,11 @@ export default function MaterialsPage() {
     };
 
     const handleSelectMonthCode = (code: string) => {
-        if (code === 'all' || code === 'sem:ganjil' || code === 'sem:genap') {
-            setSelectedSemester(
-                code === 'sem:ganjil' ? 'ganjil' : code === 'sem:genap' ? 'genap' : 'all'
-            );
+        if (code === 'all') {
             setViewMode('all');
             setIsMonthDropdownOpen(false);
             return;
         }
-        setSelectedSemester('all');
         const [yrStr, moStr] = code.split('-');
         const yr = parseInt(yrStr, 10);
         const mo = parseInt(moStr, 10) - 1;
@@ -611,22 +608,28 @@ export default function MaterialsPage() {
     return (
         <div className="w-full max-w-[1680px] mx-auto space-y-4 pb-28 md:pb-16">
             {/* Toast Feedback Notification */}
-            {toast && (
-                <div
-                    className={clsx(
-                        'fixed bottom-22 right-4 left-4 sm:left-auto sm:right-6 md:bottom-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl text-[13px] md:text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 duration-200 border',
-                        toast.type === 'error'
-                            ? 'bg-neutral-900 text-red-400 border-red-900/50'
-                            : 'bg-neutral-900 text-white border-neutral-800'
-                    )}
+            <Toast
+                message={toast?.message ?? null}
+                variant={toast?.type}
+                onClose={() => setToast(null)}
+            />
+
+            {loadError && (
+                <FormNotice
+                    variant="error"
+                    onClose={() => setLoadError(null)}
+                    action={
+                        <button
+                            type="button"
+                            onClick={loadData}
+                            className="text-xs font-bold text-[#D6001C] hover:underline cursor-pointer"
+                        >
+                            Muat Ulang
+                        </button>
+                    }
                 >
-                    {toast.type === 'error' ? (
-                        <AlertCircle className="h-4 w-4 text-red-400 shrink-0" />
-                    ) : (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                    )}
-                    <span>{toast.message}</span>
-                </div>
+                    {loadError}
+                </FormNotice>
             )}
 
             {/* Header Desktop (di mobile judul tampil di app bar, tombol Tambah Materi berupa FAB di kanan bawah) */}
@@ -750,10 +753,6 @@ export default function MaterialsPage() {
                                         {effectiveViewMode === 'all'
                                             ? searchQuery.trim()
                                                 ? 'Semua Hasil'
-                                                : selectedSemester === 'ganjil'
-                                                ? 'Sem. Ganjil'
-                                                : selectedSemester === 'genap'
-                                                ? 'Sem. Genap'
                                                 : 'Semua Bulan'
                                             : `${MONTH_NAMES_ID[selectedMonth]} ${selectedYear}`}
                                     </span>
@@ -780,40 +779,14 @@ export default function MaterialsPage() {
                                         type="button"
                                         onClick={() => handleSelectMonthCode('all')}
                                         className={clsx(
-                                            'w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer',
-                                            viewMode === 'all' && selectedSemester === 'all'
+                                            'w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer border-b border-neutral-100',
+                                            viewMode === 'all'
                                                 ? 'bg-neutral-100 text-neutral-900 font-bold'
                                                 : 'text-neutral-700 hover:bg-neutral-50 font-medium'
                                         )}
                                     >
                                         <span>Semua Bulan ({materials.length})</span>
-                                        {viewMode === 'all' && selectedSemester === 'all' && <Check className="w-3.5 h-3.5 text-[#D6001C]" />}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => handleSelectMonthCode('sem:ganjil')}
-                                        className={clsx(
-                                            'w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer',
-                                            viewMode === 'all' && selectedSemester === 'ganjil'
-                                                ? 'bg-neutral-100 text-neutral-900 font-bold'
-                                                : 'text-neutral-700 hover:bg-neutral-50 font-medium'
-                                        )}
-                                    >
-                                        <span>Semester Ganjil (Jul–Des)</span>
-                                        {viewMode === 'all' && selectedSemester === 'ganjil' && <Check className="w-3.5 h-3.5 text-[#D6001C]" />}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => handleSelectMonthCode('sem:genap')}
-                                        className={clsx(
-                                            'w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer border-b border-neutral-100',
-                                            viewMode === 'all' && selectedSemester === 'genap'
-                                                ? 'bg-neutral-100 text-neutral-900 font-bold'
-                                                : 'text-neutral-700 hover:bg-neutral-50 font-medium'
-                                        )}
-                                    >
-                                        <span>Semester Genap (Jan–Jun)</span>
-                                        {viewMode === 'all' && selectedSemester === 'genap' && <Check className="w-3.5 h-3.5 text-[#D6001C]" />}
+                                        {viewMode === 'all' && <Check className="w-3.5 h-3.5 text-[#D6001C]" />}
                                     </button>
                                     {monthOptions.map((m) => {
                                         const isSelected = viewMode === 'roadmap' && m.code === activeMonthCode;
@@ -858,7 +831,7 @@ export default function MaterialsPage() {
                 </div>
             </div>
 
-            {/* Filter Lintas Hari (Rabu ↔ Kamis) & Format Teori/Praktik */}
+            {/* Filter Lintas Hari (Rabu ↔ Kamis) */}
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                     {[
@@ -878,28 +851,6 @@ export default function MaterialsPage() {
                             )}
                         >
                             {opt.label}
-                        </button>
-                    ))}
-                </div>
-
-                <div className="flex items-center gap-1 bg-neutral-100 p-0.5 rounded-lg border border-neutral-200/80 shrink-0">
-                    {[
-                        { key: 'all' as const, label: 'Semua' },
-                        { key: 'teori' as const, label: 'Teori' },
-                        { key: 'praktik' as const, label: 'Praktik' },
-                    ].map((m) => (
-                        <button
-                            key={m.key}
-                            type="button"
-                            onClick={() => setSelectedLearningMode(m.key)}
-                            className={clsx(
-                                'min-h-[34px] sm:min-h-[30px] px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer',
-                                selectedLearningMode === m.key
-                                    ? 'bg-white text-neutral-900 shadow-2xs font-bold'
-                                    : 'text-neutral-500 hover:text-neutral-800'
-                            )}
-                        >
-                            {m.label}
                         </button>
                     ))}
                 </div>
@@ -942,8 +893,6 @@ export default function MaterialsPage() {
                 onDateChange={handleDateChange}
                 formTeachingType={formTeachingType}
                 setFormTeachingType={setFormTeachingType}
-                formLearningMode={formLearningMode}
-                setFormLearningMode={setFormLearningMode}
                 formTitle={formTitle}
                 setFormTitle={setFormTitle}
                 formDescription={formDescription}

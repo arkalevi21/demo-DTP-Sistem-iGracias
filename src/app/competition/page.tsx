@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import {
     Trophy,
     ArrowRight,
@@ -12,8 +12,6 @@ import {
     Edit2,
     Trash2,
     Calendar,
-    AlertTriangle,
-    CheckCircle2,
     UploadCloud,
     Link as LinkIcon,
     Award,
@@ -23,6 +21,8 @@ import {
 import Image from 'next/image';
 import Link from 'next/link';
 import clsx from 'clsx';
+import { Toast, FormNotice } from '@/components/ui/Toast';
+import { validateUploadFile } from '@/utils/fileValidation';
 import { useSidebar } from '@/components/SidebarContext';
 import { competitionService } from '@/services/competitionService';
 import { authService, authStorage } from '@/services/authService';
@@ -89,14 +89,19 @@ export default function CompetitionPage() {
 
     // Toast State
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const posterFileInputRef = useRef<HTMLInputElement>(null);
 
     const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
         setToast({ message, type });
-        setTimeout(() => setToast(null), 3500);
+        toastTimerRef.current = setTimeout(() => setToast(null), 3500);
     };
 
     const loadData = async () => {
         setIsLoading(true);
+        setLoadError(null);
         try {
             const [lombaData, currentUser, subjects] = await Promise.all([
                 competitionService.getAll(),
@@ -141,6 +146,7 @@ export default function CompetitionPage() {
             }
         } catch {
             setChallenges([]);
+            setLoadError('Gagal memuat informasi lomba dari server. Periksa koneksi lalu muat ulang.');
         } finally {
             setIsLoading(false);
         }
@@ -148,6 +154,9 @@ export default function CompetitionPage() {
 
     useEffect(() => {
         loadData();
+        return () => {
+            if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        };
     }, []);
 
     // Check if competition deadline is active
@@ -402,22 +411,29 @@ export default function CompetitionPage() {
     return (
         <div className="w-full max-w-[1680px] mx-auto pb-16">
             {/* Toast Notification */}
-            {toast && (
-                <div
-                    className={clsx(
-                        'fixed bottom-22 left-4 right-4 sm:left-auto sm:right-6 md:bottom-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl text-xs font-semibold shadow-xl border animate-in slide-in-from-bottom-2 duration-200',
-                        toast.type === 'success'
-                            ? 'bg-neutral-900 text-white border-neutral-800'
-                            : 'bg-[#D6001C] text-white border-red-700'
-                    )}
+            <Toast
+                message={toast?.message ?? null}
+                variant={toast?.type}
+                onClose={() => setToast(null)}
+            />
+
+            {loadError && (
+                <FormNotice
+                    variant="error"
+                    className="mb-3"
+                    onClose={() => setLoadError(null)}
+                    action={
+                        <button
+                            type="button"
+                            onClick={loadData}
+                            className="text-xs font-bold text-[#D6001C] hover:underline cursor-pointer"
+                        >
+                            Muat Ulang
+                        </button>
+                    }
                 >
-                    {toast.type === 'success' ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    ) : (
-                        <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
-                    )}
-                    <span>{toast.message}</span>
-                </div>
+                    {loadError}
+                </FormNotice>
             )}
 
             {/* Header: Clean & Integrated (judul disembunyikan di mobile karena tampil di app bar) */}
@@ -899,10 +915,13 @@ export default function CompetitionPage() {
                         </div>
 
                         {formError && (
-                            <div className="mb-4 p-3 bg-white border border-red-300 rounded-xl flex items-start gap-2 text-xs text-[#D6001C]">
-                                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-                                <span className="min-w-0 flex-1 break-words leading-relaxed">{formError}</span>
-                            </div>
+                            <FormNotice
+                                variant="error"
+                                className="mb-4"
+                                onClose={() => setFormError(null)}
+                            >
+                                {formError}
+                            </FormNotice>
                         )}
 
                         <form onSubmit={handleSaveLomba} noValidate className="space-y-3.5 text-xs">
@@ -975,6 +994,7 @@ export default function CompetitionPage() {
                                 </label>
                                 <textarea
                                     rows={3}
+                                    maxLength={1000}
                                     value={lombaForm.deskripsi}
                                     onChange={(e) => {
                                         setLombaForm({ ...lombaForm, deskripsi: e.target.value });
@@ -1039,30 +1059,28 @@ export default function CompetitionPage() {
                                                         : 'Unggah file gambar poster'}
                                                 </span>
                                                 <input
+                                                    ref={posterFileInputRef}
                                                     type="file"
                                                     accept="image/jpeg,image/png,image/webp,image/gif"
                                                     className="hidden"
                                                     onChange={(e) => {
                                                         const file = e.target.files?.[0] || null;
                                                         if (file) {
-                                                            const validMimes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
-                                                            const validExt = /\.(jpe?g|png|webp|gif)$/i.test(file.name);
-                                                            if (!validMimes.includes(file.type) && !validExt) {
-                                                                const msg = 'Format file poster harus berupa gambar JPG, PNG, WebP, atau GIF';
-                                                                setFormError(msg);
-                                                                showToast(msg, 'error');
-                                                                e.target.value = '';
-                                                                return;
-                                                            }
-                                                            if (file.size > 5 * 1024 * 1024) {
-                                                                const msg = 'Ukuran gambar poster maksimal 5 MB';
-                                                                setFormError(msg);
-                                                                showToast(msg, 'error');
+                                                            const fileErr = validateUploadFile(file, {
+                                                                allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'],
+                                                                maxSizeMb: 5,
+                                                                label: 'Poster lomba',
+                                                            });
+                                                            if (fileErr) {
+                                                                setFormError(fileErr);
+                                                                showToast(fileErr, 'error');
                                                                 e.target.value = '';
                                                                 return;
                                                             }
                                                         }
-                                                        if (formError?.includes('poster')) setFormError(null);
+                                                        if (formError?.includes('poster') || formError?.includes('MB') || formError?.includes('Format')) {
+                                                            setFormError(null);
+                                                        }
                                                         setLombaForm({ ...lombaForm, poster_file: file });
                                                     }}
                                                 />
@@ -1070,7 +1088,10 @@ export default function CompetitionPage() {
                                             {lombaForm.poster_file && (
                                                 <button
                                                     type="button"
-                                                    onClick={() => setLombaForm({ ...lombaForm, poster_file: null })}
+                                                    onClick={() => {
+                                                        if (posterFileInputRef.current) posterFileInputRef.current.value = '';
+                                                        setLombaForm({ ...lombaForm, poster_file: null });
+                                                    }}
                                                     className="p-2 text-neutral-400 hover:text-red-600 transition-colors cursor-pointer"
                                                     title="Hapus file"
                                                 >

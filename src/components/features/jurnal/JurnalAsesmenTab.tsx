@@ -139,21 +139,21 @@ export function JurnalAsesmenTab({
                 </div>
 
                 {sesiOptions.length === 0 && (
-                    <div className="p-3 rounded-xl border border-amber-200 bg-amber-50/70 text-xs text-amber-900">
-                        Belum ada sesi <strong>Jurnal Kelas (KBM)</strong> yang aktif atau tersimpan. Mulai dan simpan Jurnal Kelas terlebih dahulu agar hasil penilaian tersimpan ke Riwayat Jurnal.
+                    <div className="border-l-2 border-l-[#D6001C] bg-neutral-50/70 px-3.5 py-2.5 text-xs text-neutral-700">
+                        Mulai dan simpan <strong>Jurnal Kelas</strong> terlebih dahulu sebelum mengisi penilaian siswa.
                     </div>
                 )}
 
                 {savedHistoryUrl && (
-                    <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50/70 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-900">
+                    <div className="border-l-2 border-l-neutral-900 bg-neutral-50/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-700">
                         <span>
-                            Penilaian siswa sudah tersimpan ke sesi KBM dan tampil di <strong>Riwayat Jurnal → Daftar Siswa &amp; Penilaian</strong> serta <strong>Pantauan Siswa</strong>.
+                            Penilaian tersimpan ke sesi KBM dan diperbarui pada pemetaan siswa.
                         </span>
                         <Link
                             href={savedHistoryUrl}
-                            className="inline-flex items-center gap-1 font-bold text-[#D6001C] hover:underline shrink-0"
+                            className="inline-flex items-center gap-1 font-semibold text-neutral-900 hover:text-[#D6001C] transition-colors shrink-0"
                         >
-                            <span>Lihat di Riwayat Jurnal</span>
+                            <span>Buka Riwayat Jurnal</span>
                             <ArrowUpRight className="w-3.5 h-3.5" />
                         </Link>
                     </div>
@@ -277,7 +277,7 @@ export function JurnalAsesmenTab({
                                         id={`asesmen-row-desktop-${sid}`}
                                         className={clsx(
                                             'transition-colors',
-                                            rowError ? 'bg-red-50/40' : 'hover:bg-neutral-50/60'
+                                            rowError ? 'bg-neutral-50/80 ring-1 ring-inset ring-[#D6001C]/40' : 'hover:bg-neutral-50/60'
                                         )}
                                     >
                                         <td className="py-2.5 px-3 align-middle">
@@ -459,7 +459,7 @@ export function JurnalAsesmenTab({
                             <div
                                 key={sid}
                                 id={`asesmen-row-mobile-${sid}`}
-                                className={clsx('p-3.5 space-y-3', rowError && 'bg-red-50/40')}
+                                className={clsx('p-3.5 space-y-3', rowError && 'bg-neutral-50/80 ring-1 ring-inset ring-[#D6001C]/40')}
                             >
                                 <div className="flex items-center justify-between gap-2">
                                     <div className="flex items-center gap-2.5 min-w-0">

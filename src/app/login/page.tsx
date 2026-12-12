@@ -9,15 +9,13 @@ import {
     Lock,
     User,
     ArrowRight,
-    AlertCircle,
-    Info,
     Loader2,
-    X,
 } from 'lucide-react';
 import { useSidebar, UserRole } from '@/components/SidebarContext';
 import { authService } from '@/services/authService';
 import { ApiValidationError } from '@/services/apiClient';
 import { getCurrentSemesterLabel } from '@/utils/dateHelpers';
+import { FormNotice } from '@/components/ui/Toast';
 
 function LoginFormContent() {
     const router = useRouter();
@@ -193,48 +191,24 @@ function LoginFormContent() {
 
                     {/* Error Alert Box */}
                     {errorMessage && (
-                        <div
-                            role="alert"
-                            className="mb-6 p-4 rounded-xl border border-red-200 bg-red-50/80 text-sm text-red-900 animate-in fade-in duration-150"
+                        <FormNotice
+                            variant="error"
+                            onClose={() => setErrorMessage(null)}
+                            className="mb-6"
                         >
-                            <div className="flex items-start gap-3">
-                                <AlertCircle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
-                                <div className="flex-1">
-                                    <p className="font-semibold text-xs sm:text-sm leading-snug">{errorMessage}</p>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => setErrorMessage(null)}
-                                    className="text-red-400 hover:text-red-700 shrink-0 p-0.5 cursor-pointer"
-                                    aria-label="Tutup pesan error"
-                                >
-                                    <X className="h-4 w-4" />
-                                </button>
-                            </div>
-                        </div>
+                            {errorMessage}
+                        </FormNotice>
                     )}
 
                     {/* Info Banner (non-error helper messages such as Forgot Password) */}
                     {infoMessage && (
-                        <div
-                            role="status"
-                            className="mb-6 p-4 rounded-xl border border-blue-200 bg-blue-50/80 text-sm text-blue-900 animate-in fade-in duration-150"
+                        <FormNotice
+                            variant="info"
+                            onClose={() => setInfoMessage(null)}
+                            className="mb-6"
                         >
-                            <div className="flex items-start gap-3">
-                                <Info className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
-                                <div className="flex-1">
-                                    <p className="font-medium text-xs sm:text-sm leading-snug">{infoMessage}</p>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => setInfoMessage(null)}
-                                    className="text-blue-400 hover:text-blue-700 shrink-0 p-0.5 cursor-pointer"
-                                    aria-label="Tutup pesan informasi"
-                                >
-                                    <X className="h-4 w-4" />
-                                </button>
-                            </div>
-                        </div>
+                            {infoMessage}
+                        </FormNotice>
                     )}
 
                     {/* Login Form */}

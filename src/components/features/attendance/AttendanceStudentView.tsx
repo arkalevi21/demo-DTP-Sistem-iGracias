@@ -46,8 +46,6 @@ interface AttendanceStudentViewProps {
     onNextMonth: () => void;
     onSelectMonthIndex?: (idx: number) => void;
     cumStats: CumulativeAttendanceStats;
-    ganjilStats?: CumulativeAttendanceStats;
-    genapStats?: CumulativeAttendanceStats;
     hasCumEvaluated: boolean;
     isCumEligible: boolean;
     timelineSessions: TimelineSessionItem[];
@@ -66,15 +64,13 @@ export function AttendanceStudentView({
     onNextMonth,
     onSelectMonthIndex,
     cumStats,
-    ganjilStats,
-    genapStats,
     hasCumEvaluated,
     isCumEligible,
     timelineSessions,
     semesterSessions,
     onSubmitCorrection,
 }: AttendanceStudentViewProps) {
-    const [periodMode, setPeriodMode] = useState<'monthly' | 'ganjil' | 'genap' | 'all_sem'>('monthly');
+    const [periodMode, setPeriodMode] = useState<'monthly' | 'semester'>('monthly');
     const [activeCorrectionId, setActiveCorrectionId] = useState<string | null>(null);
     const [correctionReason, setCorrectionReason] = useState('');
     const [correctionError, setCorrectionError] = useState<string | null>(null);
@@ -143,20 +139,33 @@ export function AttendanceStudentView({
     };
 
     const handleSendCorrection = async (presensiId: string) => {
-        if (!correctionReason.trim()) {
+        const trimmed = correctionReason.trim();
+        if (!trimmed) {
             setCorrectionError('Alasan koreksi kehadiran wajib diisi sebelum mengirim pengajuan.');
+            return;
+        }
+        if (trimmed.length < 3) {
+            setCorrectionError('Alasan koreksi minimal 3 karakter agar pengajar dapat meninjau alasan Anda.');
             return;
         }
         if (!onSubmitCorrection) return;
         setCorrectionError(null);
         setIsSubmittingCorr(true);
         try {
-            const ok = await onSubmitCorrection(presensiId, correctionReason.trim());
+            const ok = await onSubmitCorrection(presensiId, trimmed);
             if (ok) {
                 setActiveCorrectionId(null);
                 setCorrectionReason('');
                 setCorrectionError(null);
+            } else {
+                setCorrectionError('Pengajuan koreksi gagal dikirim. Silakan coba lagi.');
             }
+        } catch (err) {
+            setCorrectionError(
+                err instanceof Error && err.message
+                    ? err.message
+                    : 'Terjadi kesalahan saat mengirim pengajuan koreksi.'
+            );
         } finally {
             setIsSubmittingCorr(false);
         }
@@ -213,24 +222,10 @@ export function AttendanceStudentView({
         handleSelectMonth(getDefaultAcademicMonthIndex());
     };
 
-    const displayedStats =
-        periodMode === 'monthly'
-            ? me.stats
-            : periodMode === 'ganjil'
-              ? ganjilStats || cumStats
-              : periodMode === 'genap'
-                ? genapStats || cumStats
-                : cumStats;
+    const displayedStats = periodMode === 'monthly' ? me.stats : cumStats;
 
     const displayedSessions =
-        periodMode === 'monthly'
-            ? timelineSessions
-            : (semesterSessions || timelineSessions).filter((s) => {
-                  if (periodMode === 'all_sem' || !s.dateStr) return true;
-                  const m = Number(s.dateStr.slice(5, 7));
-                  if (!m) return true;
-                  return periodMode === 'ganjil' ? m >= 7 : m <= 6;
-              });
+        periodMode === 'monthly' ? timelineSessions : semesterSessions || timelineSessions;
 
     const displayedConductedCount =
         periodMode === 'monthly'
@@ -251,9 +246,7 @@ export function AttendanceStudentView({
                         {(
                             [
                                 { key: 'monthly', label: 'Bulanan' },
-                                { key: 'ganjil', label: 'Sem. Ganjil' },
-                                { key: 'genap', label: 'Sem. Genap' },
-                                { key: 'all_sem', label: 'Semua' },
+                                { key: 'semester', label: 'Kumulatif Semester' },
                             ] as const
                         ).map((opt) => (
                             <button
@@ -320,15 +313,13 @@ export function AttendanceStudentView({
                     </div>
                 </div>
 
-                {/* Mobile Unified Filter Bar (Periode Semester + Month Stepper) */}
+                {/* Mobile Unified Filter Bar (Periode + Month Stepper) */}
                 <div className="flex flex-col sm:hidden gap-2">
-                    <div className="grid grid-cols-4 gap-1 p-1 bg-neutral-100 border border-neutral-200 rounded-xl">
+                    <div className="grid grid-cols-2 gap-1 p-1 bg-neutral-100 border border-neutral-200 rounded-xl">
                         {(
                             [
                                 { key: 'monthly', label: 'Bulanan' },
-                                { key: 'ganjil', label: 'Ganjil' },
-                                { key: 'genap', label: 'Genap' },
-                                { key: 'all_sem', label: 'Semua' },
+                                { key: 'semester', label: 'Kumulatif Semester' },
                             ] as const
                         ).map((opt) => (
                             <button
@@ -388,13 +379,7 @@ export function AttendanceStudentView({
             <div className="space-y-2.5 pt-1">
                 <div className="flex items-center justify-between pb-1">
                     <h3 className="text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                        {periodMode === 'monthly'
-                            ? 'Daftar Sesi'
-                            : periodMode === 'ganjil'
-                              ? 'Daftar Sesi Semester Ganjil (Jul–Des)'
-                              : periodMode === 'genap'
-                                ? 'Daftar Sesi Semester Genap (Jan–Jun)'
-                                : 'Daftar Sesi Semua Semester'}
+                        {periodMode === 'monthly' ? 'Daftar Sesi' : 'Daftar Sesi Kumulatif Semester'}
                     </h3>
                     <span className="text-xs font-mono text-neutral-500">
                         {displayedConductedCount}/{displayedSessions.length} Terlaksana
@@ -537,6 +522,7 @@ export function AttendanceStudentView({
                                         )}
                                         <textarea
                                             rows={2}
+                                            maxLength={300}
                                             placeholder="Tuliskan alasan atau kronologi kehadiran..."
                                             value={correctionReason}
                                             onChange={(e) => {

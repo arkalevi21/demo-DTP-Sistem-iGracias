@@ -8,8 +8,6 @@ import {
     Edit3,
     Trash2,
     Search,
-    CheckCircle2,
-    AlertCircle,
     BookOpen,
     Loader2,
     RotateCcw,
@@ -28,18 +26,11 @@ import { scheduleService } from '@/services/scheduleService';
 import { studentService } from '@/services/studentService';
 import { materialService } from '@/services/materialService';
 import { userService } from '@/services/userService';
+import { FormNotice, Toast } from '@/components/ui/Toast';
 import {
     OFFICIAL_DTP_BIDANG_PRESETS,
-    BidangSemesterSnapshot,
-    getBidangQuotas,
-    setBidangQuota,
     getDefaultQuotaForBidangName,
-    getBidangSemesterHistory,
-    saveBidangSemesterSnapshot,
-    fetchBidangSemesterHistory,
-    syncBidangSemesterSnapshot,
 } from '@/utils/dtpMasterExtensions';
-import { getAcademicYearLabel, getCurrentSemesterLabel } from '@/utils/dateHelpers';
 
 export default function PlannerPage() {
     const { userRole } = useSidebar();
@@ -71,7 +62,7 @@ export default function PlannerPage() {
     const [formName, setFormName] = useState('');
     const [formDesc, setFormDesc] = useState('');
     const [formTargetKompetensi, setFormTargetKompetensi] = useState('');
-    const [formQuota, setFormQuota] = useState<number>(25);
+    const [formQuota, setFormQuota] = useState<number | ''>(25);
     const [formInternalMentorIds, setFormInternalMentorIds] = useState<string[]>([]);
     const [formIndustryMentorIds, setFormIndustryMentorIds] = useState<string[]>([]);
     const [formStudentIds, setFormStudentIds] = useState<string[]>([]);
@@ -82,9 +73,7 @@ export default function PlannerPage() {
     const [isSeedingPresets, setIsSeedingPresets] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
 
-    // Master Ekstensi: Kuota Bidang, Profil Bidang & Riwayat Pengelolaan per Semester
-    const [bidangQuotas, setBidangQuotas] = useState<Record<string, number>>({});
-    const [semesterSnapshots, setSemesterSnapshots] = useState<BidangSemesterSnapshot[]>([]);
+    // Master Ekstensi: Profil Bidang
     const [profileSubjectId, setProfileSubjectId] = useState<string | null>(null);
 
     // Fitur Pemulihan (Restore) & Keranjang Sampah Bidang Terhapus
@@ -114,12 +103,19 @@ export default function PlannerPage() {
         const loadSubjects = async () => {
             try {
                 setIsLoading(true);
+                let materialLoadFailed = false;
                 const [data, mentors, studentsData, materialsData] = await Promise.all([
                     subjectService.getAll(),
                     scheduleService.getMentors(),
                     studentService.getAll(),
-                    materialService.getAll().catch(() => []),
+                    materialService.getAll().catch(() => {
+                        materialLoadFailed = true;
+                        return [];
+                    }),
                 ]);
+                if (materialLoadFailed) {
+                    showToast('Sebagian data modul pembelajaran gagal dimuat', 'error');
+                }
                 setSubjects(data);
                 setAllMentors(mentors);
                 const studentOnlyList = (studentsData || []).filter(
@@ -128,9 +124,6 @@ export default function PlannerPage() {
                 setAllStudents(studentOnlyList);
                 setAllMaterials(materialsData || []);
                 setTrashedSubjects(subjectService.getLocalTrashOnly());
-                setBidangQuotas(getBidangQuotas());
-                setSemesterSnapshots(getBidangSemesterHistory());
-                fetchBidangSemesterHistory().then(setSemesterSnapshots).catch(() => {});
 
                 if (typeof window !== 'undefined') {
                     const subjectIdParam = new URLSearchParams(window.location.search).get('subjectId');
@@ -146,9 +139,7 @@ export default function PlannerPage() {
                             setFormDesc(matched.description || '');
                             setFormTargetKompetensi(matched.target_kompetensi || '');
                             setFormQuota(
-                                matched.kuota_siswa ??
-                                    getBidangQuotas()[matched.id] ??
-                                    getDefaultQuotaForBidangName(matched.name)
+                                matched.kuota_siswa ?? getDefaultQuotaForBidangName(matched.name)
                             );
                             setFormInternalMentorIds(assigned.internalIds);
                             setFormIndustryMentorIds(assigned.industryIds);
@@ -210,7 +201,7 @@ export default function PlannerPage() {
     };
 
     const getSubjectQuota = (subject: SubjectDTO): number => {
-        return subject.kuota_siswa ?? bidangQuotas[subject.id] ?? getDefaultQuotaForBidangName(subject.name);
+        return subject.kuota_siswa ?? getDefaultQuotaForBidangName(subject.name);
     };
 
     const toggleMentorId = (id: string, group: 'internal' | 'industry') => {
@@ -243,6 +234,7 @@ export default function PlannerPage() {
         if (!isAdmin || isSeedingPresets || missingOfficialPresets.length === 0) return;
         setIsSeedingPresets(true);
         let addedCount = 0;
+        let failedCount = 0;
         const createdList: SubjectDTO[] = [];
         try {
             for (const preset of missingOfficialPresets) {
@@ -255,33 +247,22 @@ export default function PlannerPage() {
                         kuota_siswa: preset.defaultQuota,
                         mentorId: null,
                     });
-                    const updatedQuotas = setBidangQuota(created.id, preset.defaultQuota);
-                    setBidangQuotas(updatedQuotas);
-                    void syncBidangSemesterSnapshot({
-                        bidangId: created.id,
-                        bidangName: created.name,
-                        bidangCode: created.code,
-                        semesterLabel: getCurrentSemesterLabel(),
-                        academicYear: getAcademicYearLabel(),
-                        internalMentors: [],
-                        industryMentors: [],
-                        targetKompetensi: preset.target_kompetensi,
-                        studentCount: 0,
-                        quota: preset.defaultQuota,
-                        note: 'Inisialisasi 9 bidang DTP baku',
-                    }).then(setSemesterSnapshots);
                     createdList.push({ ...created, kuota_siswa: preset.defaultQuota });
                     addedCount++;
                 } catch {
-                    // Lewati preset yang gagal / duplikat di backend
+                    failedCount++;
                 }
             }
             if (createdList.length > 0) {
                 setSubjects((prev) => [...createdList, ...prev]);
-                setSemesterSnapshots(getBidangSemesterHistory());
-                showToast(`${addedCount} bidang DTP resmi berhasil ditambahkan`, 'success');
+                showToast(
+                    failedCount > 0
+                        ? `${addedCount} bidang resmi ditambahkan (${failedCount} gagal/duplikat)`
+                        : `${addedCount} bidang DTP resmi berhasil ditambahkan`,
+                    'success'
+                );
             } else {
-                showToast('Tidak ada bidang preset baru yang bisa ditambahkan', 'error');
+                showToast('Gagal menambahkan bidang resmi (mungkin sudah terdaftar atau server bermasalah)', 'error');
             }
         } finally {
             setIsSeedingPresets(false);
@@ -383,6 +364,13 @@ export default function PlannerPage() {
             return;
         }
 
+        if (trimmedCode.length > 20) {
+            const err = 'Kode Bidang maksimal 20 karakter';
+            setFormError(err);
+            showToast(err, 'error');
+            return;
+        }
+
         // Validasi kode bidang jika ada
         if (trimmedCode) {
             const isDuplicateCode = subjects.some(
@@ -416,7 +404,14 @@ export default function PlannerPage() {
             );
         };
 
-        const parsedQuota = Math.max(1, Math.min(200, Math.round(Number(formQuota) || 25)));
+        const rawQuotaNum = formQuota === '' ? NaN : Number(formQuota);
+        if (!Number.isFinite(rawQuotaNum) || !Number.isInteger(rawQuotaNum) || rawQuotaNum < 1 || rawQuotaNum > 200) {
+            const err = 'Kuota siswa harus berupa bilangan bulat antara 1 sampai 200';
+            setFormError(err);
+            showToast(err, 'error');
+            return;
+        }
+        const parsedQuota = rawQuotaNum;
         if (formStudentIds.length > parsedQuota) {
             const err = `Jumlah siswa terpilih (${formStudentIds.length}) melebihi kuota (${parsedQuota})`;
             setFormError(err);
@@ -466,42 +461,6 @@ export default function PlannerPage() {
             return failedCount;
         };
 
-        const recordSemesterSnapshot = (bidang: SubjectDTO) => {
-            const internalNames = allMentors
-                .filter((m) => formInternalMentorIds.includes(m.id))
-                .map((m) => m.name);
-            const industryNames = allMentors
-                .filter((m) => formIndustryMentorIds.includes(m.id))
-                .map((m) => m.name);
-            const nextHistory = saveBidangSemesterSnapshot({
-                bidangId: bidang.id,
-                bidangName: bidang.name,
-                bidangCode: bidang.code,
-                semesterLabel: getCurrentSemesterLabel(),
-                academicYear: getAcademicYearLabel(),
-                internalMentors: internalNames,
-                industryMentors: industryNames,
-                targetKompetensi: trimmedTarget,
-                studentCount: formStudentIds.length,
-                quota: parsedQuota,
-                note: 'Pembaruan master bidang & penempatan',
-            });
-            setSemesterSnapshots(nextHistory);
-            void syncBidangSemesterSnapshot({
-                bidangId: bidang.id,
-                bidangName: bidang.name,
-                bidangCode: bidang.code,
-                semesterLabel: getCurrentSemesterLabel(),
-                academicYear: getAcademicYearLabel(),
-                internalMentors: internalNames,
-                industryMentors: industryNames,
-                targetKompetensi: trimmedTarget,
-                studentCount: formStudentIds.length,
-                quota: parsedQuota,
-                note: 'Pembaruan master bidang & penempatan',
-            }).then(setSemesterSnapshots);
-        };
-
         setIsSubmitting(true);
         try {
             if (drawerState.mode === 'edit' && activeSubject) {
@@ -516,11 +475,8 @@ export default function PlannerPage() {
                     industry_mentor_ids: formIndustryMentorIds,
                 });
 
-                const nextQuotas = setBidangQuota(updated.id, parsedQuota);
-                setBidangQuotas(nextQuotas);
                 syncLocalMentors(updated.id, updated.name);
                 const failedStudents = await syncStudentAssignments(updated.id, updated.name);
-                recordSemesterSnapshot(updated);
                 setSubjects((prev) =>
                     prev.map((s) => (s.id === updated.id ? { ...s, ...updated, kuota_siswa: parsedQuota } : s))
                 );
@@ -542,11 +498,8 @@ export default function PlannerPage() {
                     industry_mentor_ids: formIndustryMentorIds,
                 });
 
-                const nextQuotas = setBidangQuota(created.id, parsedQuota);
-                setBidangQuotas(nextQuotas);
                 syncLocalMentors(created.id, created.name);
                 const failedStudents = await syncStudentAssignments(created.id, created.name);
-                recordSemesterSnapshot(created);
                 setSubjects((prev) => [{ ...created, kuota_siswa: parsedQuota }, ...prev]);
                 if (failedStudents > 0) {
                     showToast(`Bidang dibuat, tetapi ${failedStudents} penempatan siswa gagal disinkronkan`, 'error');
@@ -654,8 +607,8 @@ export default function PlannerPage() {
         try {
             const trash = await subjectService.getTrash();
             setTrashedSubjects(trash);
-        } catch {
-            // fallback state lokal yang ada
+        } catch (err) {
+            showToast(err instanceof Error ? err.message : 'Gagal mengambil daftar bidang terhapus', 'error');
         }
         setSelectedRestoreIds([]);
         setIsRestoreModalOpen(true);
@@ -698,17 +651,25 @@ export default function PlannerPage() {
         if (selectedRestoreIds.length === 0 || isRestoring) return;
         setIsRestoring(true);
         try {
-            const restoredList = await subjectService.restoreBulk(selectedRestoreIds);
+            const { restored: restoredList, failedCount, lastError } = await subjectService.restoreBulk(selectedRestoreIds);
             const restoredIds = new Set(restoredList.map((r) => r.id));
-            setSubjects((prev) =>
-                [...prev.filter((s) => !restoredIds.has(s.id)), ...restoredList].sort((a, b) =>
-                    a.name.localeCompare(b.name)
-                )
-            );
-            setTrashedSubjects((prev) => prev.filter((s) => !restoredIds.has(s.id)));
-            showToast(`${restoredList.length} bidang berhasil dipulihkan`, 'success');
+            if (restoredList.length > 0) {
+                setSubjects((prev) =>
+                    [...prev.filter((s) => !restoredIds.has(s.id)), ...restoredList].sort((a, b) =>
+                        a.name.localeCompare(b.name)
+                    )
+                );
+                setTrashedSubjects((prev) => prev.filter((s) => !restoredIds.has(s.id)));
+            }
+            if (failedCount > 0 && restoredList.length === 0) {
+                showToast(lastError || 'Gagal memulihkan bidang terpilih', 'error');
+            } else if (failedCount > 0) {
+                showToast(`${restoredList.length} bidang dipulihkan, ${failedCount} gagal`, 'error');
+            } else {
+                showToast(`${restoredList.length} bidang berhasil dipulihkan`, 'success');
+            }
             setSelectedRestoreIds([]);
-            if (trashedSubjects.length <= selectedRestoreIds.length) {
+            if (failedCount === 0 && trashedSubjects.length <= selectedRestoreIds.length) {
                 setIsRestoreModalOpen(false);
             }
         } catch (err) {
@@ -778,40 +739,6 @@ export default function PlannerPage() {
         };
     };
 
-    const handleSaveManualSnapshot = (subject: SubjectDTO, targetSemesterLabel?: string) => {
-        const metrics = resolveSubjectMetrics(subject);
-        const semLabel = targetSemesterLabel || getCurrentSemesterLabel();
-        const ayMatch = /(\d{4}\/\d{4})/.exec(semLabel);
-        const nextHistory = saveBidangSemesterSnapshot({
-            bidangId: subject.id,
-            bidangName: subject.name,
-            bidangCode: subject.code,
-            semesterLabel: semLabel,
-            academicYear: ayMatch ? ayMatch[1] : getAcademicYearLabel(),
-            internalMentors: metrics.internalMentors,
-            industryMentors: metrics.industryMentors,
-            targetKompetensi: subject.target_kompetensi || '',
-            studentCount: metrics.studentCount,
-            quota: metrics.quota,
-            note: 'Arsip semester tersimpan manual',
-        });
-        setSemesterSnapshots(nextHistory);
-        void syncBidangSemesterSnapshot({
-            bidangId: subject.id,
-            bidangName: subject.name,
-            bidangCode: subject.code,
-            semesterLabel: semLabel,
-            academicYear: ayMatch ? ayMatch[1] : getAcademicYearLabel(),
-            internalMentors: metrics.internalMentors,
-            industryMentors: metrics.industryMentors,
-            targetKompetensi: subject.target_kompetensi || '',
-            studentCount: metrics.studentCount,
-            quota: metrics.quota,
-            note: 'Arsip semester tersimpan manual',
-        }).then(setSemesterSnapshots);
-        showToast(`Arsip ${semLabel} untuk ${subject.name} berhasil disimpan`, 'success');
-    };
-
     // Filter daftar bidang
     const filteredSubjects = subjects.filter((s) => {
         const query = searchQuery.toLowerCase();
@@ -831,21 +758,11 @@ export default function PlannerPage() {
         <div className="w-full space-y-4 pb-12">
             {/* TOAST FEEDBACK (Success & Error AF2) */}
             {toast && (
-                <div
-                    className={clsx(
-                        "fixed bottom-22 left-4 right-4 sm:left-auto sm:right-6 md:bottom-6 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-xl shadow-xl text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 duration-200 border",
-                        toast.type === 'error'
-                            ? "bg-neutral-900 text-red-400 border-red-900/50"
-                            : "bg-neutral-900 text-white border-neutral-800"
-                    )}
-                >
-                    {toast.type === 'error' ? (
-                        <AlertCircle className="h-4 w-4 text-red-400 shrink-0" />
-                    ) : (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                    )}
-                    <span>{toast.message}</span>
-                </div>
+                <Toast
+                    message={toast.message}
+                    variant={toast.type}
+                    onClose={() => setToast(null)}
+                />
             )}
 
             {/* TOP HEADER: Flat & Seamless (disembunyikan di mobile karena judul tampil di app bar & Pulihkan menyatu di toolbar) */}
@@ -1159,7 +1076,7 @@ export default function PlannerPage() {
                                                         type="button"
                                                         onClick={() => setProfileSubjectId(subject.id)}
                                                         className="p-1.5 text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer"
-                                                        title="Profil & Riwayat Semester"
+                                                        title="Lihat Profil Bidang"
                                                     >
                                                         <Eye className="h-4 w-4" />
                                                     </button>
@@ -1354,13 +1271,9 @@ export default function PlannerPage() {
                         >
                             {/* AF2.2 & AF2.3 Error Alert Banner */}
                             {formError && (
-                                <div
-                                    role="alert"
-                                    className="flex items-center gap-2 p-3 rounded-xl bg-white border border-red-300 text-[#D6001C] text-xs animate-in fade-in duration-150"
-                                >
-                                    <AlertCircle className="h-4 w-4 text-[#D6001C] shrink-0" />
-                                    <p className="font-semibold">{formError}</p>
-                                </div>
+                                <FormNotice variant="error" onClose={() => setFormError(null)}>
+                                    {formError}
+                                </FormNotice>
                             )}
 
                             {/* Preset Standar 9 Bidang DTP */}
@@ -1424,7 +1337,11 @@ export default function PlannerPage() {
                                         min={1}
                                         max={200}
                                         value={formQuota}
-                                        onChange={(e) => setFormQuota(Math.max(1, Number(e.target.value) || 1))}
+                                        onChange={(e) => {
+                                            const val = e.target.value;
+                                            setFormQuota(val === '' ? '' : Number(val));
+                                            if (formError && formError.includes('Kuota')) setFormError(null);
+                                        }}
                                         className="w-full h-10 sm:h-9 px-3 rounded-xl border border-neutral-200 bg-white text-base sm:text-xs font-mono font-bold text-neutral-900 focus:border-[#D6001C] focus:outline-none transition-colors"
                                     />
                                 </div>
@@ -1585,12 +1502,12 @@ export default function PlannerPage() {
                                     <span
                                         className={clsx(
                                             'text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full',
-                                            formStudentIds.length > formQuota
+                                            formStudentIds.length > (Number(formQuota) || 0)
                                                 ? 'bg-white text-[#D6001C] border border-red-300'
                                                 : 'bg-neutral-100 text-neutral-700'
                                         )}
                                     >
-                                        {formStudentIds.length} / {formQuota} Kuota
+                                        {formStudentIds.length} / {formQuota || 0} Kuota
                                     </span>
                                 </div>
 
@@ -1686,10 +1603,9 @@ export default function PlannerPage() {
                 </div>
             )}
 
-            {/* PROFIL BIDANG & RIWAYAT PENGELOLAAN PER SEMESTER */}
+            {/* PROFIL BIDANG */}
             {profileSubject && (() => {
                 const live = resolveSubjectMetrics(profileSubject);
-                const historyList = semesterSnapshots.filter((h) => h.bidangId === profileSubject.id);
                 const fillPercent = live.quota > 0 ? Math.min(100, Math.round((live.studentCount / live.quota) * 100)) : 0;
 
                 return (
@@ -1829,47 +1745,6 @@ export default function PlannerPage() {
                                                     <span className="text-[10px] font-mono text-neutral-600 shrink-0">
                                                         {st.identifier || st.username || '-'}
                                                     </span>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Riwayat Pengelolaan Per Semester */}
-                                <div className="p-5 space-y-3">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <h3 className="text-xs font-bold text-neutral-900 uppercase tracking-wider">
-                                            Riwayat Pengelolaan per Semester
-                                        </h3>
-                                        {isAdmin && (
-                                            <button
-                                                type="button"
-                                                onClick={() => handleSaveManualSnapshot(profileSubject)}
-                                                className="h-7 px-2.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-[11px] font-semibold text-neutral-800 cursor-pointer"
-                                            >
-                                                Simpan Arsip Semester Ini
-                                            </button>
-                                        )}
-                                    </div>
-                                    {historyList.length === 0 ? (
-                                        <p className="text-xs text-neutral-400 italic">
-                                            Belum ada arsip semester tersimpan. Simpan perubahan bidang atau tekan &ldquo;Simpan Arsip Semester Ini&rdquo;.
-                                        </p>
-                                    ) : (
-                                        <div className="divide-y divide-neutral-100 border border-neutral-200 rounded-xl">
-                                            {historyList.map((snap) => (
-                                                <div key={snap.id} className="p-3 space-y-1 text-xs">
-                                                    <div className="flex items-center justify-between gap-2">
-                                                        <span className="font-bold text-neutral-900">
-                                                            {snap.semesterLabel}
-                                                        </span>
-                                                        <span className="font-mono text-[11px] text-neutral-600">
-                                                            {snap.studentCount}/{snap.quota} siswa
-                                                        </span>
-                                                    </div>
-                                                    <p className="text-[11px] text-neutral-600">
-                                                        Rabu: {snap.internalMentors.join(', ') || '-'} • Kamis: {snap.industryMentors.join(', ') || '-'}
-                                                    </p>
                                                 </div>
                                             ))}
                                         </div>

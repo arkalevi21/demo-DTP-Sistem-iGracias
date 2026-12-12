@@ -1,6 +1,4 @@
 import { apiClient } from './apiClient';
-import { getJournalStructuredMeta, saveJournalStructuredMeta } from './journalService';
-import { JournalStructuredMeta } from '@/types';
 import { asRecord, extractArray, optStr, RawRecord, str } from '@/utils/apiHelpers';
 
 export interface SesiMateriSummary {
@@ -47,13 +45,10 @@ export interface SesiKelasStatus {
     total_siswa?: number;
     hadir_count?: number;
     foto_dokumentasi?: string;
-    status_validasi?: 'menunggu' | 'disetujui' | 'perlu_revisi' | string;
-    catatan_validasi?: string;
     pengajar_nama?: string;
     theoryActivities?: string;
     practiceActivities?: string;
     challenges?: string;
-    followUpStatus?: JournalStructuredMeta['followUpStatus'];
     presensi?: RawRecord[];
     jurnal_asesmen?: RawRecord[];
     [key: string]: unknown;
@@ -115,7 +110,6 @@ export const sesiBelajarService = {
                 const presensiArr = Array.isArray(inner.presensi) ? inner.presensi.map(asRecord) : [];
                 const jurnalAsesmenArr = Array.isArray(inner.jurnal_asesmen) ? inner.jurnal_asesmen.map(asRecord) : [];
                 const resolvedSesiId = optStr(inner.id_sesi) || optStr(inner.id);
-                const localMeta = resolvedSesiId ? getJournalStructuredMeta(resolvedSesiId) : null;
 
                 return {
                     id_sesi: resolvedSesiId,
@@ -165,15 +159,10 @@ export const sesiBelajarService = {
                     total_siswa: Number(inner.total_siswa ?? presensiArr.length),
                     hadir_count: Number(inner.hadir_count ?? 0),
                     foto_dokumentasi: optStr(inner.foto_dokumentasi),
-                    status_validasi: optStr(inner.status_validasi) || 'menunggu',
-                    catatan_validasi: optStr(inner.catatan_validasi),
                     pengajar_nama: optStr(innerPengajar.nama_lengkap) || optStr(innerPengajar.name) || optStr(inner.nama_pengajar),
-                    theoryActivities: optStr(inner.aktivitas_teori) || localMeta?.theoryActivities,
-                    practiceActivities: optStr(inner.aktivitas_praktik) || localMeta?.practiceActivities,
-                    challenges: optStr(inner.kendala_pembelajaran) || localMeta?.challenges,
-                    followUpStatus:
-                        (optStr(inner.status_tindak_lanjut) as JournalStructuredMeta['followUpStatus']) ||
-                        localMeta?.followUpStatus,
+                    theoryActivities: optStr(inner.aktivitas_teori) || undefined,
+                    practiceActivities: optStr(inner.aktivitas_praktik) || undefined,
+                    challenges: optStr(inner.kendala_pembelajaran) || undefined,
                     presensi: presensiArr,
                     jurnal_asesmen: jurnalAsesmenArr,
                 };
@@ -304,7 +293,6 @@ export const sesiBelajarService = {
             theoryActivities?: string;
             practiceActivities?: string;
             challenges?: string;
-            followUpStatus?: JournalStructuredMeta['followUpStatus'];
             foto_dokumentasi?: File | string | null;
             presensi?: Array<{
                 siswa_id: number | string;
@@ -316,12 +304,6 @@ export const sesiBelajarService = {
             finalisasi?: boolean;
         }
     ): Promise<RawRecord | unknown> {
-        saveJournalStructuredMeta(String(sesiId), {
-            theoryActivities: payload.theoryActivities,
-            practiceActivities: payload.practiceActivities,
-            challenges: payload.challenges,
-            followUpStatus: payload.followUpStatus,
-        });
         if (process.env.NEXT_PUBLIC_API_URL) {
             if (payload.foto_dokumentasi instanceof File) {
                 const formData = new FormData();
@@ -343,9 +325,6 @@ export const sesiBelajarService = {
                 }
                 if (payload.challenges) {
                     formData.append('kendala_pembelajaran', payload.challenges);
-                }
-                if (payload.followUpStatus) {
-                    formData.append('status_tindak_lanjut', payload.followUpStatus);
                 }
                 formData.append('foto_dokumentasi', payload.foto_dokumentasi);
                 if (payload.finalisasi) {
@@ -377,7 +356,6 @@ export const sesiBelajarService = {
                 aktivitas_teori: payload.theoryActivities || undefined,
                 aktivitas_praktik: payload.practiceActivities || undefined,
                 kendala_pembelajaran: payload.challenges || undefined,
-                status_tindak_lanjut: payload.followUpStatus || undefined,
                 finalisasi: Boolean(payload.finalisasi),
                 presensi: (payload.presensi || []).map((p) => ({
                     siswa_id: p.siswa_id,

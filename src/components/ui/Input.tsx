@@ -45,7 +45,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
                             rightIcon || error ? 'pr-10' : 'pr-3.5',
                             'py-2.5',
                             error
-                                ? 'border-red-400 bg-red-50/30 text-red-900 placeholder-red-300 focus:border-red-500 focus:ring-red-200'
+                                ? 'border-[#D6001C] bg-white text-neutral-900 placeholder-neutral-400 focus:border-[#D6001C] focus:ring-[#D6001C]/15'
                                 : 'border-neutral-200 bg-white text-neutral-900 placeholder-neutral-400 focus:border-brand-red focus:ring-brand-red/20',
                             className
                         )}

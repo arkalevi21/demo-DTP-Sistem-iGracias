@@ -11,6 +11,7 @@ import {
     AcademicSession,
     FormattedStudentAttendance,
     getStatusConfig,
+    isPendingCorrectionSession,
 } from './types';
 
 interface AttendanceRekapTableProps {
@@ -49,13 +50,17 @@ export function AttendanceRekapTable({
             <div className="block md:hidden divide-y divide-neutral-100 border-b border-neutral-200/80 bg-white -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 !mt-0">
                 {filtered.map((student) => {
                     const isLowAttendance = student.percent !== null && student.percent < 75;
+                    const pendingSessions = (student.rawSessions || []).filter((r) =>
+                        isPendingCorrectionSession(r.status_koreksi)
+                    );
+                    const pendingCount = pendingSessions.length;
                     return (
                     <div
                         key={student.id}
                         onClick={() => onSelectStudent(student)}
                         className={clsx(
                             'flex items-center justify-between py-3 px-4 sm:px-6 hover:bg-neutral-50 active:bg-neutral-100/80 transition-colors gap-3 cursor-pointer',
-                            isLowAttendance && 'bg-white border-l-3 border-l-[#D6001C]'
+                            (pendingCount > 0 || isLowAttendance) && 'bg-white border-l-3 border-l-[#D6001C]'
                         )}
                     >
                         <div className="flex items-center gap-2.5 min-w-0">
@@ -69,10 +74,15 @@ export function AttendanceRekapTable({
                                 />
                             </div>
                             <div className="min-w-0">
-                                <div className="flex items-center gap-1.5 min-w-0">
+                                <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                                     <p className="font-bold text-neutral-900 text-[13px] sm:text-xs truncate">
                                         {student.name}
                                     </p>
+                                    {pendingCount > 0 && (
+                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-neutral-900 text-white shrink-0">
+                                            Koreksi ({pendingCount})
+                                        </span>
+                                    )}
                                     {isLowAttendance && (
                                         <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white border border-red-300 text-[#D6001C] shrink-0">
                                             &lt;75%
@@ -82,6 +92,11 @@ export function AttendanceRekapTable({
                                 <p className="text-xs text-neutral-500 font-mono truncate mt-0.5">
                                     {student.class} • <span className="text-neutral-700">{student.subject}</span>
                                 </p>
+                                {pendingCount > 0 && pendingSessions[0] && (
+                                    <p className="text-[11px] text-neutral-700 truncate mt-0.5">
+                                        Ajuan {pendingSessions[0].tanggal}: &ldquo;{pendingSessions[0].alasan_koreksi || 'Koreksi kehadiran'}&rdquo;
+                                    </p>
+                                )}
                             </div>
                         </div>
 
@@ -94,7 +109,7 @@ export function AttendanceRekapTable({
                                     {student.percent !== null ? `${student.percent}%` : '—'}
                                 </span>
                                 <span className="text-[10px] font-mono text-neutral-400 block mt-0.5">
-                                    {student.stats.hadir}/{student.totalSessionsConducted > 0 ? student.totalSessionsConducted : totalSessionsInMonth} Hadir
+                                    {pendingCount > 0 ? 'Tap tanggapi' : `${student.stats.hadir}/${student.totalSessionsConducted > 0 ? student.totalSessionsConducted : totalSessionsInMonth} Hadir`}
                                 </span>
                             </div>
                             <ChevronRight className="h-3.5 w-3.5 text-neutral-300 shrink-0" />
@@ -135,12 +150,17 @@ export function AttendanceRekapTable({
                         {filtered.map((student) => {
                             const currentList = student.monthlyStatuses[activeMonth.key] || [null, null, null, null];
                             const isLowAttendance = student.percent !== null && student.percent < 75;
+                            const rawSessions = student.rawSessions || [];
+                            const pendingSessions = rawSessions.filter((r) =>
+                                isPendingCorrectionSession(r.status_koreksi)
+                            );
+                            const pendingCount = pendingSessions.length;
                             return (
                                 <tr
                                     key={student.id}
                                     className={clsx(
                                         'transition-colors group hover:bg-neutral-50/70',
-                                        isLowAttendance && 'border-l-2 border-l-[#D6001C]'
+                                        (pendingCount > 0 || isLowAttendance) && 'border-l-2 border-l-[#D6001C]'
                                     )}
                                 >
                                     {/* Nama Siswa & Identitas */}
@@ -158,9 +178,19 @@ export function AttendanceRekapTable({
                                                 <span className="text-xs font-semibold text-neutral-900 group-hover:text-black transition-colors truncate block">
                                                     {student.name}
                                                 </span>
-                                                <span className="text-xs text-neutral-500 font-mono">
+                                                <span className="text-xs text-neutral-500 font-mono block">
                                                     {student.class} • {student.identifier}
                                                 </span>
+                                                {pendingCount > 0 && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => onSelectStudent(student)}
+                                                        className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#D6001C] hover:underline cursor-pointer"
+                                                    >
+                                                        <span className="w-1.5 h-1.5 rounded-full bg-[#D6001C]" />
+                                                        <span>Ajuan Koreksi ({pendingCount})</span>
+                                                    </button>
+                                                )}
                                             </div>
                                         </div>
                                     </td>
@@ -192,16 +222,28 @@ export function AttendanceRekapTable({
                                         activeSessions.map((_, i) => {
                                             const status = currentList[i];
                                             const cfg = getStatusConfig(status);
+                                            const matchedSes = rawSessions.find((r, idx) =>
+                                                r.sesi_ke ? r.sesi_ke === i + 1 : idx === i
+                                            );
+                                            const hasPendingCell = isPendingCorrectionSession(matchedSes?.status_koreksi);
                                             return (
                                                 <td key={i} className="py-3 px-2 text-center align-middle">
                                                     <span
-                                                        title={status ? `${activeSessions[i].title}: ${cfg.label}` : `${activeSessions[i].title}: Belum diisi jurnal oleh guru`}
+                                                        title={
+                                                            status
+                                                                ? `${activeSessions[i].title}: ${cfg.label}${hasPendingCell ? ' (Ada ajuan koreksi)' : ''}`
+                                                                : `${activeSessions[i].title}: Belum diisi jurnal oleh guru`
+                                                        }
                                                         className={clsx(
-                                                            'inline-flex items-center justify-center w-6 h-6 rounded font-mono text-xs select-none',
-                                                            cfg.symbolClass
+                                                            'relative inline-flex items-center justify-center w-6 h-6 rounded font-mono text-xs select-none',
+                                                            cfg.symbolClass,
+                                                            hasPendingCell && 'ring-1 ring-[#D6001C]'
                                                         )}
                                                     >
                                                         {cfg.symbol}
+                                                        {hasPendingCell && (
+                                                            <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-[#D6001C] ring-1 ring-white" />
+                                                        )}
                                                     </span>
                                                 </td>
                                             );
@@ -246,16 +288,27 @@ export function AttendanceRekapTable({
                                         )}
                                     </td>
 
-                                    {/* Aksi Detail Drawer */}
+                                    {/* Aksi Detail Drawer / Tanggapi Koreksi */}
                                     <td className="py-3 pr-3.5 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-center align-middle">
-                                        <button
-                                            type="button"
-                                            onClick={() => onSelectStudent(student)}
-                                            className="p-1.5 rounded hover:bg-neutral-100 text-neutral-400 hover:text-neutral-900 transition-colors cursor-pointer"
-                                            title="Lihat Rincian Presensi Siswa"
-                                        >
-                                            <Eye className="w-4 h-4" />
-                                        </button>
+                                        {pendingCount > 0 ? (
+                                            <button
+                                                type="button"
+                                                onClick={() => onSelectStudent(student)}
+                                                className="px-2.5 py-1 rounded-lg bg-white hover:bg-neutral-100 text-neutral-900 border border-neutral-300 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                                                title="Buka dan tanggapi pengajuan koreksi presensi siswa ini"
+                                            >
+                                                Tanggapi
+                                            </button>
+                                        ) : (
+                                            <button
+                                                type="button"
+                                                onClick={() => onSelectStudent(student)}
+                                                className="p-1.5 rounded hover:bg-neutral-100 text-neutral-400 hover:text-neutral-900 transition-colors cursor-pointer"
+                                                title="Lihat Rincian Presensi Siswa"
+                                            >
+                                                <Eye className="w-4 h-4" />
+                                            </button>
+                                        )}
                                     </td>
                                 </tr>
                             );

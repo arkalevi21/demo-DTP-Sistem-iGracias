@@ -29,7 +29,6 @@ import { galleryService } from '@/services/galleryService';
 import { sesiBelajarService, SesiKelasStatus } from '@/services/sesiBelajarService';
 import { AppUserDTO, JournalEntry, Material, PayrollItem, Project, Student, SubjectDTO } from '@/types';
 import { getSafeImageUrl } from '@/utils/imageHelper';
-import { getAcademicYearOptions, matchesAcademicPeriodDate } from '@/utils/dateHelpers';
 import {
     MONTH_NAMES_ID,
     buildMentorTodoItems,
@@ -48,8 +47,8 @@ import { MentorHeroBanner } from './mentor/MentorHeroBanner';
 import { MentorPrioritizedStudentsCard } from './mentor/MentorPrioritizedStudentsCard';
 
 interface MentorDashboardUser extends AppUserDTO {
-    bidang?: { nama_bidang?: string };
-    bidang_kompetensi?: { nama_bidang?: string };
+    bidang?: { nama_bidang?: string; target_kompetensi?: string };
+    bidang_kompetensi?: { nama_bidang?: string; target_kompetensi?: string };
 }
 
 export const IndustryMentorDashboard: React.FC = () => {
@@ -70,8 +69,6 @@ export const IndustryMentorDashboard: React.FC = () => {
     const [showCheckInModal, setShowCheckInModal] = useState(false);
     const [checkInError, setCheckInError] = useState<string | null>(null);
     const [selectedMaterialId, setSelectedMaterialId] = useState<string>('');
-    const [selectedAcademicYear, setSelectedAcademicYear] = useState<string>('all');
-    const [selectedSemester, setSelectedSemester] = useState<'all' | 'ganjil' | 'genap'>('all');
 
     const now = useMemo(() => new Date(), []);
     const currentYear = now.getFullYear();
@@ -138,6 +135,11 @@ export const IndustryMentorDashboard: React.FC = () => {
     );
     const mentorBidangId = mentorBidangObj?.id || user?.bidang_id;
     const mentorBidang = mentorBidangObj?.name || rawUserBidangName || 'Bidang Keahlian DTP';
+    const targetKompetensi =
+        mentorBidangObj?.target_kompetensi ||
+        user?.bidang_kompetensi?.target_kompetensi ||
+        user?.bidang?.target_kompetensi ||
+        '';
 
     // Payroll Summary
     const latestPayroll = payrolls[0] || null;
@@ -161,40 +163,26 @@ export const IndustryMentorDashboard: React.FC = () => {
         [currentYear, currentMonth, todayIso, materials, journals, mentorBidangId, mentorBidang]
     );
 
-    const availableAcademicYears = useMemo(
-        () =>
-            getAcademicYearOptions([
-                ...journals.map((j) => j.waktu_mulai || j.date),
-                ...materials.map((m) => m.date || m.tanggal_sesi),
-            ]),
-        [journals, materials]
-    );
-
     const industryJournals = useMemo(
         () =>
             journals.filter((j) => {
-                if (!matchesAcademicPeriodDate(j.waktu_mulai || j.date, selectedAcademicYear, selectedSemester)) {
-                    return false;
-                }
                 const sameTrack = matchesMentorBidang(j.subjectId, j.subject, mentorBidangId, mentorBidang);
                 const isOwn = user?.id_user && j.mentorId && String(j.mentorId) === String(user.id_user);
                 const weekday = getJournalWeekday(j);
                 return (sameTrack || isOwn) && (weekday === 4 || weekday === null || Boolean(isOwn));
             }),
-        [journals, selectedAcademicYear, selectedSemester, mentorBidangId, mentorBidang, user]
+        [journals, mentorBidangId, mentorBidang, user]
     );
 
     const latestInternalJournal = useMemo(() => {
         return findLatestPartnerJournal({
-            journals: journals.filter((j) =>
-                matchesAcademicPeriodDate(j.waktu_mulai || j.date, selectedAcademicYear, selectedSemester)
-            ),
+            journals,
             isIndustryMentor: true,
             mentorBidangId,
             mentorBidangName: mentorBidang,
             currentUserId: user?.id_user ? String(user.id_user) : null,
         });
-    }, [journals, selectedAcademicYear, selectedSemester, mentorBidangId, mentorBidang, user]);
+    }, [journals, mentorBidangId, mentorBidang, user]);
 
     const completedSessionsCount = useMemo(() => {
         const fromSlots = thursdaySlots.filter((s) => s.isCompleted).length;
@@ -245,15 +233,12 @@ export const IndustryMentorDashboard: React.FC = () => {
 
     const industryMaterials = useMemo(() => {
         return materials.filter((m) => {
-            if (!matchesAcademicPeriodDate(m.date || m.tanggal_sesi, selectedAcademicYear, selectedSemester)) {
-                return false;
-            }
             const sameBidang = matchesMentorBidang(m.bidang_id, m.subject, mentorBidangId, mentorBidang);
             const isOwn = user?.id_user && m.pembuat_id && String(m.pembuat_id) === String(user.id_user);
             const isIndustrial = m.type === 'Industrial' || m.dayOfWeek === 'Kamis' || !m.type;
             return (sameBidang || isOwn) && isIndustrial;
         });
-    }, [materials, selectedAcademicYear, selectedSemester, user, mentorBidangId, mentorBidang]);
+    }, [materials, user, mentorBidangId, mentorBidang]);
 
     const sessionProgressPercent = useMemo(() => {
         if (!thursdaySlots.length) return 0;
@@ -396,16 +381,10 @@ export const IndustryMentorDashboard: React.FC = () => {
             mentorName={mentorName}
             mentorAvatar={user?.foto_profil}
             mentorBidang={mentorBidang}
+            targetKompetensi={targetKompetensi}
             dayLabel="Kamis"
             isTeachingDay={isThursday}
             sesiStatus={sesiStatus}
-            periodFilter={{
-                selectedAcademicYear,
-                onAcademicYearChange: setSelectedAcademicYear,
-                academicYearOptions: availableAcademicYears,
-                selectedSemester,
-                onSemesterChange: setSelectedSemester,
-            }}
             commandTitle={
                 sesiStatus.is_active || sesiStatus.sudah_check_in
                     ? activeSessionMateriTitle

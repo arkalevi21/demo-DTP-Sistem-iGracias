@@ -20,6 +20,7 @@ import { authService, authStorage } from '@/services/authService';
 import { useSidebar } from '@/components/SidebarContext';
 import { Project, ProjectComment, AppUserDTO, SubjectDTO } from '@/types';
 import { Modal } from '@/components/ui/Modal';
+import { Toast, FormNotice } from '@/components/ui/Toast';
 import { GalleryFeedGrid } from '@/components/features/gallery/GalleryFeedGrid';
 import { GalleryCommentsModal, ReplyTarget } from '@/components/features/gallery/GalleryCommentsModal';
 
@@ -124,11 +125,20 @@ function GalleryContent() {
     }>({ isOpen: false, commentId: null });
     const [expandedThreads, setExpandedThreads] = useState<Record<string, boolean>>({});
     const [galleryError, setGalleryError] = useState<string | null>(null);
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const errorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const showGalleryError = (msg: string) => {
+        if (errorTimerRef.current) clearTimeout(errorTimerRef.current);
         setGalleryError(msg);
-        setTimeout(() => setGalleryError(null), 3500);
+        errorTimerRef.current = setTimeout(() => setGalleryError(null), 3500);
     };
+
+    useEffect(() => {
+        return () => {
+            if (errorTimerRef.current) clearTimeout(errorTimerRef.current);
+        };
+    }, []);
 
     const mobileInputRef = useRef<HTMLInputElement>(null);
     const desktopInputRef = useRef<HTMLInputElement>(null);
@@ -278,7 +288,10 @@ function GalleryContent() {
                 }
             }
         }).catch(() => {
-            if (isMounted) setIsLoading(false);
+            if (isMounted) {
+                setLoadError('Gagal memuat daftar karya dari server. Periksa koneksi Anda lalu muat ulang.');
+                setIsLoading(false);
+            }
         });
 
         return () => { isMounted = false; };
@@ -482,8 +495,16 @@ function GalleryContent() {
 
     const handleAddComment = async (e?: React.FormEvent) => {
         if (e) e.preventDefault();
-        if (!newComment.trim() || !activeCommentProject || isSubmittingComment) return;
+        if (!activeCommentProject || isSubmittingComment) return;
         const textToSubmit = newComment.trim();
+        if (!textToSubmit) {
+            showGalleryError('Tuliskan komentar terlebih dahulu sebelum mengirim.');
+            return;
+        }
+        if (textToSubmit.length > 500) {
+            showGalleryError('Komentar maksimal 500 karakter.');
+            return;
+        }
         const projectIdStr = String(activeCommentProject.id);
         setIsSubmittingComment(true);
 
@@ -609,10 +630,15 @@ function GalleryContent() {
 
     return (
         <div className="w-full max-w-[1680px] mx-auto space-y-4 pb-12">
-            {galleryError && (
-                <div className="fixed bottom-22 left-4 right-4 sm:left-auto sm:right-6 md:bottom-6 z-50 bg-neutral-900 text-red-400 text-xs font-semibold px-4 py-2.5 rounded-xl shadow-xl border border-red-900/50 animate-in fade-in duration-200">
-                    {galleryError}
-                </div>
+            <Toast
+                message={galleryError}
+                variant="error"
+                onClose={() => setGalleryError(null)}
+            />
+            {loadError && (
+                <FormNotice variant="error" onClose={() => setLoadError(null)}>
+                    {loadError}
+                </FormNotice>
             )}
             {/* Desktop Header (pada mobile judul & tombol kembali tampil di TopHeader app bar) */}
             <div className="hidden md:flex flex-row sm:items-center justify-between gap-3 pt-1">

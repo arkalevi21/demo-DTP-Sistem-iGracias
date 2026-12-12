@@ -7,7 +7,6 @@ import Image from 'next/image';
 import {
     ArrowLeft,
     Camera,
-    CheckCircle2,
     ExternalLink,
     Figma,
     FolderKanban,
@@ -20,6 +19,7 @@ import {
     Share2,
     X,
 } from 'lucide-react';
+import { Toast } from '@/components/ui/Toast';
 import clsx from 'clsx';
 import { authService, authStorage } from '@/services/authService';
 import { studentService } from '@/services/studentService';
@@ -53,13 +53,21 @@ export default function PortfolioPublicPage() {
     const [likedMap, setLikedMap] = useState<Record<string, boolean>>({});
     const [likesCountMap, setLikesCountMap] = useState<Record<string, number>>({});
     const [isLoading, setIsLoading] = useState(true);
-    const [toastMessage, setToastMessage] = useState<string | null>(null);
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const likeInFlightRef = useRef<Set<string>>(new Set());
 
-    const showToast = (msg: string) => {
-        setToastMessage(msg);
-        setTimeout(() => setToastMessage(null), 3200);
+    const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        setToast({ message: msg, type });
+        toastTimerRef.current = setTimeout(() => setToast(null), 3500);
     };
+
+    useEffect(() => {
+        return () => {
+            if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        };
+    }, []);
 
     useEffect(() => {
         let isMounted = true;
@@ -199,16 +207,20 @@ export default function PortfolioPublicPage() {
         } catch {
             setLikedMap((prev) => ({ ...prev, [pid]: prevLiked }));
             setLikesCountMap((prev) => ({ ...prev, [pid]: prevCount }));
-            showToast('Gagal memperbarui status suka.');
+            showToast('Gagal memperbarui status suka.', 'error');
         } finally {
             likeInFlightRef.current.delete(pid);
         }
     };
 
     const handleShareProfile = () => {
-        if (typeof window !== 'undefined' && navigator.clipboard) {
-            void navigator.clipboard.writeText(window.location.href);
-            showToast('Tautan profil portofolio berhasil disalin.');
+        if (typeof window !== 'undefined' && navigator.clipboard?.writeText) {
+            navigator.clipboard
+                .writeText(window.location.href)
+                .then(() => showToast('Tautan profil portofolio berhasil disalin.', 'success'))
+                .catch(() => showToast('Gagal menyalin tautan profil portofolio.', 'error'));
+        } else {
+            showToast('Fitur salin tautan tidak didukung pada browser ini.', 'error');
         }
     };
 
@@ -246,12 +258,11 @@ export default function PortfolioPublicPage() {
     return (
         <div className="w-full pb-16 space-y-4">
             {/* Toast Notification */}
-            {toastMessage && (
-                <div className="fixed bottom-22 left-4 right-4 sm:left-auto sm:right-6 md:bottom-6 z-50 bg-neutral-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-xl border border-neutral-700 animate-in fade-in duration-200 flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>{toastMessage}</span>
-                </div>
-            )}
+            <Toast
+                message={toast?.message ?? null}
+                variant={toast?.type}
+                onClose={() => setToast(null)}
+            />
 
             {/* Back Navigation */}
             <div className="pt-1 flex items-center justify-between gap-2">
@@ -698,10 +709,14 @@ export default function PortfolioPublicPage() {
                                     <button
                                         type="button"
                                         onClick={() => {
-                                            if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                                            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
                                                 const shareUrl = `${window.location.origin}/gallery?project=${selectedProject.id}`;
-                                                void navigator.clipboard.writeText(shareUrl);
-                                                showToast('Tautan karya berhasil disalin.');
+                                                navigator.clipboard
+                                                    .writeText(shareUrl)
+                                                    .then(() => showToast('Tautan karya berhasil disalin.', 'success'))
+                                                    .catch(() => showToast('Gagal menyalin tautan karya.', 'error'));
+                                            } else {
+                                                showToast('Fitur salin tautan tidak didukung pada browser ini.', 'error');
                                             }
                                         }}
                                         className="inline-flex items-center gap-1 text-xs text-neutral-500 hover:text-neutral-900 font-semibold cursor-pointer"

@@ -684,6 +684,7 @@ export function GalleryCommentsModal({
                             <input
                                 ref={mobileInputRef}
                                 type="text"
+                                maxLength={500}
                                 placeholder={commentPlaceholder}
                                 value={newComment}
                                 onFocus={pumpViewportSync}
@@ -984,6 +985,7 @@ export function GalleryCommentsModal({
                                 <input
                                     ref={desktopInputRef}
                                     type="text"
+                                    maxLength={500}
                                     placeholder={commentPlaceholder}
                                     value={newComment}
                                     onChange={(e) => setNewComment(e.target.value)}

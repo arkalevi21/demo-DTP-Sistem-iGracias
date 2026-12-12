@@ -6,8 +6,9 @@ import Link from 'next/link';
 import {
     ArrowLeft, FileText, Video, Link as LinkIcon,
     ExternalLink, Loader2, Users,
-    Pencil, Check, X, CheckCircle2, AlertCircle
+    Pencil, Check, CheckCircle2, X, AlertCircle
 } from 'lucide-react';
+import { Toast } from '@/components/ui/Toast';
 import clsx from 'clsx';
 import Image from 'next/image';
 import { useSidebar } from '@/components/SidebarContext';
@@ -112,7 +113,6 @@ export default function MaterialDetailPage() {
     const [editTitle, setEditTitle] = useState('');
     const [editDescription, setEditDescription] = useState('');
     const [editChallenge, setEditChallenge] = useState('');
-    const [editLearningMode, setEditLearningMode] = useState<'teori' | 'praktik'>('teori');
     const [isTogglingProgress, setIsTogglingProgress] = useState(false);
     const [editAttachments, setEditAttachments] = useState<AttachmentDraftItem[]>(() => [
         createEmptyAttachmentDraft('file'),
@@ -120,41 +120,51 @@ export default function MaterialDetailPage() {
     const [selectedAttachmentIdx, setSelectedAttachmentIdx] = useState(0);
     const [isSaving, setIsSaving] = useState(false);
     const [bidangStudents, setBidangStudents] = useState<AppUserDTO[]>([]);
-    const [toastMessage, setToastMessage] = useState<string | null>(null);
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [failedEmbedUrl, setFailedEmbedUrl] = useState<string | null>(null);
     const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    const showToast = (msg: string) => {
+    const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
         if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-        setToastMessage(msg);
-        toastTimerRef.current = setTimeout(() => setToastMessage(null), 3200);
+        setToast({ message: msg, type });
+        toastTimerRef.current = setTimeout(() => setToast(null), 3500);
     };
 
     useEffect(() => {
         let isMounted = true;
-        materialService.getById(materialId).then(data => {
-            if (!isMounted) return;
-            setMaterial(data);
-            setIsLoading(false);
-            if (isTeacher && data) {
-                userService.getAll().then((users) => {
-                    if (!isMounted) return;
-                    const mBidangId = data.bidang_id ? String(data.bidang_id) : '';
-                    const mSubject = (data.subject || '').toLowerCase();
-                    const scoped = (users || []).filter((u) => {
-                        if (u.role !== 'student') return false;
-                        const uBidangId = u.bidang_id ? String(u.bidang_id) : '';
-                        const uSub = (u.subject || u.bidang?.nama_bidang || '').toLowerCase();
-                        return (
-                            (mBidangId && uBidangId === mBidangId) ||
-                            (mSubject && uSub && (uSub.includes(mSubject) || mSubject.includes(uSub)))
-                        );
-                    });
-                    setBidangStudents(scoped);
-                }).catch(() => {});
-            }
-        });
+        materialService
+            .getById(materialId)
+            .then((data) => {
+                if (!isMounted) return;
+                setMaterial(data);
+                setIsLoading(false);
+                if (isTeacher && data) {
+                    userService
+                        .getAll()
+                        .then((users) => {
+                            if (!isMounted) return;
+                            const mBidangId = data.bidang_id ? String(data.bidang_id) : '';
+                            const mSubject = (data.subject || '').toLowerCase();
+                            const scoped = (users || []).filter((u) => {
+                                if (u.role !== 'student') return false;
+                                const uBidangId = u.bidang_id ? String(u.bidang_id) : '';
+                                const uSub = (u.subject || u.bidang?.nama_bidang || '').toLowerCase();
+                                return (
+                                    (mBidangId && uBidangId === mBidangId) ||
+                                    (mSubject && uSub && (uSub.includes(mSubject) || mSubject.includes(uSub)))
+                                );
+                            });
+                            setBidangStudents(scoped);
+                        })
+                        .catch(() => {});
+                }
+            })
+            .catch(() => {
+                if (!isMounted) return;
+                setErrorMessage('Gagal memuat detail materi pembelajaran dari server.');
+                setIsLoading(false);
+            });
         return () => {
             isMounted = false;
             if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -219,7 +229,6 @@ export default function MaterialDetailPage() {
         setEditTitle(material.title || '');
         setEditDescription(material.description || '');
         setEditChallenge(material.latihan_challenge || '');
-        setEditLearningMode(material.learningMode || (material.type === 'Industrial' ? 'praktik' : 'teori'));
         setEditAttachments(mapMaterialToAttachmentDrafts(material));
         setErrorMessage(null);
         setIsEditing(true);
@@ -257,7 +266,6 @@ export default function MaterialDetailPage() {
                 deskripsi: editDescription.trim(),
                 description: editDescription.trim(),
                 latihan_challenge: editChallenge.trim(),
-                learningMode: editLearningMode,
                 is_visible: 1,
                 attachments,
                 tipe_lampiran:
@@ -282,7 +290,6 @@ export default function MaterialDetailPage() {
                               title: editTitle.trim(),
                               description: editDescription.trim(),
                               latihan_challenge: editChallenge.trim(),
-                              learningMode: editLearningMode,
                               is_visible: 1,
                           }
                         : null
@@ -361,12 +368,6 @@ export default function MaterialDetailPage() {
                     <span className="text-neutral-500">Bidang Target</span>
                     <span className="font-semibold text-neutral-800 text-right">
                         {material.subject}
-                    </span>
-                </div>
-                <div className="flex items-center justify-between py-2.5 gap-3">
-                    <span className="text-neutral-500">Format Sesi</span>
-                    <span className="font-semibold text-neutral-800 text-right">
-                        {material.learningMode === 'praktik' ? 'Praktik & Studi Kasus' : 'Teori & Konsep'}
                     </span>
                 </div>
                 <div className="flex items-center justify-between py-2.5 gap-3">
@@ -556,23 +557,12 @@ export default function MaterialDetailPage() {
 
     return (
         <div className="w-full max-w-[1680px] mx-auto space-y-5 pb-20">
-            {/* Toast Notification (Auto-dismiss + tombol tutup) */}
-            {toastMessage && (
-                <div className="fixed bottom-22 left-4 right-4 sm:left-auto sm:right-6 md:bottom-6 z-50 bg-neutral-900 text-white text-[13px] sm:text-xs font-semibold px-4 py-3 sm:py-2.5 rounded-xl shadow-xl border border-neutral-700 animate-in fade-in duration-200 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 min-w-0">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                        <span className="truncate">{toastMessage}</span>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={() => setToastMessage(null)}
-                        className="text-neutral-400 hover:text-white p-0.5 cursor-pointer shrink-0"
-                        aria-label="Tutup notifikasi"
-                    >
-                        <X className="w-3.5 h-3.5" />
-                    </button>
-                </div>
-            )}
+            {/* Toast Notification */}
+            <Toast
+                message={toast?.message ?? null}
+                variant={toast?.type}
+                onClose={() => setToast(null)}
+            />
 
             {/* Error Notification */}
             {errorMessage && (
@@ -646,8 +636,6 @@ export default function MaterialDetailPage() {
                                     <span className="font-semibold text-neutral-800">{material.subject}</span>
                                     <span className="text-neutral-300">·</span>
                                     <span>{material.dayOfWeek === 'Rabu' ? 'Sesi Rabu (Internal)' : 'Sesi Kamis (Industri)'}</span>
-                                    <span className="text-neutral-300">·</span>
-                                    <span>{material.learningMode === 'praktik' ? 'Praktik' : 'Teori'}</span>
                                     <span className="text-neutral-300">·</span>
                                     <span>{typeLabel}</span>
                                 </p>
@@ -867,8 +855,6 @@ export default function MaterialDetailPage() {
                                     <span className="text-neutral-300">·</span>
                                     <span>{material.dayOfWeek === 'Rabu' ? 'Sesi Rabu (Internal)' : 'Sesi Kamis (Industri)'}</span>
                                     <span className="text-neutral-300">·</span>
-                                    <span>{material.learningMode === 'praktik' ? 'Praktik' : 'Teori'}</span>
-                                    <span className="text-neutral-300">·</span>
                                     <span>{typeLabel}</span>
                                 </p>
 
@@ -895,32 +881,6 @@ export default function MaterialDetailPage() {
                                     <p className="text-xs text-neutral-400 text-right font-mono">
                                         {editTitle.length}/150 karakter
                                     </p>
-                                </div>
-
-                                <div className="space-y-1.5">
-                                    <label className="text-xs font-bold uppercase tracking-wider text-neutral-600 block">
-                                        Format Pembelajaran
-                                    </label>
-                                    <div className="grid grid-cols-2 gap-1.5 p-1 bg-neutral-100 rounded-xl max-w-sm">
-                                        {[
-                                            { key: 'teori' as const, label: 'Teori & Konsep' },
-                                            { key: 'praktik' as const, label: 'Praktik & Studi Kasus' },
-                                        ].map((opt) => (
-                                            <button
-                                                key={opt.key}
-                                                type="button"
-                                                onClick={() => setEditLearningMode(opt.key)}
-                                                className={clsx(
-                                                    'min-h-[40px] sm:min-h-[34px] py-2 sm:py-1.5 px-3 rounded-lg text-[13px] sm:text-xs font-semibold transition-all cursor-pointer',
-                                                    editLearningMode === opt.key
-                                                        ? 'bg-white text-neutral-900 shadow-2xs font-bold'
-                                                        : 'text-neutral-500 hover:text-neutral-800'
-                                                )}
-                                            >
-                                                {opt.label}
-                                            </button>
-                                        ))}
-                                    </div>
                                 </div>
 
                                 <div className="space-y-1.5">

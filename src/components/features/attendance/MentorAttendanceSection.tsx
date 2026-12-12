@@ -3,75 +3,66 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import clsx from 'clsx';
-import { ArrowUpRight, Plus, Trash2, X } from 'lucide-react';
-import {
-    MentorAttStatus,
-    MentorAttendanceAggregate,
-} from './mentorAttendanceHelpers';
+import { ArrowUpRight, Download } from 'lucide-react';
+import { MentorAttendanceAggregate } from './mentorAttendanceHelpers';
+import { downloadExcel } from '@/utils/excelExport';
 
 interface MentorAttendanceSectionProps {
     aggregate: MentorAttendanceAggregate;
     periodLabel: string;
-    isAdmin: boolean;
-    onAddManualAttendance: (payload: {
-        mentorId: string;
-        dateIso: string;
-        status: MentorAttStatus;
-        note?: string;
-    }) => void;
-    onRemoveManualAttendance: (id: string) => void;
 }
 
-const STATUS_BADGE_MAP: Record<MentorAttStatus, { label: string; cls: string }> = {
-    hadir: { label: 'Hadir', cls: 'bg-white text-emerald-700 border-emerald-300' },
-    izin: { label: 'Izin', cls: 'bg-white text-blue-700 border-blue-300' },
-    sakit: { label: 'Sakit', cls: 'bg-white text-amber-700 border-amber-300' },
-    alfa: { label: 'Alpa', cls: 'bg-white text-[#D6001C] border-red-300' },
-};
-
 /**
- * Rekap presensi Guru Internal (Rabu) & Mentor Industri (Kamis) beserta input cepat & tautan ke Honor (/payroll).
+ * Rekap otomatis presensi Guru Internal (Rabu) & Mentor Industri (Kamis) dari sesi kelas selesai
+ * beserta keterhubungannya ke Honor (/payroll).
  */
 export function MentorAttendanceSection({
     aggregate,
     periodLabel,
-    isAdmin,
-    onAddManualAttendance,
-    onRemoveManualAttendance,
 }: MentorAttendanceSectionProps) {
-    const [showQuickInput, setShowQuickInput] = useState(false);
     const [roleFilter, setRoleFilter] = useState<'all' | 'internal_mentor' | 'industry_mentor'>('all');
-    const [selectedMentorId, setSelectedMentorId] = useState<string>('');
-    const [dateIso, setDateIso] = useState<string>(() => new Date().toLocaleDateString('sv-SE'));
-    const [status, setStatus] = useState<MentorAttStatus>('hadir');
-    const [note, setNote] = useState('');
-    const [formError, setFormError] = useState<string | null>(null);
-    const hasApiBackend = Boolean(process.env.NEXT_PUBLIC_API_URL);
 
     const visibleRows = aggregate.rows.filter((r) =>
         roleFilter === 'all' ? true : r.role === roleFilter
     );
 
-    const handleSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        setFormError(null);
-        const targetId = selectedMentorId || aggregate.rows[0]?.mentorId || '';
-        if (!targetId) {
-            setFormError('Pilih pengajar terlebih dahulu.');
-            return;
-        }
-        if (!dateIso) {
-            setFormError('Tanggal sesi pengajar wajib diisi.');
-            return;
-        }
-        onAddManualAttendance({
-            mentorId: targetId,
-            dateIso,
-            status,
-            note: note.trim() || undefined,
-        });
-        setNote('');
-        setShowQuickInput(false);
+    const handleExportExcel = async () => {
+        if (visibleRows.length === 0) return;
+        const headers = [
+            'Nama Pengajar',
+            'Peran',
+            'Bidang DTP',
+            'Jadwal Rutin',
+            'Jurnal Selesai',
+            'Kehadiran (Otomatis)',
+            'Sesi Hitung Honor',
+            'Estimasi Honor (Rp)',
+            'Status Honor',
+        ];
+        const rows = visibleRows.map((row) => [
+            row.mentorName,
+            row.roleLabel,
+            row.bidangName,
+            row.scheduleDay,
+            row.journalSessionsCount,
+            row.hadirCount,
+            row.role === 'industry_mentor' ? row.payrollSessionsCount : '-',
+            row.role === 'industry_mentor' ? row.estimatedHonor : 0,
+            row.role === 'industry_mentor'
+                ? row.payrollStatus === 'paid'
+                    ? 'Dibayar'
+                    : row.payrollStatus === 'validated'
+                      ? 'Tervalidasi'
+                      : 'Menunggu Payroll'
+                : 'Guru Internal Sekolah',
+        ]);
+        const safePeriod = periodLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'dtp';
+        await downloadExcel(
+            `rekap-presensi-pengajar-${safePeriod}.xlsx`,
+            headers,
+            rows,
+            'Presensi Pengajar'
+        );
     };
 
     return (
@@ -148,110 +139,26 @@ export function MentorAttendanceSection({
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                    <span className="hidden md:inline text-xs font-mono text-neutral-500">
+                    <span className="hidden sm:inline text-xs font-mono text-neutral-500">
                         {periodLabel}
                     </span>
-                    {isAdmin && aggregate.rows.length > 0 && (
-                        <button
-                            type="button"
-                            onClick={() => {
-                                if (!selectedMentorId && aggregate.rows[0]) {
-                                    setSelectedMentorId(aggregate.rows[0].mentorId);
-                                }
-                                setShowQuickInput((v) => !v);
-                            }}
-                            className="h-8 px-2.5 sm:px-3 rounded-lg bg-[#D6001C] hover:bg-[#B50018] active:scale-[0.98] text-white text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 sm:gap-1.5 cursor-pointer transition-all whitespace-nowrap shrink-0"
-                        >
-                            {showQuickInput ? <X className="w-3.5 h-3.5 shrink-0" /> : <Plus className="w-3.5 h-3.5 shrink-0" />}
-                            <span className="sm:hidden">{showQuickInput ? 'Tutup' : 'Catat Presensi'}</span>
-                            <span className="hidden sm:inline">{showQuickInput ? 'Tutup Form' : 'Catat Presensi Pengajar'}</span>
-                        </button>
-                    )}
+                    <button
+                        type="button"
+                        onClick={handleExportExcel}
+                        disabled={visibleRows.length === 0}
+                        className="h-7 sm:h-8 px-2.5 sm:px-3 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+                        title="Unduh rekap presensi pengajar (.xlsx)"
+                    >
+                        <Download className="w-3.5 h-3.5 text-neutral-600" />
+                        <span>Export Excel</span>
+                    </button>
                 </div>
             </div>
 
-            {/* Form Input Cepat Presensi Pengajar (Admin) - Flush Edge-to-Edge */}
-            {isAdmin && showQuickInput && (
-                <form
-                    onSubmit={handleSubmit}
-                    noValidate
-                    className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-neutral-50/70 py-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
-                >
-                    {formError && (
-                        <div role="alert" className="sm:col-span-2 lg:col-span-5 px-3 py-2 rounded-lg bg-red-50/70 border border-red-300 text-xs font-medium text-[#D6001C]">
-                            {formError}
-                        </div>
-                    )}
-                    <div className="space-y-1">
-                        <label className="text-xs font-semibold text-neutral-700 block">Pengajar</label>
-                        <select
-                            value={selectedMentorId || aggregate.rows[0]?.mentorId || ''}
-                            onChange={(e) => {
-                                setSelectedMentorId(e.target.value);
-                                if (formError) setFormError(null);
-                            }}
-                            className={clsx(
-                                'w-full h-10 sm:h-9 px-2.5 rounded-lg border bg-white text-base sm:text-xs font-medium text-neutral-900 focus:outline-none',
-                                formError?.includes('pengajar')
-                                    ? 'border-red-500 focus:border-red-600'
-                                    : 'border-neutral-200 focus:border-neutral-900'
-                            )}
-                        >
-                            {aggregate.rows.map((r) => (
-                                <option key={r.mentorId} value={r.mentorId}>
-                                    {r.mentorName} ({r.scheduleDay})
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-                    <div className="space-y-1">
-                        <label className="text-xs font-semibold text-neutral-700 block">Tanggal Sesi</label>
-                        <input
-                            type="date"
-                            value={dateIso}
-                            onChange={(e) => {
-                                setDateIso(e.target.value);
-                                if (formError) setFormError(null);
-                            }}
-                            className={clsx(
-                                'w-full h-10 sm:h-9 px-2.5 rounded-lg border bg-white text-base sm:text-xs font-mono text-neutral-900 focus:outline-none',
-                                formError?.includes('Tanggal')
-                                    ? 'border-red-500 focus:border-red-600'
-                                    : 'border-neutral-200 focus:border-neutral-900'
-                            )}
-                        />
-                    </div>
-                    <div className="space-y-1">
-                        <label className="text-xs font-semibold text-neutral-700 block">Status</label>
-                        <select
-                            value={status}
-                            onChange={(e) => setStatus(e.target.value as MentorAttStatus)}
-                            className="w-full h-10 sm:h-9 px-2.5 rounded-lg border border-neutral-200 bg-white text-base sm:text-xs font-medium text-neutral-900 focus:outline-none focus:border-neutral-900"
-                        >
-                            <option value="hadir">Hadir</option>
-                            <option value="izin">Izin</option>
-                            <option value="sakit">Sakit</option>
-                            <option value="alfa">Alpa</option>
-                        </select>
-                    </div>
-                    <div className="space-y-1">
-                        <label className="text-xs font-semibold text-neutral-700 block">Catatan</label>
-                        <input
-                            type="text"
-                            value={note}
-                            onChange={(e) => setNote(e.target.value)}
-                            placeholder="Keterangan singkat..."
-                            className="w-full h-10 sm:h-9 px-2.5 rounded-lg border border-neutral-200 bg-white text-base sm:text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-neutral-900"
-                        />
-                    </div>
-                    <button
-                        type="submit"
-                        className="h-10 sm:h-9 px-4 rounded-lg bg-neutral-900 hover:bg-black text-white text-xs font-bold cursor-pointer transition-colors"
-                    >
-                        Simpan
-                    </button>
-                </form>
-            )}
+            {/* Keterangan sumber data otomatis */}
+            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-neutral-50/70 py-2 text-[11px] sm:text-xs text-neutral-600">
+                Rekap hadir pengajar dihitung otomatis dari sesi KBM berstatus selesai (Jurnal Akhiri Kelas).
+            </div>
 
             {/* Daftar / Tabel Rekap Pengajar Datar (Flush Edge-to-Edge Desktop & Mobile) */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 border-b border-neutral-200/80 bg-white">
@@ -280,9 +187,7 @@ export function MentorAttendanceSection({
                                     </div>
 
                                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-neutral-600">
-                                        <span>
-                                            Jurnal: {row.journalSessionsCount} &bull; I:{row.izinCount} S:{row.sakitCount} A:{row.alfaCount}
-                                        </span>
+                                        <span>Jurnal Selesai: {row.journalSessionsCount} sesi</span>
                                         {row.role === 'industry_mentor' && (
                                             <Link
                                                 href="/payroll"
@@ -295,36 +200,6 @@ export function MentorAttendanceSection({
                                             </Link>
                                         )}
                                     </div>
-
-                                    {isAdmin && row.sessions.some((s) => s.source === 'manual') && (
-                                        <div className="flex flex-wrap gap-1.5 pt-1">
-                                            {row.sessions
-                                                .filter((s) => s.source === 'manual')
-                                                .map((s) => (
-                                                    <span
-                                                        key={s.id}
-                                                        className={clsx(
-                                                            'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] border',
-                                                            STATUS_BADGE_MAP[s.status].cls
-                                                        )}
-                                                    >
-                                                        <span>
-                                                            {s.dateIso}: {STATUS_BADGE_MAP[s.status].label}
-                                                        </span>
-                                                        {!hasApiBackend && (
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => onRemoveManualAttendance(s.id)}
-                                                                aria-label="Hapus catatan presensi"
-                                                                className="text-neutral-400 hover:text-[#D6001C]"
-                                                            >
-                                                                <Trash2 className="w-3 h-3" />
-                                                            </button>
-                                                        )}
-                                                    </span>
-                                                ))}
-                                        </div>
-                                    )}
                                 </div>
                             ))}
                         </div>
@@ -336,8 +211,8 @@ export function MentorAttendanceSection({
                                     <tr className="border-b border-neutral-200 bg-neutral-50/40 text-[11px] uppercase font-semibold text-neutral-400 tracking-wider whitespace-nowrap">
                                         <th className="py-3 pl-3.5 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3">Pengajar</th>
                                         <th className="py-3 px-3">Bidang &amp; Jadwal</th>
-                                        <th className="py-3 px-3 text-center">Jurnal</th>
-                                        <th className="py-3 px-3 text-center">H / I / S / A</th>
+                                        <th className="py-3 px-3 text-center">Jurnal Selesai</th>
+                                        <th className="py-3 px-3 text-center">Kehadiran (Otomatis)</th>
                                         <th className="py-3 pr-3.5 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3">Keterhubungan Honor</th>
                                     </tr>
                                 </thead>
@@ -356,40 +231,9 @@ export function MentorAttendanceSection({
                                                 {row.journalSessionsCount} sesi
                                             </td>
                                             <td className="py-3 px-3 text-center">
-                                                <div className="inline-flex items-center gap-1.5 font-mono font-semibold">
-                                                    <span className="text-emerald-700">{row.hadirCount}</span>
-                                                    <span className="text-neutral-300">/</span>
-                                                    <span className="text-blue-700">{row.izinCount}</span>
-                                                    <span className="text-neutral-300">/</span>
-                                                    <span className="text-amber-700">{row.sakitCount}</span>
-                                                    <span className="text-neutral-300">/</span>
-                                                    <span className="text-[#D6001C]">{row.alfaCount}</span>
-                                                </div>
-                                                {isAdmin && row.sessions.some((s) => s.source === 'manual') && (
-                                                    <div className="flex flex-wrap justify-center gap-1 mt-1">
-                                                        {row.sessions
-                                                            .filter((s) => s.source === 'manual')
-                                                            .slice(0, 2)
-                                                            .map((s) => (
-                                                                <span
-                                                                    key={s.id}
-                                                                    className="inline-flex items-center gap-1 text-[10px] text-neutral-600 bg-neutral-100 px-1.5 py-0.5 rounded"
-                                                                >
-                                                                    <span>{s.dateIso} ({s.status})</span>
-                                                                    {!hasApiBackend && (
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => onRemoveManualAttendance(s.id)}
-                                                                            aria-label="Hapus catatan"
-                                                                            className="text-neutral-400 hover:text-[#D6001C] cursor-pointer"
-                                                                        >
-                                                                            <X className="w-2.5 h-2.5" />
-                                                                        </button>
-                                                                    )}
-                                                                </span>
-                                                            ))}
-                                                    </div>
-                                                )}
+                                                <span className="font-mono font-bold text-emerald-700 whitespace-nowrap">
+                                                    {row.hadirCount} Hadir
+                                                </span>
                                             </td>
                                             <td className="py-3 pr-3.5 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3">
                                                 {row.role === 'industry_mentor' ? (

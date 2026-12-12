@@ -3,7 +3,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import {
     Search,
-    CheckCircle2,
     CalendarDays,
     Download,
     CheckSquare,
@@ -26,6 +25,7 @@ import { journalService } from '@/services/journalService';
 import { payrollService } from '@/services/payrollService';
 import { authService, authStorage } from '@/services/authService';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Toast, FormNotice } from '@/components/ui/Toast';
 import { AppUserDTO, SubjectDTO } from '@/types/api';
 import { JournalEntry, PayrollItem } from '@/types';
 import { asRecord, extractArray, optStr, str } from '@/utils/apiHelpers';
@@ -39,20 +39,14 @@ import {
     RawSessionDetail,
     TimelineSessionItem,
     getDefaultAcademicMonthIndex,
+    getStatusConfig,
+    isPendingCorrectionSession,
 } from '@/components/features/attendance/types';
 import { AttendanceStudentView } from '@/components/features/attendance/AttendanceStudentView';
 import { AttendanceRekapTable } from '@/components/features/attendance/AttendanceRekapTable';
 import { AttendanceDetailDrawer } from '@/components/features/attendance/AttendanceDetailDrawer';
 import { MentorAttendanceSection } from '@/components/features/attendance/MentorAttendanceSection';
-import {
-    ManualMentorAttendanceLog,
-    MentorAttStatus,
-    buildMentorAttendanceRecords,
-    getManualMentorAttendanceLogs,
-    removeManualMentorAttendanceLog,
-    fetchManualMentorAttendanceLogs,
-    syncManualMentorAttendanceLog,
-} from '@/components/features/attendance/mentorAttendanceHelpers';
+import { buildMentorAttendanceRecords } from '@/components/features/attendance/mentorAttendanceHelpers';
 
 function formatIndonesianDate(dateStr?: string | null): string {
     if (!dateStr) return '—';
@@ -97,7 +91,6 @@ export default function AttendancePage() {
     const [allUsers, setAllUsers] = useState<AppUserDTO[]>([]);
     const [allJournals, setAllJournals] = useState<JournalEntry[]>([]);
     const [allPayrolls, setAllPayrolls] = useState<PayrollItem[]>([]);
-    const [manualMentorLogs, setManualMentorLogs] = useState<ManualMentorAttendanceLog[]>([]);
     const [viewSection, setViewSection] = useState<'siswa' | 'pengajar'>(() => {
         if (typeof window !== 'undefined') {
             const view = new URLSearchParams(window.location.search).get('view');
@@ -114,9 +107,13 @@ export default function AttendancePage() {
     const [selectedBidang, setSelectedBidang] = useState('Semua Bidang');
     const [rekapPeriod, setRekapPeriod] = useState<'monthly' | 'semester'>('monthly');
     const [selectedMonthIndex, setSelectedMonthIndex] = useState(getDefaultAcademicMonthIndex);
-    const [statusFilter, setStatusFilter] = useState<'all' | 'high' | 'mid' | 'low'>('all');
+    const [statusFilter, setStatusFilter] = useState<'all' | 'high' | 'mid' | 'low' | 'koreksi'>('all');
+    const [quickChoiceByPresensiId, setQuickChoiceByPresensiId] = useState<Record<string, 'hadir' | 'izin' | 'sakit' | 'alfa'>>({});
+    const [quickSubmittingId, setQuickSubmittingId] = useState<string | null>(null);
     const semesterLabel = useMemo(() => getCurrentSemesterLabel(), []);
-    const [toastMessage, setToastMessage] = useState<string | null>(null);
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const [loadError, setLoadError] = useState<string | null>(null);
     const [selectedStudentDetail, setSelectedStudentDetail] = useState<FormattedStudentAttendance | null>(null);
     const [reloadNonce, setReloadNonce] = useState(0);
 
@@ -192,16 +189,24 @@ export default function AttendancePage() {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    const showToast = (msg: string) => {
-        setToastMessage(msg);
-        setTimeout(() => setToastMessage(null), 3000);
+    const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        setToast({ message: msg, type });
+        toastTimerRef.current = setTimeout(() => setToast(null), 3500);
     };
+
+    useEffect(() => {
+        return () => {
+            if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        };
+    }, []);
 
     useEffect(() => {
         let isMounted = true;
 
         const fetchAttendanceData = async () => {
             setIsLoading(true);
+            setLoadError(null);
 
             const cached = typeof window !== 'undefined' ? authStorage.getUser() : null;
             const currentIsStudent = userRole === 'student' || cached?.role === 'student';
@@ -405,10 +410,6 @@ export default function AttendancePage() {
                 }
                 setAllJournals(journalsList || []);
                 setAllPayrolls(payrollsList || []);
-                setManualMentorLogs(getManualMentorAttendanceLogs());
-                fetchManualMentorAttendanceLogs().then((logs) => {
-                    if (isMounted) setManualMentorLogs(logs);
-                }).catch(() => {});
 
                 const backendData = extractArray(rekapRes);
 
@@ -483,8 +484,12 @@ export default function AttendancePage() {
                 });
 
                 setStudents(formatted);
-            } catch {
-                if (isMounted) setStudents([]);
+            } catch (err) {
+                console.error('Gagal memuat data presensi:', err);
+                if (isMounted) {
+                    setStudents([]);
+                    setLoadError('Gagal memuat data presensi dari server. Periksa koneksi lalu coba muat ulang.');
+                }
             } finally {
                 if (isMounted) setIsLoading(false);
             }
@@ -498,14 +503,24 @@ export default function AttendancePage() {
     }, [activeMonth.key, rekapPeriod, userRole, isAdmin, roleStr, reloadNonce]);
 
     const handleStudentSubmitCorrection = async (presensiId: string, alasanKoreksi: string) => {
-        const ok = await attendanceService.submitCorrection(presensiId, alasanKoreksi);
-        if (ok) {
-            showToast('Pengajuan koreksi presensi berhasil dikirim');
-            setReloadNonce((n) => n + 1);
-        } else {
-            showToast('Gagal mengirim pengajuan koreksi presensi');
+        try {
+            const ok = await attendanceService.submitCorrection(presensiId, alasanKoreksi);
+            if (ok) {
+                showToast('Pengajuan koreksi presensi berhasil dikirim', 'success');
+                setReloadNonce((n) => n + 1);
+            } else {
+                showToast('Gagal mengirim pengajuan koreksi presensi', 'error');
+            }
+            return ok;
+        } catch (err) {
+            showToast(
+                err instanceof Error && err.message
+                    ? err.message
+                    : 'Gagal mengirim pengajuan koreksi presensi',
+                'error'
+            );
+            return false;
         }
-        return ok;
     };
 
     const handleRespondCorrection = async (
@@ -516,25 +531,75 @@ export default function AttendancePage() {
             tanggapan_koreksi?: string;
         }
     ) => {
-        const ok = await attendanceService.respondCorrection(presensiId, payload);
-        if (ok) {
+        try {
+            const ok = await attendanceService.respondCorrection(presensiId, payload);
+            if (ok) {
+                showToast(
+                    payload.status_koreksi === 'disetujui'
+                        ? 'Koreksi presensi disetujui'
+                        : 'Koreksi presensi ditolak',
+                    'success'
+                );
+                setSelectedStudentDetail(null);
+                if (statusFilter === 'koreksi' && pendingCorrectionItems.length <= 1) {
+                    setStatusFilter('all');
+                }
+                setReloadNonce((n) => n + 1);
+            } else {
+                showToast('Gagal memproses koreksi presensi', 'error');
+            }
+            return ok;
+        } catch (err) {
             showToast(
-                payload.status_koreksi === 'disetujui'
-                    ? 'Koreksi presensi disetujui'
-                    : 'Koreksi presensi ditolak'
+                err instanceof Error && err.message
+                    ? err.message
+                    : 'Gagal memproses koreksi presensi',
+                'error'
             );
-            setSelectedStudentDetail(null);
-            setReloadNonce((n) => n + 1);
-        } else {
-            showToast('Gagal memproses koreksi presensi');
+            return false;
         }
-        return ok;
     };
+
+    const bidangScopedStudents = useMemo(() => {
+        return students.filter((s) => {
+            if (!isAdmin && teacherBidang) {
+                return (
+                    (teacherBidang.id && String(s.bidang_id) === String(teacherBidang.id)) ||
+                    s.subject.toLowerCase() === teacherBidang.name.toLowerCase()
+                );
+            }
+            return (
+                selectedBidang === 'Semua Bidang' ||
+                s.subject.toLowerCase() === selectedBidang.toLowerCase() ||
+                s.bidang_id === selectedBidang
+            );
+        });
+    }, [students, selectedBidang, isAdmin, teacherBidang]);
+
+    const pendingCorrectionItems = useMemo(() => {
+        const items: Array<{ student: FormattedStudentAttendance; session: RawSessionDetail }> = [];
+        bidangScopedStudents.forEach((student) => {
+            (student.rawSessions || []).forEach((session) => {
+                if (isPendingCorrectionSession(session.status_koreksi)) {
+                    items.push({ student, session });
+                }
+            });
+        });
+        return items;
+    }, [bidangScopedStudents]);
+
+    const pendingCorrectionStudentCount = useMemo(
+        () =>
+            bidangScopedStudents.filter((s) =>
+                (s.rawSessions || []).some((r) => isPendingCorrectionSession(r.status_koreksi))
+            ).length,
+        [bidangScopedStudents]
+    );
 
     // Filter logic: Berdasarkan Bidang Keahlian, Pencarian, & Status Kehadiran
     const filtered = useMemo(() => {
         const query = searchQuery.toLowerCase().trim();
-        return students.filter(s => {
+        return bidangScopedStudents.filter(s => {
             const matchSearch =
                 !query ||
                 s.name.toLowerCase().includes(query) ||
@@ -542,27 +607,18 @@ export default function AttendancePage() {
                 s.class.toLowerCase().includes(query) ||
                 (s.identifier && s.identifier.toLowerCase().includes(query));
 
-            const matchBidang = (!isAdmin && teacherBidang)
-                ? (
-                    (teacherBidang.id && String(s.bidang_id) === String(teacherBidang.id)) ||
-                    s.subject.toLowerCase() === teacherBidang.name.toLowerCase()
-                )
-                : (
-                    selectedBidang === 'Semua Bidang' ||
-                    s.subject.toLowerCase() === selectedBidang.toLowerCase() ||
-                    s.bidang_id === selectedBidang
-                );
-
             const matchStatus =
                 statusFilter === 'all' ? true :
-                    s.percent === null ? false :
+                statusFilter === 'koreksi'
+                    ? (s.rawSessions || []).some((r) => isPendingCorrectionSession(r.status_koreksi))
+                    : s.percent === null ? false :
                         statusFilter === 'high' ? s.percent >= 90 :
                             statusFilter === 'mid' ? s.percent >= 75 && s.percent < 90 :
                                 s.percent < 75;
 
-            return matchSearch && matchBidang && matchStatus;
+            return matchSearch && matchStatus;
         });
-    }, [students, searchQuery, selectedBidang, statusFilter, isAdmin, teacherBidang]);
+    }, [bidangScopedStudents, searchQuery, statusFilter]);
 
     // Executive Metrics: Bersumber dari sesi riil yang sudah terlaksana
     const totalStudentsCount = filtered.length;
@@ -583,38 +639,12 @@ export default function AttendancePage() {
                 users: allUsers,
                 journals: allJournals,
                 payrolls: allPayrolls,
-                manualLogs: manualMentorLogs,
                 periodMode: rekapPeriod,
                 monthCode: activeMonth.key,
                 selectedBidangName: selectedBidang,
             }),
-        [allUsers, allJournals, allPayrolls, manualMentorLogs, rekapPeriod, activeMonth.key, selectedBidang]
+        [allUsers, allJournals, allPayrolls, rekapPeriod, activeMonth.key, selectedBidang]
     );
-
-    const handleAddManualMentorAttendance = async (payload: {
-        mentorId: string;
-        dateIso: string;
-        status: MentorAttStatus;
-        note?: string;
-    }) => {
-        const target = allUsers.find((u) => String(u.id_user || u.id || '') === payload.mentorId);
-        const updated = await syncManualMentorAttendanceLog({
-            mentorId: payload.mentorId,
-            mentorName: target?.nama_lengkap || target?.name || 'Pengajar DTP',
-            role: target?.role === 'industry_mentor' ? 'industry_mentor' : 'internal_mentor',
-            bidangName: target?.subject || 'Bidang DTP',
-            dateIso: payload.dateIso,
-            status: payload.status,
-            note: payload.note,
-        });
-        setManualMentorLogs(updated);
-        showToast('Presensi pengajar berhasil dicatat.');
-    };
-
-    const handleRemoveManualMentorAttendance = (id: string) => {
-        setManualMentorLogs(removeManualMentorAttendanceLog(id));
-        showToast('Catatan presensi manual dihapus.');
-    };
 
     // Bidang Attendance Health Breakdown
     const bidangStats = useMemo(() => {
@@ -741,10 +771,6 @@ export default function AttendancePage() {
                     studentDay = firstD.getDay();
                 }
             } catch {}
-        } else if (typeof window !== 'undefined') {
-            const saved = localStorage.getItem('dtp_student_schedule_day');
-            if (saved === 'Kamis') studentDay = 4;
-            else if (saved === 'Rabu') studentDay = 3;
         }
 
         // Kalkulasi tanggal sesi dalam bulan aktif
@@ -845,28 +871,6 @@ export default function AttendancePage() {
             }
         }
 
-        const computeSemesterBreakdown = (target: 'ganjil' | 'genap') => {
-            const matched = studentCumSessions.filter((s) => {
-                if (!s.tanggal) return false;
-                const m = Number(s.tanggal.slice(5, 7));
-                if (!m) return false;
-                return target === 'ganjil' ? m >= 7 : m <= 6;
-            });
-            const hadir = matched.filter((s) => s.status === 'hadir').length;
-            const izin = matched.filter((s) => s.status === 'izin').length;
-            const sakit = matched.filter((s) => s.status === 'sakit').length;
-            const alpa = matched.filter((s) => s.status === 'alpa').length;
-            const total = matched.length;
-            return {
-                percent: total > 0 ? Math.round((hadir / total) * 100) : null,
-                totalSessionsConducted: total,
-                hadir,
-                izin,
-                sakit,
-                alpa,
-            };
-        };
-
         const semesterTimelineSessions: TimelineSessionItem[] = studentCumSessions
             .slice()
             .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || ''))
@@ -888,22 +892,27 @@ export default function AttendancePage() {
             }));
 
         return (
-            <AttendanceStudentView
-                me={me}
-                activeMonth={activeMonth}
-                selectedMonthIndex={selectedMonthIndex}
-                onPrevMonth={() => setSelectedMonthIndex((prev) => Math.max(0, prev - 1))}
-                onNextMonth={() => setSelectedMonthIndex((prev) => Math.min(ACADEMIC_MONTHS.length - 1, prev + 1))}
-                onSelectMonthIndex={(idx) => setSelectedMonthIndex(idx)}
-                cumStats={cumStats}
-                ganjilStats={computeSemesterBreakdown('ganjil')}
-                genapStats={computeSemesterBreakdown('genap')}
-                hasCumEvaluated={hasCumEvaluated}
-                isCumEligible={isCumEligible}
-                timelineSessions={timelineSessions}
-                semesterSessions={semesterTimelineSessions}
-                onSubmitCorrection={handleStudentSubmitCorrection}
-            />
+            <>
+                <Toast
+                    message={toast?.message ?? null}
+                    variant={toast?.type}
+                    onClose={() => setToast(null)}
+                />
+                <AttendanceStudentView
+                    me={me}
+                    activeMonth={activeMonth}
+                    selectedMonthIndex={selectedMonthIndex}
+                    onPrevMonth={() => setSelectedMonthIndex((prev) => Math.max(0, prev - 1))}
+                    onNextMonth={() => setSelectedMonthIndex((prev) => Math.min(ACADEMIC_MONTHS.length - 1, prev + 1))}
+                    onSelectMonthIndex={(idx) => setSelectedMonthIndex(idx)}
+                    cumStats={cumStats}
+                    hasCumEvaluated={hasCumEvaluated}
+                    isCumEligible={isCumEligible}
+                    timelineSessions={timelineSessions}
+                    semesterSessions={semesterTimelineSessions}
+                    onSubmitCorrection={handleStudentSubmitCorrection}
+                />
+            </>
         );
     }
 
@@ -912,11 +921,27 @@ export default function AttendancePage() {
     // =========================================================================
     return (
         <div className="w-full space-y-3 sm:space-y-4 pb-12">
-            {toastMessage && (
-                <div className="fixed bottom-22 left-4 right-4 sm:left-auto sm:right-6 md:bottom-6 z-50 bg-neutral-900 text-white px-4 py-2.5 rounded-lg shadow-xl flex items-center gap-2.5 border border-neutral-800 text-xs">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                    <span className="font-medium">{toastMessage}</span>
-                </div>
+            <Toast
+                message={toast?.message ?? null}
+                variant={toast?.type}
+                onClose={() => setToast(null)}
+            />
+            {loadError && (
+                <FormNotice
+                    variant="error"
+                    onClose={() => setLoadError(null)}
+                    action={
+                        <button
+                            type="button"
+                            onClick={() => setReloadNonce((n) => n + 1)}
+                            className="text-xs font-bold text-[#D6001C] hover:underline cursor-pointer"
+                        >
+                            Muat Ulang
+                        </button>
+                    }
+                >
+                    {loadError}
+                </FormNotice>
             )}
 
             {/* HEADER: Clean, Flat & Integrated (judul disembunyikan di mobile karena tampil di app bar) */}
@@ -1122,9 +1147,6 @@ export default function AttendancePage() {
                 <MentorAttendanceSection
                     aggregate={mentorAttendanceAggregate}
                     periodLabel={rekapPeriod === 'semester' ? semesterLabel : activeMonth.label}
-                    isAdmin={isAdmin}
-                    onAddManualAttendance={handleAddManualMentorAttendance}
-                    onRemoveManualAttendance={handleRemoveManualMentorAttendance}
                 />
             ) : (
                 <>
@@ -1317,6 +1339,8 @@ export default function AttendancePage() {
                             <span className="truncate max-w-[65px] sm:max-w-none">
                                 {statusFilter === 'all'
                                     ? 'Status'
+                                    : statusFilter === 'koreksi'
+                                    ? 'Koreksi'
                                     : statusFilter === 'high'
                                     ? '≥90%'
                                     : statusFilter === 'mid'
@@ -1336,9 +1360,12 @@ export default function AttendancePage() {
                                     Filter Disiplin Kehadiran
                                 </div>
                                 {[
-                                    { key: 'all' as const, label: 'Semua Status', count: students.length },
+                                    { key: 'all' as const, label: 'Semua Status', count: bidangScopedStudents.length },
+                                    ...(pendingCorrectionStudentCount > 0
+                                        ? [{ key: 'koreksi' as const, label: 'Ajuan Koreksi', count: pendingCorrectionStudentCount }]
+                                        : []),
                                     { key: 'high' as const, label: '≥90% Prima (Disiplin)', count: highAttendanceCount },
-                                    { key: 'mid' as const, label: '75-89% Cukup (Standar)', count: students.filter(s => s.percent !== null && s.percent >= 75 && s.percent < 90).length },
+                                    { key: 'mid' as const, label: '75-89% Cukup (Standar)', count: bidangScopedStudents.filter(s => s.percent !== null && s.percent >= 75 && s.percent < 90).length },
                                     { key: 'low' as const, label: '<75% Kritis (Perhatian)', count: criticalAttendanceCount },
                                 ].map((tab) => {
                                     const isSelected = statusFilter === tab.key;
@@ -1371,28 +1398,144 @@ export default function AttendancePage() {
                 </div>
             </div>
 
-            {/* Pending Correction Alert for Admin / Mentor (Flush edge-to-edge) */}
-            {students.some((s) => (s.rawSessions || []).some((r) => r.status_koreksi === 'diajukan' || r.status_koreksi === 'menunggu')) && (
-                <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2.5 border-b border-amber-200 bg-amber-50/40 !mt-0 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-2 text-neutral-800">
-                        <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
-                        <span className="font-semibold">
-                            Ada pengajuan koreksi presensi menunggu tanggapan:
-                        </span>
+            {/* Pending Correction Queue for Admin / Mentor (Flat Clean Editorial Strip) */}
+            {pendingCorrectionItems.length > 0 && (
+                <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 border-b border-neutral-200/80 bg-neutral-50/60 !mt-0">
+                    <div className="px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2 flex flex-wrap items-center justify-between gap-2 text-xs border-b border-neutral-200/70">
+                        <div className="flex items-center gap-2 text-neutral-900">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#D6001C] shrink-0" />
+                            <span className="font-bold">
+                                Koreksi Kehadiran ({pendingCorrectionItems.length})
+                            </span>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() =>
+                                setStatusFilter((prev) => (prev === 'koreksi' ? 'all' : 'koreksi'))
+                            }
+                            className="text-[11px] font-semibold text-neutral-700 hover:text-neutral-950 hover:underline cursor-pointer"
+                        >
+                            {statusFilter === 'koreksi' ? 'Tampilkan Semua Siswa' : 'Saring di Tabel'}
+                        </button>
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                        {students
-                            .filter((s) => (s.rawSessions || []).some((r) => r.status_koreksi === 'diajukan' || r.status_koreksi === 'menunggu'))
-                            .map((s) => (
-                                <button
-                                    key={s.id}
-                                    type="button"
-                                    onClick={() => setSelectedStudentDetail(s)}
-                                    className="px-2.5 py-1 rounded-lg bg-white hover:bg-neutral-100 border border-amber-200/80 text-neutral-900 font-semibold text-[11px] transition-colors cursor-pointer"
+
+                    <div className="divide-y divide-neutral-200/70 max-h-64 overflow-y-auto bg-white">
+                        {pendingCorrectionItems.map(({ student, session }, idx) => {
+                            const pId = session.id_presensi || '';
+                            const currentStatusCfg = getStatusConfig(session.status);
+                            const chosenSt = (pId && quickChoiceByPresensiId[pId]) || 'hadir';
+                            const isBusy = Boolean(pId && quickSubmittingId === pId);
+                            return (
+                                <div
+                                    key={pId || `${student.id}-${session.sesi_id}-${idx}`}
+                                    className="px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 text-xs"
                                 >
-                                    {s.name}
-                                </button>
-                            ))}
+                                    <div className="min-w-0 space-y-0.5">
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                            <span className="font-bold text-neutral-900">{student.name}</span>
+                                            <span className="text-[11px] font-mono text-neutral-500">
+                                                {student.class} &bull; {student.subject}
+                                            </span>
+                                            <span className="text-[11px] text-neutral-500">
+                                                &middot; Saat ini: <strong className="text-neutral-800">{currentStatusCfg.label}</strong>
+                                            </span>
+                                        </div>
+                                        <p className="text-[11px] text-neutral-600">
+                                            <span className="font-semibold text-neutral-800">
+                                                {session.judul_materi}
+                                            </span>{' '}
+                                            <span className="font-mono text-neutral-500">({session.tanggal})</span>
+                                            {session.alasan_koreksi && (
+                                                <>
+                                                    {' — '}
+                                                    <span className="text-neutral-800">
+                                                        &ldquo;{session.alasan_koreksi}&rdquo;
+                                                    </span>
+                                                </>
+                                            )}
+                                        </p>
+                                    </div>
+
+                                    <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                                        {pId && (
+                                            <>
+                                                <div className="inline-flex items-center p-0.5 bg-neutral-100 border border-neutral-200 rounded-lg">
+                                                    {(
+                                                        [
+                                                            { key: 'hadir' as const, label: 'Hadir' },
+                                                            { key: 'izin' as const, label: 'Izin' },
+                                                            { key: 'sakit' as const, label: 'Sakit' },
+                                                            { key: 'alfa' as const, label: 'Alpa' },
+                                                        ]
+                                                    ).map((opt) => (
+                                                        <button
+                                                            key={opt.key}
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setQuickChoiceByPresensiId((prev) => ({
+                                                                    ...prev,
+                                                                    [pId]: opt.key,
+                                                                }))
+                                                            }
+                                                            className={clsx(
+                                                                'h-7 px-2 rounded-md text-[11px] font-semibold transition-colors cursor-pointer',
+                                                                chosenSt === opt.key
+                                                                    ? 'bg-white text-neutral-900 shadow-2xs font-bold'
+                                                                    : 'text-neutral-600 hover:text-neutral-900'
+                                                            )}
+                                                        >
+                                                            {opt.label}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    disabled={isBusy}
+                                                    onClick={async () => {
+                                                        setQuickSubmittingId(pId);
+                                                        try {
+                                                            await handleRespondCorrection(pId, {
+                                                                status_koreksi: 'disetujui',
+                                                                status_kehadiran: chosenSt,
+                                                            });
+                                                        } finally {
+                                                            setQuickSubmittingId(null);
+                                                        }
+                                                    }}
+                                                    className="h-8 px-3 rounded-lg bg-neutral-900 hover:bg-black text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                                                >
+                                                    Setujui
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={isBusy}
+                                                    onClick={async () => {
+                                                        setQuickSubmittingId(pId);
+                                                        try {
+                                                            await handleRespondCorrection(pId, {
+                                                                status_koreksi: 'ditolak',
+                                                            });
+                                                        } finally {
+                                                            setQuickSubmittingId(null);
+                                                        }
+                                                    }}
+                                                    className="h-8 px-2.5 rounded-lg bg-white hover:bg-neutral-50 text-neutral-700 hover:text-[#D6001C] border border-neutral-200 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                                                >
+                                                    Tolak
+                                                </button>
+                                            </>
+                                        )}
+                                        <button
+                                            type="button"
+                                            onClick={() => setSelectedStudentDetail(student)}
+                                            className="h-8 px-2.5 rounded-lg bg-white hover:bg-neutral-100 text-neutral-700 border border-neutral-200 text-xs font-semibold transition-colors cursor-pointer"
+                                        >
+                                            Detail
+                                        </button>
+                                    </div>
+                                </div>
+                            );
+                        })}
                     </div>
                 </div>
             )}

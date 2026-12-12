@@ -25,7 +25,7 @@ import { subjectService } from '@/services/subjectService';
 import { sesiBelajarService, SesiKelasStatus } from '@/services/sesiBelajarService';
 import { authService } from '@/services/authService';
 import { logbookService, LogbookEntryDTO } from '@/services/logbookService';
-import { apiClient, authStorage, getStorageUrl } from '@/services/apiClient';
+import { authStorage, getStorageUrl } from '@/services/apiClient';
 import { generateMonthOptions } from '@/utils/dateHelpers';
 import { Material, JournalEntry, SubjectDTO } from '@/types';
 
@@ -35,26 +35,6 @@ const MONTH_NAMES_ID = [
 ];
 
 const DAY_NAMES_SHORT = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-
-interface ScheduleAdjustment {
-    id?: string;
-    timeRange?: string;
-    note?: string;
-}
-
-const SCHEDULE_ADJUSTMENTS_KEY = 'dtp_schedule_adjustments';
-
-function loadScheduleAdjustments(): Record<string, ScheduleAdjustment> {
-    if (typeof window === 'undefined') return {};
-    try {
-        const raw = localStorage.getItem(SCHEDULE_ADJUSTMENTS_KEY);
-        if (!raw) return {};
-        const parsed = JSON.parse(raw) as Record<string, ScheduleAdjustment>;
-        return parsed && typeof parsed === 'object' ? parsed : {};
-    } catch {
-        return {};
-    }
-}
 
 interface ScheduleSessionItem {
     id: string;
@@ -77,7 +57,6 @@ interface ScheduleSessionItem {
     journalId?: string;
     hasStudentLogbook: boolean;
     studentLogbookStatus?: string;
-    adjustment?: ScheduleAdjustment;
     status: 'active' | 'completed' | 'missed' | 'scheduled_ready' | 'scheduled_pending' | 'today_upcoming' | 'today_ready';
     statusLabel: string;
     statusDotColor: string;
@@ -165,11 +144,6 @@ export default function SchedulePage() {
     const [activeDetailSlot, setActiveDetailSlot] = useState<ScheduleSessionItem | null>(null);
     const [previewMaterial, setPreviewMaterial] = useState<Material | null>(null);
     const [previewAttachmentIdx, setPreviewAttachmentIdx] = useState(0);
-    const [adjustments, setAdjustments] = useState<Record<string, ScheduleAdjustment>>(() => loadScheduleAdjustments());
-    const [isEditingSchedule, setIsEditingSchedule] = useState(false);
-    const [adjTimeRange, setAdjTimeRange] = useState('');
-    const [adjNote, setAdjNote] = useState('');
-    const [adjError, setAdjError] = useState<string | null>(null);
 
     // Filter Hari (Semua / Rabu / Kamis) & Bidang Admin
     const [selectedDayFilter, setSelectedDayFilter] = useState<3 | 4 | 'all'>('all');
@@ -225,35 +199,6 @@ export default function SchedulePage() {
                 setTodayStatus(todayRes);
                 setLogbooks(lbRes || []);
                 setSubjects(subRes || []);
-
-                if (process.env.NEXT_PUBLIC_API_URL) {
-                    try {
-                        const adjRes = await apiClient.get<{ data?: Array<Record<string, unknown>> }>('/jadwal-penyesuaian');
-                        const adjRows = Array.isArray(adjRes?.data) ? adjRes.data : [];
-                        if (adjRows.length > 0) {
-                            const remoteMap: Record<string, ScheduleAdjustment> = {};
-                            adjRows.forEach((row) => {
-                                const tanggal = String(row.tanggal ?? '').split('T')[0];
-                                const bidangId = String(row.bidang_id ?? 'all');
-                                if (!tanggal) return;
-                                remoteMap[`${tanggal}:${bidangId}`] = {
-                                    id: row.id_penyesuaian ? String(row.id_penyesuaian) : undefined,
-                                    timeRange: row.time_range ? String(row.time_range) : undefined,
-                                    note: row.note ? String(row.note) : undefined,
-                                };
-                            });
-                            setAdjustments((prev) => {
-                                const merged = { ...prev, ...remoteMap };
-                                if (typeof window !== 'undefined') {
-                                    localStorage.setItem(SCHEDULE_ADJUSTMENTS_KEY, JSON.stringify(merged));
-                                }
-                                return merged;
-                            });
-                        }
-                    } catch {
-                        // fallback ke cache lokal
-                    }
-                }
             } finally {
                 if (isMounted) setIsLoading(false);
             }
@@ -429,8 +374,6 @@ export default function SchedulePage() {
                       })
                     : undefined;
 
-                const adjKey = `${isoDate}:${targetBidangId || 'all'}`;
-                const slotAdj = adjustments[adjKey] || adjustments[`${isoDate}:all`];
                 const subjectPengajar = sub?.pengajar || [];
                 const masterInternalMentor = subjectPengajar.find(
                     (p) => p.role === 'pengajar_internal' || p.role === 'internal_mentor'
@@ -439,11 +382,11 @@ export default function SchedulePage() {
                     (p) => p.role === 'pengajar_industri' || p.role === 'industry_mentor'
                 )?.nama_lengkap;
                 const hasRealSlotActivity = Boolean(
-                    matchedJournal || matchedMaterial || matchedLogbook || slotAdj
+                    matchedJournal || matchedMaterial || matchedLogbook
                 );
 
                 // Jika bidang belum memiliki Mentor Industri (dan pengguna bukan Mentor Industri),
-                // jangan tampilkan slot kosong hari Kamis kecuali ada materi, jurnal, atau penyesuaian jadwal nyata.
+                // jangan tampilkan slot kosong hari Kamis kecuali ada materi atau jurnal nyata.
                 if (
                     sessionType === 'Industrial' &&
                     !masterIndustryMentor &&
@@ -537,7 +480,7 @@ export default function SchedulePage() {
                     statusTextColor = 'text-blue-700';
                 }
 
-                const timeRange = slotAdj?.timeRange || formatClockRange(matchedJournal?.waktu_mulai, matchedJournal?.waktu_selesai);
+                const timeRange = formatClockRange(matchedJournal?.waktu_mulai, matchedJournal?.waktu_selesai);
 
                 slots.push({
                     id: String(journalId || materialId || `slot-${isoDate}-${dayOfWeek}-${targetBidangId || 'all'}`),
@@ -560,7 +503,6 @@ export default function SchedulePage() {
                     journalId: journalId ? String(journalId) : undefined,
                     hasStudentLogbook,
                     studentLogbookStatus: matchedLogbook?.status_capaian,
-                    adjustment: slotAdj,
                     status,
                     statusLabel,
                     statusDotColor,
@@ -580,7 +522,6 @@ export default function SchedulePage() {
         materials,
         journals,
         logbooks,
-        adjustments,
         today,
         todayIso,
         todayStatus,
@@ -663,75 +604,6 @@ export default function SchedulePage() {
 
     const handleOpenDetailSlot = (slot: ScheduleSessionItem) => {
         setActiveDetailSlot(slot);
-        setIsEditingSchedule(false);
-        setAdjTimeRange(slot.adjustment?.timeRange || slot.timeRange);
-        setAdjNote(slot.adjustment?.note || '');
-        setAdjError(null);
-    };
-
-    const handleSaveScheduleAdjustment = async (slot: ScheduleSessionItem) => {
-        if (!adjTimeRange.trim() && !adjNote.trim()) {
-            setAdjError('Isi minimal jam pengganti atau keterangan penyesuaian jadwal.');
-            return;
-        }
-        setAdjError(null);
-        const key = `${slot.isoDate}:${slot.subjectId || 'all'}`;
-        let savedId = adjustments[key]?.id;
-        if (process.env.NEXT_PUBLIC_API_URL && slot.subjectId) {
-            try {
-                const res = await apiClient.post<{ id_penyesuaian?: string }>('/jadwal-penyesuaian', {
-                    bidang_id: slot.subjectId,
-                    tanggal: slot.isoDate,
-                    time_range: adjTimeRange.trim() || null,
-                    note: adjNote.trim() || null,
-                });
-                savedId = res?.data?.id_penyesuaian || savedId;
-            } catch {
-                // fallback ke cache lokal
-            }
-        }
-        const next: Record<string, ScheduleAdjustment> = {
-            ...adjustments,
-            [key]: {
-                id: savedId,
-                timeRange: adjTimeRange.trim() || undefined,
-                note: adjNote.trim() || undefined,
-            },
-        };
-        setAdjustments(next);
-        if (typeof window !== 'undefined') {
-            localStorage.setItem(SCHEDULE_ADJUSTMENTS_KEY, JSON.stringify(next));
-        }
-        setIsEditingSchedule(false);
-        setActiveDetailSlot((prev) =>
-            prev
-                ? {
-                      ...prev,
-                      timeRange: adjTimeRange.trim() || prev.timeRange,
-                      adjustment: next[key],
-                  }
-                : null
-        );
-    };
-
-    const handleClearScheduleAdjustment = async (slot: ScheduleSessionItem) => {
-        const key = `${slot.isoDate}:${slot.subjectId || 'all'}`;
-        const existingId = adjustments[key]?.id;
-        if (process.env.NEXT_PUBLIC_API_URL && existingId) {
-            try {
-                await apiClient.delete(`/jadwal-penyesuaian/${existingId}`);
-            } catch {
-                // abaikan jika gagal
-            }
-        }
-        const next = { ...adjustments };
-        delete next[key];
-        setAdjustments(next);
-        if (typeof window !== 'undefined') {
-            localStorage.setItem(SCHEDULE_ADJUSTMENTS_KEY, JSON.stringify(next));
-        }
-        setIsEditingSchedule(false);
-        setActiveDetailSlot(null);
     };
 
     // Pengajar bidang aktif (untuk non-admin / single bidang)
@@ -1028,15 +900,7 @@ export default function SchedulePage() {
                                                 </span>
                                             )}
                                             {slot.hasRealTopic && (
-                                                <>
-                                                    <span className="truncate font-medium text-neutral-700">{slot.mentor}</span>
-                                                    <span className="text-neutral-300">·</span>
-                                                </>
-                                            )}
-                                            {slot.adjustment && (
-                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-white border border-amber-300 text-amber-700 text-[11px] font-semibold">
-                                                    Penyesuaian Jadwal{slot.adjustment.note ? `: ${slot.adjustment.note}` : ''}
-                                                </span>
+                                                <span className="truncate font-medium text-neutral-700">{slot.mentor}</span>
                                             )}
                                         </div>
                                     </div>
@@ -1189,11 +1053,6 @@ export default function SchedulePage() {
                                                             {slot.subject}
                                                         </span>
                                                     )}
-                                                    {slot.adjustment && (
-                                                        <span className="inline-block whitespace-nowrap text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white border border-amber-300 text-amber-700 shrink-0">
-                                                            Penyesuaian Jadwal
-                                                        </span>
-                                                    )}
                                                 </div>
 
                                                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-neutral-600">
@@ -1279,7 +1138,7 @@ export default function SchedulePage() {
                                                 type="button"
                                                 onClick={() => handleOpenDetailSlot(slot)}
                                                 className="h-9 px-2.5 rounded-xl text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 text-xs font-semibold inline-flex items-center cursor-pointer"
-                                                title="Detail & Penyesuaian Jadwal"
+                                                title="Detail Sesi"
                                             >
                                                 Detail
                                             </button>
@@ -1622,69 +1481,7 @@ export default function SchedulePage() {
                                 <span className="text-neutral-500 shrink-0">Pengajar</span>
                                 <span className="font-semibold text-neutral-900 text-right">{activeDetailSlot.mentor}</span>
                             </div>
-                            {activeDetailSlot.adjustment?.note && (
-                                <div className="flex items-center justify-between gap-4 py-3">
-                                    <span className="text-neutral-500 shrink-0">Penyesuaian</span>
-                                    <span className="font-semibold text-amber-700 text-right">{activeDetailSlot.adjustment.note}</span>
-                                </div>
-                            )}
                         </div>
-
-                        {isAdmin && isEditingSchedule && (
-                            <div className="p-3.5 bg-neutral-50 rounded-xl border border-neutral-200 space-y-2.5 text-xs">
-                                <p className="font-bold text-neutral-800">Ubah / Catat Penyesuaian Jadwal</p>
-                                {adjError && (
-                                    <p role="alert" className="text-[11px] font-medium text-[#D6001C] bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5">
-                                        {adjError}
-                                    </p>
-                                )}
-                                <input
-                                    type="text"
-                                    placeholder="Jam (cth: 09:00 - 15:00 WIB)"
-                                    value={adjTimeRange}
-                                    onChange={(e) => {
-                                        setAdjTimeRange(e.target.value);
-                                        if (adjError) setAdjError(null);
-                                    }}
-                                    className="w-full h-10 sm:h-9 px-3 rounded-lg border border-neutral-300 bg-white text-base sm:text-xs font-mono"
-                                />
-                                <input
-                                    type="text"
-                                    placeholder="Keterangan penyesuaian (opsional)..."
-                                    value={adjNote}
-                                    onChange={(e) => {
-                                        setAdjNote(e.target.value);
-                                        if (adjError) setAdjError(null);
-                                    }}
-                                    className="w-full h-10 sm:h-9 px-3 rounded-lg border border-neutral-300 bg-white text-base sm:text-xs"
-                                />
-                                <div className="flex items-center gap-2 pt-1">
-                                    <button
-                                        type="button"
-                                        onClick={() => handleSaveScheduleAdjustment(activeDetailSlot)}
-                                        className="flex-1 h-10 sm:h-9 rounded-lg bg-neutral-900 text-white text-xs font-bold cursor-pointer"
-                                    >
-                                        Simpan Perubahan
-                                    </button>
-                                    {activeDetailSlot.adjustment && (
-                                        <button
-                                            type="button"
-                                            onClick={() => handleClearScheduleAdjustment(activeDetailSlot)}
-                                            className="h-10 sm:h-9 px-3 rounded-lg border border-red-300 bg-white text-[#D6001C] text-xs font-semibold cursor-pointer"
-                                        >
-                                            Reset
-                                        </button>
-                                    )}
-                                    <button
-                                        type="button"
-                                        onClick={() => setIsEditingSchedule(false)}
-                                        className="h-10 sm:h-9 px-3 rounded-lg bg-neutral-200 text-neutral-700 text-xs font-semibold cursor-pointer"
-                                    >
-                                        Batal
-                                    </button>
-                                </div>
-                            </div>
-                        )}
 
                         <div className="pt-1 space-y-2.5">
                             {activeDetailSlot.isToday ? (
@@ -1704,16 +1501,6 @@ export default function SchedulePage() {
                                     <span>Buka &amp; Isi Jurnal Sesi Ini</span>
                                 </Link>
                             ) : null}
-
-                            {isAdmin && !isEditingSchedule && (
-                                <button
-                                    type="button"
-                                    onClick={() => setIsEditingSchedule(true)}
-                                    className="w-full h-10 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-[13px] font-semibold cursor-pointer"
-                                >
-                                    Sesuaikan Jadwal Sesi
-                                </button>
-                            )}
 
                             {activeDetailSlot.hasJournal && activeDetailSlot.journalId && !isStudent && (
                                 <Link

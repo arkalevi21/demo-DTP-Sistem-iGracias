@@ -13,16 +13,16 @@ import {
     Loader2,
     Heart,
     FileUp,
-    CheckCircle2,
     Edit3,
     Share2,
     Layers,
     Camera,
-    AlertTriangle
 } from 'lucide-react';
 import Image from 'next/image';
 import clsx from 'clsx';
 // canvas-confetti di-import secara dinamis saat dibutuhkan untuk mengurangi bundle size
+import { Toast, FormNotice } from '@/components/ui/Toast';
+import { validateUploadFile, IMAGE_UPLOAD_EXTENSIONS } from '@/utils/fileValidation';
 import { authService } from '@/services/authService';
 import { galleryService } from '@/services/galleryService';
 import { Project } from '@/types';
@@ -72,7 +72,9 @@ export default function PortfolioManagerPage() {
     const [customSkillError, setCustomSkillError] = useState<string | null>(null);
     const [projectToDelete, setProjectToDelete] = useState<string | number | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
-    const [toastMessage, setToastMessage] = useState<string | null>(null);
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     // Form Upload State
     const [uploadTitle, setUploadTitle] = useState('');
@@ -87,12 +89,14 @@ export default function PortfolioManagerPage() {
 
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    const showToast = (msg: string) => {
-        setToastMessage(msg);
-        setTimeout(() => setToastMessage(null), 3500);
+    const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        setToast({ message: msg, type });
+        toastTimerRef.current = setTimeout(() => setToast(null), 3500);
     };
 
     const loadData = async () => {
+        setLoadError(null);
         try {
             const [user, allProjects] = await Promise.all([
                 authService.getCurrentUser(),
@@ -119,6 +123,7 @@ export default function PortfolioManagerPage() {
             }
         } catch {
             setProjects([]);
+            setLoadError('Gagal memuat data portofolio dari server. Periksa koneksi lalu muat ulang.');
         } finally {
             setIsLoading(false);
         }
@@ -126,16 +131,19 @@ export default function PortfolioManagerPage() {
 
     useEffect(() => {
         loadData();
+        return () => {
+            if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        };
     }, []);
 
     const persistSkills = async (nextSkills: string[], prevSkills: string[], successMsg: string) => {
         setSkills(nextSkills);
         try {
             await authService.updateProfile({ skills: nextSkills });
-            showToast(successMsg);
+            showToast(successMsg, 'success');
         } catch {
             setSkills(prevSkills);
-            showToast('Gagal menyimpan keahlian ke server.');
+            showToast('Gagal menyimpan keahlian ke server.', 'error');
         }
     };
 
@@ -143,6 +151,10 @@ export default function PortfolioManagerPage() {
         const trimmed = skill.trim();
         if (!trimmed) {
             setCustomSkillError('Tuliskan nama keahlian terlebih dahulu.');
+            return;
+        }
+        if (trimmed.length > 50) {
+            setCustomSkillError('Nama keahlian maksimal 50 karakter.');
             return;
         }
         if (skills.some((s) => s.toLowerCase() === trimmed.toLowerCase())) {
@@ -163,27 +175,24 @@ export default function PortfolioManagerPage() {
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
-        if (file) {
-            const validMimes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-            const validExt = /\.(jpe?g|png|webp)$/i.test(file.name);
-            if (!validMimes.includes(file.type) && !validExt) {
-                const msg = 'Format gambar thumbnail harus JPG, PNG, atau WebP.';
-                setProjectFormError(msg);
-                showToast(msg);
-                e.target.value = '';
-                return;
-            }
-            if (file.size > 5 * 1024 * 1024) {
-                const msg = 'Ukuran berkas thumbnail maksimal 5 MB.';
-                setProjectFormError(msg);
-                showToast(msg);
-                e.target.value = '';
-                return;
-            }
-            setProjectFormError(null);
-            setUploadFile(file);
-            setUploadPreview(URL.createObjectURL(file));
+        if (!file) return;
+        const fileErr = validateUploadFile(file, {
+            allowedExtensions: IMAGE_UPLOAD_EXTENSIONS,
+            maxSizeMb: 5,
+            label: 'Gambar thumbnail',
+        });
+        if (fileErr) {
+            setProjectFormError(fileErr);
+            showToast(fileErr, 'error');
+            e.target.value = '';
+            return;
         }
+        if (uploadPreview && uploadPreview.startsWith('blob:')) {
+            URL.revokeObjectURL(uploadPreview);
+        }
+        setProjectFormError(null);
+        setUploadFile(file);
+        setUploadPreview(URL.createObjectURL(file));
     };
 
     const resetUploadForm = () => {
@@ -228,19 +237,19 @@ export default function PortfolioManagerPage() {
         if (!trimmedTitle) {
             const msg = 'Judul karya wajib diisi.';
             setProjectFormError(msg);
-            showToast(msg);
+            showToast(msg, 'error');
             return;
         }
         if (trimmedTitle.length > 150) {
             const msg = 'Judul karya maksimal 150 karakter.';
             setProjectFormError(msg);
-            showToast(msg);
+            showToast(msg, 'error');
             return;
         }
         if (!editingProject && !uploadFile) {
             const msg = 'Silakan pilih berkas foto / tangkapan layar thumbnail karya.';
             setProjectFormError(msg);
-            showToast(msg);
+            showToast(msg, 'error');
             return;
         }
 
@@ -254,7 +263,7 @@ export default function PortfolioManagerPage() {
             if (!parsedDemo) {
                 const msg = 'Tautan Demo / Berkas tidak valid. Gunakan URL lengkap (contoh: https://...).';
                 setProjectFormError(msg);
-                showToast(msg);
+                showToast(msg, 'error');
                 return;
             }
             demoLink = parsedDemo;
@@ -265,7 +274,7 @@ export default function PortfolioManagerPage() {
             if (!parsedGithub) {
                 const msg = 'Tautan GitHub tidak valid. Gunakan URL lengkap (contoh: https://github.com/...).';
                 setProjectFormError(msg);
-                showToast(msg);
+                showToast(msg, 'error');
                 return;
             }
             githubLink = parsedGithub;
@@ -305,10 +314,10 @@ export default function PortfolioManagerPage() {
         try {
             if (editingProject) {
                 await galleryService.update(editingProject.id, formData);
-                showToast('Karya portofolio berhasil diperbarui.');
+                showToast('Karya portofolio berhasil diperbarui.', 'success');
             } else {
                 await galleryService.create(formData);
-                showToast('Karya portofolio berhasil dipublikasikan.');
+                showToast('Karya portofolio berhasil dipublikasikan.', 'success');
                 (async () => {
                     const confetti = (await import('canvas-confetti')).default;
                     confetti({ particleCount: 80, spread: 60, origin: { y: 0.6 } });
@@ -320,7 +329,7 @@ export default function PortfolioManagerPage() {
             const msg = err instanceof Error ? err.message : '';
             const finalMsg = msg || (editingProject ? 'Gagal memperbarui karya portofolio.' : 'Gagal menyimpan karya portofolio.');
             setProjectFormError(finalMsg);
-            showToast(finalMsg);
+            showToast(finalMsg, 'error');
         } finally {
             setIsSubmitting(false);
         }
@@ -330,14 +339,14 @@ export default function PortfolioManagerPage() {
         setIsDeleting(true);
         try {
             await galleryService.delete(id);
-            showToast('Karya berhasil dihapus dari portofolio.');
+            showToast('Karya berhasil dihapus dari portofolio.', 'success');
             setProjects(prev => prev.filter(p => p.id !== id && p.id_portofolio !== id));
             if (selectedProject && (selectedProject.id === id || selectedProject.id_portofolio === id)) {
                 setSelectedProject(null);
             }
             setProjectToDelete(null);
         } catch (err: unknown) {
-            showToast((err instanceof Error ? err.message : '') || 'Gagal menghapus karya.');
+            showToast((err instanceof Error ? err.message : '') || 'Gagal menghapus karya.', 'error');
         } finally {
             setIsDeleting(false);
         }
@@ -359,11 +368,28 @@ export default function PortfolioManagerPage() {
     return (
         <div className="w-full pb-16 space-y-4">
             {/* Toast Notification */}
-            {toastMessage && (
-                <div className="fixed bottom-22 left-4 right-4 sm:left-auto sm:right-6 md:bottom-6 z-50 bg-neutral-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-xl border border-neutral-700 animate-in fade-in duration-200 flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>{toastMessage}</span>
-                </div>
+            <Toast
+                message={toast?.message ?? null}
+                variant={toast?.type}
+                onClose={() => setToast(null)}
+            />
+
+            {loadError && (
+                <FormNotice
+                    variant="error"
+                    onClose={() => setLoadError(null)}
+                    action={
+                        <button
+                            type="button"
+                            onClick={loadData}
+                            className="text-xs font-bold text-[#D6001C] hover:underline cursor-pointer"
+                        >
+                            Muat Ulang
+                        </button>
+                    }
+                >
+                    {loadError}
+                </FormNotice>
             )}
 
             {/* Profile Header (Desktop & Mobile) - Full Width Edge-to-Edge */}
@@ -815,10 +841,14 @@ export default function PortfolioManagerPage() {
                                     <button
                                         type="button"
                                         onClick={() => {
-                                            if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                                            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
                                                 const shareUrl = `${window.location.origin}/gallery?project=${selectedProject.id}`;
-                                                navigator.clipboard.writeText(shareUrl);
-                                                showToast('Tautan karya berhasil disalin.');
+                                                navigator.clipboard
+                                                    .writeText(shareUrl)
+                                                    .then(() => showToast('Tautan karya berhasil disalin.', 'success'))
+                                                    .catch(() => showToast('Gagal menyalin tautan karya.', 'error'));
+                                            } else {
+                                                showToast('Fitur salin tautan tidak didukung pada browser ini.', 'error');
                                             }
                                         }}
                                         className="inline-flex items-center gap-1 text-xs text-neutral-500 hover:text-neutral-900 font-semibold cursor-pointer"
@@ -895,13 +925,13 @@ export default function PortfolioManagerPage() {
                         </div>
 
                         {projectFormError && (
-                            <div
-                                role="alert"
-                                className="mb-3.5 p-3 bg-red-50/70 border border-red-300 rounded-xl flex items-start gap-2 text-xs text-[#D6001C]"
+                            <FormNotice
+                                variant="error"
+                                className="mb-3.5"
+                                onClose={() => setProjectFormError(null)}
                             >
-                                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-                                <span className="font-medium leading-relaxed">{projectFormError}</span>
-                            </div>
+                                {projectFormError}
+                            </FormNotice>
                         )}
 
                         <form onSubmit={handleSubmitProject} noValidate className="space-y-3.5 text-xs">
@@ -1009,7 +1039,7 @@ export default function PortfolioManagerPage() {
                                         className={clsx(
                                             'border-2 border-dashed rounded-2xl p-5 text-center cursor-pointer transition-all bg-neutral-50/50 hover:bg-neutral-50 group',
                                             projectFormError?.includes('thumbnail')
-                                                ? 'border-red-400 hover:border-red-500 bg-red-50/30'
+                                                ? 'border-[#D6001C] hover:border-[#D6001C] bg-neutral-50'
                                                 : 'border-neutral-200 hover:border-neutral-400'
                                         )}
                                     >
@@ -1152,6 +1182,7 @@ export default function PortfolioManagerPage() {
                             <div className="flex gap-2">
                                 <input
                                     type="text"
+                                    maxLength={50}
                                     placeholder="Tulis keahlian kustom..."
                                     value={customSkillInput}
                                     onChange={(e) => {

@@ -47,7 +47,6 @@ export interface Material {
     deskripsi?: string;
     description: string; // alias deskripsi
     latihan_challenge?: string;
-    learningMode?: 'teori' | 'praktik';
     progres_siswas_count?: number;
     completedStudents?: MaterialCompletedStudent[];
     is_completed_by_me?: boolean;
@@ -86,7 +85,6 @@ export interface CreateMaterialPayload {
     deskripsi?: string;
     description: string;
     latihan_challenge?: string;
-    learningMode?: 'teori' | 'praktik';
     tanggal_sesi?: string;
     date: string;
     dayOfWeek: TeachingDay;

@@ -15,6 +15,7 @@ import {
     X,
 } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
+import { FormNotice } from '@/components/ui/Toast';
 import { getStorageUrl } from '@/services/apiClient';
 import { PayrollItem } from '@/types';
 
@@ -93,10 +94,7 @@ export function PayrollPayModal({
             {item && (
                 <div className="space-y-4">
                     {payModal.error && (
-                        <div role="alert" className="p-3 bg-red-50/70 border border-red-300 rounded-xl flex items-start gap-2 text-xs text-[#D6001C]">
-                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                            <span className="font-medium leading-relaxed">{payModal.error}</span>
-                        </div>
+                        <FormNotice variant="error">{payModal.error}</FormNotice>
                     )}
                     <div className="divide-y divide-neutral-100 py-1 text-xs">
                         <div className="flex justify-between py-1.5">
@@ -140,7 +138,7 @@ export function PayrollPayModal({
                         </div>
                         <div>
                             <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
-                                Tanggal Transfer
+                                Tanggal Transfer <span className="text-[#D6001C]">*</span>
                             </label>
                             <input
                                 type="date"
@@ -149,9 +147,14 @@ export function PayrollPayModal({
                                     setPayModal((prev) => ({
                                         ...prev,
                                         transferDate: e.target.value,
+                                        error: null,
                                     }))
                                 }
-                                className="w-full h-8 px-2.5 rounded-lg border border-neutral-300 text-xs font-mono focus:outline-hidden focus:border-neutral-900"
+                                className={`w-full h-8 px-2.5 rounded-lg border text-xs font-mono focus:outline-hidden ${
+                                    payModal.error?.includes('Tanggal')
+                                        ? 'border-[#D6001C] focus:border-[#D6001C]'
+                                        : 'border-neutral-300 focus:border-neutral-900'
+                                }`}
                             />
                         </div>
                         <div className="sm:col-span-2">
@@ -229,8 +232,8 @@ export function PayrollPayModal({
                             <div
                                 onClick={() => fileInputRef.current?.click()}
                                 className={`border-2 border-dashed rounded-xl p-5 sm:p-6 text-center cursor-pointer transition-colors ${
-                                    payModal.error?.includes('bukti')
-                                        ? 'border-red-400 hover:border-red-500 bg-red-50/30'
+                                    payModal.error?.includes('bukti') || payModal.error?.includes('Format') || payModal.error?.includes('Ukuran')
+                                        ? 'border-[#D6001C] bg-neutral-50/60'
                                         : 'border-neutral-200 hover:border-neutral-400 bg-neutral-50/50'
                                 }`}
                             >

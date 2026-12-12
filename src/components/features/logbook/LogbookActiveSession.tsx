@@ -601,6 +601,7 @@ export function LogbookActiveSession({
                                             ref={capaianTextareaRef}
                                             id="capaian"
                                             rows={3}
+                                            maxLength={1000}
                                             value={capaianPraktik}
                                             onChange={(e) => setCapaianPraktik(e.target.value)}
                                             placeholder="Catat hasil praktikum hari ini..."
@@ -636,6 +637,7 @@ export function LogbookActiveSession({
                                             <input
                                                 id="kendala"
                                                 type="text"
+                                                maxLength={500}
                                                 value={kendalaPraktik}
                                                 onChange={(e) => setKendalaPraktik(e.target.value)}
                                                 placeholder="Hambatan saat praktik..."
@@ -650,6 +652,7 @@ export function LogbookActiveSession({
                                             <input
                                                 id="solusi"
                                                 type="text"
+                                                maxLength={500}
                                                 value={solusiPraktik}
                                                 onChange={(e) => setSolusiPraktik(e.target.value)}
                                                 placeholder="Cara mengatasi kendala..."
@@ -666,6 +669,7 @@ export function LogbookActiveSession({
                                         <input
                                             id="refleksi"
                                             type="text"
+                                            maxLength={500}
                                             value={refleksiPraktik}
                                             onChange={(e) => setRefleksiPraktik(e.target.value)}
                                             placeholder="Poin penting yang dipahami hari ini..."
@@ -800,7 +804,7 @@ export function LogbookActiveSession({
                                                         <button
                                                             type="button"
                                                             onClick={removePhoto}
-                                                            className="min-w-[40px] min-h-[40px] p-2 rounded-lg text-neutral-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center transition-colors cursor-pointer"
+                                                            className="min-w-[40px] min-h-[40px] p-2 rounded-lg text-neutral-400 hover:text-red-600 hover:bg-neutral-100 flex items-center justify-center transition-colors cursor-pointer"
                                                             title="Hapus foto"
                                                         >
                                                             <Trash2 className="w-4 h-4" />

@@ -1,28 +1,11 @@
 import type { AppUserDTO, JournalEntry, PayrollItem } from '@/types';
-import { apiClient } from '@/services/apiClient';
 import { matchesMentorBidang } from '@/components/dashboard/mentor/mentorDashboardHelpers';
-
-export type MentorAttStatus = 'hadir' | 'izin' | 'sakit' | 'alfa';
-
-export interface ManualMentorAttendanceLog {
-    id: string;
-    mentorId: string;
-    mentorName: string;
-    role: 'internal_mentor' | 'industry_mentor';
-    bidangName: string;
-    dateIso: string;
-    status: MentorAttStatus;
-    note?: string;
-    createdAt: string;
-}
 
 export interface MentorSessionRecord {
     id: string;
     dateIso: string;
-    status: MentorAttStatus;
     topic: string;
-    source: 'jurnal' | 'manual';
-    validated?: boolean;
+    source: 'jurnal';
 }
 
 export interface MentorAttendanceRow {
@@ -33,9 +16,6 @@ export interface MentorAttendanceRow {
     scheduleDay: 'Rabu' | 'Kamis';
     bidangName: string;
     hadirCount: number;
-    izinCount: number;
-    sakitCount: number;
-    alfaCount: number;
     journalSessionsCount: number;
     payrollSessionsCount: number;
     payrollStatus: 'paid' | 'validated' | 'pending' | null;
@@ -53,112 +33,6 @@ export interface MentorAttendanceAggregate {
     internalHadirSessions: number;
     industryHadirSessions: number;
     payrollLinkedSessions: number;
-}
-
-const STORAGE_KEY = 'dtp_mentor_attendance_logs';
-
-export function getManualMentorAttendanceLogs(): ManualMentorAttendanceLog[] {
-    if (typeof window === 'undefined') return [];
-    try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        const parsed: unknown = raw ? JSON.parse(raw) : [];
-        return Array.isArray(parsed) ? (parsed as ManualMentorAttendanceLog[]) : [];
-    } catch {
-        return [];
-    }
-}
-
-export function saveManualMentorAttendanceLog(
-    entry: Omit<ManualMentorAttendanceLog, 'id' | 'createdAt'>
-): ManualMentorAttendanceLog[] {
-    const list = getManualMentorAttendanceLogs();
-    const deduped = list.filter(
-        (item) => !(item.mentorId === entry.mentorId && item.dateIso === entry.dateIso)
-    );
-    const created: ManualMentorAttendanceLog = {
-        ...entry,
-        id: `m-att-${entry.mentorId}-${entry.dateIso}-${Date.now()}`,
-        createdAt: new Date().toISOString(),
-    };
-    const next = [created, ...deduped];
-    if (typeof window !== 'undefined') {
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-        } catch {
-            // abaikan quota error
-        }
-    }
-    return next;
-}
-
-export function removeManualMentorAttendanceLog(id: string): ManualMentorAttendanceLog[] {
-    const list = getManualMentorAttendanceLogs();
-    const next = list.filter((item) => item.id !== id);
-    if (typeof window !== 'undefined') {
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-        } catch {
-            // abaikan
-        }
-    }
-    return next;
-}
-
-export async function fetchManualMentorAttendanceLogs(): Promise<ManualMentorAttendanceLog[]> {
-    if (!process.env.NEXT_PUBLIC_API_URL) return getManualMentorAttendanceLogs();
-    try {
-        const res = await apiClient.get<unknown>('/presensi-pengajar');
-        const list = Array.isArray(res)
-            ? res
-            : res && typeof res === 'object' && Array.isArray((res as Record<string, unknown>).data)
-              ? ((res as Record<string, unknown>).data as Record<string, unknown>[])
-              : [];
-        const mapped: ManualMentorAttendanceLog[] = list.map((r) => {
-            const p = (r.pengajar as Record<string, unknown> | undefined) ?? {};
-            const b = (r.bidang as Record<string, unknown> | undefined) ?? {};
-            const rawRole = String(p.role ?? '');
-            const rawStatus = String(r.status_kehadiran ?? 'hadir');
-            return {
-                id: String(r.id_presensi_pengajar ?? r.id ?? ''),
-                mentorId: String(r.pengajar_id ?? p.id_user ?? ''),
-                mentorName: String(p.nama_lengkap ?? 'Pengajar DTP'),
-                role: rawRole === 'pengajar_industri' || rawRole === 'industry_mentor' ? 'industry_mentor' : 'internal_mentor',
-                bidangName: String(b.nama_bidang ?? 'Bidang DTP'),
-                dateIso: String(r.tanggal ?? '').split('T')[0],
-                status: (rawStatus === 'alfa' ? 'alpa' : rawStatus) as MentorAttStatus,
-                note: r.catatan ? String(r.catatan) : undefined,
-                createdAt: String(r.created_at ?? new Date().toISOString()),
-            };
-        });
-        if (typeof window !== 'undefined') {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(mapped));
-            } catch {
-                // abaikan
-            }
-        }
-        return mapped;
-    } catch {
-        return getManualMentorAttendanceLogs();
-    }
-}
-
-export async function syncManualMentorAttendanceLog(
-    entry: Omit<ManualMentorAttendanceLog, 'id' | 'createdAt'>
-): Promise<ManualMentorAttendanceLog[]> {
-    const localNext = saveManualMentorAttendanceLog(entry);
-    if (!process.env.NEXT_PUBLIC_API_URL) return localNext;
-    try {
-        await apiClient.post('/presensi-pengajar', {
-            pengajar_id: entry.mentorId,
-            tanggal: entry.dateIso,
-            status_kehadiran: entry.status,
-            catatan: entry.note || null,
-        });
-        return await fetchManualMentorAttendanceLogs();
-    } catch {
-        return localNext;
-    }
 }
 
 function matchesMonthOrSemester(
@@ -179,13 +53,13 @@ function matchesMonthOrSemester(
 }
 
 /**
- * Menyusun rekap kehadiran Guru Internal & Mentor Industri beserta keterhubungannya ke Honor (/payroll).
+ * Menyusun rekap kehadiran Guru Internal & Mentor Industri otomatis dari sesi_kelas selesai (Jurnal KBM)
+ * beserta keterhubungannya ke Honor (/payroll).
  */
 export function buildMentorAttendanceRecords(params: {
     users: AppUserDTO[];
     journals: JournalEntry[];
     payrolls: PayrollItem[];
-    manualLogs: ManualMentorAttendanceLog[];
     periodMode: 'monthly' | 'semester';
     monthCode: string;
     selectedBidangName?: string;
@@ -194,7 +68,6 @@ export function buildMentorAttendanceRecords(params: {
         users,
         journals,
         payrolls,
-        manualLogs,
         periodMode,
         monthCode,
         selectedBidangName,
@@ -220,6 +93,8 @@ export function buildMentorAttendanceRecords(params: {
         const tarifPerSesi = Number(u.tarif_per_sesi ?? 0);
 
         const mentorJournals = journals.filter((j) => {
+            // Kehadiran pengajar otomatis dihitung hanya dari sesi KBM yang sudah diakhiri (status_sesi === 'selesai')
+            if (j.status_sesi && j.status_sesi !== 'selesai') return false;
             const rawDate = j.waktu_mulai || j.date;
             if (!matchesMonthOrSemester(rawDate, periodMode, monthCode)) return false;
             const sameMentor =
@@ -228,12 +103,6 @@ export function buildMentorAttendanceRecords(params: {
             return Boolean(sameMentor);
         });
 
-        const mentorManuals = manualLogs.filter(
-            (m) =>
-                m.mentorId === uid &&
-                matchesMonthOrSemester(m.dateIso, periodMode, monthCode)
-        );
-
         const sessionMap = new Map<string, MentorSessionRecord>();
         mentorJournals.forEach((j) => {
             const iso = String(j.waktu_mulai || j.date || '').split('T')[0];
@@ -241,30 +110,15 @@ export function buildMentorAttendanceRecords(params: {
             sessionMap.set(iso, {
                 id: `j-${j.id}`,
                 dateIso: iso,
-                status: 'hadir',
                 topic: j.topic || 'Sesi KBM',
                 source: 'jurnal',
-                validated: j.status_validasi === 'disetujui',
-            });
-        });
-
-        mentorManuals.forEach((m) => {
-            sessionMap.set(m.dateIso, {
-                id: m.id,
-                dateIso: m.dateIso,
-                status: m.status,
-                topic: m.note || `Input Manual (${m.status.toUpperCase()})`,
-                source: 'manual',
             });
         });
 
         const sessions = Array.from(sessionMap.values()).sort((a, b) =>
             b.dateIso.localeCompare(a.dateIso)
         );
-        const hadirCount = sessions.filter((s) => s.status === 'hadir').length;
-        const izinCount = sessions.filter((s) => s.status === 'izin').length;
-        const sakitCount = sessions.filter((s) => s.status === 'sakit').length;
-        const alfaCount = sessions.filter((s) => s.status === 'alfa').length;
+        const hadirCount = sessions.length;
 
         // Keterhubungan ke payroll (khusus Mentor Industri)
         let payrollSessionsCount = 0;
@@ -309,9 +163,6 @@ export function buildMentorAttendanceRecords(params: {
             scheduleDay: role === 'industry_mentor' ? 'Kamis' : 'Rabu',
             bidangName,
             hadirCount,
-            izinCount,
-            sakitCount,
-            alfaCount,
             journalSessionsCount: mentorJournals.length,
             payrollSessionsCount: effectivePayrollCount,
             payrollStatus,

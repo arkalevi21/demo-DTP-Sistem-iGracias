@@ -1,12 +1,10 @@
 export type JournalSessionType = 'regular' | 'review';
 export type StudentLearningFlag = 'green' | 'yellow' | 'red';
-export type JournalFollowUpStatus = 'belum_ditindaklanjuti' | 'dalam_proses' | 'selesai';
 
 export interface JournalStructuredMeta {
     theoryActivities?: string;
     practiceActivities?: string;
     challenges?: string;
-    followUpStatus?: JournalFollowUpStatus;
 }
 
 /**
@@ -86,12 +84,9 @@ export interface JournalEntry {
     waktu_selesai?: string;
     durasi?: string;
     status_sesi?: string;
-    status_validasi?: 'menunggu' | 'disetujui' | 'perlu_revisi' | string;
-    catatan_validasi?: string;
     theoryActivities?: string;
     practiceActivities?: string;
     challenges?: string;
-    followUpStatus?: JournalFollowUpStatus;
     presensi?: JournalPresensi[];
     attendanceStats?: {
         hadir: number;
