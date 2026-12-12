@@ -93,7 +93,7 @@ function LoginFormContent() {
                     });
                 }
             } else {
-                setErrorMessage(err instanceof Error ? err.message : 'Gagal masuk. Periksa koneksi internet atau username dan kata sandi Anda.');
+                setErrorMessage(err instanceof Error ? err.message : 'Gagal masuk. Periksa koneksi atau kredensial Anda.');
             }
         } finally {
             setIsLoading(false);
@@ -150,7 +150,7 @@ function LoginFormContent() {
                     </h1>
 
                     <p className="text-sm xl:text-[15px] text-neutral-200 leading-relaxed max-w-xl">
-                        Sistem presensi, materi mingguan, jurnal kelas, dan portofolio siswa SMK Telkom Sidoarjo.
+                        Sistem presensi, materi, jurnal kelas, dan portofolio siswa.
                     </p>
                 </div>
 
@@ -185,7 +185,7 @@ function LoginFormContent() {
                             Masuk ke Akun
                         </h1>
                         <p className="text-xs sm:text-sm text-neutral-500 mt-1.5 leading-relaxed">
-                            Masuk menggunakan akun iGracias atau akun DTP Anda.
+                            Gunakan akun iGracias atau DTP Anda.
                         </p>
                     </div>
 
@@ -235,7 +235,7 @@ function LoginFormContent() {
                                     disabled={isLoading}
                                     aria-invalid={Boolean(fieldErrors.username)}
                                     aria-describedby={fieldErrors.username ? 'username-error' : undefined}
-                                    placeholder="Masukkan username DTP Anda"
+                                    placeholder="Username"
                                     value={username}
                                     onChange={(e) => {
                                         setUsername(e.target.value);
@@ -281,7 +281,7 @@ function LoginFormContent() {
                                     disabled={isLoading}
                                     aria-invalid={Boolean(fieldErrors.password)}
                                     aria-describedby={fieldErrors.password ? 'password-error' : undefined}
-                                    placeholder="Masukkan kata sandi Anda"
+                                    placeholder="Kata sandi"
                                     value={password}
                                     onChange={(e) => {
                                         setPassword(e.target.value);
@@ -321,7 +321,7 @@ function LoginFormContent() {
                                 disabled={isLoading}
                                 onClick={() => {
                                     setErrorMessage(null);
-                                    setInfoMessage('Silakan hubungi Administrator DTP SMK Telkom Sidoarjo untuk mereset kata sandi Anda.');
+                                    setInfoMessage('Hubungi Administrator DTP untuk reset kata sandi.');
                                 }}
                                 className="text-red-600 hover:underline cursor-pointer font-medium disabled:opacity-50"
                             >

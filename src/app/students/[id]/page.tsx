@@ -472,8 +472,6 @@ export default function StudentDetailPage() {
                     <span className="text-[10px] sm:text-[11px] font-mono font-medium text-neutral-500 bg-neutral-100 px-2 py-0.5 rounded border border-neutral-200/80">
                         NISN: {student.nomor_induk || student.identifier || '-'}
                     </span>
-                    <span className="text-neutral-300">•</span>
-                    <span className="text-[11px] text-neutral-500 font-medium">SMK Telkom Sidoarjo</span>
                 </div>
             </div>
 
@@ -554,14 +552,14 @@ export default function StudentDetailPage() {
                     </div>
                 </div>
 
-                {/* Callout Analisis Evaluasi (Compact on Mobile & Desktop) */}
-                <div className="mt-2.5 px-3 py-2 rounded-lg bg-neutral-50 border border-neutral-200/70 text-[11px] sm:text-xs text-neutral-600 flex flex-wrap items-center justify-between gap-2">
+                {/* Callout Analisis Evaluasi (Compact pada Mobile/Tablet saja karena Desktop sudah tampil di header kanan) */}
+                <div className="lg:hidden mt-2.5 px-3 py-2 rounded-lg bg-neutral-50 border border-neutral-200/70 text-[11px] sm:text-xs text-neutral-600 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-start gap-2 min-w-0">
                         <span className="font-bold text-neutral-900 shrink-0">Status Pemetaan:</span>
                         <span className="leading-relaxed line-clamp-2 sm:line-clamp-none">{analysis.reason}</span>
                     </div>
                     <span className="font-mono text-[11px] font-semibold text-neutral-700 shrink-0">
-                        {metCriteriaCount}/{criteriaList.length} indikator siap industri
+                        {metCriteriaCount}/{criteriaList.length} indikator
                     </span>
                 </div>
             </div>
@@ -604,9 +602,6 @@ export default function StudentDetailPage() {
                                 {assessmentStats.pendampingan}
                             </span>
                         </div>
-                        <p className="hidden sm:block text-[11px] text-neutral-500 truncate mt-0.5">
-                            Evaluasi Pengajar
-                        </p>
                     </div>
 
                     {/* 3. Logbook Siswa (H / K / M) */}
@@ -627,9 +622,6 @@ export default function StudentDetailPage() {
                                 {logbookStats.red}
                             </span>
                         </div>
-                        <p className="hidden sm:block text-[11px] text-neutral-500 truncate mt-0.5">
-                            Refleksi Mandiri
-                        </p>
                     </div>
 
                     {/* 4. Portofolio & Prestasi */}
@@ -759,11 +751,11 @@ export default function StudentDetailPage() {
                                     <h3 className="font-bold text-xs sm:text-sm text-neutral-900">
                                         Catatan Perkembangan &amp; Tindak Lanjut Pendampingan
                                     </h3>
-                                    <p className="text-[10px] text-neutral-400">
-                                        {student.updated_by_mentor
-                                            ? `Terakhir diperbarui oleh ${student.updated_by_mentor}`
-                                            : 'Catatan kolaboratif guru internal & mentor industri'}
-                                    </p>
+                                    {student.updated_by_mentor && (
+                                        <p className="text-[10px] text-neutral-400">
+                                            Terakhir diperbarui oleh {student.updated_by_mentor}
+                                        </p>
+                                    )}
                                 </div>
                             </div>
 
@@ -844,8 +836,7 @@ export default function StudentDetailPage() {
                                             {catatanMsg}
                                         </FormNotice>
                                     )}
-                                    <div className="flex items-center justify-between gap-2 pt-1">
-                                        <span className="text-[10px] text-neutral-400">Tersimpan langsung ke profil &amp; riwayat siswa</span>
+                                    <div className="flex items-center justify-end pt-1">
                                         <button
                                             type="submit"
                                             disabled={isSavingCatatan}
@@ -950,15 +941,12 @@ export default function StudentDetailPage() {
 
                     {/* Right: Charts & Breakdown (lg:col-span-5) */}
                     <div className="lg:col-span-5 space-y-5">
-                        {/* 3. Asesmen KBM Pengajar (T / P / P) */}
+                        {/* 3. Asesmen KBM Pengajar (T / Pr / Pd) */}
                         <div className="space-y-2.5">
                             <div className="flex items-center justify-between pb-0.5">
-                                <div>
-                                    <h3 className="font-bold text-xs sm:text-sm text-neutral-900">
-                                        Asesmen KBM Pengajar (T / P / P)
-                                    </h3>
-                                    <p className="text-[10px] text-neutral-400">Penilaian capaian kompetensi oleh guru saat KBM</p>
-                                </div>
+                                <h3 className="font-bold text-xs sm:text-sm text-neutral-900">
+                                    Asesmen KBM Pengajar (T / Pr / Pd)
+                                </h3>
                                 <span className="text-[10px] font-mono font-bold text-neutral-700 bg-neutral-100 px-2 py-0.5 rounded">
                                     {totalAssessment} Sesi
                                 </span>
@@ -1001,12 +989,9 @@ export default function StudentDetailPage() {
                         {/* 4. Logbook Mandiri Siswa (H / K / M) */}
                         <div className="space-y-2.5 pt-4 border-t border-neutral-200/80">
                             <div className="flex items-center justify-between pb-0.5">
-                                <div>
-                                    <h3 className="font-bold text-xs sm:text-sm text-neutral-900">
-                                        Logbook Mandiri Siswa (H / K / M)
-                                    </h3>
-                                    <p className="text-[10px] text-neutral-400">Refleksi capaian belajar yang diinput siswa secara mandiri</p>
-                                </div>
+                                <h3 className="font-bold text-xs sm:text-sm text-neutral-900">
+                                    Logbook Mandiri Siswa (H / K / M)
+                                </h3>
                                 <span className="text-[10px] font-mono font-bold text-neutral-700 bg-neutral-100 px-2 py-0.5 rounded">
                                     {totalLogbook} Entri
                                 </span>
@@ -1110,14 +1095,9 @@ export default function StudentDetailPage() {
             {activeTab === 'logbook' && (
                 <div className="space-y-3 sm:space-y-4">
                     <div className="flex items-center justify-between pb-1">
-                        <div>
-                            <h3 className="text-xs sm:text-sm font-bold text-neutral-900">
-                                Logbook Mandiri Siswa ({studentLogbooks.length})
-                            </h3>
-                            <p className="text-[10px] sm:text-xs text-neutral-500 mt-0.5">
-                                Riwayat refleksi mandiri, solusi, dan bukti praktik siswa.
-                            </p>
-                        </div>
+                        <h3 className="text-xs sm:text-sm font-bold text-neutral-900">
+                            Logbook Mandiri Siswa ({studentLogbooks.length})
+                        </h3>
                     </div>
 
                     {studentLogbooks.length > 0 ? (
@@ -1220,14 +1200,9 @@ export default function StudentDetailPage() {
             {activeTab === 'journal' && (
                 <div className="space-y-3 sm:space-y-4">
                     <div className="flex items-center justify-between pb-1">
-                        <div>
-                            <h3 className="text-xs sm:text-sm font-bold text-neutral-900">
-                                Asesmen KBM Pengajar ({studentJournals.length})
-                            </h3>
-                            <p className="text-[10px] sm:text-xs text-neutral-500 mt-0.5">
-                                Daftar evaluasi objektif dan penilaian capaian kompetensi oleh pengajar pada setiap sesi KBM.
-                            </p>
-                        </div>
+                        <h3 className="text-xs sm:text-sm font-bold text-neutral-900">
+                            Asesmen KBM Pengajar ({studentJournals.length})
+                        </h3>
                     </div>
 
                     {studentJournals.length > 0 ? (
@@ -1396,9 +1371,6 @@ export default function StudentDetailPage() {
                         <div className="py-12 text-center bg-white rounded-xl sm:rounded-2xl border border-neutral-200/90 p-6 sm:p-8 shadow-2xs">
                             <BookOpen className="h-8 w-8 sm:h-10 sm:w-10 text-neutral-300 mx-auto mb-2 sm:mb-3" />
                             <h4 className="text-xs sm:text-sm font-bold text-neutral-800">Belum Ada Riwayat Asesmen KBM</h4>
-                            <p className="text-[11px] sm:text-xs text-neutral-500 mt-1 max-w-md mx-auto leading-relaxed">
-                                Pengajar belum mengisi presensi maupun penilaian capaian kompetensi untuk siswa ini pada sesi kelas.
-                            </p>
                         </div>
                     )}
                 </div>
@@ -1408,14 +1380,9 @@ export default function StudentDetailPage() {
             {activeTab === 'portfolio' && (
                 <div className="space-y-3 sm:space-y-4">
                     <div className="flex items-center justify-between pb-1">
-                        <div>
-                            <h3 className="text-xs sm:text-sm font-bold text-neutral-900">
-                                Portofolio &amp; Karya Siswa ({studentProjects.length})
-                            </h3>
-                            <p className="text-[10px] sm:text-xs text-neutral-500 mt-0.5">
-                                Dokumentasi hasil proyek riil, aplikasi, atau perangkat yang telah dibuat oleh siswa.
-                            </p>
-                        </div>
+                        <h3 className="text-xs sm:text-sm font-bold text-neutral-900">
+                            Portofolio &amp; Karya Siswa ({studentProjects.length})
+                        </h3>
                     </div>
 
                     {studentProjects.length > 0 ? (
@@ -1610,9 +1577,6 @@ export default function StudentDetailPage() {
                         <div className="py-12 text-center bg-white rounded-xl sm:rounded-2xl border border-neutral-200/90 p-6 sm:p-8 shadow-2xs">
                             <Briefcase className="h-8 w-8 sm:h-10 sm:w-10 text-neutral-300 mx-auto mb-2 sm:mb-3" />
                             <h4 className="text-xs sm:text-sm font-bold text-neutral-800">Belum Ada Karya yang Diunggah</h4>
-                            <p className="text-[11px] sm:text-xs text-neutral-500 mt-1 max-w-sm mx-auto">
-                                Siswa belum mengunggah karya proyek mandiri ke modul Portofolio DTP.
-                            </p>
                         </div>
                     )}
                 </div>
@@ -1622,14 +1586,9 @@ export default function StudentDetailPage() {
             {activeTab === 'competitions' && (
                 <div className="space-y-3 sm:space-y-4">
                     <div className="flex items-center justify-between pb-1">
-                        <div>
-                            <h3 className="text-xs sm:text-sm font-bold text-neutral-900">
-                                Rekam Jejak Prestasi &amp; Kompetisi ({studentPrestasi.length})
-                            </h3>
-                            <p className="text-[10px] sm:text-xs text-neutral-500 mt-0.5">
-                                Riwayat kejuaraan LKS, Hackathon, dan sertifikasi keahlian yang telah ditambahkan.
-                            </p>
-                        </div>
+                        <h3 className="text-xs sm:text-sm font-bold text-neutral-900">
+                            Rekam Jejak Prestasi &amp; Kompetisi ({studentPrestasi.length})
+                        </h3>
                     </div>
 
                     {studentPrestasi.length > 0 ? (
@@ -1695,9 +1654,6 @@ export default function StudentDetailPage() {
                                                             <p className="font-bold text-neutral-900 truncate">
                                                                 {comp.nama_lomba || comp.nama_lomba_kustom}
                                                             </p>
-                                                            <p className="text-[11px] text-neutral-400 font-medium">
-                                                                Kompetensi Talenta Siswa DTP
-                                                            </p>
                                                         </div>
                                                     </div>
                                                 </td>
@@ -1742,9 +1698,6 @@ export default function StudentDetailPage() {
                         <div className="py-12 text-center bg-white rounded-xl sm:rounded-2xl border border-neutral-200/90 p-6 sm:p-8 shadow-2xs">
                             <Trophy className="h-8 w-8 sm:h-10 sm:w-10 text-neutral-300 mx-auto mb-2 sm:mb-3" />
                             <h4 className="text-xs sm:text-sm font-bold text-neutral-800">Belum Ada Riwayat Prestasi</h4>
-                            <p className="text-[11px] sm:text-xs text-neutral-500 mt-1 max-w-sm mx-auto">
-                                Siswa belum menambahkan piagam atau kejuaraan kompetensi pada sistem.
-                            </p>
                         </div>
                     )}
                 </div>

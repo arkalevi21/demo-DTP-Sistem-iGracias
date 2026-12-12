@@ -38,8 +38,8 @@ export function AttendanceRekapTable({
         return (
             <EmptyState
                 icon={UserCheck}
-                title="Tidak Ada Data Siswa"
-                description="Belum ada data siswa yang cocok dengan filter bidang atau kriteria status yang dipilih."
+                title="Data Siswa Tidak Ditemukan"
+                description="Ubah filter atau kata kunci pencarian."
             />
         );
     }
@@ -124,7 +124,7 @@ export function AttendanceRekapTable({
                 <table className="w-full text-left border-collapse text-xs">
                     <thead>
                         <tr className="border-b border-neutral-200 text-neutral-400 text-[11px] uppercase tracking-wider font-semibold bg-neutral-50/40">
-                            <th className="py-3 pl-3.5 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 min-w-[220px]">Siswa Talenta DTP</th>
+                            <th className="py-3 pl-3.5 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 min-w-[220px]">Siswa</th>
                             <th className="py-3 px-3 min-w-[160px]">Bidang Keahlian</th>
                             {periodMode === 'semester' ? (
                                 <>
@@ -232,7 +232,7 @@ export function AttendanceRekapTable({
                                                         title={
                                                             status
                                                                 ? `${activeSessions[i].title}: ${cfg.label}${hasPendingCell ? ' (Ada ajuan koreksi)' : ''}`
-                                                                : `${activeSessions[i].title}: Belum diisi jurnal oleh guru`
+                                                                : `${activeSessions[i].title}: Belum ada jurnal`
                                                         }
                                                         className={clsx(
                                                             'relative inline-flex items-center justify-center w-6 h-6 rounded font-mono text-xs select-none',
@@ -295,7 +295,7 @@ export function AttendanceRekapTable({
                                                 type="button"
                                                 onClick={() => onSelectStudent(student)}
                                                 className="px-2.5 py-1 rounded-lg bg-white hover:bg-neutral-100 text-neutral-900 border border-neutral-300 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                                                title="Buka dan tanggapi pengajuan koreksi presensi siswa ini"
+                                                title="Tanggapi koreksi presensi"
                                             >
                                                 Tanggapi
                                             </button>

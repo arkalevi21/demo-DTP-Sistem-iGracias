@@ -396,7 +396,7 @@ export const AdminDashboard: React.FC = () => {
         return (
             <div className="w-full max-w-[1680px] mx-auto py-24 flex flex-col items-center justify-center gap-3">
                 <Loader2 className="w-7 h-7 text-[#D6001C] animate-spin" />
-                <p className="text-sm text-neutral-600 font-medium">Memuat pusat kendali admin...</p>
+                <p className="text-sm text-neutral-600 font-medium">Memuat dashboard...</p>
             </div>
         );
     }
@@ -468,15 +468,12 @@ export const AdminDashboard: React.FC = () => {
                 <div className="bg-white rounded-2xl border border-neutral-200/80 p-4 shadow-md space-y-3.5">
                     <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block">
-                                Ringkasan Operasional
-                            </span>
-                            <h2 className="text-sm font-extrabold text-neutral-900 mt-0.5 leading-snug">
+                            <h2 className="text-sm font-extrabold text-neutral-900 leading-snug">
                                 {isWednesday
                                     ? 'Sesi Guru Internal Hari Ini'
                                     : isThursday
                                     ? 'Sesi Mentor Industri Hari Ini'
-                                    : 'Pusat Kendali Program DTP'}
+                                    : 'Operasional DTP'}
                             </h2>
                         </div>
                         <span
@@ -580,7 +577,7 @@ export const AdminDashboard: React.FC = () => {
                                 {adminName}
                             </h1>
                             <p className="text-xs sm:text-sm text-neutral-600 font-medium mt-0.5">
-                                Pusat Kendali Admin DTP
+                                Admin DTP
                             </p>
                         </div>
                     </div>
@@ -627,17 +624,17 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                 </div>
 
-                {/* ── RINGKASAN EKSEKUTIF 4 KARTU (2x2 MOBILE KONTRAS JELAS, 4-COL DESKTOP) ── */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                {/* ── RINGKASAN EKSEKUTIF FLAT DIVIDER STRIP (2x2 MOBILE, 4-COL DESKTOP) ── */}
+                <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xs grid grid-cols-2 lg:grid-cols-4 overflow-hidden">
                     <Link
                         href="/students"
-                        className="bg-white rounded-2xl border border-neutral-200 hover:border-neutral-300 p-4 shadow-2xs flex flex-col justify-between space-y-2 transition-colors group"
+                        className="p-4 hover:bg-neutral-50/80 transition-colors flex flex-col justify-between space-y-2 border-r border-b lg:border-b-0 border-neutral-100 group"
                     >
                         <div className="flex items-center justify-between gap-2">
                             <span className="text-xs sm:text-sm font-semibold text-neutral-600 truncate">
                                 Siswa Aktif
                             </span>
-                            <Users className="w-4 h-4 sm:w-5 sm:h-5 text-[#D6001C] shrink-0" />
+                            <Users className="w-4 h-4 text-neutral-400 group-hover:text-[#D6001C] shrink-0 transition-colors" />
                         </div>
                         <div>
                             <div className="text-2xl sm:text-3xl font-bold font-mono text-neutral-900">
@@ -646,20 +643,20 @@ export const AdminDashboard: React.FC = () => {
                             <p className="text-xs text-neutral-600 mt-1 truncate">
                                 {selectedBidangSubject
                                     ? `Bidang ${selectedBidangSubject.name}`
-                                    : `Tersebar di ${subjects.length} bidang`}
+                                    : `${subjects.length} bidang`}
                             </p>
                         </div>
                     </Link>
 
                     <Link
                         href="/attendance?view=pengajar"
-                        className="bg-white rounded-2xl border border-neutral-200 hover:border-neutral-300 p-4 shadow-2xs flex flex-col justify-between space-y-2 transition-colors group"
+                        className="p-4 hover:bg-neutral-50/80 transition-colors flex flex-col justify-between space-y-2 border-b lg:border-b-0 lg:border-r border-neutral-100 group"
                     >
                         <div className="flex items-center justify-between gap-2">
                             <span className="text-xs sm:text-sm font-semibold text-neutral-600 truncate">
                                 Guru &amp; Mentor
                             </span>
-                            <GraduationCap className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600 shrink-0" />
+                            <GraduationCap className="w-4 h-4 text-neutral-400 group-hover:text-neutral-900 shrink-0 transition-colors" />
                         </div>
                         <div>
                             <div className="text-2xl sm:text-3xl font-bold font-mono text-neutral-900">
@@ -674,13 +671,13 @@ export const AdminDashboard: React.FC = () => {
 
                     <Link
                         href="/jurnal/history"
-                        className="bg-white rounded-2xl border border-neutral-200 hover:border-neutral-300 p-4 shadow-2xs flex flex-col justify-between space-y-2 transition-colors group"
+                        className="p-4 hover:bg-neutral-50/80 transition-colors flex flex-col justify-between space-y-2 border-r border-neutral-100 group"
                     >
                         <div className="flex items-center justify-between gap-2">
                             <span className="text-xs sm:text-sm font-semibold text-neutral-600 truncate">
                                 Jurnal &amp; Presensi
                             </span>
-                            <ClipboardCheck className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 shrink-0" />
+                            <ClipboardCheck className="w-4 h-4 text-neutral-400 group-hover:text-neutral-900 shrink-0 transition-colors" />
                         </div>
                         <div>
                             <div className="text-2xl sm:text-3xl font-bold font-mono text-neutral-900">
@@ -699,13 +696,13 @@ export const AdminDashboard: React.FC = () => {
 
                     <Link
                         href="/payroll"
-                        className="bg-white rounded-2xl border border-neutral-200 hover:border-neutral-300 p-4 shadow-2xs flex flex-col justify-between space-y-2 transition-colors group"
+                        className="p-4 hover:bg-neutral-50/80 transition-colors flex flex-col justify-between space-y-2 group"
                     >
                         <div className="flex items-center justify-between gap-2">
                             <span className="text-xs sm:text-sm font-semibold text-neutral-600 truncate">
-                                Honor Praktisi
+                                Honor Pengajar
                             </span>
-                            <Banknote className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 shrink-0" />
+                            <Banknote className="w-4 h-4 text-neutral-400 group-hover:text-neutral-900 shrink-0 transition-colors" />
                         </div>
                         <div>
                             <div className="text-base sm:text-xl xl:text-2xl font-bold font-mono text-neutral-900 truncate">
@@ -731,14 +728,9 @@ export const AdminDashboard: React.FC = () => {
                     <div className="lg:col-span-7 bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3">
                         <div className="space-y-3">
                             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
-                                <div>
-                                    <h2 className="text-sm sm:text-base font-bold text-neutral-900">
-                                        Perlu Perhatian Admin
-                                    </h2>
-                                    <p className="text-xs text-neutral-600 mt-0.5">
-                                        Antrean validasi &amp; tindak lanjut operasional DTP
-                                    </p>
-                                </div>
+                                <h2 className="text-sm sm:text-base font-bold text-neutral-900">
+                                    Perlu Perhatian Admin
+                                </h2>
                                 <span
                                     className={clsx(
                                         'px-2.5 py-0.5 rounded-full text-xs font-bold shrink-0 whitespace-nowrap',
@@ -754,11 +746,8 @@ export const AdminDashboard: React.FC = () => {
                             {todoList.length === 0 ? (
                                 <div className="py-8 text-center space-y-1.5">
                                     <CheckCircle2 className="w-7 h-7 text-emerald-600 mx-auto" />
-                                    <p className="text-sm font-bold text-neutral-900">
-                                        Semua Operasional Terkendali
-                                    </p>
-                                    <p className="text-xs text-neutral-600">
-                                        Tidak ada antrean validasi atau kendala mendesak saat ini.
+                                    <p className="text-xs font-medium text-neutral-600">
+                                        Tidak ada antrean tindak lanjut.
                                     </p>
                                 </div>
                             ) : (
@@ -812,14 +801,9 @@ export const AdminDashboard: React.FC = () => {
                     <div className="lg:col-span-5 bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3">
                         <div className="space-y-3">
                             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
-                                <div>
-                                    <h2 className="text-sm sm:text-base font-bold text-neutral-900">
-                                        Agenda DTP Terdekat
-                                    </h2>
-                                    <p className="text-xs text-neutral-600 mt-0.5">
-                                        Jadwal materi sesi berikutnya &amp; lomba aktif
-                                    </p>
-                                </div>
+                                <h2 className="text-sm sm:text-base font-bold text-neutral-900">
+                                    Agenda DTP Terdekat
+                                </h2>
                                 <Link
                                     href="/competition"
                                     className="text-xs font-semibold text-[#D6001C] hover:text-[#B50018] inline-flex items-center gap-0.5 shrink-0"
@@ -833,7 +817,7 @@ export const AdminDashboard: React.FC = () => {
                                 <div className="py-8 text-center space-y-1.5">
                                     <Calendar className="w-6 h-6 text-neutral-300 mx-auto" />
                                     <p className="text-xs text-neutral-600">
-                                        Belum ada agenda materi terjadwal atau lomba aktif mendatang.
+                                        Belum ada agenda mendatang.
                                     </p>
                                 </div>
                             ) : (
@@ -912,9 +896,6 @@ export const AdminDashboard: React.FC = () => {
                                     {filteredMatrix.length} dari {bidangMatrix.length} Bidang
                                 </span>
                             </div>
-                            <p className="text-xs text-neutral-600 mt-0.5">
-                                Pemetaan Guru Internal (Rabu), Mentor Industri (Kamis), siswa, modul, &amp; jurnal
-                            </p>
                         </div>
 
                         <div className="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-stretch sm:items-center gap-2">
@@ -1149,14 +1130,9 @@ export const AdminDashboard: React.FC = () => {
                     <div className="lg:col-span-6 bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3.5">
                         <div className="space-y-3.5">
                             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
-                                <div>
                                     <h3 className="text-sm font-bold text-neutral-900">
-                                        Sebaran Kesiapan Siswa
+                                        Sebaran Kesiapan Siswa ({studentMapping.total})
                                     </h3>
-                                    <p className="text-xs text-neutral-600 mt-0.5">
-                                        Ringkasan capaian {studentMapping.total} peserta DTP
-                                    </p>
-                                </div>
                                 <Link
                                     href="/students"
                                     className="text-xs font-semibold text-[#D6001C] hover:text-[#B50018] inline-flex items-center gap-0.5 shrink-0"
@@ -1222,14 +1198,9 @@ export const AdminDashboard: React.FC = () => {
                     <div className="lg:col-span-6 bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3.5">
                         <div className="space-y-3.5">
                             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
-                                <div>
-                                    <h3 className="text-sm font-bold text-neutral-900">
-                                        Jurnal Mengajar Terbaru
-                                    </h3>
-                                    <p className="text-xs text-neutral-600 mt-0.5">
-                                        Rekaman sesi Rabu (Internal) &amp; Kamis (Industri)
-                                    </p>
-                                </div>
+                                <h3 className="text-sm font-bold text-neutral-900">
+                                    Jurnal Mengajar Terbaru
+                                </h3>
                                 <Link
                                     href="/jurnal/history"
                                     className="text-xs font-semibold text-[#D6001C] hover:text-[#B50018] inline-flex items-center gap-0.5 shrink-0"
@@ -1243,7 +1214,7 @@ export const AdminDashboard: React.FC = () => {
                                 <div className="py-8 text-center space-y-1.5">
                                     <Clock className="w-6 h-6 text-neutral-300 mx-auto" />
                                     <p className="text-xs text-neutral-600">
-                                        Belum ada jurnal sesi mengajar yang tercatat.
+                                        Belum ada jurnal mengajar.
                                     </p>
                                 </div>
                             ) : (

@@ -12,6 +12,7 @@ import {
     EyeOff,
     KeyRound,
     Loader2,
+    Trash2,
     X,
 } from 'lucide-react';
 import { AppUserDTO, SubjectDTO, UserRole } from '@/types/api';
@@ -35,6 +36,7 @@ interface UserSlideOverDrawerProps {
     mitraCompanies?: string[];
     onClose: () => void;
     onSwitchToEdit: () => void;
+    onDelete?: (user: AppUserDTO) => void;
     onCancelEdit: () => void;
     onSelectRoleForAdd: (role: UserRole) => void;
     onSave: (e: React.FormEvent) => void;
@@ -59,6 +61,7 @@ export function UserSlideOverDrawer({
     mitraCompanies = [],
     onClose,
     onSwitchToEdit,
+    onDelete,
     onCancelEdit,
     onSelectRoleForAdd,
     onSave,
@@ -162,9 +165,6 @@ export function UserSlideOverDrawer({
                                 <h2 className="text-base sm:text-lg font-bold text-neutral-900 tracking-tight truncate mt-1">
                                     Pilih Role Pengguna
                                 </h2>
-                                <p className="text-xs text-neutral-500">
-                                    Tentukan hak akses akun yang akan ditambahkan
-                                </p>
                             </div>
                         ) : (
                             <div className="min-w-0">
@@ -186,9 +186,6 @@ export function UserSlideOverDrawer({
                                 <h2 className="text-base sm:text-lg font-bold text-neutral-900 tracking-tight truncate">
                                     {mode === 'add' ? `Tambah ${ROLE_LABELS[formData.role]} Baru` : 'Edit Pengguna'}
                                 </h2>
-                                <p className="text-xs text-neutral-500">
-                                    Lengkapi data akun {ROLE_LABELS[formData.role].toLowerCase()}
-                                </p>
                             </div>
                         )}
 
@@ -317,9 +314,18 @@ export function UserSlideOverDrawer({
 
                         {/* DRAWER FOOTER DETAIL */}
                         <div className="p-3.5 sm:p-4 border-t border-neutral-100 bg-white flex items-center justify-between gap-2 shrink-0">
-                            <span className="text-[10px] sm:text-[11px] text-neutral-400 truncate">
-                                SMK Telkom Sidoarjo
-                            </span>
+                            {onDelete && activeUser ? (
+                                <button
+                                    type="button"
+                                    onClick={() => onDelete(activeUser)}
+                                    className="h-9 px-3.5 text-xs font-semibold text-[#D6001C] bg-red-50 hover:bg-red-100 rounded-xl inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                                >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    <span>Hapus</span>
+                                </button>
+                            ) : (
+                                <div />
+                            )}
                             <div className="flex items-center gap-2 shrink-0">
                                 <button
                                     type="button"
@@ -342,9 +348,6 @@ export function UserSlideOverDrawer({
                     /* --- LANGKAH 1: PILIH ROLE DI AWAL --- */
                     <>
                         <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none p-4 sm:p-6 space-y-3 bg-white">
-                            <p className="text-xs text-neutral-600 font-medium pb-1">
-                                Pilih jenis akun pengguna yang ingin ditambahkan:
-                            </p>
                             <div className="space-y-2.5">
                                 {ROLE_OPTIONS.map((opt) => (
                                     <button
@@ -499,8 +502,8 @@ export function UserSlideOverDrawer({
                                             }}
                                             className="w-full h-9 px-3 rounded-xl border border-neutral-200 bg-white text-xs font-semibold text-neutral-900 focus:border-[#D6001C] focus:outline-none cursor-pointer"
                                         >
-                                            <option value="admin">Admin</option>
-                                            <option value="internal_mentor">Mentor Internal</option>
+                                            <option value="admin">Admin DTP</option>
+                                            <option value="internal_mentor">Guru Internal</option>
                                             <option value="industry_mentor">Mentor Industri</option>
                                             <option value="student">Siswa</option>
                                         </select>
@@ -686,51 +689,69 @@ export function UserSlideOverDrawer({
                                     />
                                 </div>
 
-                                {/* Kata Sandi Awal (Hanya Mode Tambah Akun) */}
-                                {mode === 'add' && (
-                                    <div>
-                                        <div className="flex items-center justify-between gap-2 mb-1.5">
-                                            <label className="block text-xs font-semibold text-neutral-700">
-                                                Kata Sandi Awal <span className="text-[#D6001C]">*</span>
-                                            </label>
-                                            <button
-                                                type="button"
-                                                onClick={handleGenerateRandomPassword}
-                                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#D6001C] hover:underline cursor-pointer"
-                                            >
-                                                <KeyRound className="h-3 w-3" />
-                                                <span>Buat Sandi Acak</span>
-                                            </button>
-                                        </div>
-                                        <div className="relative">
-                                            <input
-                                                type={showInitialPassword ? 'text' : 'password'}
-                                                placeholder="Minimal 8 karakter"
-                                                value={formData.password || ''}
-                                                onChange={(e) => {
-                                                    setFormData({ ...formData, password: e.target.value });
-                                                    setFormError(null);
-                                                }}
-                                                className="w-full h-10 sm:h-9 pl-3 pr-9 rounded-xl border border-neutral-200 bg-white text-base sm:text-xs font-mono text-neutral-900 focus:border-[#D6001C] focus:outline-none transition-colors"
-                                            />
-                                            <button
-                                                type="button"
-                                                onClick={() => setShowInitialPassword((prev) => !prev)}
-                                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 cursor-pointer"
-                                                aria-label={showInitialPassword ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
-                                            >
-                                                {showInitialPassword ? (
-                                                    <EyeOff className="h-3.5 w-3.5" />
-                                                ) : (
-                                                    <Eye className="h-3.5 w-3.5" />
-                                                )}
-                                            </button>
-                                        </div>
-                                        <p className="text-[11px] text-neutral-500 mt-1">
-                                            Bagikan sandi ini kepada pengguna baru untuk login pertama kali.
-                                        </p>
+                                {/* Kata Sandi (Wajib saat Tambah Akun, Opsional saat Edit Akun) */}
+                                <div>
+                                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                                        <label className="block text-xs font-semibold text-neutral-700">
+                                            {mode === 'edit' ? (
+                                                <>
+                                                    Kata Sandi Baru{' '}
+                                                    <span className="text-neutral-400 font-normal">(Opsional)</span>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    Kata Sandi Awal <span className="text-[#D6001C]">*</span>
+                                                </>
+                                            )}
+                                        </label>
+                                        <button
+                                            type="button"
+                                            onClick={handleGenerateRandomPassword}
+                                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#D6001C] hover:underline cursor-pointer"
+                                        >
+                                            <KeyRound className="h-3 w-3" />
+                                            <span>Buat Sandi Acak</span>
+                                        </button>
                                     </div>
-                                )}
+                                    <div className="relative">
+                                        <input
+                                            type={showInitialPassword ? 'text' : 'password'}
+                                            placeholder={
+                                                mode === 'edit'
+                                                    ? 'Kosongkan jika tidak mengubah (min. 8 karakter)'
+                                                    : 'Minimal 8 karakter'
+                                            }
+                                            value={formData.password || ''}
+                                            onChange={(e) => {
+                                                setFormData({ ...formData, password: e.target.value });
+                                                setFormError(null);
+                                            }}
+                                            className={clsx(
+                                                'w-full h-10 sm:h-9 pl-3 pr-9 rounded-xl border bg-white text-base sm:text-xs font-mono text-neutral-900 focus:outline-none transition-colors',
+                                                formError && formError.toLowerCase().includes('sandi')
+                                                    ? 'border-red-500 focus:border-red-600'
+                                                    : 'border-neutral-200 focus:border-[#D6001C]'
+                                            )}
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowInitialPassword((prev) => !prev)}
+                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 cursor-pointer"
+                                            aria-label={showInitialPassword ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
+                                        >
+                                            {showInitialPassword ? (
+                                                <EyeOff className="h-3.5 w-3.5" />
+                                            ) : (
+                                                <Eye className="h-3.5 w-3.5" />
+                                            )}
+                                        </button>
+                                    </div>
+                                    {mode === 'edit' && (
+                                        <p className="text-[11px] text-neutral-500 mt-1">
+                                            Jika diisi, sandi pengguna akan langsung diganti dan sesi login lamanya otomatis keluar.
+                                        </p>
+                                    )}
+                                </div>
 
                                 {/* Status Akun */}
                                 <div>

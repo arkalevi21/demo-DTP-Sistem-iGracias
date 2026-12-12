@@ -244,10 +244,6 @@ export function MaterialAttachmentListEditor({
                 </span>
             </div>
 
-            <p className="text-xs md:text-[11px] text-neutral-500 leading-relaxed">
-                Anda dapat melampirkan beberapa dokumen, video, atau tautan sekaligus dalam satu materi.
-            </p>
-
             <div className="space-y-3">
                 {items.map((item, idx) => {
                     const isExistingSaved = Boolean(item.id_lampiran && item.existingUrl && !item.file);
@@ -371,7 +367,7 @@ export function MaterialAttachmentListEditor({
                                                         {getFileDisplayName(item.existingUrl)}
                                                     </p>
                                                     <p className="text-[11px] text-neutral-500">
-                                                        Klik di sini jika ingin mengganti berkas
+                                                        Klik untuk ganti
                                                     </p>
                                                 </div>
                                             </div>

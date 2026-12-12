@@ -16,10 +16,7 @@ export const RecentActivities: React.FC<{ activities?: ActivityItem[] }> = ({
     return (
         <div className="bg-white p-5 sm:p-6 rounded-xl border border-neutral-200/90 shadow-2xs">
             <div className="flex items-center justify-between mb-4 pb-3 border-b border-neutral-100">
-                <div>
-                    <h3 className="font-bold text-neutral-900 text-sm tracking-tight">Log Aktivitas Pembelajaran</h3>
-                    <p className="text-xs text-neutral-500">Sesi kelas dan jurnal asesmen terbaru</p>
-                </div>
+                <h3 className="font-bold text-neutral-900 text-sm tracking-tight">Log Aktivitas Pembelajaran</h3>
                 <Link
                     href="/jurnal/history"
                     className="inline-flex items-center gap-1 h-6 px-2 rounded-md border border-neutral-200/80 bg-white hover:bg-neutral-50 text-[11px] font-medium text-neutral-600 hover:text-neutral-900 shadow-2xs transition-colors shrink-0"
@@ -32,10 +29,7 @@ export const RecentActivities: React.FC<{ activities?: ActivityItem[] }> = ({
             {activities.length === 0 ? (
                 <div className="py-10 text-center flex flex-col items-center justify-center">
                     <Clock className="w-6 h-6 text-neutral-300 stroke-[1.5] mb-2" />
-                    <p className="text-sm font-semibold text-neutral-700">Belum Ada Aktivitas Sesi</p>
-                    <p className="text-xs text-neutral-400 mt-0.5 max-w-xs">
-                        Aktivitas sesi kelas, presensi, dan penilaian asesmen pengajar akan otomatis tercatat di sini.
-                    </p>
+                    <p className="text-xs font-medium text-neutral-500">Belum ada aktivitas sesi</p>
                 </div>
             ) : (
                 <div className="divide-y divide-neutral-100">

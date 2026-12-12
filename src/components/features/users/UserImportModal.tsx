@@ -48,7 +48,7 @@ export function UserImportModal({
                 if (!isImporting && !isInitializingBidang) onClose();
             }}
             title="Impor Data Pengguna (.xlsx / .csv)"
-            description="Unggah berkas Excel atau CSV (mendukung format Rapor Siswa maupun Rekap Mentor)"
+            description="Format Rapor Siswa, Rekap Mentor, atau standar."
             size="md"
             footer={
                 <div className="grid grid-cols-2 gap-2 w-full">
@@ -86,13 +86,13 @@ export function UserImportModal({
                     <FormNotice variant="error">{importError}</FormNotice>
                 )}
 
-                {!hasSubjects ? (
+                {!hasSubjects && (
                     <FormNotice
                         variant="warning"
                         title="Master 9 Bidang DTP belum ada di database."
                     >
                         <p className="mt-0.5 text-neutral-600">
-                            Anda dapat menyiapkan 9 bidang sekarang atau langsung impor (bidang resmi yang cocok akan otomatis dibuatkan).
+                            Bidang akan dibuat otomatis saat impor, atau siapkan sekarang.
                         </p>
                         <button
                             type="button"
@@ -107,10 +107,6 @@ export function UserImportModal({
                             )}
                             <span>{isInitializingBidang ? 'Menyiapkan...' : 'Siapkan 9 Bidang DTP Resmi'}</span>
                         </button>
-                    </FormNotice>
-                ) : (
-                    <FormNotice variant="success">
-                        Master bidang siap — kolom Bidang DTP akan otomatis dipetakan.
                     </FormNotice>
                 )}
 
@@ -134,7 +130,7 @@ export function UserImportModal({
                         <option value="industry_mentor">Mentor Industri (Kamis)</option>
                     </select>
                     <p className="text-[11px] text-neutral-500 leading-relaxed">
-                        Password kosong otomatis diset <span className="font-mono font-semibold text-neutral-700">password123</span>. Username diambil dari NIS/NIP atau slug nama.
+                        Password default: <span className="font-mono font-semibold text-neutral-700">password123</span>. Username dari NIS/NIP atau nama.
                     </p>
                 </div>
 
@@ -148,7 +144,7 @@ export function UserImportModal({
                                 1. Unduh Template Berkas (Opsional)
                             </p>
                             <p className="text-[11px] text-neutral-500 mt-0.5 break-words">
-                                Mendukung template standar maupun format <span className="font-medium text-neutral-700">FINAL RAPOR DTP</span> &amp; <span className="font-medium text-neutral-700">master.xlsx</span>
+                                Format standar, <span className="font-medium text-neutral-700">FINAL RAPOR DTP</span>, atau <span className="font-medium text-neutral-700">master.xlsx</span>.
                             </p>
                         </div>
                     </div>

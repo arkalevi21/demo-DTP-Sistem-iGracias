@@ -138,8 +138,7 @@ export function LogbookModals({
                                             className="w-full flex-1 rounded-lg border border-neutral-300 bg-white"
                                             title="Pratinjau Modul"
                                         />
-                                        <div className="flex items-center justify-between gap-2 px-1 text-[11px] text-neutral-500">
-                                            <span>Pratinjau tidak tampil di browser?</span>
+                                        <div className="flex items-center justify-end gap-2 px-1 text-[11px] text-neutral-500">
                                             <a
                                                 href={resolvedMaterialUrl}
                                                 target="_blank"
@@ -154,12 +153,7 @@ export function LogbookModals({
                                 ) : (
                                     <div className="text-center p-6 sm:p-8 max-w-md space-y-3 bg-white rounded-xl border border-neutral-200 shadow-2xs">
                                         <FileText className="w-9 h-9 text-neutral-400 mx-auto" />
-                                        <div className="space-y-1">
-                                            <p className="text-sm font-bold text-neutral-900">Pratinjau Langsung Tidak Tersedia</p>
-                                            <p className="text-xs text-neutral-500 leading-relaxed">
-                                                Format berkas atau tautan eksternal ini tidak mendukung pratinjau tersemat. Buka dokumen langsung di tab baru untuk membacanya.
-                                            </p>
-                                        </div>
+                                        <p className="text-sm font-bold text-neutral-900">Pratinjau tidak tersedia</p>
                                         <a
                                             href={resolvedMaterialUrl}
                                             target="_blank"
@@ -225,7 +219,7 @@ export function LogbookModals({
                         <div className="space-y-1">
                             <h3 className="text-sm font-bold text-neutral-900">Bersihkan Draf?</h3>
                             <p className="text-xs text-neutral-500 leading-relaxed">
-                                Seluruh isian teks dan foto yang belum dikirim akan dikosongkan. Tindakan ini tidak dapat dibatalkan.
+                                Isian teks dan foto draf akan dihapus.
                             </p>
                         </div>
                         <div className="flex items-center justify-end gap-2 pt-1">

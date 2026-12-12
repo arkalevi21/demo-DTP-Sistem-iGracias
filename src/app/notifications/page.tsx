@@ -82,7 +82,7 @@ export default function NotificationsPage() {
     if (isLoading) {
         return (
             <div className="max-w-4xl mx-auto py-12">
-                <LoadingState message="Memuat aktivitas & notifikasi terkini..." />
+                <LoadingState message="Memuat notifikasi..." />
             </div>
         );
     }
@@ -95,9 +95,6 @@ export default function NotificationsPage() {
                         <Bell className="h-6 w-6 text-brand-red" />
                         Notifikasi
                     </h1>
-                    <p className="text-neutral-500 text-sm">
-                        Pemberitahuan langsung dari aktivitas jurnal, payroll, materi, logbook, dan kompetisi DTP.
-                    </p>
                 </div>
                 {unreadCount > 0 && (
                     <button
@@ -141,8 +138,8 @@ export default function NotificationsPage() {
             {displayed.length === 0 ? (
                 <EmptyState
                     icon={BellOff}
-                    title="Tidak Ada Notifikasi Baru"
-                    description="Semua pemberitahuan sudah dibaca atau belum ada aktivitas terbaru untuk akun Anda."
+                    title="Belum Ada Notifikasi"
+                    description="Semua pemberitahuan sudah dibaca."
                 />
             ) : (
                 <div className="space-y-6">

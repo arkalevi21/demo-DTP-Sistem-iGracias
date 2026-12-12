@@ -72,7 +72,7 @@ export function JurnalEndClassModal({
                     <div className="flex justify-between items-center text-xs">
                         <span className="text-neutral-500 font-sans">Presensi:</span>
                         <span className="font-bold text-neutral-900 font-sans">
-                            {attendanceStats.hadir} Hadir, {attendanceStats.izin} Izin, {attendanceStats.sakit} Sakit, {attendanceStats.alfa} Alfa
+                            {attendanceStats.hadir} Hadir, {attendanceStats.izin} Izin, {attendanceStats.sakit} Sakit, {attendanceStats.alfa} Alpa
                         </span>
                     </div>
                 </div>

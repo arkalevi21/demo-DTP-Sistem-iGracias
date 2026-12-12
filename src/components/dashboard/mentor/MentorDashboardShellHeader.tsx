@@ -107,7 +107,7 @@ export function MentorDashboardShell({
         [now]
     );
 
-    const roleLabel = variant === 'industry' ? 'Praktisi Industri' : 'Guru Internal';
+    const roleLabel = variant === 'industry' ? 'Mentor Industri' : 'Guru Internal';
     const mobileMenu = variant === 'industry' ? INDUSTRY_MOBILE_MENU : INTERNAL_MOBILE_MENU;
 
     const isLive = Boolean(sesiStatus.is_active || sesiStatus.sudah_check_in);

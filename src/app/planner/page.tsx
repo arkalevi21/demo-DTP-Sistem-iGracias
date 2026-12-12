@@ -296,7 +296,7 @@ export default function PlannerPage() {
 
     // Buka mode tambah bidang baru di form drawer
     const handleOpenAdd = () => {
-        setFormCode(`BD-0${subjects.length + 1}`);
+        setFormCode(`BD-${String(subjects.length + 1).padStart(2, '0')}`);
         setFormName('');
         setFormDesc('');
         setFormTargetKompetensi('');
@@ -776,9 +776,6 @@ export default function PlannerPage() {
                             {subjects.length} Bidang
                         </span>
                     </div>
-                    <p className="text-xs text-neutral-500 mt-0.5 line-clamp-1 sm:line-clamp-none">
-                        Master kurikulum keahlian vokasi DTP SMK Telkom Sidoarjo • Pengajar pembina &amp; penempatan siswa.
-                    </p>
                 </div>
 
                 {isAdmin && (
@@ -839,7 +836,6 @@ export default function PlannerPage() {
                             <span className="text-lg sm:text-2xl lg:text-3xl font-bold font-mono text-neutral-900 tracking-tight">{subjects.length}</span>
                             <span className="text-[10px] sm:text-xs text-neutral-500">/ 9 DTP</span>
                         </div>
-                        <p className="hidden sm:block text-[11px] text-neutral-400 mt-0.5">Standar bidang keahlian resmi DTP</p>
                     </div>
 
                     <div className="px-2 sm:px-4">
@@ -853,7 +849,6 @@ export default function PlannerPage() {
                             <span className="text-lg sm:text-2xl lg:text-3xl font-bold font-mono text-neutral-900 tracking-tight">{allStudents.length}</span>
                             <span className="text-[10px] sm:text-xs text-neutral-500 font-mono">/ {totalStudentQuota || '-'}</span>
                         </div>
-                        <p className="hidden sm:block text-[11px] text-neutral-400 mt-0.5">Keterisian kuota penempatan bidang</p>
                     </div>
 
                     <div className="px-2 sm:px-4 last:pr-0">
@@ -867,7 +862,6 @@ export default function PlannerPage() {
                             <span className="text-lg sm:text-2xl lg:text-3xl font-bold font-mono text-neutral-900 tracking-tight">{allMentors.length}</span>
                             <span className="text-[10px] sm:text-xs text-neutral-500">Guru</span>
                         </div>
-                        <p className="hidden sm:block text-[11px] text-neutral-400 mt-0.5">Guru internal &amp; mentor industri</p>
                     </div>
                 </div>
             </div>
@@ -955,7 +949,7 @@ export default function PlannerPage() {
                                         <div className="max-w-xs mx-auto text-neutral-400">
                                             <BookOpen className="h-8 w-8 mx-auto mb-2 text-neutral-300" />
                                             <p className="text-xs font-semibold text-neutral-700">
-                                                Data belum ada, silakan tambahkan data bidang
+                                                Belum ada data bidang.
                                             </p>
                                             {isAdmin && (
                                                 <button
@@ -1479,11 +1473,6 @@ export default function PlannerPage() {
                                                                     </p>
                                                                 </div>
                                                             </div>
-                                                            {isChecked && (
-                                                                <span className="text-[10px] font-semibold text-emerald-700 bg-white border border-emerald-300 px-1.5 py-0.5 rounded shrink-0">
-                                                                    Aktif
-                                                                </span>
-                                                            )}
                                                         </label>
                                                     );
                                                 })}
@@ -1566,11 +1555,6 @@ export default function PlannerPage() {
                                                                 </p>
                                                             </div>
                                                         </div>
-                                                        {isChecked && (
-                                                            <span className="text-[10px] font-semibold text-neutral-800 bg-white border border-neutral-300 px-1.5 py-0.5 rounded shrink-0">
-                                                                Terdaftar
-                                                            </span>
-                                                        )}
                                                     </label>
                                                 );
                                             })}
@@ -1861,14 +1845,9 @@ export default function PlannerPage() {
                                 <div className="w-8 h-8 rounded-lg bg-neutral-100 text-neutral-700 flex items-center justify-center">
                                     <RotateCcw className="w-4 h-4" />
                                 </div>
-                                <div>
-                                    <h3 className="text-sm sm:text-base font-bold text-neutral-900 leading-tight">
-                                        Pulihkan Bidang Keahlian
-                                    </h3>
-                                    <p className="text-[11px] text-neutral-500 mt-0.5">
-                                        Pilih bidang yang ingin dikembalikan ke daftar aktif sistem
-                                    </p>
-                                </div>
+                                <h3 className="text-sm sm:text-base font-bold text-neutral-900 leading-tight">
+                                    Pulihkan Bidang Keahlian
+                                </h3>
                             </div>
                             <button
                                 type="button"
@@ -1886,10 +1865,7 @@ export default function PlannerPage() {
                                     <RotateCcw className="w-5 h-5" />
                                 </div>
                                 <p className="text-xs font-semibold text-neutral-700">
-                                    Tidak Ada Bidang di Arsip Terhapus
-                                </p>
-                                <p className="text-[11px] text-neutral-400 max-w-xs mx-auto">
-                                    Seluruh bidang saat ini berstatus aktif dan terdaftar pada tabel utama.
+                                    Tidak ada bidang terhapus.
                                 </p>
                             </div>
                         ) : (

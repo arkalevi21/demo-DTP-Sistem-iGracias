@@ -169,6 +169,7 @@ function mapSesiKelasToJournalEntry(sesi: RawRecord): JournalEntry {
     const materi = asRecord(sesi.materi);
     const materiBidang = asRecord(materi.bidang);
     const pengajar = asRecord(sesi.pengajar);
+    const pengajarBidang = asRecord(pengajar.bidang);
     const waktuMulai = optStr(sesi.waktu_mulai);
     const waktuSelesai = optStr(sesi.waktu_selesai);
     const sesiId = str(sesi.id_sesi ?? sesi.id);
@@ -180,8 +181,8 @@ function mapSesiKelasToJournalEntry(sesi: RawRecord): JournalEntry {
     return {
         id: sesiId,
         id_sesi: sesiId,
-        subject: optStr(materiBidang.nama_bidang) || 'Bidang Keahlian DTP',
-        subjectId: optStr(materi.bidang_id),
+        subject: optStr(materiBidang.nama_bidang) || optStr(pengajarBidang.nama_bidang) || 'Bidang Keahlian DTP',
+        subjectId: optStr(materi.bidang_id) || optStr(sesi.bidang_id) || optStr(pengajar.bidang_id),
         materi_id: optStr(sesi.materi_id),
         materi_deskripsi: optStr(materi.deskripsi) || '',
         date: waktuMulai ? waktuMulai.split('T')[0] : '',
@@ -195,6 +196,7 @@ function mapSesiKelasToJournalEntry(sesi: RawRecord): JournalEntry {
         foto_dokumentasi: fotoDok ? getStorageUrl(fotoDok) : undefined,
         sessionType: 'regular',
         mentorId: optStr(sesi.pengajar_id) || '',
+        mentorRole: optStr(pengajar.role) || optStr(sesi.mentorRole) || undefined,
         mentorName: optStr(pengajar.nama_lengkap) || optStr(pengajar.name) || optStr(sesi.mentorName) || optStr(sesi.nama_pengajar) || 'Pengajar',
         evaluations,
         assessedCount: jurnalAsesmenRaw.length,

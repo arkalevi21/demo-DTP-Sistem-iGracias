@@ -44,7 +44,7 @@ export function PayrollRateDrawer({
             className="fixed inset-0 z-50 flex items-center sm:items-stretch justify-center sm:justify-end p-3.5 sm:p-0 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200 overflow-hidden"
             role="dialog"
             aria-modal="true"
-            aria-label="Atur Tarif Pengajar Industri"
+            aria-label="Atur Tarif Mentor Industri"
             onClick={onClose}
         >
             <div
@@ -52,15 +52,10 @@ export function PayrollRateDrawer({
                 onClick={(e) => e.stopPropagation()}
             >
                 <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-neutral-200">
-                    <div>
-                        <h3 className="text-base font-bold text-neutral-900 flex items-center gap-2">
-                            <Calculator className="w-4 h-4 text-[#D6001C]" />
-                            <span>Atur Tarif Pengajar Industri</span>
-                        </h3>
-                        <p className="text-xs text-neutral-500 mt-0.5">
-                            Atur tarif honor per pertemuan untuk masing-masing mentor
-                        </p>
-                    </div>
+                    <h3 className="text-base font-bold text-neutral-900 flex items-center gap-2">
+                        <Calculator className="w-4 h-4 text-[#D6001C]" />
+                        <span>Atur Tarif Mentor Industri</span>
+                    </h3>
                     <button
                         type="button"
                         onClick={onClose}
@@ -112,11 +107,15 @@ export function PayrollRateDrawer({
                                         <input
                                             type="number"
                                             value={
-                                                mentorRates[mentor.id] ??
-                                                Number(mentor.tarif_per_sesi ?? 0)
+                                                (mentorRates[mentor.id] ??
+                                                    Number(mentor.tarif_per_sesi ?? 0)) ||
+                                                ''
                                             }
                                             onChange={(e) =>
-                                                onRateChange(mentor.id, Number(e.target.value))
+                                                onRateChange(
+                                                    mentor.id,
+                                                    e.target.value === '' ? 0 : Math.max(0, Number(e.target.value))
+                                                )
                                             }
                                             placeholder="0"
                                             step="10000"
@@ -143,10 +142,7 @@ export function PayrollRateDrawer({
                     )}
                 </div>
 
-                <div className="p-4 sm:p-5 border-t border-neutral-200 bg-neutral-50 flex items-center justify-between">
-                    <p className="text-[11px] text-neutral-500 max-w-[220px]">
-                        Tarif per sesi tersimpan ke profil mentor di backend.
-                    </p>
+                <div className="p-4 sm:p-5 border-t border-neutral-200 bg-neutral-50 flex items-center justify-end">
                     <button
                         type="button"
                         onClick={onClose}

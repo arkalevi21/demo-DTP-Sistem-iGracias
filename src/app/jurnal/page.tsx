@@ -15,14 +15,13 @@ import { validateUploadFile, IMAGE_UPLOAD_EXTENSIONS } from '@/utils/fileValidat
 import { sesiBelajarService, SesiKelasStatus, SiswaSesiItem, OpsiMateriItem } from '@/services/sesiBelajarService';
 import { materialService } from '@/services/materialService';
 import { journalService } from '@/services/journalService';
-import { subjectService } from '@/services/subjectService';
 import { authStorage } from '@/services/apiClient';
 import { useSidebar } from '@/components/SidebarContext';
-import { AppUserDTO, JournalEntry, SubjectDTO } from '@/types';
+import { AppUserDTO, JournalEntry } from '@/types';
 import { asRecord, optStr } from '@/utils/apiHelpers';
 import { getCurrentSemesterLabel } from '@/utils/dateHelpers';
 import { findLatestPartnerJournal } from '@/components/dashboard/mentor/mentorDashboardHelpers';
-import { ASESMEN_PERIODS, CompletedSessionSummary, JurnalTab } from '@/components/features/jurnal/types';
+import { CompletedSessionSummary, JurnalTab } from '@/components/features/jurnal/types';
 import { JurnalQuickFormTab } from '@/components/features/jurnal/JurnalQuickFormTab';
 import { JurnalAsesmenTab } from '@/components/features/jurnal/JurnalAsesmenTab';
 import { JurnalEndClassModal } from '@/components/features/jurnal/JurnalEndClassModal';
@@ -49,7 +48,6 @@ export default function JurnalPage() {
     // Master data dari backend pengajar
     const [students, setStudents] = useState<SiswaSesiItem[]>([]);
     const [materiList, setMateriList] = useState<OpsiMateriItem[]>([]);
-    const [subjects, setSubjects] = useState<SubjectDTO[]>([]);
     const [allJournals, setAllJournals] = useState<JournalEntry[]>([]);
     const [sessionDate, setSessionDate] = useState<string>(() => new Date().toLocaleDateString('sv-SE'));
 
@@ -72,7 +70,6 @@ export default function JurnalPage() {
     const [, setPresensiSyncStatus] = useState<Record<string, 'idle' | 'saving' | 'saved' | 'error'>>({});
 
     // Jurnal Asesmen Siswa (Tab 2: Evaluasi Berkala / UC008)
-    const [selectedPeriod, setSelectedPeriod] = useState<string>(() => ASESMEN_PERIODS[0]?.key || new Date().toISOString().slice(0, 7));
     const [selectedAsesmenSesiId, setSelectedAsesmenSesiId] = useState<string>('');
     const [mappingFilter, setMappingFilter] = useState<'all' | 'fast' | 'middle' | 'slow'>('all');
     const [asesmenSearch, setAsesmenSearch] = useState('');
@@ -139,12 +136,11 @@ export default function JurnalPage() {
                 });
 
                 const targetSesiId = sStatus.id_sesi || sStatus.id;
-                const [stRes, mRes, allMatsRes, jRes, subRes] = await Promise.allSettled([
+                const [stRes, mRes, allMatsRes, jRes] = await Promise.allSettled([
                     sesiBelajarService.getDaftarSiswa(targetSesiId),
                     sesiBelajarService.getOpsiMateri(),
                     materialService.getAll(),
                     journalService.getAll(),
-                    subjectService.getAll(),
                 ]);
 
                 if (!isMounted) return;
@@ -156,7 +152,6 @@ export default function JurnalPage() {
                 const mList = mRes.status === 'fulfilled' ? mRes.value : [];
                 const allMats = allMatsRes.status === 'fulfilled' ? allMatsRes.value : [];
                 const jList = jRes.status === 'fulfilled' ? jRes.value : [];
-                const subList = subRes.status === 'fulfilled' ? subRes.value : [];
 
                 if (statusFailed || listFailed || materiFailed) {
                     const failedParts: string[] = [];
@@ -168,7 +163,6 @@ export default function JurnalPage() {
                     );
                 }
                 setAllJournals(jList || []);
-                setSubjects(subList || []);
 
                 // Gabungkan materi dari materialService (berisi tanggal_sesi dari Kelola Materi) dan getOpsiMateri
                 const combinedMaterials: OpsiMateriItem[] = [];
@@ -999,24 +993,23 @@ export default function JurnalPage() {
             }
         });
 
-        if (Object.keys(rowErrors).length === 0 && !hasAnyComment) {
-            students.forEach((s) => {
-                const sid = String(s.id_user || s.id);
-                rowErrors[sid] = 'Isi minimal masukan evaluasi / catatan penilaian siswa.';
-            });
-        }
-
         if (Object.keys(rowErrors).length > 0) {
             setAsesmenRowErrors(rowErrors);
             const count = Object.keys(rowErrors).length;
-            const msg = !hasAnyComment
-                ? 'Isi Capaian, Status Portofolio, dan minimal satu masukan evaluasi siswa sebelum menyimpan penilaian.'
-                : `${count} siswa belum lengkap penilaiannya. Lengkapi pilihan Capaian, Portofolio, dan masukan evaluasi yang ditandai merah.`;
+            const msg = `${count} siswa belum lengkap penilaiannya. Lengkapi pilihan Capaian, Portofolio, dan masukan evaluasi yang ditandai merah.`;
             setValidationError(msg);
             showStatusMessage('error', msg, 4500);
             const firstBadSid = Object.keys(rowErrors)[0];
             const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 768;
             scrollToElementId(`${isMobileViewport ? 'asesmen-row-mobile' : 'asesmen-row-desktop'}-${firstBadSid}`);
+            return;
+        }
+
+        if (!hasAnyComment) {
+            setAsesmenRowErrors({});
+            const msg = 'Isi minimal satu masukan evaluasi siswa sebelum menyimpan penilaian.';
+            setValidationError(msg);
+            showStatusMessage('error', msg, 4500);
             return;
         }
 
@@ -1045,10 +1038,9 @@ export default function JurnalPage() {
             setSavedAsesmenHistoryUrl(historyHref);
             journalService.getAll().then((list) => setAllJournals(list || [])).catch(() => {});
 
-            const periodObj = ASESMEN_PERIODS.find((p) => p.key === selectedPeriod);
             showStatusMessage(
                 'success',
-                `Penilaian periode ${periodObj?.label || selectedPeriod} tersimpan ke Riwayat Jurnal.`,
+                'Penilaian siswa berhasil tersimpan ke Riwayat Jurnal.',
                 4000
             );
         } catch (err: unknown) {
@@ -1103,23 +1095,6 @@ export default function JurnalPage() {
         });
     }, [allJournals, isIndustryMentor, currentUser, mentorBidangName]);
 
-    const hasPartnerInBidang = useMemo(() => {
-        if (partnerLatestJournal) return true;
-        const myBidangId = currentUser?.bidang_id ? String(currentUser.bidang_id) : '';
-        const matchedSubject = subjects.find(
-            (s) =>
-                (myBidangId && String(s.id) === myBidangId) ||
-                (mentorBidangName && s.name.trim().toLowerCase() === mentorBidangName.trim().toLowerCase())
-        );
-        if (!matchedSubject) return false;
-        return (matchedSubject.pengajar || []).some((p) => {
-            const r = String(p.role || '').toLowerCase();
-            return isIndustryMentor
-                ? r === 'pengajar_internal' || r === 'internal_mentor'
-                : r === 'pengajar_industri' || r === 'industry_mentor';
-        });
-    }, [partnerLatestJournal, subjects, currentUser, mentorBidangName, isIndustryMentor]);
-
     // Modul yang terjadwal pada tanggal sesi yang aktif
     const matchedMaterialToday = useMemo(() => {
         return (
@@ -1129,17 +1104,6 @@ export default function JurnalPage() {
             }) || null
         );
     }, [materiList, sessionDate]);
-
-    const handleDateChange = (newDate: string) => {
-        setSessionDate(newDate);
-        const matched = materiList.find((m) => {
-            const mDate = m.tanggal_sesi || m.date;
-            return mDate === newDate;
-        });
-        if (matched) {
-            setSelectedMateriId(String(matched.id_materi || matched.id));
-        }
-    };
 
     const teacherDisplayName =
         currentUser?.nama_lengkap ||
@@ -1310,7 +1274,6 @@ export default function JurnalPage() {
                     matchedMaterialToday={matchedMaterialToday}
                     partnerLatestJournal={partnerLatestJournal}
                     partnerRoleLabel={partnerRoleLabel}
-                    hasPartnerInBidang={hasPartnerInBidang}
                     materiList={materiList}
                     selectedMateriId={selectedMateriId}
                     setSelectedMateriId={(id) => {
@@ -1354,7 +1317,6 @@ export default function JurnalPage() {
                     formatReadableDate={formatReadableDate}
                     onSwitchTab={setActiveTab}
                     onDirectCheckIn={handleDirectCheckIn}
-                    onDateChange={handleDateChange}
                     onFotoChange={handleFotoChange}
                     onRemoveFoto={handleRemoveFoto}
                     onSaveDraft={handleSaveDraft}
@@ -1371,8 +1333,6 @@ export default function JurnalPage() {
             {/* TAB 2: JURNAL ASESMEN (EVALUASI BERKALA & PEMETAAN TALENTA) */}
             {activeTab === 'asesmen' && (
                 <JurnalAsesmenTab
-                    selectedPeriod={selectedPeriod}
-                    setSelectedPeriod={setSelectedPeriod}
                     sesiOptions={asesmenSesiOptions}
                     selectedSesiId={selectedAsesmenSesiId}
                     onSelectSesiId={handleSelectAsesmenSesi}

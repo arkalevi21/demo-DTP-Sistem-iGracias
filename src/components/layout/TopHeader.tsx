@@ -19,6 +19,7 @@ import {
 
 interface TopHeaderProps {
     hideOnMobile?: boolean;
+    hideOnDesktop?: boolean;
     useBackOnMobile?: boolean;
     hideEntirely?: boolean;
     className?: string;
@@ -26,6 +27,7 @@ interface TopHeaderProps {
 
 export default function TopHeader({
     hideOnMobile = false,
+    hideOnDesktop = false,
     useBackOnMobile = false,
     hideEntirely = false,
     className = '',
@@ -61,14 +63,14 @@ export default function TopHeader({
         if (pathname.startsWith('/students/')) return { href: '/students', title: 'Detail Siswa' };
         if (pathname === '/competition') return { href: '/', title: userRole === 'admin' ? 'Kelola Lomba' : 'Info Lomba' };
         if (pathname.startsWith('/competition/')) return { href: '/competition', title: 'Detail Lomba' };
-        if (pathname.startsWith('/prestasi')) return { href: '/', title: isStudent ? 'Tambah Prestasi' : 'Prestasi Siswa' };
+        if (pathname.startsWith('/prestasi')) return { href: '/', title: isStudent ? 'Prestasi Saya' : 'Prestasi Siswa' };
         if (pathname === '/reports') return { href: '/', title: 'Laporan Bidang' };
         if (pathname.startsWith('/reports/')) return { href: '/reports', title: 'Detail Laporan' };
         if (pathname.startsWith('/payroll')) return { href: '/', title: userRole === 'admin' ? 'Honor Pengajar' : 'Honor Saya' };
-        if (pathname.startsWith('/settings')) return { href: '/', title: 'Profil & Akun' };
+        if (pathname.startsWith('/settings')) return { href: '/', title: 'Pengaturan Akun' };
         if (pathname.startsWith('/notifications')) return { href: '/', title: 'Notifikasi' };
         if (pathname.startsWith('/gallery')) return { href: '/', title: isStudent ? 'Galeri Sekolah' : 'Galeri Karya' };
-        if (pathname.startsWith('/schedule')) return { href: '/', title: isStudent ? 'Jadwal Saya' : 'Jadwal KBM' };
+        if (pathname.startsWith('/schedule')) return { href: '/', title: isStudent ? 'Jadwal Saya' : userRole === 'admin' ? 'Jadwal KBM' : 'Jadwal Mengajar' };
         return { href: '/', title: userRole === 'admin' ? 'Menu Admin' : isStudent ? 'Menu Siswa' : 'Menu Pengajar' };
     }, [pathname, userRole]);
     const [notifications, setNotifications] = useState<DtpNotificationItem[]>([]);
@@ -126,7 +128,13 @@ export default function TopHeader({
         <header
             className={clsx(
                 'sticky top-0 z-30 h-14 sm:h-16 w-full items-center justify-between border-b border-neutral-200/80 bg-white px-3.5 sm:px-6 2xl:px-8 shadow-2xs',
-                hideOnMobile ? 'hidden md:flex' : 'flex',
+                hideOnMobile && hideOnDesktop
+                    ? 'hidden md:flex lg:hidden'
+                    : hideOnMobile
+                    ? 'hidden md:flex'
+                    : hideOnDesktop
+                    ? 'flex lg:hidden'
+                    : 'flex',
                 className
             )}
         >

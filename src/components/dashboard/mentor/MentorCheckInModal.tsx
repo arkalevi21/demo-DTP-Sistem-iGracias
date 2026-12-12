@@ -60,7 +60,6 @@ export function MentorCheckInModal({
                         </div>
                         <div>
                             <h3 className="font-extrabold text-neutral-900 text-base">Mulai Kelas</h3>
-                            <p className="text-xs text-neutral-600">Catat jam masuk &amp; buka presensi</p>
                         </div>
                     </div>
                     <button
@@ -113,7 +112,7 @@ export function MentorCheckInModal({
                         </select>
                     ) : (
                         <p className="text-xs text-neutral-600 p-3 bg-neutral-50 rounded-xl border border-neutral-200">
-                            Belum ada materi. Topik bisa diisi di halaman Jurnal.
+                            Belum ada materi.
                         </p>
                     )}
                 </div>

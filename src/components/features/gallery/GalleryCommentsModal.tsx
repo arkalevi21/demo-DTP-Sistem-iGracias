@@ -364,7 +364,7 @@ export function GalleryCommentsModal({
             ? 'Mentor Industri'
             : role === 'admin'
             ? 'Admin DTP'
-            : 'Pengajar Internal';
+            : 'Guru Internal';
 
         const isOwnComment =
             currentUser &&
@@ -482,7 +482,7 @@ export function GalleryCommentsModal({
             return (
                 <div className="text-center py-10">
                     <p className="text-neutral-500 text-[13px]">
-                        Belum ada komentar untuk karya ini. Jadilah yang pertama memberikan masukan.
+                        Belum ada komentar.
                     </p>
                 </div>
             );

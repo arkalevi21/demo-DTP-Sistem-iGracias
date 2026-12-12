@@ -309,13 +309,13 @@ export function AttendanceDetailDrawer({
                                         ? 'Memenuhi Standar Kelulusan'
                                         : 'Di Bawah Standar Kelulusan'}
                             </span>
-                            <span className="text-xs text-neutral-500 mt-0.5 block">
-                                {student.percent === null
-                                    ? 'Kehadiran dihitung otomatis saat guru mengisi Jurnal Mengajar di setiap sesi.'
-                                    : student.percent >= 85
-                                        ? 'Kehadiran telah memenuhi ambang batas minimal DTP (≥85%).'
-                                        : 'Kehadiran di bawah 85%. Perlu pemantauan wali kelas & guru.'}
-                            </span>
+                            {student.percent !== null && (
+                                <span className="text-xs text-neutral-500 mt-0.5 block">
+                                    {student.percent >= 85
+                                        ? 'Ambang batas minimal: ≥85%'
+                                        : 'Di bawah ambang minimal (85%)'}
+                                </span>
+                            )}
                         </div>
                         <div className="text-right shrink-0 pl-3">
                             <span className={clsx('font-mono font-bold text-xl block', student.percent === null ? 'text-neutral-400' : student.percent >= 85 ? 'text-neutral-900' : 'text-[#D6001C]')}>
@@ -330,7 +330,7 @@ export function AttendanceDetailDrawer({
                     {/* Flat 4-Column Metric Strip */}
                     <div>
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 block mb-2">
-                            Rekap Sesi Kehadiran (Riil)
+                            Rekap Kehadiran
                         </span>
                         <div className="grid grid-cols-4 divide-x divide-neutral-200 border-y border-neutral-200 py-3 text-center">
                             <div>
@@ -395,7 +395,7 @@ export function AttendanceDetailDrawer({
                                         <div key={s.id} className="py-3 flex items-center justify-between text-xs">
                                             <div>
                                                 <span className="font-semibold text-[13px] sm:text-xs text-neutral-900 block">{s.title} • {s.weekLabel}</span>
-                                                <span className="text-xs text-neutral-500 font-mono">{s.shortDate} • 08:00 - 15:00 WIB</span>
+                                                <span className="text-xs text-neutral-500 font-mono">{s.shortDate} • 13:00 - 15:30 WIB</span>
                                             </div>
                                             <div className="flex items-center gap-1.5 text-xs font-medium text-neutral-700 shrink-0">
                                                 <span className={clsx('w-1.5 h-1.5 rounded-full', cfg.dotClass)} />
@@ -410,8 +410,7 @@ export function AttendanceDetailDrawer({
                 </div>
 
                 {/* Drawer Footer */}
-                <div className="px-5 py-3.5 border-t border-neutral-200 flex items-center justify-between">
-                    <span className="text-xs text-neutral-500 font-mono">DTP SMK Telkom Sidoarjo</span>
+                <div className="px-5 py-3.5 border-t border-neutral-200 flex items-center justify-end">
                     <button
                         type="button"
                         onClick={onClose}

@@ -64,7 +64,7 @@ export default function CompetitionDetailPage() {
         return (
             <div className="max-w-5xl mx-auto py-20 text-center">
                 <h2 className="text-xl font-bold text-neutral-900 mb-2">Kompetisi tidak ditemukan</h2>
-                <p className="text-neutral-500 text-xs mb-6">Data kompetisi dengan ID ini tidak tersedia di database.</p>
+                <p className="text-neutral-500 text-xs mb-6">Data kompetisi tidak tersedia.</p>
                 <Link
                     href="/competition"
                     className="inline-flex items-center gap-1.5 text-xs text-[#D6001C] font-bold hover:underline"

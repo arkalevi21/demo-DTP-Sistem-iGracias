@@ -744,8 +744,8 @@ export default function AttendancePage() {
                 <div className="w-full max-w-5xl mx-auto py-12">
                     <EmptyState
                         icon={CalendarDays}
-                        title="Data Siswa Belum Ditemukan"
-                        description="Data profil Anda belum terpetakan di sistem. Silakan hubungi koordinator DTP."
+                        title="Data Siswa Tidak Ditemukan"
+                        description="Hubungi koordinator DTP untuk pemetaan profil."
                     />
                 </div>
             );
@@ -950,9 +950,6 @@ export default function AttendancePage() {
                     <h1 className="text-xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
                         Rekap Presensi DTP
                     </h1>
-                    <p className="text-xs text-neutral-500 mt-1">
-                        Kehadiran bersumber dari pengisian Jurnal Mengajar • 1 Siswa = 1 Bidang
-                    </p>
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
@@ -1181,7 +1178,6 @@ export default function AttendancePage() {
                             <span className="text-base sm:text-2xl font-black font-mono text-neutral-900 tracking-tight">
                                 {totalStudentsCount}
                             </span>
-                            <span className="text-[10px] text-neutral-500 font-medium hidden sm:inline">Siswa</span>
                         </div>
                         <p className="hidden sm:block text-[11px] text-neutral-600 truncate mt-0.5">
                             {subjects.length || 1} Bidang DTP
@@ -1198,11 +1194,7 @@ export default function AttendancePage() {
                             <span className="text-base sm:text-2xl font-black font-mono text-neutral-900 tracking-tight">
                                 {highAttendanceCount}
                             </span>
-                            <span className="text-[10px] text-neutral-500 font-medium hidden sm:inline">Siswa</span>
                         </div>
-                        <p className="hidden sm:block text-[11px] text-neutral-600 truncate mt-0.5">
-                            Disiplin
-                        </p>
                     </div>
 
                     {/* Metric 4: Perlu Perhatian */}
@@ -1218,11 +1210,12 @@ export default function AttendancePage() {
                             )}>
                                 {criticalAttendanceCount}
                             </span>
-                            <span className="text-[10px] text-neutral-500 font-medium hidden sm:inline">Siswa</span>
                         </div>
-                        <p className="hidden sm:block text-[11px] text-neutral-600 truncate mt-0.5">
-                            {criticalAttendanceCount > 0 ? 'Perlu Wali' : 'Nihil'}
-                        </p>
+                        {criticalAttendanceCount > 0 && (
+                            <p className="hidden sm:block text-[11px] text-neutral-600 truncate mt-0.5">
+                                Perlu Wali
+                            </p>
+                        )}
                     </div>
                 </div>
             </div>

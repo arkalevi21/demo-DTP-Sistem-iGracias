@@ -513,7 +513,7 @@ function GalleryContent() {
             const user = currentUser || authStorage.getUser();
             const isTeacher = isIndustryMentor || isInternalMentor || isAdmin;
             const teacherSubject = user?.subject || activeCommentProject.subject || 'DTP';
-            const authorName = user?.nama_lengkap || user?.name || (isIndustryMentor ? 'Mentor Industri' : (isInternalMentor ? 'Pengajar Internal' : 'Siswa DTP'));
+            const authorName = user?.nama_lengkap || user?.name || (isIndustryMentor ? 'Mentor Industri' : (isInternalMentor ? 'Guru Internal' : 'Siswa DTP'));
             const assignedRole = added.role || user?.role || userRole;
 
             const c: ProjectComment = {
@@ -646,9 +646,6 @@ function GalleryContent() {
                     <h1 className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight">
                         Galeri Karya Siswa
                     </h1>
-                    <p className="text-xs text-neutral-500 mt-0.5">
-                        Katalog proyek kejuruan dan portofolio teknologi siswa Digital Talent Program
-                    </p>
                 </div>
 
                 {currentRole === 'student' && (
@@ -725,8 +722,8 @@ function GalleryContent() {
                         </p>
                         <p className="text-[11px] text-neutral-500 max-w-sm mx-auto mt-0.5">
                             {hasActiveFilters
-                                ? 'Tidak ditemukan karya dengan kriteria pencarian atau filter yang dipilih.'
-                                : 'Belum ada karya portofolio yang dipublikasikan di galeri sekolah.'}
+                                ? 'Tidak ada karya yang cocok.'
+                                : 'Belum ada karya dipublikasikan.'}
                         </p>
                     </div>
                     {hasActiveFilters && (
@@ -823,7 +820,7 @@ function GalleryContent() {
                         <Trash2 className="w-4 h-4" />
                     </div>
                     <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed pt-0.5">
-                        Komentar yang dihapus tidak dapat dikembalikan. Lanjutkan menghapus komentar ini?
+                        Hapus komentar ini?
                     </p>
                 </div>
             </Modal>

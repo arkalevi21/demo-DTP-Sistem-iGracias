@@ -238,7 +238,7 @@ export default function PortfolioPublicPage() {
             <div className="w-full max-w-[1680px] mx-auto py-20 text-center space-y-3">
                 <h2 className="text-base font-bold text-neutral-900">Portofolio Tidak Ditemukan</h2>
                 <p className="text-xs text-neutral-500">
-                    Data portofolio siswa ini tidak ditemukan atau belum mempublikasikan karya.
+                    Portofolio belum tersedia.
                 </p>
                 <Link
                     href="/gallery"
@@ -456,9 +456,6 @@ export default function PortfolioPublicPage() {
                         <h3 className="text-sm font-bold text-neutral-800">
                             Belum Ada Postingan Karya
                         </h3>
-                        <p className="text-xs text-neutral-500 max-w-sm mx-auto">
-                            Siswa ini belum mempublikasikan karya ke halaman portofolio DTP.
-                        </p>
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-0">

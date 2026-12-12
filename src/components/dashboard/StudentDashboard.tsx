@@ -22,7 +22,6 @@ import { authStorage } from '@/services/apiClient';
 import { galleryService } from '@/services/galleryService';
 import { materialService } from '@/services/materialService';
 import { competitionService, KlaimPrestasiDTO } from '@/services/competitionService';
-import { studentService } from '@/services/studentService';
 import { logbookService } from '@/services/logbookService';
 import { subjectService } from '@/services/subjectService';
 import { fetchRoleNotifications, NOTIFICATIONS_UPDATED_EVENT } from '@/services/notificationService';
@@ -153,13 +152,12 @@ export const StudentDashboard: React.FC = () => {
                     setAssignedTeachers(teachersList);
                 }
 
-                // 2. Muat paralel data portofolio, prestasi, modul, kompetisi, presensi, dan logbook
-                const [galleryList, prestasiList, materials, compList, allStudents, logbooks, notifList] = await Promise.all([
+                // 2. Muat paralel data portofolio, prestasi, modul, kompetisi, dan logbook siswa
+                const [galleryList, prestasiList, materials, compList, logbooks, notifList] = await Promise.all([
                     galleryService.getAll().catch(() => []),
                     competitionService.getPrestasiList().catch(() => [] as KlaimPrestasiDTO[]),
                     materialService.getAll().catch(() => []),
                     competitionService.getAll().catch(() => []),
-                    studentService.getAll().catch(() => []),
                     logbookService.getAll().catch(() => []),
                     fetchRoleNotifications('student').catch(() => []),
                 ]);
@@ -239,31 +237,7 @@ export const StudentDashboard: React.FC = () => {
                 const bidangMatchedComps = prioritizedComps.filter((c) => c.isRelevantBidang);
                 setCompetitions((bidangMatchedComps.length > 0 ? bidangMatchedComps : prioritizedComps).slice(0, 2));
 
-                // 5. Presensi & logbook riil siswa
-                const studentRecord = allStudents.find(
-                    (s) =>
-                        String(s.id) === String(currentUserId) ||
-                        String(s.id_user) === String(currentUserId) ||
-                        (currentUser?.username && s.username === currentUser.username)
-                );
-
-                if (studentRecord) {
-                    if (studentRecord.nomor_induk || studentRecord.identifier || studentRecord.rekomendasi_pengembangan) {
-                        setUser((prev) => {
-                            if (!prev) return prev;
-                            return {
-                                ...prev,
-                                nomor_induk: studentRecord.nomor_induk || studentRecord.identifier || prev.nomor_induk,
-                                identifier: studentRecord.nomor_induk || studentRecord.identifier || prev.identifier,
-                                kelas: studentRecord.kelas || studentRecord.class || prev.kelas,
-                                class: studentRecord.class || studentRecord.kelas || prev.class,
-                                rekomendasi_pengembangan: studentRecord.rekomendasi_pengembangan || prev.rekomendasi_pengembangan,
-                            };
-                        });
-                    }
-                }
-
-                // 6. Verifikasi status logbook hari ini
+                // 5. Verifikasi status logbook hari ini
                 const todayIso = today.toLocaleDateString('sv-SE');
                 const hasFilledToday = logbooks.some((lb) => {
                     const rawDate = lb.tanggal_kegiatan || lb.tanggal || lb.created_at || '';
@@ -332,11 +306,11 @@ export const StudentDashboard: React.FC = () => {
                 badge: 'SESI HARI INI',
                 title: wednesdayMaterial?.title || wednesdayMaterial?.judul_materi || 'Praktikum Kurikulum Internal',
                 description: wednesdayMaterial?.description || wednesdayMaterial?.deskripsi || '',
-                teacherName: internalTeacher?.nama_lengkap || 'Pengajar Internal DTP',
-                teacherRole: 'Pengajar Internal',
+                teacherName: internalTeacher?.nama_lengkap || 'Guru Internal DTP',
+                teacherRole: 'Guru Internal',
                 teacherAvatar: internalTeacher?.foto_profil,
                 materialId: wednesdayMaterial?.id,
-                time: '08:00 - 15:00',
+                time: '13:00 - 15:30 WIB',
             };
         }
         if (isThursday) {
@@ -346,11 +320,11 @@ export const StudentDashboard: React.FC = () => {
                 badge: 'SESI HARI INI',
                 title: thursdayMaterial?.title || thursdayMaterial?.judul_materi || 'Praktik Standar Industri',
                 description: thursdayMaterial?.description || thursdayMaterial?.deskripsi || '',
-                teacherName: industryMentor?.nama_lengkap || 'Mentor Industri Praktisi',
+                teacherName: industryMentor?.nama_lengkap || 'Mentor Industri',
                 teacherRole: 'Mentor Industri',
                 teacherAvatar: industryMentor?.foto_profil,
                 materialId: thursdayMaterial?.id,
-                time: '08:00 - 15:00',
+                time: '13:00 - 15:30 WIB',
             };
         }
 
@@ -363,11 +337,11 @@ export const StudentDashboard: React.FC = () => {
                 badge: daysLeft === 1 ? 'BESOK SESI KBM' : `${daysLeft} HARI LAGI`,
                 title: wednesdayMaterial?.title || 'Persiapan Sesi Praktikum Internal',
                 description: wednesdayMaterial?.description || wednesdayMaterial?.deskripsi || '',
-                teacherName: internalTeacher ? internalTeacher.nama_lengkap : 'Pengajar Internal',
-                teacherRole: 'Pengajar Internal',
+                teacherName: internalTeacher ? internalTeacher.nama_lengkap : 'Guru Internal',
+                teacherRole: 'Guru Internal',
                 teacherAvatar: internalTeacher?.foto_profil,
                 materialId: wednesdayMaterial?.id,
-                time: 'Rabu • 08:00 WIB',
+                time: 'Rabu • 13:00 WIB',
             };
         } else {
             const daysLeft = (3 + 7 - dayOfWeek) % 7;
@@ -378,10 +352,10 @@ export const StudentDashboard: React.FC = () => {
                 title: wednesdayMaterial?.title || 'Persiapan Kurikulum Lanjutan',
                 description: wednesdayMaterial?.description || wednesdayMaterial?.deskripsi || '',
                 teacherName: internalTeacher ? internalTeacher.nama_lengkap : (industryMentor ? industryMentor.nama_lengkap : 'Pengajar DTP'),
-                teacherRole: internalTeacher ? 'Pengajar Internal' : 'Mentor Industri',
+                teacherRole: internalTeacher ? 'Guru Internal' : 'Mentor Industri',
                 teacherAvatar: internalTeacher?.foto_profil || industryMentor?.foto_profil,
                 materialId: wednesdayMaterial?.id || thursdayMaterial?.id,
-                time: 'Rabu Depan • 08:00 WIB',
+                time: 'Rabu Depan • 13:00 WIB',
             };
         }
     }, [dayOfWeek, isWednesday, isThursday, internalTeacher, industryMentor, wednesdayMaterial, thursdayMaterial]);
@@ -484,7 +458,7 @@ export const StudentDashboard: React.FC = () => {
             icon: UserCheck,
         },
         {
-            name: 'Jadwal KBM',
+            name: 'Jadwal Saya',
             href: '/schedule',
             icon: Calendar,
         },
@@ -504,7 +478,7 @@ export const StudentDashboard: React.FC = () => {
             icon: Trophy,
         },
         {
-            name: 'Tambah Prestasi',
+            name: 'Prestasi Saya',
             href: '/prestasi',
             icon: Award,
         },
@@ -593,12 +567,12 @@ export const StudentDashboard: React.FC = () => {
                             <div className="space-y-1 min-w-0 flex-1">
                                 <div className="flex items-center gap-2 flex-wrap">
                                     <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-neutral-100 text-neutral-800 uppercase">
-                                        {studentBidangCode} &bull; KBM TERPADU
+                                        {studentBidangCode}
                                     </span>
                                     {kbmFocus.isToday ? (
                                         <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold text-emerald-700 bg-white border border-emerald-300 px-2 py-0.5 rounded">
                                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                            SESI AKTIF HARI INI
+                                            SESI HARI INI
                                         </span>
                                     ) : (
                                         <span className="text-[10px] font-mono font-bold text-neutral-600 bg-neutral-50 px-2 py-0.5 rounded">
@@ -628,15 +602,17 @@ export const StudentDashboard: React.FC = () => {
                                     </Link>
                                 )}
                                 {kbmFocus.isToday ? (
-                                    !isTodayLogbookFilled && (
-                                        <Link
-                                            href="/logbook"
-                                            className="h-8.5 px-3.5 rounded-xl bg-[#D6001C] hover:bg-[#B50018] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition-all cursor-pointer active:scale-[0.98]"
-                                        >
-                                            <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                                            <span>Isi Logbook</span>
-                                        </Link>
-                                    )
+                                    <Link
+                                        href="/logbook"
+                                        className={
+                                            isTodayLogbookFilled
+                                                ? 'h-8.5 px-3.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer active:scale-[0.98]'
+                                                : 'h-8.5 px-3.5 rounded-xl bg-[#D6001C] hover:bg-[#B50018] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition-all cursor-pointer active:scale-[0.98]'
+                                        }
+                                    >
+                                        <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                                        <span>{isTodayLogbookFilled ? 'Logbook Tuntas' : 'Isi Logbook'}</span>
+                                    </Link>
                                 ) : (
                                     <Link
                                         href="/logbook"
@@ -792,7 +768,7 @@ export const StudentDashboard: React.FC = () => {
                                 })()
                             ) : (
                                 <p className="text-xs text-neutral-500 py-3 italic">
-                                    Belum ada catatan evaluasi dari Guru Internal (Rabu) maupun Mentor Industri (Kamis).
+                                    Belum ada catatan evaluasi pengajar.
                                 </p>
                             )}
                             {user?.rekomendasi_pengembangan && (
@@ -907,7 +883,7 @@ export const StudentDashboard: React.FC = () => {
                                                 </div>
 
                                                 <blockquote className="text-xs sm:text-sm text-neutral-800 leading-relaxed italic bg-white p-3 rounded-lg border border-neutral-200/60">
-                                                    &ldquo;{item.komentar || 'Tidak ada catatan tertulis tambahan untuk pertemuan ini.'}&rdquo;
+                                                    &ldquo;{item.komentar || 'Tidak ada catatan tambahan.'}&rdquo;
                                                 </blockquote>
 
                                                 <div className="flex items-center gap-1.5 text-[11px] text-neutral-500 font-mono flex-wrap">
@@ -938,11 +914,11 @@ export const StudentDashboard: React.FC = () => {
                         </Modal>
                     </section>
 
-                    {/* Kolom Kanan (5/12): Mini Portofolio & Radar Lomba (Tanpa Border Hitam) */}
-                    <div className="lg:col-span-5 space-y-3.5">
-                        {/* Kartu Portofolio Saya */}
-                        <div className="p-3.5 rounded-2xl bg-white shadow-sm hover:shadow-md transition-all">
-                            <div className="flex items-center justify-between gap-3">
+                    {/* Kolom Kanan (5/12): Panel Terpadu Portofolio, Radar Lomba & Prestasi (Flat Divider Strip) */}
+                    <div className="lg:col-span-5">
+                        <div className="bg-white rounded-2xl shadow-sm hover:shadow-md transition-all divide-y divide-neutral-100 overflow-hidden">
+                            {/* Baris Portofolio Saya */}
+                            <div className="p-4 flex items-center justify-between gap-3">
                                 <div className="flex items-center gap-3 min-w-0">
                                     <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-neutral-100 shrink-0 flex items-center justify-center">
                                         {firstProjectImage ? (
@@ -971,35 +947,35 @@ export const StudentDashboard: React.FC = () => {
                                         <h4 className="font-bold text-xs sm:text-sm text-neutral-900 truncate mt-0.5">
                                             {myProjects.length > 0 ? myProjects[0].title : 'Belum Ada Karya'}
                                         </h4>
-                                        <p className="text-[11px] text-neutral-500 truncate mt-0.5">
-                                            {myProjects.length > 0 ? 'Karya terbit di galeri' : 'Unggah karya mandiri Anda'}
-                                        </p>
+                                        {myProjects.length > 0 && (
+                                            <p className="text-[11px] text-neutral-500 truncate mt-0.5">
+                                                Terbit di galeri
+                                            </p>
+                                        )}
                                     </div>
                                 </div>
                                 <Link
                                     href="/portfolio"
-                                    className="h-8 px-2.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 font-semibold text-neutral-800 hover:text-[#D6001C] transition-colors shrink-0 inline-flex items-center gap-0.5 cursor-pointer text-xs"
+                                    className="h-9 sm:h-8 px-3 rounded-lg bg-neutral-100 hover:bg-neutral-200 font-semibold text-neutral-800 hover:text-[#D6001C] transition-colors shrink-0 inline-flex items-center gap-0.5 cursor-pointer text-xs"
                                 >
                                     <span>Kelola</span>
                                     <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                                 </Link>
                             </div>
-                        </div>
 
-                        {/* Kartu Radar Kompetisi (Sesuai Bidang) */}
-                        <div className="p-3.5 rounded-2xl bg-white shadow-sm hover:shadow-md transition-all">
-                            <div className="flex items-center justify-between gap-3">
+                            {/* Baris Radar Kompetisi (Sesuai Bidang) */}
+                            <div className="p-4 flex items-center justify-between gap-3">
                                 <div className="flex items-center gap-3 min-w-0">
-                                    <div className="w-12 h-12 rounded-xl bg-neutral-100 border border-neutral-200 flex items-center justify-center shrink-0">
+                                    <div className="w-12 h-12 rounded-xl bg-neutral-50 border border-neutral-200/80 flex items-center justify-center shrink-0">
                                         <Trophy className="w-5 h-5 text-amber-600" aria-hidden="true" />
                                     </div>
                                     <div className="min-w-0">
                                         <div className="flex items-center gap-1.5 flex-wrap">
-                                            <span className="text-[11px] uppercase font-mono font-bold tracking-wider text-neutral-500 block">
+                                            <span className="text-[10px] uppercase font-mono font-bold tracking-wider text-neutral-400 block">
                                                 Radar Kompetisi
                                             </span>
                                             {topCompetition?.isRelevantBidang && (
-                                                <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-white border border-neutral-300 text-neutral-700">
+                                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-700">
                                                     Sesuai Bidang
                                                 </span>
                                             )}
@@ -1020,17 +996,15 @@ export const StudentDashboard: React.FC = () => {
                                     <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                                 </Link>
                             </div>
-                        </div>
 
-                        {/* Kartu Ringkasan Prestasi Siswa */}
-                        <div className="p-3.5 rounded-2xl bg-white shadow-sm hover:shadow-md transition-all">
-                            <div className="flex items-center justify-between gap-3">
+                            {/* Baris Ringkasan Prestasi Siswa */}
+                            <div className="p-4 flex items-center justify-between gap-3">
                                 <div className="flex items-center gap-3 min-w-0">
-                                    <div className="w-12 h-12 rounded-xl bg-neutral-100 border border-neutral-200 flex items-center justify-center shrink-0">
+                                    <div className="w-12 h-12 rounded-xl bg-neutral-50 border border-neutral-200/80 flex items-center justify-center shrink-0">
                                         <Award className="w-5 h-5 text-[#D6001C]" aria-hidden="true" />
                                     </div>
                                     <div className="min-w-0">
-                                        <span className="text-[11px] uppercase font-mono font-bold tracking-wider text-neutral-500 block">
+                                        <span className="text-[10px] uppercase font-mono font-bold tracking-wider text-neutral-400 block">
                                             Prestasi ({myPrestasi.length})
                                         </span>
                                         <h4 className="font-bold text-xs sm:text-sm text-neutral-900 truncate mt-0.5">
@@ -1038,11 +1012,11 @@ export const StudentDashboard: React.FC = () => {
                                                 ? myPrestasi[0].nama_lomba || myPrestasi[0].nama_lomba_kustom || 'Prestasi Kejuaraan'
                                                 : 'Belum Ada Prestasi'}
                                         </h4>
-                                        <p className="text-xs text-neutral-500 truncate mt-0.5">
-                                            {myPrestasi.length > 0
-                                                ? `${myPrestasi[0].capaian_prestasi || myPrestasi[0].capaian || 'Juara'} • ${myPrestasi[0].tingkat_lomba || myPrestasi[0].tingkat || 'Nasional'}`
-                                                : 'Catat prestasi kejuaraan Anda'}
-                                        </p>
+                                        {myPrestasi.length > 0 && (
+                                            <p className="text-xs text-neutral-500 truncate mt-0.5">
+                                                {`${myPrestasi[0].capaian_prestasi || myPrestasi[0].capaian || 'Juara'} • ${myPrestasi[0].tingkat_lomba || myPrestasi[0].tingkat || 'Nasional'}`}
+                                            </p>
+                                        )}
                                     </div>
                                 </div>
                                 <Link

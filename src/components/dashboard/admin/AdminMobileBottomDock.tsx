@@ -103,7 +103,7 @@ export function AdminMobileBottomDock({ role }: { role?: UserRole }) {
         activeRole === 'admin'
             ? 'Semua Menu Admin'
             : activeRole === 'industry_mentor'
-            ? 'Menu Praktisi Industri'
+            ? 'Menu Mentor Industri'
             : activeRole === 'internal_mentor'
             ? 'Menu Guru Internal'
             : 'Semua Menu Siswa';
@@ -112,7 +112,7 @@ export function AdminMobileBottomDock({ role }: { role?: UserRole }) {
         activeRole === 'admin'
             ? 'Admin'
             : activeRole === 'industry_mentor'
-            ? 'Praktisi Industri'
+            ? 'Mentor Industri'
             : activeRole === 'internal_mentor'
             ? 'Guru Internal'
             : 'Siswa DTP';
@@ -155,14 +155,9 @@ export function AdminMobileBottomDock({ role }: { role?: UserRole }) {
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="flex items-center justify-between gap-2 pb-2 border-b border-neutral-100">
-                            <div>
-                                <h3 className="text-sm font-extrabold text-neutral-900">
-                                    {roleDisplayTitle}
-                                </h3>
-                                <p className="text-xs text-neutral-500">
-                                    Pilih menu atau buka pengaturan akun Anda
-                                </p>
-                            </div>
+                            <h3 className="text-sm font-extrabold text-neutral-900">
+                                {roleDisplayTitle}
+                            </h3>
                             <button
                                 type="button"
                                 onClick={closeSheet}

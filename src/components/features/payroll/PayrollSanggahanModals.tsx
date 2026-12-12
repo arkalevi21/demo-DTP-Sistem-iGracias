@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { FormNotice } from '@/components/ui/Toast';
+import { getStorageUrl } from '@/services/apiClient';
 import { PayrollItem } from '@/types';
 import { PROOF_UPLOAD_EXTENSIONS, validateUploadFile } from '@/utils/fileValidation';
 
@@ -153,8 +154,7 @@ export function PayrollSanggahanModal({
                             }`}
                         />
                         <p className="text-xs text-neutral-500 mt-1">
-                            Sanggahan ini akan langsung diteruskan ke Admin DTP untuk diverifikasi
-                            dengan logbook &amp; jurnal KBM.
+                            Akan ditinjau Admin DTP.
                         </p>
                     </div>
 
@@ -235,8 +235,7 @@ export function PayrollSanggahanModal({
                             )}
                         </div>
                         <p className="text-[11px] text-neutral-500 mt-1.5">
-                            Lampirkan foto lembar presensi manual, surat izin, atau dokumentasi kelas
-                            pengganti (JPG, PNG, atau PDF, maks. 5 MB).
+                            JPG, PNG, atau PDF (maks. 5 MB).
                         </p>
                     </div>
                 </div>
@@ -313,7 +312,7 @@ export function PayrollAdminSanggahanModal({
                     )}
                     <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200 space-y-2 text-xs">
                         <div className="flex justify-between items-center text-xs text-neutral-900 font-semibold">
-                            <span>Catatan dari Pengajar Industri:</span>
+                            <span>Catatan dari Mentor Industri:</span>
                             {item.tanggal_sanggahan && (
                                 <span className="font-mono text-neutral-500">
                                     {String(item.tanggal_sanggahan).slice(0, 16)}
@@ -343,7 +342,7 @@ export function PayrollAdminSanggahanModal({
                                     Bukti Lampiran Pengajar:
                                 </span>
                                 <a
-                                    href={item.bukti_sanggahan_url}
+                                    href={getStorageUrl(item.bukti_sanggahan_url)}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="text-xs font-bold text-[#D6001C] hover:underline inline-flex items-center gap-1"

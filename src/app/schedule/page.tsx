@@ -185,7 +185,7 @@ export default function SchedulePage() {
                 const [userRes, matRes, jourRes, todayRes, lbRes, subRes] = await Promise.all([
                     authService.getCurrentUser().catch(() => cachedUser),
                     materialService.getAll().catch(() => [] as Material[]),
-                    journalService.getAll().catch(() => [] as JournalEntry[]),
+                    isStudentRole ? Promise.resolve([] as JournalEntry[]) : journalService.getAll().catch(() => [] as JournalEntry[]),
                     isMentorRole ? sesiBelajarService.statusHariIni().catch(() => null) : Promise.resolve(null),
                     isStudentRole ? logbookService.getAll().catch(() => [] as LogbookEntryDTO[]) : Promise.resolve([] as LogbookEntryDTO[]),
                     subjectService.getAll().catch(() => [] as SubjectDTO[]),
@@ -437,8 +437,7 @@ export default function SchedulePage() {
 
                 if (isToday) {
                     const nowHour = today.getHours();
-                    const nowMinute = today.getMinutes();
-                    const beforeStart = nowHour < 7 || (nowHour === 7 && nowMinute < 30);
+                    const beforeStart = nowHour < 13;
 
                     if (todayStatus?.is_active) {
                         status = 'active';
@@ -737,11 +736,10 @@ export default function SchedulePage() {
                         <h1 className="text-xl sm:text-2xl font-extrabold text-neutral-900 tracking-tight">
                             {isStudent ? 'Jadwal Saya' : 'Jadwal Mengajar & KBM'}
                         </h1>
-                        {!isStudent && (
+                        {!isStudent && !isAdmin && (
                             <span className="text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-neutral-100 text-neutral-700 shrink-0">
-                                {isInternalTeacher && 'Pengajar Internal (Rabu)'}
+                                {isInternalTeacher && 'Guru Internal (Rabu)'}
                                 {isIndustryMentor && 'Mentor Industri (Kamis)'}
-                                {isAdmin && 'Monitoring Semua Bidang'}
                             </span>
                         )}
                     </div>
@@ -1163,9 +1161,7 @@ export default function SchedulePage() {
                                         ? 'Setiap Rabu'
                                         : selectedDayFilter === 4
                                           ? 'Setiap Kamis'
-                                          : isStudent
-                                            ? 'Rabu & Kamis'
-                                            : 'Klik tanggal KBM'}
+                                          : 'Rabu & Kamis'}
                                 </span>
                             </div>
 
@@ -1407,7 +1403,7 @@ export default function SchedulePage() {
                                     <div className="bg-white rounded-2xl border border-neutral-200 p-6 sm:p-8 text-center max-w-md space-y-3 shadow-2xs">
                                         <FileText className="w-9 h-9 text-neutral-500 mx-auto" />
                                         <div className="space-y-1">
-                                            <p className="text-sm sm:text-base font-bold text-neutral-900">Materi Tautan / Dokumen Eksternal</p>
+                                            <p className="text-sm sm:text-base font-bold text-neutral-900">Dokumen Eksternal</p>
                                             <p className="text-xs text-neutral-500 break-all">{resolvedUrl}</p>
                                         </div>
                                         <a

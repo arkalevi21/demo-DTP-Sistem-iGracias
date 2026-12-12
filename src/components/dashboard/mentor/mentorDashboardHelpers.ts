@@ -1,4 +1,4 @@
-import { JournalEntry, Material, Student } from '@/types';
+import type { JournalEntry, Material, Student } from '@/types';
 
 export const MONTH_NAMES_ID = [
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -309,6 +309,7 @@ export function formatJournalDateId(journal?: JournalEntry | null): string {
 
 /**
  * Mencari jurnal pertemuan partner lintas hari (Rabu <-> Kamis) paling terbaru pada bidang yang sama.
+ * Memprioritaskan sesi selesai yang sudah memiliki catatan/rekomendasi serta peran partner yang eksplisit.
  */
 export function findLatestPartnerJournal(params: {
     journals: JournalEntry[];
@@ -319,10 +320,26 @@ export function findLatestPartnerJournal(params: {
 }): JournalEntry | null {
     const { journals, isIndustryMentor, mentorBidangId, mentorBidangName, currentUserId } = params;
     const partnerTargetDay = isIndustryMentor ? 3 : 4;
+    const expectedPartnerRoles = isIndustryMentor
+        ? ['pengajar_internal', 'internal_mentor']
+        : ['pengajar_industri', 'industry_mentor'];
+    const sameSideRoles = isIndustryMentor
+        ? ['pengajar_industri', 'industry_mentor']
+        : ['pengajar_internal', 'internal_mentor'];
 
-    const scoped = journals.filter((j) =>
-        matchesMentorBidang(j.subjectId, j.subject, mentorBidangId, mentorBidangName)
-    );
+    const scoped = journals.filter((j) => {
+        if (!matchesMentorBidang(j.subjectId, j.subject, mentorBidangId, mentorBidangName)) {
+            return false;
+        }
+        const isCompleted = j.status_sesi ? j.status_sesi === 'selesai' || Boolean(j.waktu_selesai) : true;
+        const hasMeaningfulContent = Boolean(
+            j.ringkasan_jurnal?.trim() ||
+                j.notes?.trim() ||
+                j.rekomendasi_berikutnya?.trim() ||
+                (j.evaluations && j.evaluations.length > 0)
+        );
+        return isCompleted && hasMeaningfulContent;
+    });
 
     const sortByLatest = (a: JournalEntry, b: JournalEntry) => {
         const da = new Date(a.waktu_mulai || a.date || 0).getTime();
@@ -330,18 +347,35 @@ export function findLatestPartnerJournal(params: {
         return db - da;
     };
 
+    const isDifferentUser = (j: JournalEntry) =>
+        !currentUserId || !j.mentorId || String(j.mentorId) !== String(currentUserId);
+
+    const exactRoleMatches = scoped
+        .filter((j) => {
+            const role = (j.mentorRole || '').trim().toLowerCase();
+            return Boolean(role && expectedPartnerRoles.includes(role) && isDifferentUser(j));
+        })
+        .sort(sortByLatest);
+
+    if (exactRoleMatches.length > 0) return exactRoleMatches[0];
+
     const exactPartnerDay = scoped
         .filter((j) => {
+            const role = (j.mentorRole || '').trim().toLowerCase();
+            if (role && sameSideRoles.includes(role)) return false;
             const wd = getJournalWeekday(j);
-            const isDifferentUser = !currentUserId || !j.mentorId || String(j.mentorId) !== String(currentUserId);
-            return wd === partnerTargetDay && isDifferentUser;
+            return wd === partnerTargetDay && isDifferentUser(j);
         })
         .sort(sortByLatest);
 
     if (exactPartnerDay.length > 0) return exactPartnerDay[0];
 
     const fallbackOtherUser = scoped
-        .filter((j) => currentUserId && j.mentorId && String(j.mentorId) !== String(currentUserId))
+        .filter((j) => {
+            const role = (j.mentorRole || '').trim().toLowerCase();
+            if (role && sameSideRoles.includes(role)) return false;
+            return Boolean(currentUserId && j.mentorId && String(j.mentorId) !== String(currentUserId));
+        })
         .sort(sortByLatest);
 
     return fallbackOtherUser[0] || null;
@@ -406,7 +440,7 @@ export function buildMentorTodoItems(params: {
         items.push({
             id: 'today-journal',
             label: 'Isi Jurnal & Presensi Hari Ini',
-            detail: 'Rekam sesi mengajar dan kehadiran siswa',
+            detail: 'Rekam sesi & presensi',
             href: `/jurnal?date=${todayIso}`,
             severity: 'urgent',
         });
@@ -417,7 +451,7 @@ export function buildMentorTodoItems(params: {
         items.push({
             id: 'missing-past-journals',
             label: `${unfilledPast.length} Sesi Belum Ada Jurnal`,
-            detail: 'Lengkapi catatan pertemuan bulan ini',
+            detail: 'Lengkapi jurnal pertemuan',
             href: `/jurnal?date=${unfilledPast[0].dateIso}`,
             severity: 'warning',
         });
@@ -428,7 +462,7 @@ export function buildMentorTodoItems(params: {
         items.push({
             id: 'missing-materials',
             label: `${missingMaterials.length} Sesi Belum Ada Materi`,
-            detail: 'Unggah modul agar siswa dapat belajar',
+            detail: 'Unggah modul sesi',
             href: `/materials?date=${missingMaterials[0].dateIso}`,
             severity: 'warning',
         });
@@ -438,7 +472,7 @@ export function buildMentorTodoItems(params: {
         items.push({
             id: 'low-attendance',
             label: `${lowAttendanceCount} Siswa Kehadiran <75%`,
-            detail: 'Pantau rekap presensi dan koreksi',
+            detail: 'Cek rekap & koreksi',
             href: '/attendance',
             severity: 'warning',
         });
@@ -448,7 +482,7 @@ export function buildMentorTodoItems(params: {
         items.push({
             id: 'attention-students',
             label: `${attentionCount} Siswa Perlu Pendampingan`,
-            detail: 'Catat rekomendasi dan rencana tindak lanjut',
+            detail: 'Tindak lanjuti siswa',
             href: '/students',
             severity: 'info',
         });

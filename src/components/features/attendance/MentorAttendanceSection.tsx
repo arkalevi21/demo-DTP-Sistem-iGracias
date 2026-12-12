@@ -155,11 +155,6 @@ export function MentorAttendanceSection({
                 </div>
             </div>
 
-            {/* Keterangan sumber data otomatis */}
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-neutral-50/70 py-2 text-[11px] sm:text-xs text-neutral-600">
-                Rekap hadir pengajar dihitung otomatis dari sesi KBM berstatus selesai (Jurnal Akhiri Kelas).
-            </div>
-
             {/* Daftar / Tabel Rekap Pengajar Datar (Flush Edge-to-Edge Desktop & Mobile) */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 border-b border-neutral-200/80 bg-white">
                 {visibleRows.length === 0 ? (
@@ -212,8 +207,8 @@ export function MentorAttendanceSection({
                                         <th className="py-3 pl-3.5 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3">Pengajar</th>
                                         <th className="py-3 px-3">Bidang &amp; Jadwal</th>
                                         <th className="py-3 px-3 text-center">Jurnal Selesai</th>
-                                        <th className="py-3 px-3 text-center">Kehadiran (Otomatis)</th>
-                                        <th className="py-3 pr-3.5 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3">Keterhubungan Honor</th>
+                                        <th className="py-3 px-3 text-center">Kehadiran</th>
+                                        <th className="py-3 pr-3.5 sm:pr-6 lg:pr-7 2xl:pl-3 pl-3">Honor</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-neutral-100">

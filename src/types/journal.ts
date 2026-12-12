@@ -77,6 +77,7 @@ export interface JournalEntry {
     rekomendasi_berikutnya?: string;
     sessionType: JournalSessionType;
     mentorId: string;
+    mentorRole?: string;
     pengajar_id?: string;
     mentorName: string;
     foto_dokumentasi?: string;

@@ -7,7 +7,6 @@ import clsx from 'clsx';
 import { AlertCircle, ArrowUpRight, Loader2, Save, Search, Trophy } from 'lucide-react';
 import { SiswaSesiItem } from '@/services/sesiBelajarService';
 import { getSafeAvatarUrl } from '@/utils/imageHelper';
-import { ASESMEN_PERIODS } from './types';
 
 interface MappingCategoryResult {
     key: string;
@@ -16,8 +15,6 @@ interface MappingCategoryResult {
 }
 
 interface JurnalAsesmenTabProps {
-    selectedPeriod: string;
-    setSelectedPeriod: (period: string) => void;
     sesiOptions: Array<{ id: string; label: string }>;
     selectedSesiId: string;
     onSelectSesiId: (id: string) => void;
@@ -57,8 +54,6 @@ interface JurnalAsesmenTabProps {
  * Tab Jurnal Asesmen berkala untuk evaluasi kompetensi, portofolio, dan pemetaan talenta siswa.
  */
 export function JurnalAsesmenTab({
-    selectedPeriod,
-    setSelectedPeriod,
     sesiOptions,
     selectedSesiId,
     onSelectSesiId,
@@ -95,9 +90,6 @@ export function JurnalAsesmenTab({
                         <h2 className="text-sm font-bold text-neutral-900">
                             Penilaian &amp; Pemetaan Siswa
                         </h2>
-                        <p className="text-xs text-neutral-500 mt-0.5">
-                            Evaluasi kompetensi &amp; pemetaan siswa.
-                        </p>
                     </div>
 
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
@@ -120,35 +112,18 @@ export function JurnalAsesmenTab({
                                 )}
                             </select>
                         </div>
-
-                        <div className="flex items-center gap-2 min-w-0">
-                            <span className="text-xs font-semibold text-neutral-600 shrink-0">Periode:</span>
-                            <select
-                                value={selectedPeriod}
-                                onChange={(e) => setSelectedPeriod(e.target.value)}
-                                className="min-w-0 flex-1 sm:flex-initial sm:w-auto h-11 sm:h-9 px-3 rounded-lg border border-neutral-300 text-base sm:text-xs font-semibold text-neutral-900 bg-white focus:outline-none focus:border-neutral-900 cursor-pointer"
-                            >
-                                {ASESMEN_PERIODS.map((p) => (
-                                    <option key={p.key} value={p.key}>
-                                        {p.label}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
                     </div>
                 </div>
 
                 {sesiOptions.length === 0 && (
                     <div className="border-l-2 border-l-[#D6001C] bg-neutral-50/70 px-3.5 py-2.5 text-xs text-neutral-700">
-                        Mulai dan simpan <strong>Jurnal Kelas</strong> terlebih dahulu sebelum mengisi penilaian siswa.
+                        Simpan <strong>Jurnal Kelas</strong> dulu sebelum mengisi penilaian siswa.
                     </div>
                 )}
 
                 {savedHistoryUrl && (
                     <div className="border-l-2 border-l-neutral-900 bg-neutral-50/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-700">
-                        <span>
-                            Penilaian tersimpan ke sesi KBM dan diperbarui pada pemetaan siswa.
-                        </span>
+                        <span>Penilaian tersimpan.</span>
                         <Link
                             href={savedHistoryUrl}
                             className="inline-flex items-center gap-1 font-semibold text-neutral-900 hover:text-[#D6001C] transition-colors shrink-0"

@@ -289,7 +289,7 @@ export function buildAdminTodoList(params: {
         todos.push({
             id: 'payroll-dispute',
             title: 'Sanggahan Honor Mentor Industri',
-            description: `${disputedPayrollCount} pengajuan koreksi sesi dari mentor perlu ditanggapi`,
+            description: `${disputedPayrollCount} sanggahan honor perlu ditanggapi`,
             count: disputedPayrollCount,
             severity: 'urgent',
             href: '/payroll',
@@ -304,7 +304,7 @@ export function buildAdminTodoList(params: {
         todos.push({
             id: 'payroll-pending',
             title: 'Validasi Honor Pengajar',
-            description: `${pendingPayrollCount} data honor mentor menunggu verifikasi admin`,
+            description: `${pendingPayrollCount} honor menunggu verifikasi`,
             count: pendingPayrollCount,
             severity: 'warning',
             href: '/payroll',
@@ -319,7 +319,7 @@ export function buildAdminTodoList(params: {
         todos.push({
             id: 'low-attendance',
             title: 'Siswa Kehadiran di Bawah 75%',
-            description: `${lowAttendanceCount} siswa terdeteksi kritis presensi, perlu koordinasi wali/guru`,
+            description: `${lowAttendanceCount} siswa kehadiran <75%`,
             count: lowAttendanceCount,
             severity: 'urgent',
             href: '/attendance',
@@ -348,7 +348,7 @@ export function buildAdminTodoList(params: {
         todos.push({
             id: 'bidang-no-mentor',
             title: 'Bidang Belum Memiliki Pengajar',
-            description: `${missingMentorBidang} bidang DTP belum terhubung ke Guru Internal maupun Industri`,
+            description: `${missingMentorBidang} bidang belum ada pengajar`,
             count: missingMentorBidang,
             severity: 'urgent',
             href: '/planner',
@@ -363,7 +363,7 @@ export function buildAdminTodoList(params: {
         todos.push({
             id: 'bidang-no-material',
             title: 'Bidang Belum Ada Modul Ajar',
-            description: `${missingMaterialBidang} bidang aktif belum memiliki materi pembelajaran terunggah`,
+            description: `${missingMaterialBidang} bidang belum ada modul`,
             count: missingMaterialBidang,
             severity: 'warning',
             href: '/materials',
@@ -378,7 +378,7 @@ export function buildAdminTodoList(params: {
         todos.push({
             id: 'students-unmapped',
             title: 'Siswa Belum Dinilai',
-            description: `${unmappedStudentsCount} siswa belum memiliki pemetaan capaian kompetensi`,
+            description: `${unmappedStudentsCount} siswa belum dipetakan`,
             count: unmappedStudentsCount,
             severity: 'info',
             href: '/students',
@@ -393,7 +393,7 @@ export function buildAdminTodoList(params: {
         todos.push({
             id: 'students-support',
             title: 'Siswa Perlu Pendampingan',
-            description: `${needsSupportCount} siswa memerlukan perhatian tambahan teori atau praktik`,
+            description: `${needsSupportCount} siswa butuh pendampingan`,
             count: needsSupportCount,
             severity: 'info',
             href: '/students',

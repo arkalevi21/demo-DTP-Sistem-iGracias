@@ -125,7 +125,7 @@ export const IndustryMentorDashboard: React.FC = () => {
         };
     }, []);
 
-    const mentorName = user?.nama_lengkap || user?.name || 'Praktisi Industri';
+    const mentorName = user?.nama_lengkap || user?.name || 'Mentor Industri';
     const rawUserBidangName =
         user?.bidang?.nama_bidang || user?.bidang_kompetensi?.nama_bidang || user?.subject || '';
     const mentorBidangObj = subjects.find(
@@ -416,7 +416,7 @@ export const IndustryMentorDashboard: React.FC = () => {
         >
             <MentorCheckInModal
                 isOpen={showCheckInModal}
-                roleLabel="Praktisi Industri"
+                roleLabel="Mentor Industri"
                 mentorName={mentorName}
                 mentorBidang={mentorBidang}
                 scheduleText="Setiap Kamis • 13:00 - 15:30 WIB"
@@ -739,7 +739,7 @@ export const IndustryMentorDashboard: React.FC = () => {
 
                         {mentorTodoItems.length === 0 ? (
                             <p className="text-xs text-neutral-600 py-1">
-                                Semua jurnal, materi, dan presensi kelas aman.
+                                Tidak ada tugas tertunda.
                             </p>
                         ) : (
                             <div className="divide-y divide-neutral-100 border-y border-neutral-100">

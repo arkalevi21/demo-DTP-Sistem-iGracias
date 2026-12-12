@@ -98,7 +98,7 @@ function mapBackendMaterial(m: RawRecord): Material {
                 ? 'Mentor Industri'
                 : pembuat.role === 'admin'
                 ? 'Administrator'
-                : 'Pengajar Internal',
+                : 'Guru Internal',
         subject: optStr(bidang.nama_bidang) || optStr(m.subject) || 'Bidang Keahlian',
         bidang_id: optStr(m.bidang_id),
         pembuat_id: optStr(m.pembuat_id),
@@ -329,7 +329,7 @@ export const materialService = {
             dayOfWeek: rawDay,
             type: rawType,
             teacherName: 'Pengajar DTP',
-            teacherRole: rawType === 'Industrial' ? 'Pengajar Industri' : 'Pengajar Internal',
+            teacherRole: rawType === 'Industrial' ? 'Mentor Industri' : 'Guru Internal',
             subject: rawSubject,
             bidang_id: isFd ? (payload.get('bidang_id') ? String(payload.get('bidang_id')) : undefined) : payload.bidang_id,
             contentUrl: firstLocal?.file_path_url || urlEntry || '#',

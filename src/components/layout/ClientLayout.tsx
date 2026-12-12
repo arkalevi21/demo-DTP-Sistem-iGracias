@@ -151,7 +151,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
             <Sidebar />
             <div className="lg:pl-64 transition-all duration-300 flex flex-col min-h-screen">
                 <TopHeader
-                    hideEntirely={isStudent && isDashboard}
+                    hideOnDesktop={isStudent && isDashboard}
                     hideOnMobile={isDashboard}
                     useBackOnMobile={!isDashboard}
                 />

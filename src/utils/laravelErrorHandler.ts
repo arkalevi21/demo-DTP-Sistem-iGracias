@@ -64,8 +64,6 @@ const LARAVEL_FIELD_LABELS: Record<string, string> = {
     tindak_lanjut: 'Tindak Lanjut',
     rencana_berikutnya: 'Rencana Pertemuan Berikutnya',
     foto_dokumentasi: 'Foto Dokumentasi',
-    catatan_validasi: 'Catatan Validasi',
-    status_validasi: 'Status Validasi',
     status: 'Status',
     alasan_koreksi: 'Alasan Koreksi',
     alasan: 'Alasan',

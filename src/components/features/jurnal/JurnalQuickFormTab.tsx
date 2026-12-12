@@ -39,7 +39,6 @@ interface JurnalQuickFormTabProps {
     matchedMaterialToday: OpsiMateriItem | null;
     partnerLatestJournal?: JournalEntry | null;
     partnerRoleLabel?: string;
-    hasPartnerInBidang?: boolean;
     materiList: OpsiMateriItem[];
     selectedMateriId: string;
     setSelectedMateriId: (id: string) => void;
@@ -72,7 +71,6 @@ interface JurnalQuickFormTabProps {
     formatReadableDate: (dateStr: string) => string;
     onSwitchTab: (tab: JurnalTab) => void;
     onDirectCheckIn: () => void;
-    onDateChange: (newDate: string) => void;
     onFotoChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
     onRemoveFoto: () => void;
     onSaveDraft: () => void;
@@ -102,7 +100,6 @@ export function JurnalQuickFormTab({
     matchedMaterialToday,
     partnerLatestJournal,
     partnerRoleLabel = 'Partner Lintas Hari',
-    hasPartnerInBidang = true,
     materiList,
     selectedMateriId,
     setSelectedMateriId,
@@ -130,7 +127,6 @@ export function JurnalQuickFormTab({
     formatReadableDate,
     onSwitchTab,
     onDirectCheckIn,
-    onDateChange,
     onFotoChange,
     onRemoveFoto,
     onSaveDraft,
@@ -150,8 +146,8 @@ export function JurnalQuickFormTab({
 
     return (
         <div className="space-y-4">
-            {/* SINERGI LINTAS HARI (RABU <-> KAMIS): CATATAN PERTEMUAN PARTNER SEBELUMNYA (Flat edge-to-edge di mobile) */}
-            {(hasPartnerInBidang || Boolean(partnerLatestJournal)) && (
+            {/* SINERGI LINTAS HARI (RABU <-> KAMIS): CATATAN PERTEMUAN PARTNER SEBELUMNYA (Hanya tampil bila sudah ada catatan) */}
+            {partnerLatestJournal && (
             <div className="-mx-3.5 sm:mx-0 bg-white border-y sm:border border-neutral-200/90 sm:rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-neutral-100">
                     <div className="flex items-center gap-2 min-w-0">
@@ -164,52 +160,44 @@ export function JurnalQuickFormTab({
                             {partnerRoleLabel}
                         </span>
                     </div>
-                    {partnerLatestJournal && (
-                        <div className="flex items-center gap-2 shrink-0">
-                            {partnerAttentionCount > 0 && (
-                                <span className="text-xs font-semibold text-[#D6001C]">
-                                    {partnerAttentionCount} tindak lanjut
-                                </span>
-                            )}
-                            <Link
-                                href={`/jurnal/history/${partnerLatestJournal.id}`}
-                                className="inline-flex items-center py-1 px-2 -mr-1 rounded-lg text-xs font-bold text-[#D6001C] hover:bg-neutral-100 whitespace-nowrap"
-                            >
-                                Detail →
-                            </Link>
-                        </div>
-                    )}
+                    <div className="flex items-center gap-2 shrink-0">
+                        {partnerAttentionCount > 0 && (
+                            <span className="text-xs font-semibold text-[#D6001C]">
+                                {partnerAttentionCount} tindak lanjut
+                            </span>
+                        )}
+                        <Link
+                            href={`/jurnal/history/${partnerLatestJournal.id}`}
+                            className="inline-flex items-center py-1 px-2 -mr-1 rounded-lg text-xs font-bold text-[#D6001C] hover:bg-neutral-100 whitespace-nowrap"
+                        >
+                            Detail →
+                        </Link>
+                    </div>
                 </div>
 
-                {partnerLatestJournal ? (
-                    <div className="pt-2.5 space-y-2 text-xs">
-                        <div className="min-w-0">
-                            <p className="font-bold text-neutral-900 text-[13px] sm:text-sm truncate">
-                                {partnerLatestJournal.topic || 'Sesi Praktikum'}
-                            </p>
-                            <p className="text-xs text-neutral-500 mt-0.5">
-                                <strong className="text-neutral-800">{partnerLatestJournal.mentorName || 'Partner'}</strong> &bull;{' '}
-                                <span className="font-mono">{formatJournalDateId(partnerLatestJournal)}</span>
-                            </p>
-                        </div>
-
-                        {(partnerLatestJournal.ringkasan_jurnal || partnerLatestJournal.notes) && (
-                            <p className="text-xs text-neutral-700 leading-relaxed border-l-2 border-neutral-200 pl-3 py-0.5">
-                                {partnerLatestJournal.ringkasan_jurnal || partnerLatestJournal.notes}
-                            </p>
-                        )}
-                        {partnerLatestJournal.rekomendasi_berikutnya && (
-                            <p className="text-xs text-neutral-800 border-l-2 border-[#D6001C] pl-3 py-0.5">
-                                <span className="font-bold text-neutral-900">Rekomendasi: </span>
-                                {partnerLatestJournal.rekomendasi_berikutnya}
-                            </p>
-                        )}
+                <div className="pt-2.5 space-y-2 text-xs">
+                    <div className="min-w-0">
+                        <p className="font-bold text-neutral-900 text-[13px] sm:text-sm truncate">
+                            {partnerLatestJournal.topic || 'Sesi Praktikum'}
+                        </p>
+                        <p className="text-xs text-neutral-500 mt-0.5">
+                            <strong className="text-neutral-800">{partnerLatestJournal.mentorName || 'Partner'}</strong> &bull;{' '}
+                            <span className="font-mono">{formatJournalDateId(partnerLatestJournal)}</span>
+                        </p>
                     </div>
-                ) : (
-                    <p className="pt-2.5 text-xs text-neutral-500">
-                        Belum ada catatan partner sebelumnya.
-                    </p>
-                )}
+
+                    {(partnerLatestJournal.ringkasan_jurnal || partnerLatestJournal.notes) && (
+                        <p className="text-xs text-neutral-700 leading-relaxed border-l-2 border-neutral-200 pl-3 py-0.5">
+                            {partnerLatestJournal.ringkasan_jurnal || partnerLatestJournal.notes}
+                        </p>
+                    )}
+                    {partnerLatestJournal.rekomendasi_berikutnya && (
+                        <p className="text-xs text-neutral-800 border-l-2 border-[#D6001C] pl-3 py-0.5">
+                            <span className="font-bold text-neutral-900">Rekomendasi: </span>
+                            {partnerLatestJournal.rekomendasi_berikutnya}
+                        </p>
+                    )}
+                </div>
             </div>
             )}
 
@@ -221,17 +209,11 @@ export function JurnalQuickFormTab({
                     </div>
 
                     <div className="space-y-1.5">
-                        <div className="flex items-center justify-center gap-2 flex-wrap">
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold text-neutral-800 border border-neutral-200 bg-neutral-50">
-                                <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                                <span>Sesi KBM Selesai</span>
-                            </span>
-                        </div>
                         <h2 className="text-base sm:text-xl font-bold text-neutral-900 tracking-tight">
                             Jurnal Kelas Disimpan
                         </h2>
                         <p className="text-xs text-neutral-500 max-w-md mx-auto leading-relaxed">
-                            Jurnal oleh <strong className="text-neutral-800">{teacherDisplayName}</strong> &amp; presensi terkunci. Sesi berikutnya: <strong>hari {targetDayName}</strong>.
+                            Oleh <strong className="text-neutral-800">{teacherDisplayName}</strong>. Sesi berikutnya: <strong>{targetDayName}</strong>.
                         </p>
                     </div>
 
@@ -362,16 +344,9 @@ export function JurnalQuickFormTab({
                                 <Play className="w-6 h-6 fill-current" />
                             </div>
                             <div className="space-y-1">
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold text-neutral-800 border border-neutral-200 bg-neutral-50">
-                                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                                    <span>Sesi Siap Dimulai</span>
-                                </span>
                                 <h2 className="text-base sm:text-lg font-bold text-neutral-900">
                                     Mulai Sesi Mengajar
                                 </h2>
-                                <p className="text-xs text-neutral-500 max-w-md mx-auto">
-                                    Mulai kelas untuk merekam jam mengajar dan mengisi presensi.
-                                </p>
                             </div>
 
                             {/* Ringkasan Modul Terjadwal dari Kelola Materi */}
@@ -470,13 +445,14 @@ export function JurnalQuickFormTab({
                                     <span>{teacherDisplayName}</span>
                                 </span>
                             </div>
-                            <div className="flex items-center gap-1.5 text-xs text-neutral-600 shrink-0">
-                                <input
-                                    type="date"
-                                    value={sessionDate}
-                                    onChange={(e) => onDateChange(e.target.value)}
-                                    className="h-10 sm:h-8 px-2.5 bg-neutral-50 border border-neutral-200 rounded-lg text-base sm:text-xs font-semibold text-neutral-900 focus:outline-none focus:border-neutral-900"
-                                />
+                            <div className="flex items-center gap-1.5 text-xs text-neutral-700 shrink-0">
+                                <span
+                                    className="inline-flex items-center gap-1.5 h-8 px-2.5 bg-neutral-100 border border-neutral-200 rounded-lg text-xs font-semibold text-neutral-800 select-none"
+                                    title="Tanggal sesi KBM terkunci sesuai sesi aktif"
+                                >
+                                    <Calendar className="w-3.5 h-3.5 text-neutral-500" />
+                                    <span>{formatReadableDate(sessionDate)}</span>
+                                </span>
                             </div>
                         </div>
 
@@ -550,7 +526,7 @@ export function JurnalQuickFormTab({
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-3">
                                 <div className="space-y-1.5">
                                     <label className="block text-xs font-semibold text-neutral-700">
-                                        Aktivitas Teori <span className="text-neutral-400 font-normal">(isi minimal salah satu *)</span>
+                                        Aktivitas Teori <span className="text-neutral-400 font-normal">(min. salah satu *)</span>
                                     </label>
                                     <textarea
                                         rows={2}
@@ -565,7 +541,7 @@ export function JurnalQuickFormTab({
                                 </div>
                                 <div className="space-y-1.5">
                                     <label className="block text-xs font-semibold text-neutral-700">
-                                        Aktivitas Praktik <span className="text-neutral-400 font-normal">(isi minimal salah satu *)</span>
+                                        Aktivitas Praktik <span className="text-neutral-400 font-normal">(min. salah satu *)</span>
                                     </label>
                                     <textarea
                                         rows={2}
@@ -602,12 +578,12 @@ export function JurnalQuickFormTab({
                                 <label className="block text-xs font-semibold text-neutral-700">
                                     Rekomendasi Sesi Berikutnya
                                 </label>
-                                <input
-                                    type="text"
+                                <textarea
+                                    rows={2}
                                     value={rekomendasiBerikutnya}
                                     onChange={(e) => setRekomendasiBerikutnya(e.target.value)}
-                                    placeholder="Rekomendasi sesi berikut..."
-                                    className="w-full h-11 sm:h-9 px-3 rounded-lg border border-neutral-200 text-base sm:text-xs text-neutral-900 focus:outline-none focus:border-neutral-900 placeholder:text-neutral-400"
+                                    placeholder="Lanjutan materi sesi berikutnya..."
+                                    className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-base sm:text-xs text-neutral-900 focus:outline-none focus:border-neutral-900 placeholder:text-neutral-400 resize-y min-h-[56px]"
                                 />
                             </div>
                         </div>
@@ -709,7 +685,7 @@ export function JurnalQuickFormTab({
                                     {attendanceStats.sakit} Sakit
                                 </span>
                                 <span className="px-2.5 py-0.5 rounded bg-neutral-100 text-neutral-800">
-                                    {attendanceStats.alfa} Alfa
+                                    {attendanceStats.alfa} Alpa
                                 </span>
                             </div>
                         </div>
@@ -768,7 +744,7 @@ export function JurnalQuickFormTab({
                                                                 { key: 'hadir' as const, label: 'H', title: 'Hadir' },
                                                                 { key: 'izin' as const, label: 'I', title: 'Izin' },
                                                                 { key: 'sakit' as const, label: 'S', title: 'Sakit' },
-                                                                { key: 'alfa' as const, label: 'A', title: 'Alfa' },
+                                                                { key: 'alfa' as const, label: 'A', title: 'Alpa' },
                                                             ].map((opt) => {
                                                                 const isSelected = currentStatus === opt.key;
                                                                 return (

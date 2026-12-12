@@ -38,7 +38,7 @@ import { MappingTerpaduPanel } from '@/components/features/users/UserMasterTabsS
 import { ROLE_LABELS, UserFormData } from '@/components/features/users/types';
 import { userService } from '@/services/userService';
 import { subjectService } from '@/services/subjectService';
-import { ApiValidationError, getApiBaseUrl } from '@/services/apiClient';
+import { ApiValidationError } from '@/services/apiClient';
 import { AppUserDTO, UserRole, SubjectDTO } from '@/types/api';
 
 export default function UserManagementPage() {
@@ -197,16 +197,16 @@ export default function UserManagementPage() {
                 if (err.status === 401) {
                     setAuthError({
                         status: 401,
-                        title: 'Token Sesi Lama Hangus (401 Unauthorized)',
-                        message: 'Database backend baru saja di-refresh sehingga token lama di browser Anda tidak lagi terdaftar pada tabel personal_access_tokens. Silakan Login Ulang dengan akun Admin untuk mendapatkan token baru.',
+                        title: 'Sesi Berakhir (401)',
+                        message: 'Silakan login ulang sebagai Admin.',
                         actionLabel: 'Login Ulang Sekarang',
                         actionUrl: '/login',
                     });
                 } else if (err.status === 403) {
                     setAuthError({
                         status: 403,
-                        title: 'Akses Ditolak: Batasan Role Admin (403 Forbidden)',
-                        message: 'Endpoint GET /api/users diproteksi middleware role:admin. Jika Anda saat ini login menggunakan akun siswa1, pengajar1, atau guru_internal1, akun tersebut tidak memiliki hak akses untuk mengelola data user.',
+                        title: 'Akses Ditolak (403)',
+                        message: 'Halaman ini hanya untuk Admin.',
                         actionLabel: 'Login Sebagai Akun Admin',
                         actionUrl: '/login',
                     });
@@ -214,7 +214,7 @@ export default function UserManagementPage() {
                     setAuthError({
                         status: err.status,
                         title: `Gagal Memuat Data Pengguna (${err.status})`,
-                        message: err.message || 'Terjadi kesalahan saat memanggil API backend Laravel.',
+                        message: err.message || 'Terjadi kesalahan saat memanggil API backend.',
                         actionLabel: 'Coba Lagi',
                         actionUrl: '#retry',
                     });
@@ -222,8 +222,8 @@ export default function UserManagementPage() {
             } else {
                 setAuthError({
                     status: 0,
-                    title: 'Tidak Dapat Terhubung ke Backend API',
-                    message: `Gagal menghubungi server backend Laravel di ${getApiBaseUrl()}/users. Pastikan server backend dapat diakses dan konfigurasi NEXT_PUBLIC_API_URL sudah sesuai.`,
+                    title: 'Gagal Terhubung ke Server',
+                    message: 'Periksa koneksi server lalu coba lagi.',
                     actionLabel: 'Coba Lagi',
                     actionUrl: '#retry',
                 });
@@ -354,8 +354,13 @@ export default function UserManagementPage() {
         setFormData({
             name: user.name || user.nama_lengkap || '',
             username: user.username || '',
-            identifier: user.identifier && user.identifier !== '-' ? user.identifier : (user.username || ''),
-            email: user.email || `${user.username || 'user'}@dtp.sch.id`,
+            identifier:
+                user.nomor_induk && user.nomor_induk !== '-'
+                    ? user.nomor_induk
+                    : user.identifier && user.identifier !== '-' && user.identifier !== user.username
+                    ? user.identifier
+                    : '',
+            email: user.email || '',
             role: user.role || 'student',
             bidang_id: validBidangId,
             class: user.class || user.kelas || '',
@@ -365,6 +370,7 @@ export default function UserManagementPage() {
             bank: user.bank || '',
             no_rekening: user.no_rekening || '',
             status: user.status || 'active',
+            password: '',
         });
         setFormError(null);
         setDrawerState({
@@ -384,8 +390,13 @@ export default function UserManagementPage() {
         setFormData({
             name: activeUser.name || activeUser.nama_lengkap || '',
             username: activeUser.username || '',
-            identifier: activeUser.identifier && activeUser.identifier !== '-' ? activeUser.identifier : (activeUser.username || ''),
-            email: activeUser.email || `${activeUser.username || 'user'}@dtp.sch.id`,
+            identifier:
+                activeUser.nomor_induk && activeUser.nomor_induk !== '-'
+                    ? activeUser.nomor_induk
+                    : activeUser.identifier && activeUser.identifier !== '-' && activeUser.identifier !== activeUser.username
+                    ? activeUser.identifier
+                    : '',
+            email: activeUser.email || '',
             role: activeUser.role || 'student',
             bidang_id: validBidangId,
             class: activeUser.class || activeUser.kelas || '',
@@ -395,6 +406,7 @@ export default function UserManagementPage() {
             bank: activeUser.bank || '',
             no_rekening: activeUser.no_rekening || '',
             status: activeUser.status || 'active',
+            password: '',
         });
         setFormError(null);
         setDrawerState((prev) => ({ ...prev, mode: 'edit' }));
@@ -554,6 +566,12 @@ export default function UserManagementPage() {
             showToast(err, 'error');
             return;
         }
+        if (drawerState.mode === 'edit' && trimmedPassword.length > 0 && trimmedPassword.length < 8) {
+            const err = 'Kata sandi baru minimal 8 karakter';
+            setFormError(err);
+            showToast(err, 'error');
+            return;
+        }
 
         if (!selectedRole) {
             const err = 'Role akun wajib dipilih';
@@ -632,7 +650,7 @@ export default function UserManagementPage() {
             bank: isIndustry ? (formData.bank.trim() || undefined) : undefined,
             no_rekening: isIndustry ? (formData.no_rekening.trim() || undefined) : undefined,
             status: formData.status,
-            ...(drawerState.mode === 'add' && trimmedPassword ? { password: trimmedPassword } : {}),
+            ...(trimmedPassword ? { password: trimmedPassword } : {}),
             avatar:
                 drawerState.mode === 'edit'
                     ? (activeUser?.foto_profil || activeUser?.avatar || getSafeAvatarUrl(trimmedName))
@@ -911,9 +929,6 @@ export default function UserManagementPage() {
                             {users.length} Akun
                         </span>
                     </div>
-                    <p className="text-xs sm:text-sm text-neutral-500 mt-1">
-                        Manajemen akun administrator, guru internal, mentor industri, dan siswa DTP.
-                    </p>
                 </div>
 
                 <div className="flex items-center flex-wrap gap-2 min-w-0">
@@ -992,7 +1007,6 @@ export default function UserManagementPage() {
                             </span>
                             <span className="hidden sm:inline text-xs text-neutral-700 font-medium">Pengguna</span>
                         </div>
-                        <p className="hidden sm:block text-[11px] text-neutral-600 mt-0.5 truncate">Terdaftar di DTP</p>
                     </div>
 
                     <div className="px-1.5 sm:px-3 lg:px-4 min-w-0 select-none">
@@ -1009,7 +1023,6 @@ export default function UserManagementPage() {
                             </span>
                             <span className="hidden sm:inline text-xs text-neutral-700 font-medium">Pengajar</span>
                         </div>
-                        <p className="hidden sm:block text-[11px] text-neutral-600 mt-0.5 truncate">Guru kejuruan</p>
                     </div>
 
                     <div className="px-1.5 sm:px-3 lg:px-4 min-w-0 select-none">
@@ -1026,7 +1039,6 @@ export default function UserManagementPage() {
                             </span>
                             <span className="hidden sm:inline text-xs text-neutral-700 font-medium">Mentor</span>
                         </div>
-                        <p className="hidden sm:block text-[11px] text-neutral-600 mt-0.5 truncate">Praktisi mitra</p>
                     </div>
 
                     <div className="px-1.5 sm:px-3 lg:px-4 last:pr-0 min-w-0 select-none">
@@ -1043,7 +1055,6 @@ export default function UserManagementPage() {
                             </span>
                             <span className="hidden sm:inline text-xs text-neutral-700 font-medium">Siswa</span>
                         </div>
-                        <p className="hidden sm:block text-[11px] text-neutral-600 mt-0.5 truncate">Peserta aktif</p>
                     </div>
                 </div>
             </div>
@@ -1768,6 +1779,12 @@ export default function UserManagementPage() {
                 mitraCompanies={availableMitras}
                 onClose={handleCloseDrawer}
                 onSwitchToEdit={handleSwitchToEdit}
+                onDelete={(u) =>
+                    handlePromptDelete(
+                        u.id || u.id_user || '',
+                        u.name || u.nama_lengkap || u.username || 'Pengguna'
+                    )
+                }
                 onCancelEdit={handleCancelEdit}
                 onSelectRoleForAdd={handleSelectRoleForAdd}
                 onSave={handleSave}

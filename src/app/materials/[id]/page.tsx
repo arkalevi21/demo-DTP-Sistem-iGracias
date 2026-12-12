@@ -352,7 +352,7 @@ export default function MaterialDetailPage() {
                         {material.teacherName || 'Pengajar DTP'}
                     </p>
                     <p className="text-xs text-neutral-500 truncate">
-                        {material.teacherRole || (material.type === 'Internal' ? 'Pengajar Internal' : 'Mentor Industri')}
+                        {material.teacherRole || (material.type === 'Internal' ? 'Guru Internal' : 'Mentor Industri')}
                     </p>
                 </div>
             </div>
@@ -394,9 +394,6 @@ export default function MaterialDetailPage() {
                 <div className="py-10 text-center space-y-2 border-y border-neutral-200/80">
                     <FileText className="h-9 w-9 text-neutral-300 mx-auto" />
                     <p className="text-sm font-bold text-neutral-800">Lampiran belum diunggah</p>
-                    <p className="text-xs text-neutral-500 max-w-sm mx-auto leading-relaxed">
-                        Pengajar belum menyertakan berkas modul ajar atau tautan pada sesi ini.
-                    </p>
                 </div>
             );
         }
@@ -454,12 +451,7 @@ export default function MaterialDetailPage() {
                     ) : (
                         <div className="p-8 text-center space-y-3">
                             <FileText className="w-9 h-9 text-neutral-400 mx-auto" />
-                            <div className="max-w-md mx-auto space-y-1">
-                                <p className="text-sm font-bold text-neutral-900">Pratinjau Tersemat Tidak Tersedia</p>
-                                <p className="text-xs text-neutral-500 leading-relaxed">
-                                    Format berkas ini perlu dibuka langsung atau diunduh untuk dibaca dengan nyaman.
-                                </p>
-                            </div>
+                            <p className="text-sm font-bold text-neutral-900">Pratinjau tidak tersedia</p>
                             <a
                                 href={storageUrl}
                                 target="_blank"

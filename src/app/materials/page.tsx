@@ -191,15 +191,21 @@ export default function MaterialsPage() {
             setCurrentUser(cachedUser);
         }
         loadData();
-        if (typeof window !== 'undefined') {
+        if (typeof window !== 'undefined' && isTeacher) {
             const params = new URLSearchParams(window.location.search);
             const dateParam = params.get('date');
             if (dateParam) {
                 setFormError(null);
                 setFormDate(dateParam);
-                const dayNum = parseLocalWeekday(dateParam);
-                if (dayNum === 4) setFormTeachingType('Industrial');
-                else if (dayNum === 3) setFormTeachingType('Internal');
+                if (userRole === 'internal_mentor') {
+                    setFormTeachingType('Internal');
+                } else if (userRole === 'industry_mentor') {
+                    setFormTeachingType('Industrial');
+                } else {
+                    const dayNum = parseLocalWeekday(dateParam);
+                    if (dayNum === 4) setFormTeachingType('Industrial');
+                    else if (dayNum === 3) setFormTeachingType('Internal');
+                }
                 setFormTitle('');
                 setFormDescription('');
                 setFormChallenge('');
@@ -207,7 +213,7 @@ export default function MaterialsPage() {
                 setIsDrawerOpen(true);
             }
         }
-    }, [loadData]);
+    }, [loadData, isTeacher, userRole]);
 
     // Deteksi bidang keahlian yang diajar oleh pengajar (Internal / Industri)
     const teacherBidang = useMemo(() => {
@@ -263,10 +269,10 @@ export default function MaterialsPage() {
         }
     }, [userRole]);
 
-    // Deteksi hari saat tanggal di form diubah (Rabu = Internal, Kamis = Industri)
+    // Deteksi hari saat tanggal di form diubah (hanya Admin; pengajar tetap sesuai jalur Rabu/Kamis masing-masing)
     const handleDateChange = (dateVal: string) => {
         setFormDate(dateVal);
-        if (!dateVal) return;
+        if (!dateVal || !isAdmin) return;
         const dayNum = parseLocalWeekday(dateVal);
         if (dayNum === 4) {
             setFormTeachingType('Industrial');
@@ -639,25 +645,12 @@ export default function MaterialsPage() {
                         <h1 className="text-2xl lg:text-3xl font-extrabold text-neutral-900 tracking-tight">
                             {isStudent ? 'Materi Pembelajaran DTP' : 'Kelola Materi Pembelajaran'}
                         </h1>
-                        {userRole === 'internal_mentor' && (
-                            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-700">
-                                Sesi Rabu • Pengajar Internal
-                            </span>
-                        )}
-                        {userRole === 'industry_mentor' && (
-                            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-700">
-                                Sesi Kamis • Mentor Industri
-                            </span>
-                        )}
                         {isStudent && teacherBidang && (
                             <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-700">
                                 Bidang: {teacherBidang.name}
                             </span>
                         )}
                     </div>
-                    <p className="text-xs text-neutral-500 mt-0.5">
-                        Katalog materi pembelajaran, dokumen praktikum, dan silabus KBM DTP SMK Telkom Sidoarjo.
-                    </p>
                 </div>
 
                 <div className="flex items-center gap-3 shrink-0">

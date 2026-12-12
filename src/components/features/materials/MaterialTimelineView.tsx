@@ -319,9 +319,6 @@ export function MaterialTimelineView({
                     <h3 className="text-sm font-bold text-neutral-800">
                         Tidak ada jadwal sesi KBM pada bulan ini
                     </h3>
-                    <p className="text-xs text-neutral-400">
-                        Gunakan pemilih bulan di atas untuk berpindah ke bulan lain.
-                    </p>
                 </div>
             );
         }
@@ -364,7 +361,7 @@ export function MaterialTimelineView({
                                                 Materi Sesi {String(slot.num).padStart(2, '0')} belum diunggah
                                             </p>
                                             <p className="text-xs text-neutral-400 mt-0.5 truncate">
-                                                {slot.dayName} · Menunggu pengajar
+                                                {slot.dayName}
                                             </p>
                                         </div>
                                     </div>
@@ -445,9 +442,6 @@ export function MaterialTimelineView({
                 <h3 className="text-sm font-bold text-neutral-800">
                     {searchQuery ? `Tidak ada materi yang sesuai "${searchQuery}"` : 'Belum ada materi pembelajaran'}
                 </h3>
-                <p className="text-xs text-neutral-400">
-                    {searchQuery ? 'Coba kata kunci lain atau hapus pencarian.' : 'Materi akan muncul setelah diunggah oleh pengajar.'}
-                </p>
             </div>
         );
     }

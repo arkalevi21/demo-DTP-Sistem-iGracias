@@ -25,9 +25,7 @@ import { validateUploadFile, PROOF_UPLOAD_EXTENSIONS } from '@/utils/fileValidat
 import { useSidebar } from '@/components/SidebarContext';
 import { competitionService, KlaimPrestasiDTO } from '@/services/competitionService';
 import { subjectService } from '@/services/subjectService';
-import { studentService } from '@/services/studentService';
 import { authService, authStorage } from '@/services/authService';
-import { Student } from '@/types';
 import { SubjectDTO } from '@/types/api';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { LoadingState } from '@/components/ui/LoadingState';
@@ -43,7 +41,6 @@ import {
 } from '@/utils/competitionHelpers';
 
 interface PrestasiFormData {
-    siswa_id: string;
     nama_lomba_kustom: string;
     tingkat_lomba: string;
     capaian_prestasi: string;
@@ -52,7 +49,6 @@ interface PrestasiFormData {
 }
 
 const initialPrestasiForm: PrestasiFormData = {
-    siswa_id: '',
     nama_lomba_kustom: '',
     tingkat_lomba: 'nasional',
     capaian_prestasi: '',
@@ -67,7 +63,6 @@ export default function PrestasiPage() {
 
     const [prestasiList, setPrestasiList] = useState<KlaimPrestasiDTO[]>([]);
     const [subjects, setSubjects] = useState<SubjectDTO[]>([]);
-    const [studentsList, setStudentsList] = useState<Student[]>([]);
     const [currentUserId, setCurrentUserId] = useState<string>('');
     const [isLoading, setIsLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
@@ -105,18 +100,16 @@ export default function PrestasiPage() {
         setIsLoading(true);
         setLoadError(null);
         try {
-            const [data, subjectList, user, allStudents] = await Promise.all([
+            const [data, subjectList, user] = await Promise.all([
                 competitionService.getPrestasiList(),
                 subjectService.getAll().catch(() => []),
                 authService.getCurrentUser().catch(() => authStorage.getUser()),
-                isAdmin ? studentService.getAll().catch(() => []) : Promise.resolve([] as Student[]),
             ]);
             setPrestasiList(data || []);
             setSubjects(subjectList || []);
             const activeUser = user || authStorage.getUser();
             const resolvedUid = activeUser?.id ? String(activeUser.id) : '';
             setCurrentUserId(resolvedUid);
-            setStudentsList((allStudents || []).filter((s) => s.role === 'student' || (s.role as string) === 'siswa'));
         } catch {
             setPrestasiList([]);
             setLoadError('Gagal memuat data arsip prestasi dari server. Periksa koneksi lalu muat ulang.');
@@ -130,8 +123,7 @@ export default function PrestasiPage() {
         return () => {
             if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isAdmin]);
+    }, []);
 
     const bidangMap = useMemo(() => {
         const map = new Map<string, string>();
@@ -202,12 +194,6 @@ export default function PrestasiPage() {
         const capaian = prestasiForm.capaian_prestasi.trim();
         const rawLink = prestasiForm.link_sertifikat.trim();
 
-        if (isAdmin && !prestasiForm.siswa_id) {
-            const msg = 'Pilih siswa penerima prestasi terlebih dahulu';
-            setFormError(msg);
-            showToast(msg, 'error');
-            return;
-        }
         if (!namaLomba) {
             const msg = 'Nama kompetisi / kejuaraan wajib diisi';
             setFormError(msg);
@@ -256,7 +242,6 @@ export default function PrestasiPage() {
             let body: FormData | Record<string, string | null>;
             if (prestasiForm.file_sertifikat) {
                 const fd = new FormData();
-                if (isAdmin && prestasiForm.siswa_id) fd.append('siswa_id', prestasiForm.siswa_id);
                 fd.append('nama_lomba_kustom', namaLomba);
                 fd.append('tingkat_lomba', prestasiForm.tingkat_lomba);
                 fd.append('capaian_prestasi', capaian);
@@ -264,7 +249,6 @@ export default function PrestasiPage() {
                 body = fd;
             } else {
                 body = {
-                    ...(isAdmin && prestasiForm.siswa_id ? { siswa_id: prestasiForm.siswa_id } : {}),
                     nama_lomba_kustom: namaLomba,
                     tingkat_lomba: prestasiForm.tingkat_lomba,
                     capaian_prestasi: capaian,
@@ -389,11 +373,6 @@ export default function PrestasiPage() {
                     <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-neutral-900 tracking-tight">
                         {isStudent ? 'Prestasi & Sertifikat Saya' : 'Arsip Prestasi Siswa'}
                     </h1>
-                    <p className="text-[11px] sm:text-xs text-neutral-500 mt-0.5 line-clamp-1 sm:line-clamp-none">
-                        {isStudent
-                            ? 'Kelola riwayat pencapaian lomba dan unggah bukti sertifikat kejuaraan Anda'
-                            : 'Pencatatan dan arsip bukti sertifikat kejuaraan lomba yang diraih oleh siswa talenta DTP'}
-                    </p>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                     {isStudent && (
@@ -459,7 +438,6 @@ export default function PrestasiPage() {
                                 <span className="hidden sm:inline">Sertifikat</span>
                             </span>
                         </div>
-                        <p className="hidden sm:block text-[11px] text-neutral-500 mt-0.5">Tercatat dalam basis data DTP</p>
                     </div>
 
                     <div className="px-2 sm:px-4">
@@ -479,7 +457,6 @@ export default function PrestasiPage() {
                                 <span className="hidden sm:inline">Kejuaraan</span>
                             </span>
                         </div>
-                        <p className="hidden sm:block text-[11px] text-neutral-500 mt-0.5">Capaian podium tertinggi siswa</p>
                     </div>
 
                     <div className="px-2 sm:px-4 last:pr-0">
@@ -499,7 +476,6 @@ export default function PrestasiPage() {
                                 <span className="hidden sm:inline">Prestasi</span>
                             </span>
                         </div>
-                        <p className="hidden sm:block text-[11px] text-neutral-500 mt-0.5">Cakupan kompetisi skala besar</p>
                     </div>
                 </div>
             </div>
@@ -659,10 +635,8 @@ export default function PrestasiPage() {
                         title="Belum Ada Prestasi Terdata"
                         description={
                             searchQuery || selectedTingkat !== 'all' || selectedBidang !== 'all'
-                                ? 'Tidak ditemukan data sertifikat prestasi yang sesuai dengan kriteria filter.'
-                                : isStudent
-                                ? 'Belum ada sertifikat kejuaraan yang Anda ajukan. Klik "Tambah Prestasi Baru" untuk mencatat capaian Anda.'
-                                : 'Belum ada data prestasi siswa yang diinputkan ke sistem DTP.'
+                                ? 'Tidak ada prestasi yang sesuai.'
+                                : 'Belum ada prestasi tercatat.'
                         }
                     />
                 </div>
@@ -957,14 +931,9 @@ export default function PrestasiPage() {
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-3.5 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200 overflow-hidden">
                     <div className="bg-white rounded-2xl max-w-lg w-full max-h-[86vh] overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none p-4 sm:p-6 shadow-2xl border border-neutral-200 animate-in zoom-in-95 duration-150">
                         <div className="flex items-center justify-between pb-3 border-b border-neutral-100 mb-4">
-                            <div>
-                                <h3 className="font-bold text-base text-neutral-900">
-                                    {isStudent ? 'Tambah Riwayat Prestasi Siswa' : 'Input Catatan Prestasi Siswa'}
-                                </h3>
-                                <p className="text-xs text-neutral-500 mt-0.5">
-                                    Unggah bukti sertifikat juara lomba atau kompetisi yang telah diraih
-                                </p>
-                            </div>
+                            <h3 className="font-bold text-base text-neutral-900">
+                                {isStudent ? 'Tambah Riwayat Prestasi Siswa' : 'Input Catatan Prestasi Siswa'}
+                            </h3>
                             <button
                                 type="button"
                                 onClick={() => setShowClaimModal(false)}
@@ -987,34 +956,6 @@ export default function PrestasiPage() {
 
                         <form onSubmit={handleSavePrestasi} noValidate className="space-y-3.5 text-xs">
                             {/* Pilihan Siswa (Khusus Admin) */}
-                            {isAdmin && (
-                                <div>
-                                    <label className="font-semibold text-neutral-700 block mb-1">
-                                        Pilih Siswa <span className="text-[#D6001C]">*</span>
-                                    </label>
-                                    <select
-                                        value={prestasiForm.siswa_id}
-                                        onChange={(e) => {
-                                            setPrestasiForm({ ...prestasiForm, siswa_id: e.target.value });
-                                            if (formError?.includes('siswa')) setFormError(null);
-                                        }}
-                                        className={clsx(
-                                            'w-full h-9 px-3 bg-white border rounded-xl outline-none text-xs text-neutral-900 cursor-pointer shadow-2xs transition-colors',
-                                            formError?.includes('siswa')
-                                                ? 'border-red-500 focus:border-red-600'
-                                                : 'border-neutral-200 focus:border-neutral-900'
-                                        )}
-                                    >
-                                        <option value="">-- Pilih Siswa --</option>
-                                        {studentsList.map((st) => (
-                                            <option key={st.id} value={st.id}>
-                                                {st.name}{st.class ? ` (${st.class})` : ''}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                            )}
-
                             {/* Nama Kompetisi */}
                             <div>
                                 <label className="font-semibold text-neutral-700 block mb-1">
@@ -1222,7 +1163,7 @@ export default function PrestasiPage() {
                         </div>
 
                         <p className="text-xs text-neutral-600 leading-relaxed">
-                            Yakin ingin menghapus catatan prestasi <strong className="font-semibold text-neutral-900">{deleteModal.title}</strong>? Tindakan ini tidak dapat dibatalkan.
+                            Hapus prestasi <strong className="font-semibold text-neutral-900">{deleteModal.title}</strong>?
                         </p>
 
                         <div className="flex items-center justify-end gap-2 pt-1">
@@ -1294,7 +1235,11 @@ export default function PrestasiPage() {
                                 Tutup
                             </button>
                             <a
-                                href={previewCert.url}
+                                href={
+                                    previewCert.url.startsWith('data:')
+                                        ? previewCert.url
+                                        : getSafeExternalUrl(previewCert.url) || '#'
+                                }
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-xl text-xs font-bold text-white bg-neutral-900 hover:bg-black transition-colors cursor-pointer"

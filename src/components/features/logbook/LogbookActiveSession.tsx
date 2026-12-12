@@ -298,7 +298,7 @@ export function LogbookActiveSession({
                                         </div>
                                     ) : (
                                         <p className="text-xs text-neutral-500 leading-relaxed">
-                                            Berkas modul untuk sesi ini belum dilampirkan; ikuti arahan praktikum langsung dari pengajar.
+                                            Berkas modul belum dilampirkan.
                                         </p>
                                     )}
                                 </>
@@ -312,7 +312,7 @@ export function LogbookActiveSession({
                                             Belum Ada Modul Khusus Tanggal Ini
                                         </h3>
                                         <p className="text-[13px] md:text-xs text-neutral-500 leading-relaxed">
-                                            Pengajar belum mengunggah modul khusus untuk {formattedActiveSessionDate}. Catat aktivitas praktikum langsung sesuai arahan di kelas/lab.
+                                            Belum ada modul untuk {formattedActiveSessionDate}.
                                         </p>
                                     </div>
 
@@ -448,7 +448,7 @@ export function LogbookActiveSession({
                                                                     />
                                                                     <div className="min-w-0">
                                                                         <p className="text-[13px] md:text-xs font-bold text-neutral-900 truncate">Foto Dokumentasi Lab</p>
-                                                                        <span className="text-xs md:text-[11px] text-neutral-500">Klik untuk melihat foto penuh</span>
+                                                                        <span className="text-xs md:text-[11px] text-neutral-500">Klik untuk perbesar</span>
                                                                     </div>
                                                                 </div>
                                                             ) : submittedMeta?.isFile ? (
@@ -822,7 +822,6 @@ export function LogbookActiveSession({
                                                             >
                                                                 <Camera className="w-5 h-5 text-[#D6001C]" />
                                                                 <span className="text-[13px] font-bold text-neutral-800">Jepret Kamera</span>
-                                                                <span className="text-[11px] text-neutral-400">Kamera perangkat</span>
                                                             </button>
 
                                                             <button
@@ -833,7 +832,6 @@ export function LogbookActiveSession({
                                                             >
                                                                 <ImageIcon className="w-5 h-5 text-neutral-700" />
                                                                 <span className="text-[13px] font-bold text-neutral-800">Pilih Galeri</span>
-                                                                <span className="text-[11px] text-neutral-400">Album perangkat</span>
                                                             </button>
                                                         </div>
 
@@ -859,7 +857,7 @@ export function LogbookActiveSession({
                                                                     : 'Klik untuk unggah, seret file, atau tempel screenshot (Ctrl+V)'}
                                                             </p>
                                                             <p className="text-[11px] text-neutral-400">
-                                                                Mendukung JPG, PNG, atau WebP (dikompres otomatis)
+                                                                JPG, PNG, atau WebP
                                                             </p>
                                                         </div>
                                                     </>
@@ -882,11 +880,10 @@ export function LogbookActiveSession({
                                                     />
                                                 </div>
                                                 {liveArtifactMeta && (
-                                                    <div className="flex items-center justify-between text-xs md:text-[11px] pt-0.5">
+                                                    <div className="flex items-center pt-0.5 text-xs md:text-[11px]">
                                                         <span className={`px-2 py-0.5 rounded border font-semibold ${liveArtifactMeta.color}`}>
                                                             {liveArtifactMeta.label}
                                                         </span>
-                                                        <span className="text-neutral-400 font-mono">Tautan dikenali</span>
                                                     </div>
                                                 )}
                                             </div>
@@ -958,7 +955,7 @@ export function LogbookActiveSession({
                                     Tidak Ada Sesi Praktikum Hari Ini
                                 </h2>
                                 <p className="text-[13px] md:text-xs text-neutral-500 leading-relaxed">
-                                    Sesi berikutnya: <span className="font-semibold text-neutral-800">{nextSessionInfo.label} ({nextSessionInfo.formatted})</span> • 08:00 - 15:00 WIB
+                                    Sesi berikutnya: <span className="font-semibold text-neutral-800">{nextSessionInfo.label} ({nextSessionInfo.formatted})</span> • 13:00 - 15:30 WIB
                                 </p>
                             </div>
                         </div>

@@ -53,9 +53,8 @@ export function UserDeleteModal({
                     <Trash2 className="w-4 h-4" />
                 </div>
                 <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed pt-0.5">
-                    Yakin ingin menghapus{' '}
-                    <strong className="font-semibold text-neutral-900">{userName}</strong>? Tindakan
-                    ini tidak dapat dibatalkan.
+                    Hapus pengguna{' '}
+                    <strong className="font-semibold text-neutral-900">{userName}</strong>?
                 </p>
             </div>
         </Modal>

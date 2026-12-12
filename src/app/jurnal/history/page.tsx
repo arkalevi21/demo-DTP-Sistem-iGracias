@@ -313,11 +313,11 @@ export default function JurnalHistoryPage() {
                     <h1 className="text-xl sm:text-2xl font-black text-neutral-900 tracking-tight">
                         Riwayat Jurnal &amp; Sesi Mengajar
                     </h1>
-                    <p className="text-xs text-neutral-500 mt-0.5">
-                        {isAdmin
-                            ? 'Pantau jurnal sesi Rabu (Guru Internal) dan Kamis (Mentor Industri) di seluruh bidang'
-                            : `Catatan KBM Rabu & Kamis${mentorBidangName ? ` • Bidang ${mentorBidangName}` : ''}`}
-                    </p>
+                    {!isAdmin && mentorBidangName && (
+                        <p className="text-xs text-neutral-500 mt-0.5">
+                            Bidang {mentorBidangName}
+                        </p>
+                    )}
                 </div>
 
                 {!isAdmin && (
@@ -436,8 +436,8 @@ export default function JurnalHistoryPage() {
                 <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 bg-white border-y border-neutral-200/80 p-8 sm:p-12 text-center">
                     <EmptyState
                         icon={BookOpen}
-                        title="Belum Ada Riwayat Jurnal Tersimpan"
-                        description="Data jurnal mengajar dan evaluasi asesmen siswa yang tersimpan akan tercatat rapi di sini."
+                        title="Belum Ada Riwayat Jurnal"
+                        description="Belum ada sesi mengajar tersimpan."
                         actionLabel={isAdmin ? undefined : 'Ke Halaman Jurnal'}
                         onAction={isAdmin ? undefined : () => (window.location.href = '/jurnal')}
                     />

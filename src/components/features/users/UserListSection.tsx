@@ -136,10 +136,7 @@ export function UserListSection({
                                                 <Users className="h-5 w-5" />
                                             </div>
                                             <p className="text-sm font-semibold text-neutral-800">
-                                                Data belum ada, silakan tambahkan data pengguna
-                                            </p>
-                                            <p className="text-xs text-neutral-500 mt-1 leading-relaxed">
-                                                Gunakan tombol &ldquo;Tambah User&rdquo; untuk input manual atau &ldquo;Impor .xlsx/.csv&rdquo; untuk impor massal.
+                                                Belum ada data pengguna
                                             </p>
                                             <div className="flex items-center gap-2 mt-4">
                                                 <button
@@ -166,7 +163,7 @@ export function UserListSection({
                         ) : filteredUsers.length === 0 ? (
                             <tr>
                                 <td colSpan={6} className="py-12 text-center text-neutral-400">
-                                    Tidak ada pengguna yang sesuai dengan pencarian atau filter.
+                                    Tidak ada pengguna ditemukan.
                                 </td>
                             </tr>
                         ) : (
@@ -266,10 +263,10 @@ export function UserListSection({
                                                 ) : user.role === 'internal_mentor' ? (
                                                     <>
                                                         <p className="font-medium text-neutral-900 text-xs lg:text-[13px] truncate">
-                                                            {subjectName || 'Pengajar Internal DTP'}
+                                                            {subjectName || 'Guru Internal DTP'}
                                                         </p>
                                                         <p className="text-[11px] text-neutral-500 mt-0.5">
-                                                            Pengajar Internal (Rabu)
+                                                            Guru Internal (Rabu)
                                                         </p>
                                                     </>
                                                 ) : (
@@ -380,10 +377,7 @@ export function UserListSection({
                         <div className="p-8 text-center text-neutral-500 text-xs flex flex-col items-center justify-center">
                             <Users className="h-8 w-8 text-neutral-300 mb-2" />
                             <p className="font-semibold text-neutral-800">
-                                Data belum ada, silakan tambahkan data pengguna
-                            </p>
-                            <p className="text-[11px] text-neutral-400 mt-1 max-w-xs">
-                                Gunakan tombol + Tambah atau menu ••• untuk Impor Excel/CSV.
+                                Belum ada data pengguna
                             </p>
                         </div>
                     )

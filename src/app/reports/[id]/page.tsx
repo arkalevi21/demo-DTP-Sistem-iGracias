@@ -79,7 +79,7 @@ export default function SubjectReportDetailPage() {
             <div className="max-w-4xl mx-auto py-16 text-center space-y-4">
                 <EmptyState
                     title="Bidang Keahlian Tidak Ditemukan"
-                    description="Data bidang keahlian tidak ditemukan atau telah dihapus."
+                    description="Bidang tidak ditemukan."
                 />
                 <Button
                     variant="secondary"
@@ -155,7 +155,13 @@ export default function SubjectReportDetailPage() {
             st.identifier || '-',
             st.class || '-',
             subject.name,
-            st.kategori_mapping || 'belum_dipetakan',
+            st.kategori_mapping === 'fast'
+                ? 'Melampaui Target'
+                : st.kategori_mapping === 'middle'
+                ? 'Sesuai Target'
+                : st.kategori_mapping === 'slow'
+                ? 'Perlu Pendampingan'
+                : 'Belum Dinilai',
             st.attendance !== null && st.attendance !== undefined ? `${st.attendance}%` : '-',
         ]);
         const slug = (subject.code || subject.name || 'bidang').toLowerCase().replace(/[^a-z0-9]+/g, '_');
@@ -331,21 +337,21 @@ export default function SubjectReportDetailPage() {
                                 <div
                                     style={{ width: `${fastPercent}%` }}
                                     className="bg-emerald-500 transition-all duration-300"
-                                    title={`Progres Cepat: ${fastCount} siswa`}
+                                    title={`Melampaui Target: ${fastCount} siswa`}
                                 />
                             )}
                             {middlePercent > 0 && (
                                 <div
                                     style={{ width: `${middlePercent}%` }}
-                                    className="bg-blue-500 transition-all duration-300"
-                                    title={`Menengah: ${middleCount} siswa`}
+                                    className="bg-neutral-700 transition-all duration-300"
+                                    title={`Sesuai Target: ${middleCount} siswa`}
                                 />
                             )}
                             {slowPercent > 0 && (
                                 <div
                                     style={{ width: `${slowPercent}%` }}
-                                    className="bg-amber-500 transition-all duration-300"
-                                    title={`Pendampingan: ${slowCount} siswa`}
+                                    className="bg-[#D6001C] transition-all duration-300"
+                                    title={`Perlu Pendampingan: ${slowCount} siswa`}
                                 />
                             )}
                             {totalStudents === 0 && <div className="w-full bg-neutral-200" />}
@@ -379,7 +385,7 @@ export default function SubjectReportDetailPage() {
                                 className="p-3 rounded-xl border border-neutral-200/80 bg-neutral-50/50 hover:bg-neutral-100/70 text-left transition-colors flex items-center justify-between cursor-pointer"
                             >
                                 <div className="flex items-center gap-2">
-                                    <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
+                                    <span className="w-2 h-2 rounded-full bg-neutral-700 shrink-0" />
                                     <span className="text-xs font-semibold text-neutral-700">Sesuai Target</span>
                                 </div>
                                 <div className="font-mono text-xs font-bold text-neutral-900">
@@ -396,7 +402,7 @@ export default function SubjectReportDetailPage() {
                                 className="p-3 rounded-xl border border-neutral-200/80 bg-neutral-50/50 hover:bg-neutral-100/70 text-left transition-colors flex items-center justify-between cursor-pointer"
                             >
                                 <div className="flex items-center gap-2">
-                                    <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+                                    <span className="w-2 h-2 rounded-full bg-[#D6001C] shrink-0" />
                                     <span className="text-xs font-semibold text-neutral-700">Perlu Pendampingan</span>
                                 </div>
                                 <div className="font-mono text-xs font-bold text-neutral-900">

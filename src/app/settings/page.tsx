@@ -81,21 +81,23 @@ export default function SettingsPage() {
                 const userId = currentUser.id || currentUser.id_user;
                 const username = currentUser.username;
 
-                try {
-                    if (userId) {
-                        dbUser = await userService.getById(String(userId)).catch(() => null);
+                if (currentUser.role !== 'student') {
+                    try {
+                        if (userId) {
+                            dbUser = await userService.getById(String(userId)).catch(() => null);
+                        }
+                        if (!dbUser && username) {
+                            const allUsers = await userService.getAll().catch(() => []);
+                            dbUser = allUsers.find(
+                                (u) =>
+                                    (u.username && u.username.toLowerCase() === username.toLowerCase()) ||
+                                    String(u.id) === String(userId) ||
+                                    String(u.id_user) === String(userId)
+                            ) || null;
+                        }
+                    } catch {
+                        // Fallback
                     }
-                    if (!dbUser && username) {
-                        const allUsers = await userService.getAll().catch(() => []);
-                        dbUser = allUsers.find(
-                            (u) =>
-                                (u.username && u.username.toLowerCase() === username.toLowerCase()) ||
-                                String(u.id) === String(userId) ||
-                                String(u.id_user) === String(userId)
-                        ) || null;
-                    }
-                } catch {
-                    // Fallback
                 }
 
                 const resolvedNomorInduk =
@@ -122,7 +124,7 @@ export default function SettingsPage() {
                 setProfileData({
                     name: merged.nama_lengkap || merged.name || '',
                     username: merged.username || '',
-                    email: merged.email || `${merged.username || 'user'}@dtp.sch.id`,
+                    email: merged.email || '',
                 });
             }
         } catch {
@@ -305,9 +307,9 @@ export default function SettingsPage() {
     };
 
     const displayName = user?.nama_lengkap || user?.name || (
-        currentRole === 'admin' ? 'Administrator' :
-        currentRole === 'industry_mentor' ? 'Pengajar Industri' :
-        currentRole === 'internal_mentor' ? 'Pengajar Internal' : 'Siswa'
+        currentRole === 'admin' ? 'Admin DTP' :
+        currentRole === 'industry_mentor' ? 'Mentor Industri' :
+        currentRole === 'internal_mentor' ? 'Guru Internal' : 'Siswa'
     );
 
     const displayIdentifier =
@@ -349,15 +351,12 @@ export default function SettingsPage() {
                     <h1 className="text-xl sm:text-2xl font-extrabold text-neutral-900 tracking-tight">
                         Pengaturan Akun
                     </h1>
-                    <p className="text-xs text-neutral-500 mt-0.5">
-                        Kelola data profil pribadi, data akademik, dan keamanan akun Anda.
-                    </p>
                 </div>
                 <div className="flex items-center gap-2">
                     <span className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-neutral-100 text-neutral-700 font-bold border border-neutral-200/70">
-                        {currentRole === 'admin' ? 'Super Admin' :
-                         currentRole === 'industry_mentor' ? 'Pengajar Industri' :
-                         currentRole === 'internal_mentor' ? 'Pengajar Internal' : 'Siswa DTP'}
+                        {currentRole === 'admin' ? 'Admin DTP' :
+                         currentRole === 'industry_mentor' ? 'Mentor Industri' :
+                         currentRole === 'internal_mentor' ? 'Guru Internal' : 'Siswa DTP'}
                     </span>
                 </div>
             </div>
@@ -401,7 +400,7 @@ export default function SettingsPage() {
                         </div>
 
                         <p className="text-xs text-neutral-600 leading-relaxed">
-                            Yakin ingin keluar? Anda perlu login kembali dengan username dan kata sandi untuk masuk ke sistem.
+                            Anda perlu masuk kembali untuk mengakses sistem.
                         </p>
 
                         <div className="flex items-center justify-end gap-2 pt-1">
@@ -473,9 +472,9 @@ export default function SettingsPage() {
                                 <div className="mt-1.5 flex items-center gap-1.5">
                                     <span className="w-1.5 h-1.5 rounded-full bg-[#D6001C] shrink-0" />
                                     <span className="text-[11px] font-bold text-neutral-700">
-                                        {currentRole === 'admin' ? 'Super Admin' :
-                                         currentRole === 'industry_mentor' ? 'Pengajar Industri' :
-                                         currentRole === 'internal_mentor' ? 'Pengajar Internal' : 'Siswa DTP'}
+                                        {currentRole === 'admin' ? 'Admin DTP' :
+                                         currentRole === 'industry_mentor' ? 'Mentor Industri' :
+                                         currentRole === 'internal_mentor' ? 'Guru Internal' : 'Siswa DTP'}
                                     </span>
                                 </div>
                             </div>
@@ -483,7 +482,7 @@ export default function SettingsPage() {
 
                         {photoPreview && (
                             <div className="p-2.5 rounded-xl bg-neutral-100 text-neutral-800 text-[11px] flex items-center justify-between gap-2">
-                                <span>Foto baru dipilih. Klik &ldquo;Simpan Perubahan&rdquo; untuk menerapkan.</span>
+                                <span>Foto baru dipilih. Simpan untuk menerapkan.</span>
                                 <button
                                     type="button"
                                     onClick={() => {
@@ -562,14 +561,9 @@ export default function SettingsPage() {
 
                     {/* Sesi & Logout Card */}
                     <div className="bg-white rounded-2xl border border-neutral-200/90 p-4 shadow-2xs space-y-3">
-                        <div className="space-y-0.5">
-                            <span className="text-[11px] font-bold text-neutral-700 uppercase tracking-wider block">
-                                Sesi Akun
-                            </span>
-                            <p className="text-[11px] text-neutral-500 leading-relaxed">
-                                Akun Anda sedang login aktif di browser ini.
-                            </p>
-                        </div>
+                        <span className="text-[11px] font-bold text-neutral-700 uppercase tracking-wider block">
+                            Sesi Akun
+                        </span>
                         <button
                             type="button"
                             onClick={() => setShowLogoutModal(true)}
@@ -592,9 +586,6 @@ export default function SettingsPage() {
                                     <h2 className="text-sm sm:text-base font-bold text-neutral-900">
                                         Data Profil Pengguna
                                     </h2>
-                                    <p className="text-xs text-neutral-500 mt-0.5">
-                                        Perbarui nama lengkap dan nama pengguna Anda.
-                                    </p>
                                 </div>
 
                                 <form onSubmit={handleSaveProfile} noValidate className="space-y-4">
@@ -672,9 +663,6 @@ export default function SettingsPage() {
                                     <h2 className="text-sm sm:text-base font-bold text-neutral-900">
                                         Informasi Akademik &amp; Data Akun
                                     </h2>
-                                    <p className="text-xs text-neutral-500 mt-0.5">
-                                        Data resmi akun Anda yang terdaftar di sistem SMK Telkom Sidoarjo.
-                                    </p>
                                 </div>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -718,9 +706,9 @@ export default function SettingsPage() {
                                         <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200/70 space-y-1">
                                             <span className="text-neutral-500 text-[11px] font-medium block">Peran Sistem</span>
                                             <span className="font-bold text-neutral-900 text-sm block">
-                                                {currentRole === 'admin' ? 'Super Admin' :
-                                                 currentRole === 'industry_mentor' ? 'Pengajar Industri' :
-                                                 currentRole === 'internal_mentor' ? 'Pengajar Internal' : 'Siswa DTP'}
+                                                {currentRole === 'admin' ? 'Admin DTP' :
+                                                 currentRole === 'industry_mentor' ? 'Mentor Industri' :
+                                                 currentRole === 'internal_mentor' ? 'Guru Internal' : 'Siswa DTP'}
                                             </span>
                                         </div>
                                     )}
@@ -736,9 +724,6 @@ export default function SettingsPage() {
                                 <h2 className="text-sm sm:text-base font-bold text-neutral-900">
                                     Pembaruan Kata Sandi
                                 </h2>
-                                <p className="text-xs text-neutral-500 mt-0.5">
-                                    Pastikan kata sandi baru Anda kuat dan sulit ditebak untuk melindungi akses akun.
-                                </p>
                             </div>
 
                             <form onSubmit={handleSavePassword} noValidate className="space-y-4 max-w-xl">
@@ -815,10 +800,9 @@ export default function SettingsPage() {
                                     </div>
                                 </div>
 
-                                <div className="p-3 rounded-xl bg-neutral-50 border border-neutral-200/80 text-[11px] text-neutral-600 space-y-1">
-                                    <span className="font-bold text-neutral-800 block">Saran Keamanan Kata Sandi:</span>
-                                    <p>Gunakan kombinasi minimal 6-8 karakter dengan gabungan huruf besar, angka, dan simbol.</p>
-                                </div>
+                                <p className="text-[11px] text-neutral-500">
+                                    Minimal 6 karakter; kombinasikan huruf, angka, dan simbol.
+                                </p>
 
                                 <div className="pt-2 flex justify-end">
                                     <button
@@ -827,7 +811,7 @@ export default function SettingsPage() {
                                         className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 h-9.5 px-5 rounded-xl bg-[#D6001C] hover:bg-[#B80018] active:scale-[0.98] text-white text-xs font-semibold shadow-xs transition-all cursor-pointer disabled:opacity-50"
                                     >
                                         {isSavingPassword ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lock className="w-3.5 h-3.5" />}
-                                        <span>{isSavingPassword ? 'Memperbarui...' : 'Update Password'}</span>
+                                        <span>{isSavingPassword ? 'Memperbarui...' : 'Perbarui Kata Sandi'}</span>
                                     </button>
                                 </div>
                             </form>

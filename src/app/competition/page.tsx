@@ -442,9 +442,6 @@ export default function CompetitionPage() {
                     <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-neutral-900 tracking-tight">
                         {isAdmin ? 'Kelola Info Lomba' : 'Info Kompetisi & Lomba'}
                     </h1>
-                    <p className="text-[11px] sm:text-xs text-neutral-500 mt-0.5 line-clamp-1 sm:line-clamp-none">
-                        Pusat informasi kompetisi teknologi, Hackathon, dan sertifikasi keahlian industri
-                    </p>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                     {isAdmin && (
@@ -484,7 +481,6 @@ export default function CompetitionPage() {
                             </span>
                             <span className="text-[10px] sm:text-xs text-neutral-500 ml-1 sm:ml-1.5 font-medium">Lomba</span>
                         </div>
-                        <p className="hidden sm:block text-[11px] text-neutral-500 mt-0.5">Terdaftar pada sistem DTP</p>
                     </div>
 
                     <div className="px-2 sm:px-4">
@@ -501,7 +497,6 @@ export default function CompetitionPage() {
                             </span>
                             <span className="text-[10px] sm:text-xs text-neutral-500 ml-1 sm:ml-1.5 font-medium">Lomba</span>
                         </div>
-                        <p className="hidden sm:block text-[11px] text-neutral-500 mt-0.5">Batas waktu belum berakhir</p>
                     </div>
 
                     <div className="px-2 sm:px-4 last:pr-0">
@@ -518,7 +513,6 @@ export default function CompetitionPage() {
                             </span>
                             <span className="text-[10px] sm:text-xs text-neutral-500 ml-1 sm:ml-1.5 font-medium">Lomba</span>
                         </div>
-                        <p className="hidden sm:block text-[11px] text-neutral-500 mt-0.5">Tingkat provinsi, nasional &amp; global</p>
                     </div>
                 </div>
             </div>
@@ -594,7 +588,6 @@ export default function CompetitionPage() {
                         <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                         <span className="text-[11px] sm:text-xs text-neutral-600 truncate">
                             Bidang: <strong className="text-neutral-900 font-semibold">{userBidang.name}</strong>
-                            <span className="hidden sm:inline text-neutral-400"> • Lomba relevan diprioritaskan di atas</span>
                         </span>
                     </div>
                     <button
@@ -628,12 +621,10 @@ export default function CompetitionPage() {
                         title="Belum Ada Info Lomba"
                         description={
                             onlyRelevantBidang
-                                ? `Belum ada info lomba yang cocok dengan bidang ${userBidang?.name || 'Anda'}. Matikan filter "Sesuai Bidang" untuk melihat semua kompetisi.`
+                                ? `Belum ada lomba untuk bidang ${userBidang?.name || 'Anda'}.`
                                 : searchQuery || statusFilter !== 'all'
-                                ? 'Tidak ada kompetisi yang cocok dengan kriteria pencarian.'
-                                : isAdmin
-                                ? 'Tambahkan informasi kompetisi baru melalui tombol "Tambah Info Lomba".'
-                                : 'Belum ada informasi lomba aktif saat ini dari pengajar atau admin.'
+                                ? 'Tidak ada lomba yang cocok.'
+                                : 'Belum ada info lomba.'
                         }
                     />
                 ) : (
@@ -717,7 +708,7 @@ export default function CompetitionPage() {
 
                                                 <Link href={detailHref} className="block">
                                                     <h3 className="font-bold text-neutral-900 text-sm leading-snug line-clamp-2">
-                                                        {c.title}
+                                                        {c.title || c.judul_lomba}
                                                     </h3>
                                                 </Link>
 
@@ -770,7 +761,7 @@ export default function CompetitionPage() {
                                                 {posterSrc ? (
                                                     <Image
                                                         src={posterSrc}
-                                                        alt={c.title}
+                                                        alt={c.title || c.judul_lomba || 'Poster Kompetisi'}
                                                         fill
                                                         unoptimized
                                                         className="object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
@@ -828,7 +819,7 @@ export default function CompetitionPage() {
 
                                             <div className="p-4">
                                                 <h3 className="font-bold text-neutral-900 text-sm lg:text-base mb-1 line-clamp-1">
-                                                    {c.title}
+                                                    {c.title || c.judul_lomba}
                                                 </h3>
                                                 {descText && (
                                                     <p className="text-xs text-neutral-500 line-clamp-2 leading-relaxed mb-2.5">
@@ -892,18 +883,11 @@ export default function CompetitionPage() {
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-3.5 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200 overflow-hidden">
                     <div className="bg-white rounded-2xl max-w-lg w-full max-h-[86vh] overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none p-4 sm:p-6 shadow-2xl border border-neutral-200 animate-in zoom-in-95 duration-150">
                         <div className="flex items-center justify-between pb-3 border-b border-neutral-100 mb-4">
-                            <div>
-                                <h3 className="font-bold text-base text-neutral-900">
-                                    {modalState.mode === 'create'
-                                        ? 'Tambah Info Lomba Baru'
-                                        : 'Edit Informasi Lomba'}
-                                </h3>
-                                <p className="text-xs text-neutral-500 mt-0.5">
-                                    {modalState.mode === 'create'
-                                        ? 'Lengkapi data kompetisi resmi untuk siswa talenta DTP'
-                                        : 'Perbarui detail data kompetisi yang terdaftar'}
-                                </p>
-                            </div>
+                            <h3 className="font-bold text-base text-neutral-900">
+                                {modalState.mode === 'create'
+                                    ? 'Tambah Info Lomba Baru'
+                                    : 'Edit Informasi Lomba'}
+                            </h3>
                             <button
                                 type="button"
                                 onClick={() => setModalState({ isOpen: false, mode: 'create' })}

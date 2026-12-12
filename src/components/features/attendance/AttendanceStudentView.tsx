@@ -141,11 +141,11 @@ export function AttendanceStudentView({
     const handleSendCorrection = async (presensiId: string) => {
         const trimmed = correctionReason.trim();
         if (!trimmed) {
-            setCorrectionError('Alasan koreksi kehadiran wajib diisi sebelum mengirim pengajuan.');
+            setCorrectionError('Alasan koreksi wajib diisi.');
             return;
         }
         if (trimmed.length < 3) {
-            setCorrectionError('Alasan koreksi minimal 3 karakter agar pengajar dapat meninjau alasan Anda.');
+            setCorrectionError('Alasan koreksi minimal 3 karakter.');
             return;
         }
         if (!onSubmitCorrection) return;
@@ -387,16 +387,12 @@ export function AttendanceStudentView({
                 </div>
 
                 {displayedConductedCount === 0 && (
-                    <div className="flex items-center gap-2.5 py-2.5 px-3 bg-neutral-50 border border-neutral-200/80 rounded-xl text-xs text-neutral-600">
+                    <div className="flex items-center gap-2 py-2 px-3 bg-neutral-50 border border-neutral-200/80 rounded-xl text-xs text-neutral-600">
                         <Info className="w-4 h-4 text-neutral-500 shrink-0" />
                         <span>
-                            {periodMode === 'monthly' ? (
-                                <>
-                                    Belum ada catatan presensi di bulan <strong>{activeMonth.label}</strong>.
-                                </>
-                            ) : (
-                                'Belum ada catatan presensi pada periode semester ini.'
-                            )}
+                            {periodMode === 'monthly'
+                                ? `Belum ada presensi di ${activeMonth.label}.`
+                                : 'Belum ada presensi semester ini.'}
                         </span>
                     </div>
                 )}
@@ -507,14 +503,9 @@ export function AttendanceStudentView({
 
                                 {isEditingThis && item.id_presensi && (
                                     <div className="ml-0 sm:ml-[62px] bg-neutral-50/80 border border-neutral-200/90 rounded-xl p-3.5 space-y-2.5">
-                                        <div className="flex items-center justify-between gap-2">
-                                            <label className="text-xs font-bold text-neutral-800">
-                                                Alasan Koreksi Kehadiran
-                                            </label>
-                                            <span className="text-[11px] text-neutral-500">
-                                                Dikirim ke Pengajar &amp; Admin
-                                            </span>
-                                        </div>
+                                        <label className="text-xs font-bold text-neutral-800 block">
+                                            Alasan Koreksi Kehadiran
+                                        </label>
                                         {correctionError && (
                                             <p role="alert" className="text-xs font-medium text-[#D6001C]">
                                                 {correctionError}

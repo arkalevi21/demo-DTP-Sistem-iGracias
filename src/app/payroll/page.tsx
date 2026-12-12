@@ -354,8 +354,10 @@ export default function PayrollPage() {
             return;
         }
 
-        if (!payModal.file && !payModal.item.bukti_transfer_url) {
-            const msg = 'Harap unggah berkas bukti transfer (JPG, PNG, atau PDF).';
+        if (!payModal.file) {
+            const msg = payModal.item.bukti_transfer_url
+                ? 'Pilih berkas bukti transfer pengganti (JPG, PNG, atau PDF) terlebih dahulu.'
+                : 'Harap unggah berkas bukti transfer (JPG, PNG, atau PDF).';
             setPayModal((prev) => ({ ...prev, error: msg }));
             showToast(msg, 'error');
             return;
@@ -529,13 +531,8 @@ export default function PayrollPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 pt-0.5 sm:pt-1">
                 <div className="hidden md:block">
                     <h1 className="text-xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
-                        {isAdmin ? 'Honor Pengajar Industri' : 'Honorarium Saya'}
+                        {isAdmin ? 'Honor Mentor Industri' : 'Honorarium Saya'}
                     </h1>
-                    <p className="text-xs text-neutral-500 mt-0.5">
-                        {isAdmin
-                            ? 'Rekap sesi mengajar, persetujuan honor, dan bukti transfer bank.'
-                            : 'Rincian sesi mengajar industri, slip honor bulanan, dan status pembayaran.'}
-                    </p>
                 </div>
                 <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
                     {isAdmin && (
@@ -658,9 +655,6 @@ export default function PayrollPage() {
                                 Rp {totalHonor.toLocaleString('id-ID')}
                             </span>
                         </div>
-                        <p className="hidden sm:block text-xs text-neutral-500 truncate mt-0.5">
-                            Periode {selectedMonth}
-                        </p>
                     </div>
 
                     {/* Metric 2: Sesi Selesai */}
@@ -674,25 +668,23 @@ export default function PayrollPage() {
                             </span>
                             <span className="text-xs text-neutral-500 font-medium hidden sm:inline">Sesi</span>
                         </div>
-                        <p className="hidden sm:block text-xs text-neutral-500 truncate mt-0.5">
-                            Dari Jurnal Kelas
-                        </p>
                     </div>
 
-                    {/* Metric 3: Pengajar Aktif */}
+                    {/* Metric 3: Pengajar Aktif (Admin) / Total Sesi (Mentor) */}
                     <div className="px-2 sm:px-4 last:pr-0 min-w-0">
                         <span className="text-[11px] font-bold text-neutral-700 uppercase tracking-wider block truncate">
-                            Pengajar Aktif
+                            {isAdmin ? 'Pengajar Aktif' : 'Total Sesi Mengajar'}
                         </span>
                         <div className="flex items-baseline gap-1 sm:gap-2 mt-0.5">
                             <span className="text-base sm:text-xl md:text-2xl font-black font-mono text-neutral-900 tracking-tight">
-                                {industryMentors.length}
+                                {isAdmin
+                                    ? industryMentors.length
+                                    : payrollList.reduce((acc, p) => acc + (p.sessions || 0), 0)}
                             </span>
-                            <span className="text-xs text-neutral-500 font-medium hidden sm:inline">Mentor</span>
+                            <span className="text-xs text-neutral-500 font-medium hidden sm:inline">
+                                {isAdmin ? 'Mentor' : 'Sesi'}
+                            </span>
                         </div>
-                        <p className="hidden sm:block text-xs text-neutral-500 truncate mt-0.5">
-                            Industri DTP
-                        </p>
                     </div>
                 </div>
             </div>
@@ -742,8 +734,8 @@ export default function PayrollPage() {
                 <div className="bg-white rounded-2xl border border-neutral-200/90 p-8 text-center space-y-4 shadow-2xs">
                     <EmptyState
                         icon={Coins}
-                        title={`Tidak Ada Data Payroll (${statusFilter.toUpperCase()})`}
-                        description={`Belum ada data honorarium pengajar industri pada status ini untuk periode ${selectedMonth}.`}
+                        title="Belum Ada Data Payroll"
+                        description={`Belum ada data honor untuk ${selectedMonth}.`}
                     />
                     {isAdmin && payrollList.length === 0 && (
                         <button
@@ -1008,7 +1000,7 @@ export default function PayrollPage() {
                         <table className="w-full text-left text-xs whitespace-nowrap border-collapse">
                             <thead className="border-b border-neutral-200 text-neutral-500 uppercase text-[11px] tracking-wider font-bold bg-neutral-50/75">
                                 <tr>
-                                    <th className="py-2.5 sm:py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-2">Pengajar Industri</th>
+                                    <th className="py-2.5 sm:py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-2">Mentor Industri</th>
                                     <th className="py-2.5 sm:py-3 px-2 text-center">Sesi</th>
                                     <th className="py-2.5 sm:py-3 px-2 text-right">Tarif / Sesi</th>
                                     <th className="py-2.5 sm:py-3 px-2 text-right">Total Netto</th>

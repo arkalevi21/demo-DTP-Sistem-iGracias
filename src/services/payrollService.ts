@@ -57,13 +57,14 @@ export const payrollService = {
                         catatan_pembayaran: optStr(p.catatan_pembayaran) ?? null,
                         status_sanggahan: (optStr(p.status_sanggahan) || 'none') as PayrollItem['status_sanggahan'],
                         catatan_sanggahan: optStr(p.catatan_sanggahan) ?? null,
+                        bukti_sanggahan_url: optStr(p.bukti_sanggahan_url) ?? null,
                         tanggapan_admin_sanggahan: optStr(p.tanggapan_admin_sanggahan) ?? null,
                         tanggal_sanggahan: optStr(p.tanggal_sanggahan) ?? null,
                         periode_bulan: optStr(p.periode_bulan),
                     };
                 });
-            } catch {
-                // fallback
+            } catch (err) {
+                throw err;
             }
         }
         return EMPTY_PAYROLL_DATA;

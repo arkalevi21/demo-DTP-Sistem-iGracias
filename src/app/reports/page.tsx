@@ -158,9 +158,6 @@ export default function ReportsPage() {
                     <h1 className="text-xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
                         Laporan Bidang
                     </h1>
-                    <p className="text-xs text-neutral-500 mt-0.5">
-                        Rekap kurikulum, partisipasi siswa, dan kesiapan industri per bidang DTP.
-                    </p>
                 </div>
 
                 {/* Search Bar & Export CSV */}
@@ -209,7 +206,6 @@ export default function ReportsPage() {
                             <span className="text-xl sm:text-3xl font-bold font-mono text-neutral-900 tracking-tight">{totalSubjects}</span>
                             <span className="text-xs text-neutral-700 font-medium">Bidang</span>
                         </div>
-                        <p className="text-[11px] text-neutral-600 mt-0.5 truncate">Kompetensi DTP aktif</p>
                     </div>
 
                     <div className="p-3 sm:p-3.5 lg:p-0 lg:px-4 rounded-xl lg:rounded-none bg-neutral-50/70 lg:bg-transparent border border-neutral-200/80 lg:border-0 min-w-0">
@@ -221,7 +217,6 @@ export default function ReportsPage() {
                             <span className="text-xl sm:text-3xl font-bold font-mono text-neutral-900 tracking-tight">{studentsInSubjects}</span>
                             <span className="text-xs text-neutral-700 font-medium">Siswa</span>
                         </div>
-                        <p className="text-[11px] text-neutral-600 mt-0.5 truncate">Terpetakan di bidang</p>
                     </div>
 
                     <div className="p-3 sm:p-3.5 lg:p-0 lg:px-4 rounded-xl lg:rounded-none bg-neutral-50/70 lg:bg-transparent border border-neutral-200/80 lg:border-0 min-w-0">
@@ -243,7 +238,6 @@ export default function ReportsPage() {
                                 {globalAvgAttendance !== null ? `${globalAvgAttendance}%` : '—'}
                             </span>
                         </div>
-                        <p className="text-[11px] text-neutral-600 mt-0.5 truncate">Kehadiran program</p>
                     </div>
 
                     <div className="p-3 sm:p-3.5 lg:p-0 lg:pl-4 rounded-xl lg:rounded-none bg-neutral-50/70 lg:bg-transparent border border-neutral-200/80 lg:border-0 min-w-0">
@@ -255,7 +249,6 @@ export default function ReportsPage() {
                             <span className="text-xl sm:text-3xl font-bold font-mono text-neutral-900 tracking-tight">{totalMaterials}</span>
                             <span className="text-xs text-neutral-700 font-medium">Materi</span>
                         </div>
-                        <p className="text-[11px] text-neutral-600 mt-0.5 truncate">Tersedia untuk sesi</p>
                     </div>
                 </div>
             </div>
@@ -265,7 +258,7 @@ export default function ReportsPage() {
                 <div className="bg-white rounded-2xl border border-neutral-200/90 p-8 text-center">
                     <EmptyState
                         title="Bidang Tidak Ditemukan"
-                        description="Tidak ada data bidang kompetensi yang cocok dengan pencarian Anda."
+                        description="Tidak ada bidang yang cocok."
                     />
                 </div>
             ) : (
@@ -336,22 +329,22 @@ export default function ReportsPage() {
                                                     {mid > 0 && (
                                                         <div
                                                             style={{ width: `${(mid / subStudents.length) * 100}%` }}
-                                                            className="bg-blue-500"
+                                                            className="bg-neutral-700"
                                                         />
                                                     )}
                                                     {slow > 0 && (
                                                         <div
                                                             style={{ width: `${(slow / subStudents.length) * 100}%` }}
-                                                            className="bg-amber-500"
+                                                            className="bg-[#D6001C]"
                                                         />
                                                     )}
                                                 </div>
                                                 <div className="text-xs font-mono text-neutral-500 flex items-center justify-end gap-1">
-                                                    <span className="text-emerald-700 font-bold">{fast}C</span>
+                                                    <span className="text-emerald-700 font-bold">{fast}M</span>
                                                     <span className="text-neutral-300">•</span>
-                                                    <span className="text-blue-700 font-medium">{mid}M</span>
+                                                    <span className="text-neutral-700 font-medium">{mid}S</span>
                                                     <span className="text-neutral-300">•</span>
-                                                    <span className="text-amber-700 font-medium">{slow}P</span>
+                                                    <span className="text-[#D6001C] font-medium">{slow}P</span>
                                                 </div>
                                             </div>
                                         ) : (
@@ -447,30 +440,30 @@ export default function ReportsPage() {
                                                                 <div
                                                                     style={{ width: `${(fast / subStudents.length) * 100}%` }}
                                                                     className="bg-emerald-500"
-                                                                    title={`Cepat: ${fast}`}
+                                                                    title={`Melampaui Target: ${fast}`}
                                                                 />
                                                             )}
                                                             {mid > 0 && (
                                                                 <div
                                                                     style={{ width: `${(mid / subStudents.length) * 100}%` }}
-                                                                    className="bg-blue-500"
-                                                                    title={`Menengah: ${mid}`}
+                                                                    className="bg-neutral-700"
+                                                                    title={`Sesuai Target: ${mid}`}
                                                                 />
                                                             )}
                                                             {slow > 0 && (
                                                                 <div
                                                                     style={{ width: `${(slow / subStudents.length) * 100}%` }}
-                                                                    className="bg-amber-500"
-                                                                    title={`Pendampingan: ${slow}`}
+                                                                    className="bg-[#D6001C]"
+                                                                    title={`Perlu Pendampingan: ${slow}`}
                                                                 />
                                                             )}
                                                         </div>
                                                         <div className="flex items-center justify-between text-xs font-mono">
-                                                            <span className="font-bold text-emerald-700">{fast}C</span>
+                                                            <span className="font-bold text-emerald-700" title="Melampaui Target">{fast}M</span>
                                                             <span className="text-neutral-300">•</span>
-                                                            <span className="font-medium text-blue-700">{mid}M</span>
+                                                            <span className="font-medium text-neutral-700" title="Sesuai Target">{mid}S</span>
                                                             <span className="text-neutral-300">•</span>
-                                                            <span className="font-medium text-amber-700">{slow}P</span>
+                                                            <span className="font-medium text-[#D6001C]" title="Perlu Pendampingan">{slow}P</span>
                                                         </div>
                                                     </div>
                                                 ) : (

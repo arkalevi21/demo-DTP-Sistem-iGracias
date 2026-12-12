@@ -117,7 +117,7 @@ export const InternalMentorDashboard: React.FC = () => {
         };
     }, []);
 
-    const mentorName = user?.nama_lengkap || user?.name || 'Pengajar Internal';
+    const mentorName = user?.nama_lengkap || user?.name || 'Guru Internal';
     const rawUserBidangName =
         user?.bidang?.nama_bidang || user?.bidang_kompetensi?.nama_bidang || user?.subject || '';
     const mentorBidangObj = subjects.find(
@@ -416,7 +416,7 @@ export const InternalMentorDashboard: React.FC = () => {
         >
             <MentorCheckInModal
                 isOpen={showCheckInModal}
-                roleLabel="Pengajar Internal"
+                roleLabel="Guru Internal"
                 mentorName={mentorName}
                 mentorBidang={mentorBidang}
                 scheduleText="Setiap Rabu • 13:00 - 15:30 WIB"
@@ -727,7 +727,7 @@ export const InternalMentorDashboard: React.FC = () => {
 
                         {mentorTodoItems.length === 0 ? (
                             <p className="text-xs text-neutral-600 py-1">
-                                Semua jurnal, materi, dan presensi kelas aman.
+                                Tidak ada tugas tertunda.
                             </p>
                         ) : (
                             <div className="divide-y divide-neutral-100 border-y border-neutral-100">
@@ -772,7 +772,7 @@ export const InternalMentorDashboard: React.FC = () => {
 
                         {attentionLogbookStudents.length === 0 ? (
                             <p className="text-xs text-neutral-600 py-2">
-                                Belum ada laporan kendala dari logbook siswa.
+                                Belum ada kendala siswa.
                             </p>
                         ) : (
                             <div className="space-y-2">

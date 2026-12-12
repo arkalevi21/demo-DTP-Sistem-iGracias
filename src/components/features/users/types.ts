@@ -26,8 +26,8 @@ export interface UserAuthErrorInfo {
 }
 
 export const ROLE_LABELS: Record<UserRole, string> = {
-    admin: 'Admin',
-    internal_mentor: 'Mentor Internal',
+    admin: 'Admin DTP',
+    internal_mentor: 'Guru Internal',
     industry_mentor: 'Mentor Industri',
     student: 'Siswa',
 };
@@ -46,7 +46,7 @@ export const ROLE_OPTIONS: {
     },
     {
         key: 'internal_mentor',
-        label: 'Mentor Internal',
+        label: 'Guru Internal',
         desc: 'Guru / Tenaga Pendidik Internal SMK Telkom',
         icon: UserCheck,
     },
@@ -58,7 +58,7 @@ export const ROLE_OPTIONS: {
     },
     {
         key: 'admin',
-        label: 'Super Admin',
+        label: 'Admin DTP',
         desc: 'Pengelola akun, kurikulum, dan konfigurasi sistem',
         icon: Shield,
     },

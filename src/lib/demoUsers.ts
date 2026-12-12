@@ -21,7 +21,7 @@ export const DEMO_USERS: DemoAccountRecord[] = [
         password: 'password123',
         name: 'Admin DTP',
         role: 'admin',
-        desc: 'Super Administrator',
+        desc: 'Admin DTP',
     },
     {
         id: 'local-industry-1',

@@ -30,11 +30,11 @@ export default function SidebarProfile({ user }: SidebarProfileProps) {
                 if (!isMounted || !currentUser) return;
                 const roleLabel =
                     currentUser.role === 'admin'
-                        ? 'Super Admin'
+                        ? 'Admin DTP'
                         : currentUser.role === 'internal_mentor'
-                        ? 'Pengajar Internal'
+                        ? 'Guru Internal'
                         : currentUser.role === 'industry_mentor'
-                        ? 'Pengajar Industri'
+                        ? 'Mentor Industri'
                         : 'Siswa DTP';
                 setProfile({
                     name: currentUser.nama_lengkap || currentUser.name || user.name,

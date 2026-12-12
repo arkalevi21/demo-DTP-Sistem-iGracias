@@ -450,9 +450,6 @@ export function LogbookTimelineSection({
                     <div className="py-10 text-center space-y-1">
                         <FileText className="w-6 h-6 text-neutral-300 mx-auto" />
                         <p className="text-xs font-semibold text-neutral-700">Belum Ada Riwayat Sesi</p>
-                        <p className="text-[11px] text-neutral-400">
-                            Sesi praktikum dan logbook yang Anda kerjakan akan terangkum di sini.
-                        </p>
                     </div>
                 )}
             </div>

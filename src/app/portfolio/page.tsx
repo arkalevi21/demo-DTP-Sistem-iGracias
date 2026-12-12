@@ -414,7 +414,7 @@ export default function PortfolioManagerPage() {
 
                                 {/* Teks Kelas & Bidang Keahlian di Bawah Nama (Tanpa Border & BG) */}
                                 <p className="text-xs font-medium text-neutral-600 mt-1 flex items-center gap-1.5 flex-wrap">
-                                    <span>{currentUser?.class || 'XI DTP 2'}</span>
+                                    <span>{currentUser?.class || 'XI DTP'}</span>
                                     {(currentUser?.subject || currentUser?.bidang_kompetensi?.nama_bidang || currentUser?.bidang?.nama_bidang) && (
                                         <>
                                             <span className="text-neutral-300">·</span>
@@ -524,7 +524,7 @@ export default function PortfolioManagerPage() {
 
                         {/* Kelas & Bidang Keahlian di Bawah Nama (Tanpa Border & BG) */}
                         <p className="text-xs font-medium text-neutral-600 flex items-center gap-1.5 flex-wrap">
-                            <span>{currentUser?.class || 'XI DTP 2'}</span>
+                            <span>{currentUser?.class || 'XI DTP'}</span>
                             {(currentUser?.subject || currentUser?.bidang_kompetensi?.nama_bidang || currentUser?.bidang?.nama_bidang) && (
                                 <>
                                     <span className="text-neutral-300">·</span>
@@ -597,9 +597,6 @@ export default function PortfolioManagerPage() {
                         <h3 className="text-sm font-bold text-neutral-800">
                             Belum Ada Postingan Karya
                         </h3>
-                        <p className="text-xs text-neutral-500 max-w-sm mx-auto">
-                            Dokumentasikan hasil praktik, konfigurasi jaringan, atau aplikasi digital Anda di sini.
-                        </p>
                         <button
                             type="button"
                             onClick={() => setShowUploadModal(true)}
@@ -726,7 +723,7 @@ export default function PortfolioManagerPage() {
                                         </div>
                                         <div className="min-w-0">
                                             <p className="text-xs font-bold text-neutral-900 truncate">{profile.name}</p>
-                                            <p className="text-[10px] text-neutral-500 font-mono">{currentUser?.class || 'XI DTP 2'}</p>
+                                            <p className="text-[10px] text-neutral-500 font-mono">{currentUser?.class || 'XI DTP'}</p>
                                         </div>
                                     </div>
                                     <button
@@ -904,16 +901,9 @@ export default function PortfolioManagerPage() {
                         aria-modal="true"
                     >
                         <div className="flex items-center justify-between pb-3 border-b border-neutral-100 mb-3.5 sm:mb-4">
-                            <div>
-                                <h3 className="font-bold text-sm sm:text-base text-neutral-900">
-                                    {editingProject ? 'Edit Karya Portofolio' : 'Unggah Portofolio Baru'}
-                                </h3>
-                                <p className="text-[11px] text-neutral-500">
-                                    {editingProject
-                                        ? 'Perbarui rincian atau gambar karya portofolio Anda'
-                                        : 'Karya ini akan tampil di halaman portofolio Anda'}
-                                </p>
-                            </div>
+                            <h3 className="font-bold text-sm sm:text-base text-neutral-900">
+                                {editingProject ? 'Edit Karya Portofolio' : 'Unggah Portofolio Baru'}
+                            </h3>
                             <button
                                 type="button"
                                 onClick={resetUploadForm}
@@ -966,7 +956,7 @@ export default function PortfolioManagerPage() {
                                 <textarea
                                     rows={3}
                                     maxLength={300}
-                                    placeholder="Jelaskan peran Anda, spesifikasi peralatan yang digunakan, atau capaian hasil pengujian..."
+                                    placeholder="Deskripsi singkat karya..."
                                     value={uploadDescription}
                                     onChange={e => setUploadDescription(e.target.value)}
                                     className="w-full p-3 bg-white border border-neutral-200 rounded-xl text-base sm:text-xs text-neutral-900 focus:border-[#D6001C] focus:outline-none resize-none transition-colors"
@@ -1001,11 +991,11 @@ export default function PortfolioManagerPage() {
                                                 <p className="text-xs font-bold text-neutral-900 truncate">
                                                     {uploadFile ? uploadFile.name : 'Thumbnail saat ini'}
                                                 </p>
-                                                <p className="text-[10px] text-neutral-500 font-mono mt-0.5">
-                                                    {uploadFile
-                                                        ? `${(uploadFile.size / 1024 / 1024).toFixed(2)} MB • Siap diunggah`
-                                                        : 'Klik ganti jika ingin memilih gambar baru'}
-                                                </p>
+                                                {uploadFile && (
+                                                    <p className="text-[10px] text-neutral-500 font-mono mt-0.5">
+                                                        {`${(uploadFile.size / 1024 / 1024).toFixed(2)} MB • Siap diunggah`}
+                                                    </p>
+                                                )}
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-1">
@@ -1276,7 +1266,7 @@ export default function PortfolioManagerPage() {
                         </div>
 
                         <p className="text-xs text-neutral-600 leading-relaxed">
-                            Yakin ingin menghapus karya <strong className="font-semibold text-neutral-900">{projects.find(p => p.id === projectToDelete)?.title || 'ini'}</strong>? Tindakan ini tidak dapat dibatalkan.
+                            Hapus karya <strong className="font-semibold text-neutral-900">{projects.find(p => p.id === projectToDelete)?.title || 'ini'}</strong>?
                         </p>
 
                         <div className="flex items-center justify-end gap-2 pt-1">

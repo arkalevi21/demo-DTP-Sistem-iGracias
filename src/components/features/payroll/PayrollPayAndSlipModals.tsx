@@ -63,7 +63,6 @@ export function PayrollPayModal({
                 if (!payModal.isSubmitting) onClose();
             }}
             title="Selesaikan Pembayaran Honorarium"
-            description="Unggah bukti transfer bank untuk menyelesaikan pembayaran."
             size="sm"
             footer={
                 <div className="grid grid-cols-2 gap-2 w-full">
@@ -363,7 +362,7 @@ export function PayrollPreviewProofModal({
                 </div>
             ) : (
                 <div className="py-8 text-center text-xs text-neutral-400">
-                    Berkas bukti transfer belum diunggah untuk baris payroll ini.
+                    Belum ada bukti transfer.
                 </div>
             )}
         </Modal>

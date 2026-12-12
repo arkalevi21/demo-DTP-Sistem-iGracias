@@ -76,14 +76,14 @@ export const NAVIGATION_MENUS: Record<UserRole, MenuItem[]> = {
         { name: 'Portofolio Saya', href: '/portfolio', icon: ImageIcon, section: 'Karya & Prestasi' },
         { name: 'Galeri Sekolah', href: '/gallery', icon: ImageIcon, section: 'Karya & Prestasi' },
         { name: 'Info Lomba', href: '/competition', icon: Award, section: 'Karya & Prestasi' },
-        { name: 'Tambah Prestasi', href: '/prestasi', icon: Trophy, section: 'Karya & Prestasi' },
+        { name: 'Prestasi Saya', href: '/prestasi', icon: Trophy, section: 'Karya & Prestasi' },
     ]
 };
 
 export const USER_INFO: Record<UserRole, { name: string; role: string; avatar: string }> = {
-    admin: { name: 'Admin DTP', role: 'Super Admin', avatar: 'https://ui-avatars.com/api/?name=Admin+DTP&background=E02424&color=fff' },
-    industry_mentor: { name: 'Pengajar Industri', role: 'Pengajar Industri', avatar: 'https://ui-avatars.com/api/?name=Pengajar+Industri&background=0E9F6E&color=fff' },
-    internal_mentor: { name: 'Pengajar Internal', role: 'Pengajar Internal', avatar: 'https://ui-avatars.com/api/?name=Pengajar+Internal&background=3F83F8&color=fff' },
+    admin: { name: 'Admin DTP', role: 'Admin DTP', avatar: 'https://ui-avatars.com/api/?name=Admin+DTP&background=E02424&color=fff' },
+    industry_mentor: { name: 'Mentor Industri', role: 'Mentor Industri', avatar: 'https://ui-avatars.com/api/?name=Mentor+Industri&background=0E9F6E&color=fff' },
+    internal_mentor: { name: 'Guru Internal', role: 'Guru Internal', avatar: 'https://ui-avatars.com/api/?name=Guru+Internal&background=3F83F8&color=fff' },
     student: { name: 'Siswa DTP', role: 'Siswa DTP', avatar: 'https://ui-avatars.com/api/?name=Siswa+DTP&background=7E3BF2&color=fff' },
 };
 
