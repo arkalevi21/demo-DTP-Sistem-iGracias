@@ -86,7 +86,8 @@ export const userService = {
                 const mapped = rawUsers.map((u) => mapBackendUser(u));
 
                 if (roleFilter && roleFilter !== 'all') {
-                    return mapped.filter((u) => u.role === roleFilter);
+                    const normalizedRole = toFrontendRole(roleFilter);
+                    return mapped.filter((u) => u.role === normalizedRole);
                 }
                 return mapped;
             } catch (err: unknown) {
@@ -99,7 +100,8 @@ export const userService = {
 
         const local = getLocalUsers();
         if (roleFilter && roleFilter !== 'all') {
-            return local.filter((u) => u.role === roleFilter);
+            const normalizedRole = toFrontendRole(roleFilter);
+            return local.filter((u) => u.role === normalizedRole);
         }
         return local;
     },
@@ -217,10 +219,11 @@ export const userService = {
         const localData = getLocalUsers();
         this.validateUser(data, localData);
 
+        const nowId = String(Date.now());
         const newUser: AppUserDTO = {
             ...data,
-            id: String(Date.now()),
-            id_user: String(Date.now()),
+            id: nowId,
+            id_user: nowId,
             avatar: data.avatar || '',
             status: 'active',
             created_at: new Date().toISOString(),
@@ -384,7 +387,7 @@ export const userService = {
                     };
                 }
             } catch (err: unknown) {
-                if (err instanceof ApiValidationError) throw err;
+                throw err;
             }
         }
 
@@ -413,9 +416,10 @@ export const userService = {
             const kelas = cols[3] || 'XI DTP 1';
             const subject = cols[4] || '';
 
+            const importId = `local-import-${Date.now()}-${idx}`;
             const newUser: AppUserDTO = {
-                id: `local-import-${Date.now()}-${idx}`,
-                id_user: `local-import-${Date.now()}-${idx}`,
+                id: importId,
+                id_user: importId,
                 name: nama_lengkap,
                 nama_lengkap,
                 username,
@@ -477,7 +481,7 @@ export const userService = {
                     );
                 }
                 const [firstRow, ...restRows] = rows;
-                const csvPayload = buildCsvContent(firstRow, restRows, false);
+                const csvPayload = buildCsvContent(firstRow, restRows, false, false);
                 const csvBlob = new Blob([csvPayload], { type: 'text/csv;charset=utf-8;' });
                 formData.append('file', csvBlob, 'import_users.csv');
             } else {

@@ -50,7 +50,7 @@ export const payrollService = {
                         bank: optStr(p.bank) || 'Bank Transfer',
                         rekening: optStr(p.rekening) || '-',
                         status: (optStr(p.status_pembayaran) || optStr(p.status) || 'pending') as PayrollItem['status'],
-                        paidAt: optStr(p.updated_at) || optStr(p.paid_at),
+                        paidAt: optStr(p.paid_at) || optStr(p.tanggal_transfer) || optStr(p.updated_at),
                         bukti_transfer_url: optStr(p.bukti_transfer_url),
                         nomor_referensi_bank: optStr(p.nomor_referensi_bank) ?? null,
                         tanggal_transfer: optStr(p.tanggal_transfer) ?? null,

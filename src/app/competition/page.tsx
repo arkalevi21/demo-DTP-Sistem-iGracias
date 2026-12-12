@@ -446,7 +446,7 @@ export default function CompetitionPage() {
                         Pusat informasi kompetisi teknologi, Hackathon, dan sertifikasi keahlian industri
                     </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                     {isAdmin && (
                         <button
                             type="button"
@@ -610,7 +610,7 @@ export default function CompetitionPage() {
                         <span>Sesuai Bidang</span>
                         <span
                             className={clsx(
-                                'px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold',
+                                'px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold',
                                 onlyRelevantBidang ? 'bg-white/20 text-white' : 'bg-neutral-100 text-neutral-700'
                             )}
                         >
@@ -1050,7 +1050,7 @@ export default function CompetitionPage() {
                                         </div>
                                     )}
                                     <div className="flex-1 min-w-0 space-y-2">
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex items-center gap-2 flex-wrap">
                                             <label className="flex-1 flex items-center justify-center gap-2 h-9 px-3 border border-dashed border-neutral-300 hover:border-neutral-900 rounded-xl bg-neutral-50/50 hover:bg-neutral-100/60 cursor-pointer transition-colors">
                                                 <UploadCloud className="w-4 h-4 text-neutral-500 shrink-0" />
                                                 <span className="text-xs text-neutral-600 truncate">
@@ -1165,7 +1165,7 @@ export default function CompetitionPage() {
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="flex items-start justify-between gap-3">
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
                                 <Trash2 className="w-5 h-5 text-[#D6001C] shrink-0" />
                                 <h3 className="font-bold text-sm sm:text-base text-neutral-900 leading-tight">
                                     Hapus Lomba?

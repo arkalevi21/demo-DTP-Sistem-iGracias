@@ -408,7 +408,7 @@ export function PayrollSlipModal({
             footer={
                 activeSlip && (
                     <div className="flex gap-2 w-full">
-                        {!isAdmin && (
+                        {!isAdmin && (activeSlip.sessions > 0 || totalHonor > 0) && (
                             <button
                                 type="button"
                                 onClick={() => {
@@ -442,7 +442,7 @@ export function PayrollSlipModal({
                                 })();
                                 window.print();
                             }}
-                            className="flex-1 h-9 bg-neutral-900 text-white font-semibold rounded-xl text-xs hover:bg-neutral-800 flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
+                            className="flex-1 h-10 sm:h-9 bg-neutral-900 text-white font-semibold rounded-xl text-xs hover:bg-neutral-800 flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
                         >
                             <Printer className="h-3.5 w-3.5" />
                             <span>Cetak Slip</span>

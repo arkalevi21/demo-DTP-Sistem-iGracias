@@ -54,6 +54,15 @@ const getDefaultPayrollMonthIndex = () => getDefaultCurrentMonthIndex(AVAILABLE_
 
 type StatusFilter = 'all' | 'pending' | 'validated' | 'paid';
 
+function getPayrollRowTotal(item: PayrollItem): number {
+    const raw = item.total_honor ?? item.total ?? (item.sessions * (item.nominal_tarif_dasar || 0));
+    return Number(raw) || 0;
+}
+
+function isZeroPayrollItem(item: PayrollItem): boolean {
+    return Number(item.sessions || 0) <= 0 && getPayrollRowTotal(item) <= 0;
+}
+
 export default function PayrollPage() {
     const [selectedMonthIndex, setSelectedMonthIndex] = useState(getDefaultPayrollMonthIndex);
     const [isMonthDropdownOpen, setIsMonthDropdownOpen] = useState(false);
@@ -236,6 +245,11 @@ export default function PayrollPage() {
     // Aksi 1: Setujui / Validasi Sesi (Ubah status jadi 'validated')
     const handleValidateStatus = async (payrollId: number | string) => {
         if (actioningPayrollId !== null) return;
+        const targetItem = payrollList.find((p) => p.id === payrollId);
+        if (targetItem && isZeroPayrollItem(targetItem)) {
+            showToast('Honor dengan 0 sesi dan Rp 0 tidak dapat divalidasi.', 'error');
+            return;
+        }
         setActioningPayrollId(payrollId);
         try {
             await payrollService.updateStatus(payrollId, 'validated');
@@ -251,6 +265,11 @@ export default function PayrollPage() {
     // Aksi 2: Tolak / Kembalikan ke Pending (Ubah status jadi 'pending')
     const handleRejectToPending = async (payrollId: number | string) => {
         if (actioningPayrollId !== null) return;
+        const targetItem = payrollList.find((p) => p.id === payrollId);
+        if (targetItem && isZeroPayrollItem(targetItem)) {
+            showToast('Honor dengan 0 sesi dan Rp 0 tidak memerlukan validasi atau penolakan.', 'error');
+            return;
+        }
         setActioningPayrollId(payrollId);
         try {
             await payrollService.updateStatus(payrollId, 'pending');
@@ -265,6 +284,10 @@ export default function PayrollPage() {
 
     // Buka Modal Pembayaran & Upload Bukti Transfer
     const openPayModal = (item: PayrollItem) => {
+        if (isZeroPayrollItem(item)) {
+            showToast('Honor dengan 0 sesi dan Rp 0 tidak memerlukan pembayaran.', 'error');
+            return;
+        }
         const todayStr = new Date().toISOString().split('T')[0];
         setPayModal({
             isOpen: true,
@@ -359,6 +382,10 @@ export default function PayrollPage() {
 
     // Handler Sanggahan untuk Pengajar Industri
     const handleOpenSanggahan = (item: PayrollItem) => {
+        if (isZeroPayrollItem(item)) {
+            showToast('Tidak ada sesi atau tagihan honor untuk ditindaklanjuti.', 'error');
+            return;
+        }
         setSanggahanModal({
             isOpen: true,
             item,
@@ -397,6 +424,7 @@ export default function PayrollPage() {
 
     // Handler Respon Sanggahan untuk Admin
     const handleOpenAdminSanggahan = (item: PayrollItem) => {
+        if (isZeroPayrollItem(item)) return;
         setAdminSanggahanModal({
             isOpen: true,
             item,
@@ -439,6 +467,7 @@ export default function PayrollPage() {
     const filteredPayrollList = useMemo(() => {
         if (statusFilter === 'all') return payrollList;
         return payrollList.filter(item => {
+            if (isZeroPayrollItem(item)) return false;
             const s = (item.status || 'pending').toLowerCase();
             if (statusFilter === 'pending') return s === 'pending';
             if (statusFilter === 'validated') return s === 'validated' || s === 'diverifikasi' || s === 'approved';
@@ -451,6 +480,7 @@ export default function PayrollPage() {
     const statusCounts = useMemo(() => {
         const counts = { all: payrollList.length, pending: 0, validated: 0, paid: 0 };
         payrollList.forEach(p => {
+            if (isZeroPayrollItem(p)) return;
             const s = (p.status || 'pending').toLowerCase();
             if (s === 'paid' || s === 'dibayar') counts.paid++;
             else if (s === 'validated' || s === 'diverifikasi' || s === 'approved') counts.validated++;
@@ -460,10 +490,7 @@ export default function PayrollPage() {
     }, [payrollList]);
 
     // Perhitungan Total Honor Murni dari data database dtp_payroll_pengajar
-    const totalHonor = payrollList.reduce((acc, curr) => {
-        const rowTotal = curr.total_honor ?? curr.total ?? (curr.sessions * (curr.nominal_tarif_dasar || 0));
-        return acc + rowTotal;
-    }, 0);
+    const totalHonor = payrollList.reduce((acc, curr) => acc + getPayrollRowTotal(curr), 0);
 
     const totalSessions = payrollList.reduce((acc, curr) => acc + curr.sessions, 0);
 
@@ -529,21 +556,21 @@ export default function PayrollPage() {
                             className="inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 bg-white border border-neutral-200/90 hover:bg-neutral-50 hover:border-neutral-300 active:scale-[0.98] text-neutral-700 rounded-lg text-xs font-semibold shadow-2xs transition-all cursor-pointer"
                         >
                             <Download className="h-3.5 w-3.5 text-neutral-500" />
-                            <span className="hidden xs:inline">{isExporting ? 'Mengekspor...' : 'Export (.CSV)'}</span>
-                            <span className="xs:hidden">CSV</span>
+                            <span className="hidden sm:inline">{isExporting ? 'Mengekspor...' : 'Export (.CSV)'}</span>
+                            <span className="sm:hidden">CSV</span>
                         </button>
                     )}
                 </div>
             </div>
 
             {/* Month Navigation & Generate Action */}
-            <div className="flex items-center justify-between sm:justify-center gap-2">
-                <div className="flex items-center justify-between gap-1.5 bg-white px-2.5 h-10 sm:h-9 rounded-lg border border-neutral-200/90 shadow-2xs flex-1 sm:flex-initial sm:min-w-[260px] relative" ref={monthDropdownRef}>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between sm:justify-center gap-2">
+                <div className="flex items-center justify-between gap-1.5 bg-white px-2.5 h-10 sm:h-9 rounded-lg border border-neutral-200/90 shadow-2xs flex-1 sm:flex-initial sm:min-w-[260px] min-w-0 relative" ref={monthDropdownRef}>
                     <button
                         type="button"
                         onClick={() => setSelectedMonthIndex(prev => Math.max(0, prev - 1))}
                         disabled={selectedMonthIndex === 0}
-                        className="p-1.5 hover:bg-neutral-100 rounded text-neutral-500 hover:text-neutral-900 transition-colors disabled:opacity-30 cursor-pointer"
+                        className="p-1.5 hover:bg-neutral-100 rounded text-neutral-500 hover:text-neutral-900 transition-colors disabled:opacity-30 cursor-pointer shrink-0"
                         title="Bulan sebelumnya"
                     >
                         <ChevronLeft className="h-4 w-4" />
@@ -551,17 +578,17 @@ export default function PayrollPage() {
                     <button
                         type="button"
                         onClick={() => setIsMonthDropdownOpen(prev => !prev)}
-                        className="flex-1 text-center font-bold text-[13px] sm:text-xs text-neutral-900 flex items-center justify-center gap-1.5 hover:text-black transition-colors cursor-pointer"
+                        className="flex-1 min-w-0 text-center font-bold text-[13px] sm:text-xs text-neutral-900 flex items-center justify-center gap-1.5 hover:text-black transition-colors cursor-pointer"
                     >
-                        <Coins className="h-3.5 w-3.5 text-neutral-700" />
-                        <span>Periode {selectedMonth}</span>
-                        <ChevronDown className={clsx('w-3.5 h-3.5 text-neutral-400 transition-transform duration-150', isMonthDropdownOpen && 'rotate-180')} />
+                        <Coins className="h-3.5 w-3.5 text-neutral-700 shrink-0" />
+                        <span className="truncate">Periode {selectedMonth}</span>
+                        <ChevronDown className={clsx('w-3.5 h-3.5 text-neutral-400 transition-transform duration-150 shrink-0', isMonthDropdownOpen && 'rotate-180')} />
                     </button>
                     <button
                         type="button"
                         onClick={() => setSelectedMonthIndex(prev => Math.min(AVAILABLE_MONTHS.length - 1, prev + 1))}
                         disabled={selectedMonthIndex === AVAILABLE_MONTHS.length - 1}
-                        className="p-1.5 hover:bg-neutral-100 rounded text-neutral-500 hover:text-neutral-900 transition-colors disabled:opacity-30 cursor-pointer"
+                        className="p-1.5 hover:bg-neutral-100 rounded text-neutral-500 hover:text-neutral-900 transition-colors disabled:opacity-30 cursor-pointer shrink-0"
                         title="Bulan berikutnya"
                     >
                         <ChevronRight className="h-4 w-4" />
@@ -622,12 +649,12 @@ export default function PayrollPage() {
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-3 mt-1.5 sm:mt-2 !mb-0 select-none">
                 <div className="grid grid-cols-3 divide-x divide-neutral-200 text-left">
                     {/* Metric 1: Total Alokasi Honor */}
-                    <div className="px-2 sm:px-4 first:pl-0">
+                    <div className="px-2 sm:px-4 first:pl-0 min-w-0">
                         <span className="text-[11px] font-bold text-neutral-700 uppercase tracking-wider block truncate">
                             Total Alokasi
                         </span>
                         <div className="flex items-baseline gap-1 sm:gap-2 mt-0.5">
-                            <span className="text-base sm:text-xl md:text-2xl font-black font-mono text-neutral-900 tracking-tight truncate">
+                            <span className="text-sm sm:text-xl md:text-2xl font-black font-mono text-neutral-900 tracking-tight truncate">
                                 Rp {totalHonor.toLocaleString('id-ID')}
                             </span>
                         </div>
@@ -637,7 +664,7 @@ export default function PayrollPage() {
                     </div>
 
                     {/* Metric 2: Sesi Selesai */}
-                    <div className="px-2 sm:px-4">
+                    <div className="px-2 sm:px-4 min-w-0">
                         <span className="text-[11px] font-bold text-neutral-700 uppercase tracking-wider block truncate">
                             Sesi Selesai
                         </span>
@@ -653,7 +680,7 @@ export default function PayrollPage() {
                     </div>
 
                     {/* Metric 3: Pengajar Aktif */}
-                    <div className="px-2 sm:px-4 last:pr-0">
+                    <div className="px-2 sm:px-4 last:pr-0 min-w-0">
                         <span className="text-[11px] font-bold text-neutral-700 uppercase tracking-wider block truncate">
                             Pengajar Aktif
                         </span>
@@ -731,15 +758,16 @@ export default function PayrollPage() {
                 </div>
             ) : (
                 <>
-                    {/* ── MOBILE VIEW: Dense, Compact & Clean Fintech List (Edge-to-Edge) ── */}
-                    <div className="block md:hidden divide-y divide-neutral-100 border-b border-neutral-200/80 bg-white -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 !mt-0">
+                    {/* ── MOBILE & TABLET VIEW: Dense, Compact & Clean Fintech List (Edge-to-Edge) ── */}
+                    <div className="block lg:hidden divide-y divide-neutral-100 border-b border-neutral-200/80 bg-white -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 !mt-0">
                         {filteredPayrollList.map((item) => {
-                            const total = item.total_honor ?? item.total ?? (item.sessions * (item.nominal_tarif_dasar || 0));
+                            const total = getPayrollRowTotal(item);
+                            const isZero = isZeroPayrollItem(item);
                             const rawStatus = (item.status || 'pending').toLowerCase();
-                            const isPaid = rawStatus === 'paid' || rawStatus === 'dibayar';
-                            const isValidated = rawStatus === 'validated' || rawStatus === 'diverifikasi' || rawStatus === 'approved';
-                            const isPending = !isPaid && !isValidated;
-                            const hasProof = !!item.bukti_transfer_url;
+                            const isPaid = !isZero && (rawStatus === 'paid' || rawStatus === 'dibayar');
+                            const isValidated = !isZero && (rawStatus === 'validated' || rawStatus === 'diverifikasi' || rawStatus === 'approved');
+                            const isPending = !isZero && !isPaid && !isValidated;
+                            const hasProof = !isZero && !!item.bukti_transfer_url;
 
                             return (
                                 <div key={item.id} className="p-3.5 hover:bg-neutral-50/70 transition-colors space-y-2.5">
@@ -763,7 +791,7 @@ export default function PayrollPage() {
                                                     {item.sessions} Sesi • {item.bank || 'BCA'} {item.rekening ? `(${item.rekening})` : ''}
                                                 </p>
                                                 {/* Sanggahan Badge (Mobile) */}
-                                                {item.status_sanggahan === 'diajukan' && (
+                                                {!isZero && item.status_sanggahan === 'diajukan' && (
                                                     <div className="mt-1.5">
                                                         {isAdmin ? (
                                                             <button
@@ -786,13 +814,13 @@ export default function PayrollPage() {
                                                         )}
                                                     </div>
                                                 )}
-                                                {item.status_sanggahan === 'disetujui' && (
+                                                {!isZero && item.status_sanggahan === 'disetujui' && (
                                                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-white border border-emerald-300 px-2.5 py-0.5 rounded-lg mt-1.5">
                                                         <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                                                         <span>Sanggahan Disetujui</span>
                                                     </span>
                                                 )}
-                                                {item.status_sanggahan === 'ditolak' && (
+                                                {!isZero && item.status_sanggahan === 'ditolak' && (
                                                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#D6001C] bg-white border border-red-300 px-2.5 py-0.5 rounded-lg mt-1.5">
                                                         <X className="w-3 h-3 text-[#D6001C]" />
                                                         <span>Sanggahan Ditolak</span>
@@ -806,7 +834,11 @@ export default function PayrollPage() {
                                                 Rp {total.toLocaleString('id-ID')}
                                             </span>
                                             <div className="mt-0.5">
-                                                {isPaid ? (
+                                                {isZero ? (
+                                                    <span className="inline-flex items-center gap-1 text-xs font-medium text-neutral-400">
+                                                        <span>Belum Ada Sesi</span>
+                                                    </span>
+                                                ) : isPaid ? (
                                                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-800">
                                                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                                                         <span>Dibayar</span>
@@ -827,12 +859,14 @@ export default function PayrollPage() {
                                     </div>
 
                                     {/* Line 2: Actions Strip */}
-                                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-neutral-100">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-neutral-100">
                                         <span className="text-xs text-neutral-500 font-mono truncate">
                                             Tarif: Rp {(item.nominal_tarif_dasar || 0).toLocaleString('id-ID')}/sesi
                                         </span>
                                         <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
-                                            {isAdmin ? (
+                                            {isZero ? (
+                                                <span className="text-xs text-neutral-400 font-mono">—</span>
+                                            ) : isAdmin ? (
                                                 <>
                                                     {isPending && (
                                                         <>
@@ -969,8 +1003,8 @@ export default function PayrollPage() {
                         </div>
                     </div>
 
-                    {/* DESKTOP MASTER TABLE VIEW (Hidden on mobile) */}
-                    <div className="hidden md:block -mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
+                    {/* DESKTOP MASTER TABLE VIEW (Hidden on mobile & portrait tablet) */}
+                    <div className="hidden lg:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
                         <table className="w-full text-left text-xs whitespace-nowrap border-collapse">
                             <thead className="border-b border-neutral-200 text-neutral-500 uppercase text-[11px] tracking-wider font-bold bg-neutral-50/75">
                                 <tr>
@@ -985,13 +1019,14 @@ export default function PayrollPage() {
                             </thead>
                             <tbody className="divide-y divide-neutral-200/70 text-neutral-800">
                                 {filteredPayrollList.map((item) => {
-                                    const total = item.total_honor ?? item.total ?? (item.sessions * (item.nominal_tarif_dasar || 0));
+                                    const total = getPayrollRowTotal(item);
+                                    const isZero = isZeroPayrollItem(item);
                                     const rawStatus = (item.status || 'pending').toLowerCase();
-                                    const isPaid = rawStatus === 'paid' || rawStatus === 'dibayar';
-                                    const isValidated = rawStatus === 'validated' || rawStatus === 'diverifikasi' || rawStatus === 'approved';
-                                    const isPending = !isPaid && !isValidated;
+                                    const isPaid = !isZero && (rawStatus === 'paid' || rawStatus === 'dibayar');
+                                    const isValidated = !isZero && (rawStatus === 'validated' || rawStatus === 'diverifikasi' || rawStatus === 'approved');
+                                    const isPending = !isZero && !isPaid && !isValidated;
 
-                                    const hasProof = !!item.bukti_transfer_url;
+                                    const hasProof = !isZero && !!item.bukti_transfer_url;
 
                                     return (
                                         <tr key={item.id} className="hover:bg-neutral-50/80 transition-colors">
@@ -1026,7 +1061,11 @@ export default function PayrollPage() {
                                                 Rp {total.toLocaleString('id-ID')}
                                             </td>
                                             <td className="py-2 sm:py-2.5 px-2 text-center">
-                                                {isPaid ? (
+                                                {isZero ? (
+                                                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-400">
+                                                        <span>Belum Ada Sesi</span>
+                                                    </span>
+                                                ) : isPaid ? (
                                                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-800">
                                                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                                                         <span>Dibayar</span>
@@ -1044,7 +1083,7 @@ export default function PayrollPage() {
                                                 )}
 
                                                 {/* Desktop Sanggahan Badges */}
-                                                {item.status_sanggahan === 'diajukan' && (
+                                                {!isZero && item.status_sanggahan === 'diajukan' && (
                                                     <div className="mt-1">
                                                         {isAdmin ? (
                                                             <button
@@ -1068,7 +1107,7 @@ export default function PayrollPage() {
                                                         )}
                                                     </div>
                                                 )}
-                                                {item.status_sanggahan === 'disetujui' && (
+                                                {!isZero && item.status_sanggahan === 'disetujui' && (
                                                     <div className="mt-1">
                                                         <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-white border border-emerald-300 px-2 py-0.5 rounded-lg">
                                                             <CheckCircle2 className="w-3 h-3 text-emerald-600" />
@@ -1076,7 +1115,7 @@ export default function PayrollPage() {
                                                         </span>
                                                     </div>
                                                 )}
-                                                {item.status_sanggahan === 'ditolak' && (
+                                                {!isZero && item.status_sanggahan === 'ditolak' && (
                                                     <div className="mt-1">
                                                         <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#D6001C] bg-white border border-red-300 px-2 py-0.5 rounded-lg">
                                                             <X className="w-3 h-3 text-[#D6001C]" />
@@ -1102,7 +1141,9 @@ export default function PayrollPage() {
                                             </td>
                                             <td className="py-2 sm:py-2.5 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-2 text-right">
                                                 <div className="flex items-center justify-end gap-1.5">
-                                                    {isAdmin ? (
+                                                    {isZero ? (
+                                                        <span className="text-xs text-neutral-400 font-mono">—</span>
+                                                    ) : isAdmin ? (
                                                         <>
                                                             {/* Workflow Actions based on status */}
                                                             {isPending && (

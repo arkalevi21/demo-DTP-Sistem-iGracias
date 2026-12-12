@@ -361,7 +361,7 @@ export function PayrollAdminSanggahanModal({
                             <label className="block text-xs font-bold text-neutral-800 mb-1">
                                 Penyesuaian Total Sesi Mengajar (Jika Disetujui)
                             </label>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                                 <input
                                     type="number"
                                     min="0"

@@ -138,22 +138,34 @@ export default function JurnalPage() {
                     };
                 });
 
-                let listFailed = false;
                 const targetSesiId = sStatus.id_sesi || sStatus.id;
-                const [stList, mList, allMats, jList, subList] = await Promise.all([
-                    sesiBelajarService.getDaftarSiswa(targetSesiId).catch(() => {
-                        listFailed = true;
-                        return [];
-                    }),
-                    sesiBelajarService.getOpsiMateri().catch(() => []),
-                    materialService.getAll().catch(() => []),
-                    journalService.getAll().catch(() => [] as JournalEntry[]),
-                    subjectService.getAll().catch(() => [] as SubjectDTO[]),
+                const [stRes, mRes, allMatsRes, jRes, subRes] = await Promise.allSettled([
+                    sesiBelajarService.getDaftarSiswa(targetSesiId),
+                    sesiBelajarService.getOpsiMateri(),
+                    materialService.getAll(),
+                    journalService.getAll(),
+                    subjectService.getAll(),
                 ]);
 
                 if (!isMounted) return;
-                if (statusFailed && listFailed) {
-                    setLoadError('Gagal memuat status sesi dan daftar siswa dari server. Periksa koneksi Anda lalu muat ulang.');
+
+                const listFailed = stRes.status === 'rejected';
+                const materiFailed = mRes.status === 'rejected' && allMatsRes.status === 'rejected';
+
+                const stList = stRes.status === 'fulfilled' ? stRes.value : [];
+                const mList = mRes.status === 'fulfilled' ? mRes.value : [];
+                const allMats = allMatsRes.status === 'fulfilled' ? allMatsRes.value : [];
+                const jList = jRes.status === 'fulfilled' ? jRes.value : [];
+                const subList = subRes.status === 'fulfilled' ? subRes.value : [];
+
+                if (statusFailed || listFailed || materiFailed) {
+                    const failedParts: string[] = [];
+                    if (statusFailed) failedParts.push('status sesi');
+                    if (listFailed) failedParts.push('daftar siswa');
+                    if (materiFailed) failedParts.push('daftar materi');
+                    setLoadError(
+                        `Gagal memuat ${failedParts.join(', ')} dari server. Periksa koneksi Anda lalu muat ulang.`
+                    );
                 }
                 setAllJournals(jList || []);
                 setSubjects(subList || []);
@@ -612,9 +624,19 @@ export default function JurnalPage() {
             }
 
             if (targetSesiId) {
-                const stList = await sesiBelajarService.getDaftarSiswa(targetSesiId).catch(() => []);
-                if (stList && stList.length > 0) {
-                    setStudents(stList);
+                try {
+                    const stList = await sesiBelajarService.getDaftarSiswa(targetSesiId);
+                    if (stList && stList.length > 0) {
+                        setStudents(stList);
+                    }
+                } catch (refreshErr) {
+                    showStatusMessage(
+                        'error',
+                        refreshErr instanceof Error && refreshErr.message
+                            ? refreshErr.message
+                            : 'Gagal memuat daftar siswa sesi setelah presensi masuk.',
+                        4000
+                    );
                 }
             }
 
@@ -1177,9 +1199,9 @@ export default function JurnalPage() {
     }
 
     return (
-        <div className="w-full max-w-[1680px] mx-auto space-y-4 pb-16">
-            {/* Header Halaman Desktop (di mobile judul tampil di TopHeader app bar, Riwayat menyatu di tab bar) */}
-            <div className="hidden md:flex items-center justify-between gap-2 pt-1">
+        <div className="w-full max-w-[1680px] mx-auto pb-16">
+            {/* Header Halaman Desktop (di mobile & tablet kecil judul tampil di TopHeader app bar) */}
+            <div className="hidden md:flex items-center justify-between gap-2 pt-1 mb-4">
                 <div>
                     <h1 className="text-xl sm:text-2xl font-black text-neutral-900 tracking-tight">
                         Jurnal Mengajar
@@ -1197,8 +1219,9 @@ export default function JurnalPage() {
                 </div>
             </div>
 
-            {/* Navigasi Tab Sesuai SRS (Flush di mobile agar hemat ruang) */}
-            <div className="-mx-3.5 sm:mx-0 -mt-3.5 md:mt-0 border-b border-neutral-200 bg-white sm:rounded-xl shadow-2xs overflow-hidden">
+            <div className="space-y-4">
+            {/* Navigasi Tab Sesuai SRS (Flush di mobile & tablet kecil agar tanpa celah) */}
+            <div className="-mx-3.5 sm:-mx-6 md:mx-0 -mt-3.5 sm:-mt-6 md:mt-0 border-b border-t-0 md:border border-neutral-200 bg-white md:rounded-xl shadow-2xs overflow-hidden">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center flex-1 min-w-0">
                         <button
@@ -1397,6 +1420,7 @@ export default function JurnalPage() {
                 onClose={() => setShowEndClassConfirm(false)}
                 onConfirm={handleConfirmEndClass}
             />
+            </div>
         </div>
     );
 }

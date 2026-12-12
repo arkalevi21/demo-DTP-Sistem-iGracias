@@ -113,14 +113,16 @@ export const attendanceService = {
                     presensi: presensiArray,
                 });
                 return true;
-            } catch {
-                // fallback
+            } catch (err) {
+                throw err;
             }
         }
 
         const list = await this.getAttendanceList();
         const updated = list.map((item) => {
-            const record = payload.records.find((r) => r.studentId === item.studentId);
+            const record = payload.records.find(
+                (r) => r.studentId === item.studentId || (r.siswa_id && r.siswa_id === item.studentId)
+            );
             if (record) {
                 const newDaily = { ...item.dailyStatuses, [payload.date]: record.status };
                 const vals = Object.values(newDaily);

@@ -103,12 +103,12 @@ export function GalleryFeedGrid({
                                                 <SafeAvatar src={project.studentAvatar} name={project.student} sizes="32px" />
                                             </div>
                                             <div className="min-w-0">
-                                                <div className="flex items-center gap-1.5">
+                                                <div className="flex items-center gap-1.5 min-w-0">
                                                     <span className="font-bold text-neutral-900 group-hover/author:text-[#D6001C] transition-colors text-[13px] truncate">
                                                         {project.student}
                                                     </span>
                                                     {userIsCreator && (
-                                                        <span className="px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-red-300 text-[#D6001C]">
+                                                        <span className="px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-red-300 text-[#D6001C] shrink-0 whitespace-nowrap">
                                                             Anda
                                                         </span>
                                                     )}
@@ -124,12 +124,12 @@ export function GalleryFeedGrid({
                                                 <SafeAvatar src={project.studentAvatar} name={project.student} sizes="32px" />
                                             </div>
                                             <div className="min-w-0">
-                                                <div className="flex items-center gap-1.5">
+                                                <div className="flex items-center gap-1.5 min-w-0">
                                                     <span className="font-bold text-neutral-900 text-[13px] truncate">
                                                         {project.student}
                                                     </span>
                                                     {userIsCreator && (
-                                                        <span className="px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-red-300 text-[#D6001C]">
+                                                        <span className="px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-red-300 text-[#D6001C] shrink-0 whitespace-nowrap">
                                                             Anda
                                                         </span>
                                                     )}
@@ -142,7 +142,7 @@ export function GalleryFeedGrid({
                                     )}
 
                                     {project.subject && (
-                                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-neutral-100 text-neutral-700 border border-neutral-200/60 shrink-0">
+                                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-neutral-100 text-neutral-700 border border-neutral-200/60 shrink-0 max-w-[115px] truncate">
                                             {project.subject}
                                         </span>
                                     )}

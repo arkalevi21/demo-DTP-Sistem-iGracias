@@ -765,10 +765,10 @@ export default function PlannerPage() {
                 />
             )}
 
-            {/* TOP HEADER: Flat & Seamless (disembunyikan di mobile karena judul tampil di app bar & Pulihkan menyatu di toolbar) */}
-            <div className="hidden md:flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 pt-1">
-                <div>
-                    <div className="flex items-center gap-2">
+            {/* TOP HEADER: Flat & Seamless (disembunyikan di mobile & tablet kecil karena judul tampil di app bar) */}
+            <div className="hidden md:flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4 pt-1">
+                <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
                         <h1 className="text-xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
                             Kelola Bidang Keahlian DTP
                         </h1>
@@ -782,7 +782,7 @@ export default function PlannerPage() {
                 </div>
 
                 {isAdmin && (
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center flex-wrap gap-2 min-w-0">
                         {missingOfficialPresets.length > 0 && (
                             <button
                                 type="button"
@@ -808,7 +808,7 @@ export default function PlannerPage() {
                             <RotateCcw className="h-3.5 w-3.5 text-neutral-600" />
                             <span>Pulihkan Bidang</span>
                             {trashedSubjects.length > 0 && (
-                                <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold bg-[#D6001C] text-white">
+                                <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#D6001C] text-white">
                                     {trashedSubjects.length}
                                 </span>
                             )}
@@ -826,7 +826,7 @@ export default function PlannerPage() {
             </div>
 
             {/* TOP KPI METRICS: EDGE-TO-EDGE FLAT STRIP (COMPACT HORIZONTAL 3-COL STRIP) */}
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 -mt-3.5 md:mt-2 border-b md:border-t border-neutral-200/80 bg-white py-2.5 sm:py-4 mb-0">
+            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 -mt-3.5 sm:-mt-6 md:mt-2 border-t-0 md:border-t border-b border-neutral-200/80 bg-white py-2.5 sm:py-4 mb-0">
                 <div className="grid grid-cols-3 divide-x divide-neutral-200">
                     <div className="px-2 sm:px-4 first:pl-0">
                         <div className="flex items-center justify-between">
@@ -928,7 +928,7 @@ export default function PlannerPage() {
             </div>
 
             {/* 1. DESKTOP VIEW: SEAMLESS MASTER TABLE (Edge-to-Edge without boxed card) */}
-            <div className="hidden md:block -mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
+            <div className="hidden lg:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
                 <table className="w-full min-w-[900px] text-left border-collapse text-xs">
                     <thead>
                         <tr className="border-b border-neutral-200 text-xs font-bold text-neutral-500 uppercase tracking-wider bg-neutral-50/70">
@@ -1110,8 +1110,8 @@ export default function PlannerPage() {
                     </table>
             </div>
 
-            {/* 2. MOBILE VIEW: COMPACT & NEAT FLAT LIST (No bulky cards) */}
-            <div className="md:hidden bg-white border-b border-neutral-200/80 divide-y divide-neutral-100 -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 !mt-0">
+            {/* 2. MOBILE & TABLET VIEW: COMPACT & NEAT FLAT LIST (No bulky cards) */}
+            <div className="lg:hidden bg-white border-b border-neutral-200/80 divide-y divide-neutral-100 -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 !mt-0">
                 {isLoading ? (
                     <div className="p-6 text-center text-neutral-400 text-xs flex items-center justify-center gap-2">
                         <Loader2 className="h-4 w-4 animate-spin text-red-600" />
@@ -1168,7 +1168,7 @@ export default function PlannerPage() {
 
                                 {/* Center: Compact Subject Info + Kuota & Pengampu */}
                                 <div className="flex-1 min-w-0">
-                                    <div className="flex items-center justify-between gap-1.5">
+                                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-1.5">
                                         <h3 className="text-xs font-bold text-neutral-900 truncate">
                                             {subject.name}
                                         </h3>
@@ -1895,7 +1895,7 @@ export default function PlannerPage() {
                         ) : (
                             <div className="space-y-3">
                                 {/* Action Bar: Pilih Semua & Pulihkan Terpilih */}
-                                <div className="flex items-center justify-between gap-2 text-xs bg-neutral-50 p-2.5 rounded-xl border border-neutral-100">
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-neutral-50 p-2.5 rounded-xl border border-neutral-100">
                                     <label className="flex items-center gap-2 cursor-pointer select-none font-medium text-neutral-700">
                                         <input
                                             type="checkbox"

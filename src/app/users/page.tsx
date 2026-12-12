@@ -901,7 +901,7 @@ export default function UserManagementPage() {
             )}
 
             {/* TOP HEADER (Desktop/Tablet md+ — di mobile App Bar + Toolbar ringkas menggantikan header & bar tombol bertumpuk) */}
-            <div className="hidden md:flex items-center justify-between gap-4 pt-1">
+            <div className="hidden md:flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4 pt-1">
                 <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                         <h1 className="text-2xl lg:text-3xl font-extrabold text-neutral-900 tracking-tight leading-tight">
@@ -916,7 +916,7 @@ export default function UserManagementPage() {
                     </p>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center flex-wrap gap-2 min-w-0">
                     <button
                         type="button"
                         onClick={loadInitialData}
@@ -975,8 +975,8 @@ export default function UserManagementPage() {
                 </div>
             </div>
 
-            {/* TOP KPI METRICS: Flush menempel App Bar di mobile, edge-to-edge di semua ukuran */}
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 -mt-3.5 md:mt-2 border-t-0 md:border-t border-b border-neutral-200/80 bg-white py-2.5 sm:py-3.5 mb-0">
+            {/* TOP KPI METRICS: Flush menempel App Bar di mobile/tablet kecil, edge-to-edge di semua ukuran */}
+            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 -mt-3.5 sm:-mt-6 md:mt-2 border-t-0 md:border-t border-b border-neutral-200/80 bg-white py-2.5 sm:py-3.5 mb-0">
                 <div className="grid grid-cols-4 divide-x divide-neutral-200">
                     <div className="px-1.5 sm:px-3 lg:px-4 first:pl-0 min-w-0 select-none">
                         <div className="flex items-center justify-between gap-1.5">
@@ -1152,15 +1152,15 @@ export default function UserManagementPage() {
                     {/* -- SEARCH & FILTER BAR: Flush edge-to-edge; mobile memakai chip horizontal + native bottom-sheet -- */}
                     <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 border-b border-neutral-200/80 bg-white !mt-0">
                         {/* Baris 1: Search Input (+ Aksi Cepat Mobile: Tambah & Overflow Menu) + Filter Desktop Inline */}
-                        <div className="flex items-center justify-between gap-2 md:gap-3 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2 sm:py-2.5">
-                            <div className="relative flex-1 min-w-0 flex items-center">
+                        <div className="flex items-center md:flex-wrap lg:flex-nowrap justify-between gap-2 md:gap-2.5 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2 sm:py-2.5">
+                            <div className="relative flex-1 min-w-0 md:min-w-[200px] flex items-center">
                                 <Search className="h-3.5 w-3.5 text-neutral-400 shrink-0 pointer-events-none" />
                                 <input
                                     type="text"
                                     placeholder={roleFilter === 'student' ? 'Cari siswa, NIS, kelas, bidang...' : 'Cari nama, username, NIP, email...'}
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
-                                    className="w-full h-8 pl-2.5 pr-2 text-xs sm:text-sm bg-transparent border-0 focus:outline-none text-neutral-900 placeholder:text-neutral-400"
+                                    className="w-full h-9 sm:h-8 pl-2.5 pr-2 text-base sm:text-xs bg-transparent border-0 focus:outline-none text-neutral-900 placeholder:text-neutral-400"
                                 />
                                 {searchQuery && (
                                     <button
@@ -1250,7 +1250,7 @@ export default function UserManagementPage() {
                             </div>
 
                             {/* DESKTOP/TABLET (md+): Filter Status, Mitra Industri, & Bidang/Kelas */}
-                            <div className="hidden md:flex items-center gap-1.5 shrink-0">
+                            <div className="hidden md:flex items-center flex-wrap gap-1.5 shrink-0">
                                 {roleFilter === 'student' && (
                                     <>
                                         <div className="relative shrink-0" ref={bidangFilterRef}>

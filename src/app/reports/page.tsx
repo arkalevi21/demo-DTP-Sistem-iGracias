@@ -172,7 +172,7 @@ export default function ReportsPage() {
                             placeholder="Cari bidang..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full h-8.5 pl-8.5 pr-3 bg-white border border-neutral-200/90 rounded-xl text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-neutral-900 transition-colors shadow-2xs"
+                            className="w-full h-9 sm:h-8.5 pl-8.5 pr-3 bg-white border border-neutral-200/90 rounded-xl text-base sm:text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-neutral-900 transition-colors shadow-2xs"
                         />
                     </div>
                     <button
@@ -270,8 +270,8 @@ export default function ReportsPage() {
                 </div>
             ) : (
                 <>
-                    {/* MOBILE VIEW (block md:hidden): Selaras dengan padding p-3.5 ClientLayout */}
-                    <div className="block md:hidden divide-y divide-neutral-100 border-b border-neutral-200/80 bg-white -mx-3.5 sm:-mx-6 !mt-0">
+                    {/* MOBILE & TABLET VIEW (block lg:hidden): Selaras dengan padding ClientLayout */}
+                    <div className="block lg:hidden divide-y divide-neutral-100 border-b border-neutral-200/80 bg-white -mx-3.5 sm:-mx-6 !mt-0">
                         {filteredSubjects.map((sub) => {
                             const subStudents = getSubjectStudents(sub.id);
                             const subMaterials = getSubjectMaterials(sub.id);
@@ -296,7 +296,7 @@ export default function ReportsPage() {
                                     className="flex items-center justify-between py-3.5 px-3.5 sm:px-6 hover:bg-neutral-50 active:bg-neutral-100/80 transition-colors gap-3"
                                 >
                                     {/* Left: Code Badge + Title & Subtitle */}
-                                    <div className="flex items-center gap-3 min-w-0">
+                                    <div className="flex items-center gap-3 min-w-0 flex-1">
                                         <span className="font-mono text-xs font-bold text-neutral-700 bg-neutral-100 px-2 py-1 rounded border border-neutral-200 shrink-0">
                                             {sub.code || 'BD'}
                                         </span>
@@ -364,8 +364,8 @@ export default function ReportsPage() {
                         })}
                     </div>
 
-                    {/* DESKTOP VIEW (hidden md:block): Edge-to-Edge Full Table (Seamless Tanpa Jarak) */}
-                    <div className="hidden md:block -mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
+                    {/* DESKTOP VIEW (hidden lg:block): Edge-to-Edge Full Table (Seamless Tanpa Jarak) */}
+                    <div className="hidden lg:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
                         <table className="w-full min-w-[820px] text-left border-collapse text-xs">
                             <thead>
                                 <tr className="border-b border-neutral-200 text-xs uppercase text-neutral-500 font-bold tracking-wider bg-neutral-50/70 whitespace-nowrap">

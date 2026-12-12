@@ -154,15 +154,13 @@ export const subjectService = {
     },
 
     async delete(id: string, subjectToTrash?: SubjectDTO): Promise<void> {
-        try {
+        if (process.env.NEXT_PUBLIC_API_URL) {
             await apiFetch(`/bidang-kompetensi/delete/${id}`, { method: 'DELETE' });
-        } catch (err) {
+        } else {
             try {
+                await apiFetch(`/bidang-kompetensi/delete/${id}`, { method: 'DELETE' });
+            } catch {
                 await apiFetch(`/subjects/${id}`, { method: 'DELETE' });
-            } catch (fallbackErr) {
-                if (process.env.NEXT_PUBLIC_API_URL) {
-                    throw fallbackErr instanceof Error ? fallbackErr : err;
-                }
             }
         }
 
@@ -196,6 +194,8 @@ export const subjectService = {
         } catch (err: unknown) {
             if (err instanceof ApiValidationError && (err.status === 404 || err.status === 405)) {
                 isRemoteTrashUnsupported = true;
+            } else if (process.env.NEXT_PUBLIC_API_URL) {
+                throw err;
             }
         }
         return getLocalTrash();
@@ -213,23 +213,18 @@ export const subjectService = {
                 return { ...mapSubject(item), deleted_at: null };
             }
         } catch (err) {
-            if (target) {
-                try {
-                    const created = await this.create({
-                        name: target.name,
-                        code: target.code,
-                        description: target.description,
-                        mentorId: target.mentorId,
-                    });
-                    saveLocalTrash(trash.filter((s) => s.id !== id));
-                    return { ...created, deleted_at: null };
-                } catch (createErr) {
-                    if (process.env.NEXT_PUBLIC_API_URL) {
-                        throw createErr instanceof Error ? createErr : err;
-                    }
-                }
-            } else if (process.env.NEXT_PUBLIC_API_URL) {
+            if (process.env.NEXT_PUBLIC_API_URL) {
                 throw err;
+            }
+            if (target) {
+                const created = await this.create({
+                    name: target.name,
+                    code: target.code,
+                    description: target.description,
+                    mentorId: target.mentorId,
+                });
+                saveLocalTrash(trash.filter((s) => s.id !== id));
+                return { ...created, deleted_at: null };
             }
         }
 

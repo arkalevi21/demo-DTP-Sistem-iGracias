@@ -170,7 +170,7 @@ export async function fetchRoleNotifications(role: UserRole): Promise<DtpNotific
                   const jMentor = j.mentorId ? String(j.mentorId) : '';
                   if (currentMentorBidangId && jBidang) return jBidang === currentMentorBidangId;
                   if (currentUserId && jMentor) return jMentor === currentUserId;
-                  return true;
+                  return !currentMentorBidangId && !currentUserId;
               });
 
     for (const j of scopedJournals.slice(0, 5)) {

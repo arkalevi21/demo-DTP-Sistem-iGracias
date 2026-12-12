@@ -762,8 +762,8 @@ export default function SchedulePage() {
             </div>
 
             {/* ── FILTER LINTAS HARI (Semua / Rabu / Kamis + Bidang Admin) ── */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-1">
-                <div className="inline-flex items-center bg-neutral-100 p-1 rounded-xl gap-1 overflow-x-auto">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pb-1">
+                <div className="inline-flex items-center bg-neutral-100 p-1 rounded-xl gap-1 overflow-x-auto no-scrollbar max-w-full">
                     {dayFilterOptions.map((item) => {
                         const isSelected = !hasIndustrySchedule ? item.key === 3 : selectedDayFilter === item.key;
                         return (
@@ -789,7 +789,7 @@ export default function SchedulePage() {
                         value={adminSelectedBidang}
                         onChange={(e) => setAdminSelectedBidang(e.target.value)}
                         aria-label="Filter Bidang Kompetensi"
-                        className="w-full sm:w-auto h-10 sm:h-9 px-3 rounded-xl border border-neutral-200 bg-white text-base sm:text-xs font-semibold text-neutral-800 focus:outline-none focus:border-neutral-900 cursor-pointer"
+                        className="w-full md:w-auto md:max-w-[240px] h-10 sm:h-9 px-3 rounded-xl border border-neutral-200 bg-white text-base sm:text-xs font-semibold text-neutral-800 focus:outline-none focus:border-neutral-900 cursor-pointer"
                     >
                         <option value="all">Semua Bidang ({subjects.length})</option>
                         {subjects.map((sub) => (
@@ -932,14 +932,14 @@ export default function SchedulePage() {
                         </span>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                             {activeBidangTeachers.internal && (
-                                <div className="flex items-center justify-between sm:justify-start gap-2">
-                                    <span className="text-neutral-500">Internal (Rabu):</span>
+                                <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
+                                    <span className="text-neutral-500 shrink-0">Internal (Rabu):</span>
                                     <span className="font-semibold text-neutral-900 truncate">{activeBidangTeachers.internal}</span>
                                 </div>
                             )}
                             {activeBidangTeachers.industry && (
-                                <div className="flex items-center justify-between sm:justify-start gap-2">
-                                    <span className="text-neutral-500">Industri (Kamis):</span>
+                                <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
+                                    <span className="text-neutral-500 shrink-0">Industri (Kamis):</span>
                                     <span className="font-semibold text-neutral-900 truncate">{activeBidangTeachers.industry}</span>
                                 </div>
                             )}
@@ -948,10 +948,10 @@ export default function SchedulePage() {
                 )}
             </div>
 
-            {/* ── 3. DESKTOP DUAL-PANE VIEW (lg+: LINIMASA 8 KOLOM + KALENDER 4 KOLOM) ── */}
-            <div className="hidden lg:grid lg:grid-cols-12 gap-6 items-start">
-                {/* Sisi Kiri (8 Kolom): Ringkasan Flat & Linimasa */}
-                <div className="col-span-8 space-y-4">
+            {/* ── 3. DESKTOP DUAL-PANE VIEW (lg+: LINIMASA 7/8 KOLOM + KALENDER 5/4 KOLOM) ── */}
+            <div className="hidden lg:grid lg:grid-cols-12 gap-5 xl:gap-6 items-start">
+                {/* Sisi Kiri: Ringkasan Flat & Linimasa */}
+                <div className="col-span-7 xl:col-span-8 space-y-4">
                     {/* Bar Ringkasan Flat Bersih */}
                     <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-neutral-50/60 border border-neutral-200/80 text-[13px]">
                         <div className="flex flex-wrap items-center gap-4">
@@ -1150,8 +1150,8 @@ export default function SchedulePage() {
                     </div>
                 </div>
 
-                {/* Sisi Kanan (4 Kolom Sticky): Kalender & Pengajar Bidang Terintegrasi */}
-                <div className="col-span-4 lg:sticky lg:top-6">
+                {/* Sisi Kanan (Sticky): Kalender & Pengajar Bidang Terintegrasi */}
+                <div className="col-span-5 xl:col-span-4 lg:sticky lg:top-6">
                     <div className="p-3 xl:p-4 rounded-2xl bg-white border border-neutral-200/80 space-y-4">
                         <div className="space-y-3">
                             <div className="flex items-center justify-between pb-2.5 border-b border-neutral-100">

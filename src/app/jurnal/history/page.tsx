@@ -301,9 +301,14 @@ export default function JurnalHistoryPage() {
     };
 
     return (
-        <div className="w-full max-w-[1680px] mx-auto space-y-4 pb-16">
-            {/* Header & Aksi (judul disembunyikan di mobile Admin & Pengajar karena tampil di app bar) */}
-            <div className={clsx('flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1', (isAdmin || isMentor) && 'hidden md:flex')}>
+        <div className="w-full max-w-[1680px] mx-auto pb-16">
+            {/* Header & Aksi (judul disembunyikan di mobile & tablet kecil Admin/Pengajar karena tampil di TopHeader app bar) */}
+            <div
+                className={clsx(
+                    'flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-0.5 md:pt-1',
+                    isAdmin || isMentor ? 'hidden md:flex md:mb-4' : 'mb-3 sm:mb-4'
+                )}
+            >
                 <div className="min-w-0">
                     <h1 className="text-xl sm:text-2xl font-black text-neutral-900 tracking-tight">
                         Riwayat Jurnal &amp; Sesi Mengajar
@@ -326,8 +331,14 @@ export default function JurnalHistoryPage() {
                 )}
             </div>
 
-            {/* Strip Ringkasan Statistik Arsip */}
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 bg-white border-y border-neutral-200/90 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-3 sm:py-4">
+            <div className="space-y-3 sm:space-y-4">
+                {/* Strip Ringkasan Statistik Arsip */}
+                <div
+                    className={clsx(
+                        '-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 bg-white border-y border-neutral-200/90 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2.5 sm:py-4',
+                        (isAdmin || isMentor) && '-mt-3.5 sm:-mt-6 md:mt-0 border-t-0 md:border-t'
+                    )}
+                >
                 <div className="grid grid-cols-3 divide-x divide-neutral-200/80">
                     <div className="pr-2 sm:pr-4 min-w-0">
                         <div className="flex items-center justify-between gap-1">
@@ -563,6 +574,7 @@ export default function JurnalHistoryPage() {
                     )}
                 </div>
             )}
+            </div>
         </div>
     );
 }

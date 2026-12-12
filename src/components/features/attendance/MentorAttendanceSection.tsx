@@ -168,8 +168,8 @@ export function MentorAttendanceSection({
                     </div>
                 ) : (
                     <>
-                        {/* Mobile List */}
-                        <div className="md:hidden divide-y divide-neutral-100">
+                        {/* Mobile & Tablet List */}
+                        <div className="lg:hidden divide-y divide-neutral-100">
                             {visibleRows.map((row) => (
                                 <div key={row.mentorId} className="px-3.5 sm:px-6 py-3 space-y-1.5 text-xs">
                                     <div className="flex items-start justify-between gap-2">
@@ -205,7 +205,7 @@ export function MentorAttendanceSection({
                         </div>
 
                         {/* Desktop Table */}
-                        <div className="hidden md:block overflow-x-auto">
+                        <div className="hidden lg:block overflow-x-auto">
                             <table className="w-full min-w-[780px] text-left text-xs border-collapse">
                                 <thead>
                                     <tr className="border-b border-neutral-200 bg-neutral-50/40 text-[11px] uppercase font-semibold text-neutral-400 tracking-wider whitespace-nowrap">

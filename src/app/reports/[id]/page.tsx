@@ -176,7 +176,7 @@ export default function SubjectReportDetailPage() {
         <div className="w-full space-y-4 sm:space-y-5 pb-16">
             {/* HEADER: Title, Subject Code & Actions sejajar di Mobile & Desktop */}
             <div className="space-y-1.5 pt-0.5 md:pt-1">
-                <div className="flex items-center justify-between gap-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div className="flex items-center gap-2 min-w-0">
                         <Link
                             href="/reports"
@@ -484,16 +484,16 @@ export default function SubjectReportDetailPage() {
                                 placeholder="Cari nama siswa..."
                                 value={studentSearch}
                                 onChange={(e) => setStudentSearch(e.target.value)}
-                                className="w-full h-8 pl-8 pr-3 bg-white border border-neutral-200/90 rounded-lg text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-neutral-900 transition-colors"
+                                className="w-full h-9 sm:h-8 pl-8 pr-3 bg-white border border-neutral-200/90 rounded-lg text-base sm:text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-neutral-900 transition-colors"
                             />
                         </div>
 
-                        <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0 text-xs">
+                        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-1 sm:pb-0 text-xs">
                             <button
                                 type="button"
                                 onClick={() => setStudentFilter('all')}
                                 className={clsx(
-                                    "px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer",
+                                    "px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0",
                                     studentFilter === 'all'
                                         ? "bg-neutral-900 text-white"
                                         : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
@@ -505,7 +505,7 @@ export default function SubjectReportDetailPage() {
                                 type="button"
                                 onClick={() => setStudentFilter('fast')}
                                 className={clsx(
-                                    "px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer",
+                                    "px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0",
                                     studentFilter === 'fast'
                                         ? "bg-neutral-900 text-white"
                                         : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
@@ -517,7 +517,7 @@ export default function SubjectReportDetailPage() {
                                 type="button"
                                 onClick={() => setStudentFilter('middle')}
                                 className={clsx(
-                                    "px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer",
+                                    "px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0",
                                     studentFilter === 'middle'
                                         ? "bg-neutral-900 text-white"
                                         : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
@@ -529,7 +529,7 @@ export default function SubjectReportDetailPage() {
                                 type="button"
                                 onClick={() => setStudentFilter('slow')}
                                 className={clsx(
-                                    "px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer",
+                                    "px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0",
                                     studentFilter === 'slow'
                                         ? "bg-neutral-900 text-white"
                                         : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
@@ -546,9 +546,9 @@ export default function SubjectReportDetailPage() {
                             {filteredStudents.map((st) => (
                                 <div
                                     key={st.id}
-                                    className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-neutral-50/60 transition-colors"
+                                    className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 hover:bg-neutral-50/60 transition-colors"
                                 >
-                                    <div className="flex items-center gap-3 min-w-0">
+                                    <div className="flex items-center gap-3 min-w-0 flex-1">
                                         <div className="relative h-8 w-8 rounded-full overflow-hidden bg-neutral-100 border border-neutral-200 shrink-0">
                                             <Image
                                                 src={getSafeAvatarUrl(st.avatar, st.name)}
@@ -557,17 +557,17 @@ export default function SubjectReportDetailPage() {
                                                 className="object-cover"
                                             />
                                         </div>
-                                        <div className="min-w-0">
+                                        <div className="min-w-0 flex-1">
                                             <p className="text-xs font-bold text-neutral-900 truncate">
                                                 {st.nama_lengkap || st.name}
                                             </p>
-                                            <p className="text-[11px] text-neutral-500 font-mono">
+                                            <p className="text-[11px] text-neutral-500 font-mono truncate">
                                                 {st.class || 'XI DTP'} • @{st.username || st.identifier || '-'}
                                             </p>
                                         </div>
                                     </div>
 
-                                    <div className="flex items-center gap-3 shrink-0">
+                                    <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pl-11 sm:pl-0">
                                         <span className="text-xs font-medium text-neutral-600">
                                             {st.kategori_mapping === 'fast'
                                                 ? 'Melampaui Target'
@@ -618,7 +618,7 @@ export default function SubjectReportDetailPage() {
                             {subjectMaterials.map((mat) => (
                                 <div
                                     key={mat.id}
-                                    className="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-neutral-50/60 transition-colors"
+                                    className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 hover:bg-neutral-50/60 transition-colors"
                                 >
                                     <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-2 mb-0.5">
@@ -633,7 +633,7 @@ export default function SubjectReportDetailPage() {
                                         <p className="text-xs font-bold text-neutral-900 truncate">
                                             {mat.title}
                                         </p>
-                                        <p className="text-[10px] text-neutral-400 mt-0.5">
+                                        <p className="text-[10px] text-neutral-400 mt-0.5 truncate">
                                             Pengajar: {mat.teacherName || '-'}
                                         </p>
                                     </div>

@@ -355,8 +355,8 @@ export default function DetailJurnalHistoryPage() {
                     <div className="flex items-center border-b border-neutral-200/80 px-2 md:px-5 bg-white">
                         {(
                             [
-                                { key: 'catatan', label: 'Catatan & Foto' },
-                                { key: 'siswa', label: `Daftar Siswa & Penilaian (${mergedStudents.length})` },
+                                { key: 'catatan', mobileLabel: 'Catatan & Foto', desktopLabel: 'Catatan & Foto' },
+                                { key: 'siswa', mobileLabel: `Siswa & Nilai (${mergedStudents.length})`, desktopLabel: `Daftar Siswa & Penilaian (${mergedStudents.length})` },
                             ] as const
                         ).map((tab) => {
                             const isActive = activeTab === tab.key;
@@ -366,13 +366,14 @@ export default function DetailJurnalHistoryPage() {
                                     type="button"
                                     onClick={() => setActiveTab(tab.key)}
                                     className={clsx(
-                                        'flex-1 md:flex-initial py-3 px-4 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap',
+                                        'flex-1 md:flex-initial min-w-0 py-3 px-2.5 sm:px-4 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap',
                                         isActive
                                             ? 'border-[#D6001C] text-[#D6001C] font-bold'
                                             : 'border-transparent text-neutral-500 hover:text-neutral-900'
                                     )}
                                 >
-                                    {tab.label}
+                                    <span className="sm:hidden truncate block">{tab.mobileLabel}</span>
+                                    <span className="hidden sm:inline">{tab.desktopLabel}</span>
                                 </button>
                             );
                         })}

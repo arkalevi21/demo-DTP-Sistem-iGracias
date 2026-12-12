@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 import { AlertCircle, Home, RotateCcw } from 'lucide-react';
+import { sanitizeLaravelErrorMessage } from '@/utils/laravelErrorHandler';
 
 export default function GlobalSegmentError({
     error,
@@ -14,6 +15,8 @@ export default function GlobalSegmentError({
     useEffect(() => {
         console.error('Unhandled page error:', error);
     }, [error]);
+
+    const safeMessage = error?.message ? sanitizeLaravelErrorMessage(error.message) : '';
 
     return (
         <div className="min-h-[65vh] w-full flex items-center justify-center p-4 sm:p-6">
@@ -31,9 +34,9 @@ export default function GlobalSegmentError({
                     </p>
                 </div>
 
-                {error?.message && (
+                {safeMessage && (
                     <div className="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200/80 text-[11px] font-mono text-neutral-600 break-words">
-                        {error.message}
+                        {safeMessage}
                     </div>
                 )}
 

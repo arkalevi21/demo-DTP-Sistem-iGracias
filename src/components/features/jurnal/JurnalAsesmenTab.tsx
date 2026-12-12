@@ -90,7 +90,7 @@ export function JurnalAsesmenTab({
         <div className="space-y-4">
             {/* Header Kontrol Asesmen: Pemilih Periode & Ringkasan Pemetaan */}
             <div className="bg-white rounded-xl border border-neutral-200/90 shadow-2xs p-4 sm:p-5 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-neutral-100 pb-3">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-neutral-100 pb-3">
                     <div>
                         <h2 className="text-sm font-bold text-neutral-900">
                             Penilaian &amp; Pemetaan Siswa
@@ -100,14 +100,14 @@ export function JurnalAsesmenTab({
                         </p>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                        <div className="flex items-center gap-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
+                        <div className="flex items-center gap-2 min-w-0">
                             <span className="text-xs font-semibold text-neutral-600 shrink-0">Sesi:</span>
                             <select
                                 id="asesmen-field-sesi"
                                 value={selectedSesiId}
                                 onChange={(e) => onSelectSesiId(e.target.value)}
-                                className="w-full sm:w-auto max-w-full sm:max-w-[260px] h-11 sm:h-9 px-3 rounded-lg border border-neutral-300 text-base sm:text-xs font-semibold text-neutral-900 bg-white focus:outline-none focus:border-neutral-900 cursor-pointer"
+                                className="min-w-0 flex-1 sm:flex-initial sm:w-auto sm:max-w-[260px] h-11 sm:h-9 px-3 rounded-lg border border-neutral-300 text-base sm:text-xs font-semibold text-neutral-900 bg-white focus:outline-none focus:border-neutral-900 cursor-pointer"
                             >
                                 {sesiOptions.length === 0 ? (
                                     <option value="">Belum ada sesi KBM</option>
@@ -121,12 +121,12 @@ export function JurnalAsesmenTab({
                             </select>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
                             <span className="text-xs font-semibold text-neutral-600 shrink-0">Periode:</span>
                             <select
                                 value={selectedPeriod}
                                 onChange={(e) => setSelectedPeriod(e.target.value)}
-                                className="w-full sm:w-auto h-11 sm:h-9 px-3 rounded-lg border border-neutral-300 text-base sm:text-xs font-semibold text-neutral-900 bg-white focus:outline-none focus:border-neutral-900 cursor-pointer"
+                                className="min-w-0 flex-1 sm:flex-initial sm:w-auto h-11 sm:h-9 px-3 rounded-lg border border-neutral-300 text-base sm:text-xs font-semibold text-neutral-900 bg-white focus:outline-none focus:border-neutral-900 cursor-pointer"
                             >
                                 {ASESMEN_PERIODS.map((p) => (
                                     <option key={p.key} value={p.key}>

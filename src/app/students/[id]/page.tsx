@@ -570,7 +570,7 @@ export default function StudentDetailPage() {
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-2 sm:py-3 mt-2 sm:mt-3">
                 <div className="grid grid-cols-4 divide-x divide-neutral-200/80 text-center">
                     {/* 1. Presensi */}
-                    <div className="px-1 sm:px-3 first:pl-0">
+                    <div className="px-1 sm:px-3 first:pl-0 min-w-0">
                         <span className="text-[10px] sm:text-[11px] font-bold text-neutral-500 uppercase tracking-wider block truncate">
                             Presensi
                         </span>
@@ -587,7 +587,7 @@ export default function StudentDetailPage() {
                     </div>
 
                     {/* 2. Asesmen KBM (T / P / P) */}
-                    <div className="px-1 sm:px-3">
+                    <div className="px-1 sm:px-3 min-w-0">
                         <span className="text-[10px] sm:text-[11px] font-bold text-neutral-500 uppercase tracking-wider block truncate">
                             Asesmen
                         </span>
@@ -610,7 +610,7 @@ export default function StudentDetailPage() {
                     </div>
 
                     {/* 3. Logbook Siswa (H / K / M) */}
-                    <div className="px-1 sm:px-3">
+                    <div className="px-1 sm:px-3 min-w-0">
                         <span className="text-[10px] sm:text-[11px] font-bold text-neutral-500 uppercase tracking-wider block truncate">
                             Logbook
                         </span>
@@ -633,7 +633,7 @@ export default function StudentDetailPage() {
                     </div>
 
                     {/* 4. Portofolio & Prestasi */}
-                    <div className="px-1 sm:px-3 last:pr-0">
+                    <div className="px-1 sm:px-3 last:pr-0 min-w-0">
                         <span className="text-[10px] sm:text-[11px] font-bold text-neutral-500 uppercase tracking-wider block truncate">
                             Portofolio
                         </span>
@@ -701,7 +701,7 @@ export default function StudentDetailPage() {
                             {/* Clean Divided Rows (Non-Table) */}
                             <div className="divide-y divide-neutral-200/70 border-t border-neutral-200/70">
                                 {criteriaList.map((crit, idx) => (
-                                    <div key={idx} className="py-2.5 sm:py-3 flex items-center justify-between gap-3">
+                                    <div key={idx} className="py-2.5 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3">
                                         <div className="min-w-0 flex-1">
                                             <h4 className="text-xs sm:text-[13px] font-bold text-neutral-900 truncate">
                                                 {crit.title}
@@ -1232,8 +1232,8 @@ export default function StudentDetailPage() {
 
                     {studentJournals.length > 0 ? (
                         <>
-                            {/* Mobile Feed View (block md:hidden, Edge-to-Edge Clean List) */}
-                            <div className="block md:hidden -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 divide-y divide-neutral-100 border-t border-b border-neutral-200/80 bg-white">
+                            {/* Mobile & Tablet Feed View (block lg:hidden, Edge-to-Edge Clean List) */}
+                            <div className="block lg:hidden -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 divide-y divide-neutral-100 border-t border-b border-neutral-200/80 bg-white">
                                 {studentJournals.map((log, index) => (
                                     <div key={index} className="py-3 space-y-1.5">
                                         <div className="flex items-center justify-between text-[11px]">
@@ -1305,7 +1305,7 @@ export default function StudentDetailPage() {
                             </div>
 
                             {/* Desktop Table View (Edge-to-Edge, Flush Without Box Margins) */}
-                            <div className="hidden md:block -mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-2">
+                            <div className="hidden lg:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-2">
                                 <table className="w-full text-left border-collapse text-xs">
                                     <thead className="bg-neutral-50/60 border-y border-neutral-200/80">
                                         <tr className="text-neutral-500 text-[11px] uppercase tracking-wider font-semibold">

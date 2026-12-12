@@ -191,7 +191,7 @@ export default function StudentMappingPage() {
             {/* QUICK STATS METRIC STRIP: COMPACT 4-COL HORIZONTAL STRIP (0px gap dengan header di mobile Admin) */}
             <div className={clsx(
                 '-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-white py-2.5 sm:py-3.5 mb-0 select-none',
-                userRole !== 'student' ? '-mt-3.5 md:mt-2 border-t-0 md:border-t' : 'mt-1.5 sm:mt-2 border-t'
+                userRole !== 'student' ? '-mt-3.5 sm:-mt-6 md:mt-2 border-t-0 md:border-t' : 'mt-1.5 sm:mt-2 border-t'
             )}>
                 <div className="grid grid-cols-4 divide-x divide-neutral-200">
                     {/* Item 1: Total Siswa */}
@@ -388,8 +388,8 @@ export default function StudentMappingPage() {
                 />
             ) : (
                 <>
-                    {/* Mobile Dense Single-Row List (block md:hidden) */}
-                    <div className="block md:hidden divide-y divide-neutral-100 border-b border-neutral-200/80 bg-white -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 !mt-0">
+                    {/* Mobile & Tablet Dense Single-Row List (block lg:hidden) */}
+                    <div className="block lg:hidden divide-y divide-neutral-100 border-b border-neutral-200/80 bg-white -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 !mt-0">
                         {visibleStudents.map((student) => {
                             const avatarSrc = getSafeAvatarUrl(student.foto_profil || student.avatar, student.name);
                             return (
@@ -400,7 +400,7 @@ export default function StudentMappingPage() {
                             >
                                 <div className="flex items-center justify-between gap-2.5">
                                     {/* Left: Avatar with Status Dot + Identity */}
-                                    <div className="flex items-center gap-2.5 min-w-0">
+                                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
                                     <div className="relative shrink-0">
                                         <Image
                                             src={avatarSrc}
@@ -435,13 +435,13 @@ export default function StudentMappingPage() {
                                         />
                                     </div>
 
-                                    <div className="min-w-0">
-                                        <div className="flex items-center gap-1.5">
-                                            <p className="font-bold text-neutral-900 text-xs sm:text-sm truncate max-w-[155px] xs:max-w-[200px]">
+                                    <div className="min-w-0 flex-1">
+                                        <div className="flex items-center gap-1.5 min-w-0">
+                                            <p className="font-bold text-neutral-900 text-xs sm:text-sm truncate min-w-0">
                                                 {student.name}
                                             </p>
                                             {student.isReadyToHire && (
-                                                <span className="text-[10px] font-semibold text-emerald-700 bg-white border border-emerald-300 px-1.5 py-0.2 rounded shrink-0">
+                                                <span className="text-[10px] font-semibold text-emerald-700 bg-white border border-emerald-300 px-1.5 py-0.5 rounded shrink-0">
                                                     Siap
                                                 </span>
                                             )}
@@ -486,8 +486,8 @@ export default function StudentMappingPage() {
                         })}
                     </div>
 
-                    {/* Desktop Table View (hidden md:block) */}
-                    <div className="hidden md:block -mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
+                    {/* Desktop Table View (hidden lg:block) */}
+                    <div className="hidden lg:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
                         <table className="w-full min-w-[960px] text-left border-collapse text-xs">
                             <thead>
                                 <tr className="border-b border-neutral-200 text-neutral-500 text-[11px] uppercase tracking-wider font-bold bg-neutral-50/70 whitespace-nowrap">

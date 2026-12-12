@@ -1,11 +1,12 @@
-import {
+import type {
     CreateJournalPayload,
     JournalEntry,
     JournalEvaluation,
     JournalPresensi,
 } from '@/types';
 import { apiClient, getStorageUrl } from './apiClient';
-import { asRecord, extractArray, extractRecord, optStr, RawRecord, str } from '@/utils/apiHelpers';
+import { sesiBelajarService } from './sesiBelajarService';
+import { asRecord, extractArray, extractRecord, optStr, type RawRecord, str } from '@/utils/apiHelpers';
 
 function formatSessionDuration(startStr?: string, endStr?: string): string {
     if (!startStr || !endStr) return '-';
@@ -268,43 +269,38 @@ export const journalService = {
         const sesiId = payload.sesi_id || payload.id_sesi || '1';
 
         if (process.env.NEXT_PUBLIC_API_URL) {
-            try {
-                if (payload.notes) {
+            const docPayload: unknown = payload.foto_dokumentasi;
+            if (payload.notes || docPayload) {
+                if (docPayload instanceof File) {
+                    const formData = new FormData();
+                    if (payload.notes) {
+                        formData.append('ringkasan_jurnal', payload.notes);
+                    }
+                    formData.append('foto_dokumentasi', docPayload);
+                    await apiClient.post(`/sesi-kelas/${sesiId}/simpan-journal`, formData);
+                } else {
                     await apiClient.post(`/sesi-kelas/${sesiId}/simpan-journal`, {
                         ringkasan_jurnal: payload.notes,
-                        foto_dokumentasi: payload.foto_dokumentasi,
-                    }).catch(() => {});
+                        ...(typeof docPayload === 'string' && docPayload
+                            ? { foto_dokumentasi: docPayload }
+                            : {}),
+                    });
                 }
+            }
 
-                for (const ev of payload.evaluations) {
-                    const rawCapaian = (ev.capaian_kompetensi || '').toLowerCase();
-                    const capaianBackend =
-                        rawCapaian.includes('tercapai') || rawCapaian.includes('kompeten') || ev.flag === 'green'
-                            ? 'tercapai'
-                            : rawCapaian.includes('pendampingan') || rawCapaian.includes('bimbingan') || ev.flag === 'red'
-                            ? 'pendampingan'
-                            : 'proses';
-
-                    const rawPorto = (ev.status_portofolio || '').toLowerCase();
-                    const portoBackend =
-                        rawPorto.includes('selesai') || rawPorto.includes('completed')
-                            ? 'selesai'
-                            : rawPorto.includes('belum') || rawPorto.includes('not')
-                            ? 'belum'
-                            : 'proses';
-
-                    const assessmentData = {
-                        siswa_id: ev.studentId || ev.siswa_id,
-                        capaian_kompetensi: capaianBackend,
-                        status_portofolio: portoBackend,
-                        is_kandidat_lomba: ev.is_kandidat_lomba ?? ev.flag === 'green',
-                        is_perlu_recovery: ev.is_perlu_recovery ?? ev.flag === 'red',
-                        komentar: ev.note || ev.komentar || payload.notes || '',
-                    };
-                    await apiClient.post(`/sesi-kelas/${sesiId}/jurnal-asesmen`, assessmentData);
-                }
-            } catch {
-                // fallback
+            if (payload.evaluations.length > 0) {
+                await sesiBelajarService.simpanJurnalAsesmen(sesiId, {
+                    siswa: payload.evaluations.map((ev) => ({
+                        siswa_id: ev.studentId || ev.siswa_id || '',
+                        capaian_kompetensi: ev.capaian_kompetensi,
+                        status_portofolio: ev.status_portofolio,
+                        is_kandidat_lomba: ev.is_kandidat_lomba,
+                        is_perlu_recovery: ev.is_perlu_recovery,
+                        flag: ev.flag,
+                        catatan: ev.note,
+                        komentar: ev.komentar || payload.notes || '',
+                    })),
+                });
             }
         }
 

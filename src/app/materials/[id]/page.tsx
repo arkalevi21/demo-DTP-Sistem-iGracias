@@ -669,10 +669,10 @@ export default function MaterialDetailPage() {
 
                             {/* Media Viewer */}
                             <div className="space-y-3">
-                                <div className="flex items-center justify-between gap-2">
-                                    <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5 shrink-0">
-                                        <FileText className="w-3.5 h-3.5 text-neutral-400" />
-                                        <span>Media Pembelajaran{attachmentItems.length > 1 ? ` (${attachmentItems.length})` : ''}</span>
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5 min-w-0">
+                                        <FileText className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                                        <span className="truncate">Media Pembelajaran{attachmentItems.length > 1 ? ` (${attachmentItems.length})` : ''}</span>
                                     </h2>
                                     <div className="flex items-center gap-2 min-w-0">
                                         {activeAttachment?.nama_lampiran && (

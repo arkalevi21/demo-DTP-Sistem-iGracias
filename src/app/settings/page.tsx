@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSidebar } from '@/components/SidebarContext';
 import Image from 'next/image';
@@ -67,12 +67,12 @@ export default function SettingsPage() {
 
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+    const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
         setToast({ message, type });
         setTimeout(() => setToast(null), 3500);
-    };
+    }, []);
 
-    const loadUserData = async () => {
+    const loadUserData = useCallback(async () => {
         try {
             const currentUser = (await authService.getCurrentUser().catch(() => null)) || authStorage.getUser();
             if (currentUser) {
@@ -130,11 +130,11 @@ export default function SettingsPage() {
         } finally {
             setIsLoading(false);
         }
-    };
+    }, [showToast]);
 
     useEffect(() => {
         loadUserData();
-    }, []);
+    }, [loadUserData]);
 
     // Password Strength Evaluator
     const getPasswordStrength = (pass: string) => {
@@ -501,10 +501,10 @@ export default function SettingsPage() {
 
                         {/* Ringkasan Kredensial Cepat */}
                         <div className="pt-3 border-t border-neutral-100 space-y-2 text-xs">
-                            <div className="flex items-center justify-between">
-                                <span className="text-neutral-500 font-medium">Nomor Induk:</span>
-                                <div className="flex items-center gap-1.5 font-mono font-bold text-neutral-800">
-                                    <span>{displayIdentifier}</span>
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-neutral-500 font-medium shrink-0">Nomor Induk:</span>
+                                <div className="flex items-center gap-1.5 font-mono font-bold text-neutral-800 min-w-0">
+                                    <span className="truncate">{displayIdentifier}</span>
                                     {displayIdentifier !== '-' && (
                                         <button
                                             type="button"
@@ -521,8 +521,8 @@ export default function SettingsPage() {
                                     )}
                                 </div>
                             </div>
-                            <div className="flex items-center justify-between">
-                                <span className="text-neutral-500 font-medium">Bidang:</span>
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-neutral-500 font-medium shrink-0">Bidang:</span>
                                 <span className="font-semibold text-neutral-800 text-right truncate max-w-[160px]">{displaySubject}</span>
                             </div>
                             {currentRole === 'student' && user?.class && (
@@ -619,7 +619,7 @@ export default function SettingsPage() {
                                                     }}
                                                     placeholder="Nama Lengkap"
                                                     className={clsx(
-                                                        'w-full h-10 pl-10 pr-3.5 rounded-xl border bg-white text-xs sm:text-sm font-semibold text-neutral-900 focus:outline-none transition-colors shadow-2xs',
+                                                        'w-full h-10 pl-10 pr-3.5 rounded-xl border bg-white text-base sm:text-sm font-semibold text-neutral-900 focus:outline-none transition-colors shadow-2xs',
                                                         profileFormError && !profileData.name.trim()
                                                             ? 'border-red-500 focus:border-red-600'
                                                             : 'border-neutral-200 focus:border-[#D6001C]'
@@ -643,7 +643,7 @@ export default function SettingsPage() {
                                                     }}
                                                     placeholder="Username"
                                                     className={clsx(
-                                                        'w-full h-10 pl-10 pr-3.5 rounded-xl border bg-white text-xs sm:text-sm font-semibold font-mono text-neutral-900 focus:outline-none transition-colors shadow-2xs',
+                                                        'w-full h-10 pl-10 pr-3.5 rounded-xl border bg-white text-base sm:text-sm font-semibold font-mono text-neutral-900 focus:outline-none transition-colors shadow-2xs',
                                                         profileFormError && !profileData.username.trim()
                                                             ? 'border-red-500 focus:border-red-600'
                                                             : 'border-neutral-200 focus:border-[#D6001C]'
@@ -762,7 +762,7 @@ export default function SettingsPage() {
                                             }}
                                             placeholder="Minimal 6 karakter"
                                             className={clsx(
-                                                'w-full h-10 pl-10 pr-3.5 rounded-xl border bg-white text-xs sm:text-sm text-neutral-900 focus:outline-none transition-colors shadow-2xs',
+                                                'w-full h-10 pl-10 pr-3.5 rounded-xl border bg-white text-base sm:text-sm text-neutral-900 focus:outline-none transition-colors shadow-2xs',
                                                 passwordFormError && (!passwordData.new || passwordData.new.length < 6)
                                                     ? 'border-red-500 focus:border-red-600'
                                                     : 'border-neutral-200 focus:border-[#D6001C]'
@@ -806,7 +806,7 @@ export default function SettingsPage() {
                                             }}
                                             placeholder="Ketik ulang kata sandi baru"
                                             className={clsx(
-                                                'w-full h-10 pl-10 pr-3.5 rounded-xl border bg-white text-xs sm:text-sm text-neutral-900 focus:outline-none transition-colors shadow-2xs',
+                                                'w-full h-10 pl-10 pr-3.5 rounded-xl border bg-white text-base sm:text-sm text-neutral-900 focus:outline-none transition-colors shadow-2xs',
                                                 passwordFormError && (!passwordData.confirm || passwordData.new !== passwordData.confirm)
                                                     ? 'border-red-500 focus:border-red-600'
                                                     : 'border-neutral-200 focus:border-[#D6001C]'

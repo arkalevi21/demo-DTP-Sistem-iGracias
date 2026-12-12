@@ -264,8 +264,8 @@ export default function PortfolioPublicPage() {
                 onClose={() => setToast(null)}
             />
 
-            {/* Back Navigation */}
-            <div className="pt-1 flex items-center justify-between gap-2">
+            {/* Back Navigation Desktop/Tablet */}
+            <div className="hidden md:flex pt-1 items-center justify-between gap-2">
                 <Link
                     href="/gallery"
                     className="inline-flex items-center gap-1.5 text-xs text-neutral-500 hover:text-neutral-900 font-medium transition-colors cursor-pointer"
@@ -276,7 +276,7 @@ export default function PortfolioPublicPage() {
             </div>
 
             {/* Profile Header (Desktop & Mobile) - Persis seperti Portofolio Saya */}
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 pt-2 sm:pt-4 pb-4 border-b border-neutral-200/80 space-y-4">
+            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 -mt-3.5 sm:-mt-6 md:mt-0 pt-4 sm:pt-6 md:pt-4 pb-4 border-b border-neutral-200/80 space-y-4">
                 {/* Desktop Profile Header */}
                 <div className="hidden sm:flex items-start gap-8 md:gap-10">
                     <div className="shrink-0 relative">
@@ -288,7 +288,7 @@ export default function PortfolioPublicPage() {
                     <div className="flex-1 min-w-0 space-y-3.5">
                         {/* Baris 1: Nama di Kiri, Tombol Aksi di Kanan */}
                         <div className="flex items-start justify-between gap-4">
-                            <div>
+                            <div className="min-w-0 flex-1">
                                 <h1 className="text-xl md:text-2xl font-bold text-neutral-900 tracking-tight truncate">
                                     {profile.name}
                                 </h1>

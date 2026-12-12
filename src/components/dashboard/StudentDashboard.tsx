@@ -732,12 +732,12 @@ export const StudentDashboard: React.FC = () => {
                     </div>
                 </div>
 
-                {/* ── 4. PANEL EVALUASI & JALUR PINTAS (RESPONSIF MOBILE & DESKTOP) ── */}
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 py-2">
+                {/* ── 4. PANEL EVALUASI & JALUR PINTAS (RESPONSIF MOBILE, TABLET & DESKTOP) ── */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 py-2">
                     {/* Kolom Kiri (7/12): Catatan Bimbingan & Progress Kurikulum (Shadow Seimbang Seperti Radar Kompetisi) */}
                     <section
                         aria-label="Catatan Pengajar dan Status Capaian"
-                        className="md:col-span-7 p-5 rounded-2xl bg-white shadow-sm hover:shadow-md transition-all space-y-3 flex flex-col justify-between"
+                        className="lg:col-span-7 p-5 rounded-2xl bg-white shadow-sm hover:shadow-md transition-all space-y-3 flex flex-col justify-between"
                     >
                         <div className="space-y-3">
                             <div className="flex items-center justify-between gap-2 border-b border-neutral-100 pb-2.5 flex-wrap">
@@ -871,14 +871,14 @@ export const StudentDashboard: React.FC = () => {
                                                 className="p-4 rounded-xl border border-neutral-200/80 bg-neutral-50/50 space-y-2.5"
                                             >
                                                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                                                    <div className="flex items-center gap-2 text-xs">
-                                                        <span className="font-mono text-[11px] font-semibold text-neutral-500">
+                                                    <div className="flex items-center gap-2 text-xs min-w-0 flex-1">
+                                                        <span className="font-mono text-[11px] font-semibold text-neutral-500 shrink-0">
                                                             {formattedItemDate}
                                                         </span>
                                                         {sessionTitle && (
                                                             <>
-                                                                <span className="text-neutral-300">&bull;</span>
-                                                                <span className="font-semibold text-neutral-800 truncate max-w-[260px]">
+                                                                <span className="text-neutral-300 shrink-0">&bull;</span>
+                                                                <span className="font-semibold text-neutral-800 truncate min-w-0">
                                                                     {sessionTitle}
                                                                 </span>
                                                             </>
@@ -939,7 +939,7 @@ export const StudentDashboard: React.FC = () => {
                     </section>
 
                     {/* Kolom Kanan (5/12): Mini Portofolio & Radar Lomba (Tanpa Border Hitam) */}
-                    <div className="md:col-span-5 space-y-3.5">
+                    <div className="lg:col-span-5 space-y-3.5">
                         {/* Kartu Portofolio Saya */}
                         <div className="p-3.5 rounded-2xl bg-white shadow-sm hover:shadow-md transition-all">
                             <div className="flex items-center justify-between gap-3">
@@ -999,7 +999,7 @@ export const StudentDashboard: React.FC = () => {
                                                 Radar Kompetisi
                                             </span>
                                             {topCompetition?.isRelevantBidang && (
-                                                <span className="text-[11px] font-semibold px-1.5 py-0.2 rounded bg-white border border-neutral-300 text-neutral-700">
+                                                <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-white border border-neutral-300 text-neutral-700">
                                                     Sesuai Bidang
                                                 </span>
                                             )}

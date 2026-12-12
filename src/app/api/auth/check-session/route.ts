@@ -10,11 +10,13 @@ export async function GET(request: Request) {
   // Baca token dari header Authorization atau cookie
   const authHeader = request.headers.get('authorization') || '';
   const cookieHeader = request.headers.get('cookie') || '';
-  const hasAuthCookie = cookieHeader.includes('dtp_auth_token=');
+  const cookieTokenMatch = cookieHeader.match(/(?:^|;\s*)dtp_auth_token=([^;]+)/);
+  const cookieToken = cookieTokenMatch ? decodeURIComponent(cookieTokenMatch[1].trim()) : '';
+  const rawToken = authHeader.replace(/^Bearer\s+/i, '').trim() || cookieToken;
 
   // AF1.4 (Token Expired / Sesi Habis):
   // Jika forceExpired diaktifkan atau tidak ada token aktif
-  if (forceExpired || (!authHeader && !hasAuthCookie)) {
+  if (forceExpired || !rawToken) {
     const response = NextResponse.json(
       {
         success: false,
@@ -29,40 +31,43 @@ export async function GET(request: Request) {
     return response;
   }
 
-  // Jika token dikirimkan, periksa expiry (decode base64 payload demo)
+  // Periksa struktur & expiry token
   try {
-    const rawToken = authHeader.replace(/^Bearer\s+/i, '') || '';
-    if (rawToken.includes('.')) {
-      const parts = rawToken.split('.');
-      if (parts[1]) {
-        const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString('utf-8'));
-        const now = Math.floor(Date.now() / 1000);
-        if (payload.exp && payload.exp < now) {
-          const response = NextResponse.json(
-            {
-              success: false,
-              code: 'AF1.4',
-              message: 'Sesi Anda telah habis, silakan login kembali',
-            },
-            { status: 401 }
-          );
-          response.cookies.delete('dtp_auth_token');
-          return response;
-        }
-
-        return NextResponse.json({
-          success: true,
-          message: 'Sesi valid',
-          user: payload,
-        });
+    const parts = rawToken.split('.');
+    if (parts.length >= 2 && parts[1]) {
+      const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString('utf-8'));
+      const now = Math.floor(Date.now() / 1000);
+      if (payload.exp && payload.exp < now) {
+        const response = NextResponse.json(
+          {
+            success: false,
+            code: 'AF1.4',
+            message: 'Sesi Anda telah habis, silakan login kembali',
+          },
+          { status: 401 }
+        );
+        response.cookies.delete('dtp_auth_token');
+        return response;
       }
+
+      return NextResponse.json({
+        success: true,
+        message: 'Sesi valid',
+        user: payload,
+      });
     }
   } catch {
-    // Abaikan parse error, anggap invalid
+    // Parse error menandakan format token tidak valid
   }
 
-  return NextResponse.json({
-    success: true,
-    message: 'Sesi valid',
-  });
+  const invalidResponse = NextResponse.json(
+    {
+      success: false,
+      code: 'AF1.4',
+      message: 'Sesi tidak valid, silakan login kembali',
+    },
+    { status: 401 }
+  );
+  invalidResponse.cookies.delete('dtp_auth_token');
+  return invalidResponse;
 }

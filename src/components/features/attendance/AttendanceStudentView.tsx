@@ -234,8 +234,8 @@ export function AttendanceStudentView({
 
     return (
         <div className="w-full max-w-[1680px] mx-auto space-y-5 sm:space-y-6 pb-24 sm:pb-16">
-            {/* -- 1. DESKTOP APP HEADER (Mobile title & back button already in TopHeader) -- */}
-            <div className="hidden sm:flex flex-row items-center justify-between gap-4 pt-1 py-2 border-b border-neutral-200/80">
+            {/* -- 1. DESKTOP/TABLET APP HEADER (Mobile title & back button already in TopHeader < md) -- */}
+            <div className="hidden md:flex flex-row items-center justify-between gap-4 pt-1 py-2 border-b border-neutral-200/80">
                 <h1 className="text-xl sm:text-2xl font-extrabold text-neutral-900 tracking-tight">
                     Presensi Saya
                 </h1>
@@ -313,8 +313,8 @@ export function AttendanceStudentView({
                     </div>
                 </div>
 
-                {/* Mobile Unified Filter Bar (Periode + Month Stepper) */}
-                <div className="flex flex-col sm:hidden gap-2">
+                {/* Mobile & Small-Tablet Unified Filter Bar (Periode + Month Stepper) */}
+                <div className="flex flex-col md:hidden gap-2">
                     <div className="grid grid-cols-2 gap-1 p-1 bg-neutral-100 border border-neutral-200 rounded-xl">
                         {(
                             [

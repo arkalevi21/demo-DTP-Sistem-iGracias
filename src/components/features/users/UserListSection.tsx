@@ -72,7 +72,7 @@ export function UserListSection({
     return (
         <>
             {/* 1. DESKTOP VIEW: SEAMLESS FLUSH MASTER TABLE */}
-            <div className="hidden md:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
+            <div className="hidden lg:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
                 <table className="w-full min-w-[880px] text-left border-collapse text-xs">
                     <thead>
                         <tr className="border-b border-neutral-200 text-[11px] font-bold text-neutral-500 uppercase tracking-wider bg-neutral-50/70 whitespace-nowrap">
@@ -339,8 +339,8 @@ export function UserListSection({
                 </table>
             </div>
 
-            {/* 2. MOBILE VIEW: NATIVE DENSE LIST (Meniru pola Pemetaan Siswa, tap baris untuk Detail/Edit/Hapus) */}
-            <div className="block md:hidden bg-white border-b border-neutral-200/80 divide-y divide-neutral-100 -mx-3.5 sm:-mx-6 !mt-0">
+            {/* 2. MOBILE & TABLET VIEW: NATIVE DENSE LIST (Meniru pola Pemetaan Siswa, tap baris untuk Detail/Edit/Hapus) */}
+            <div className="block lg:hidden bg-white border-b border-neutral-200/80 divide-y divide-neutral-100 -mx-3.5 sm:-mx-6 !mt-0">
                 {isLoading ? (
                     <div className="p-8 text-center text-neutral-400 text-xs flex items-center justify-center gap-2">
                         <Loader2 className="h-4 w-4 animate-spin text-[#D6001C]" />

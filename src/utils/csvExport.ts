@@ -4,12 +4,12 @@ const NUMERIC_LITERAL_RE = /^-?\d+(\.\d+)?$/;
 /**
  * Mengamankan nilai sel CSV dari injeksi formula spreadsheet dan meng-escape delimiter/baris baru sesuai RFC 4180.
  */
-export function sanitizeCsvCell(value: unknown): string {
+export function sanitizeCsvCell(value: unknown, sanitizeFormulas = true): string {
     if (value === null || value === undefined) return '';
     let str = String(value);
 
     // Lindungi sel yang diawali karakter formula (kecuali angka negatif/desimal murni)
-    if (FORMULA_PREFIX_RE.test(str) && !NUMERIC_LITERAL_RE.test(str.trim())) {
+    if (sanitizeFormulas && FORMULA_PREFIX_RE.test(str) && !NUMERIC_LITERAL_RE.test(str.trim())) {
         str = `'${str}`;
     }
 
@@ -23,10 +23,15 @@ export function sanitizeCsvCell(value: unknown): string {
 /**
  * Menyusun konten CSV lengkap dengan BOM UTF-8 opsional agar terbaca rapi di Excel.
  */
-export function buildCsvContent(headers: string[], rows: unknown[][], includeBom = true): string {
+export function buildCsvContent(
+    headers: string[],
+    rows: unknown[][],
+    includeBom = true,
+    sanitizeFormulas = true
+): string {
     const lines = [
-        headers.map((header) => sanitizeCsvCell(header)).join(','),
-        ...rows.map((row) => row.map((cell) => sanitizeCsvCell(cell)).join(',')),
+        headers.map((header) => sanitizeCsvCell(header, sanitizeFormulas)).join(','),
+        ...rows.map((row) => row.map((cell) => sanitizeCsvCell(cell, sanitizeFormulas)).join(',')),
     ];
     const body = lines.join('\r\n');
     return includeBom ? `\uFEFF${body}` : body;

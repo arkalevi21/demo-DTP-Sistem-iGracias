@@ -115,8 +115,8 @@ export const scheduleService = {
                     materialUrl: payload.materialUrl,
                     materialType: payload.materialType,
                 };
-            } catch {
-                // fallback
+            } catch (err) {
+                throw err;
             }
         }
 

@@ -591,7 +591,7 @@ export default function PrestasiPage() {
                         }
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="w-full h-8 pl-2.5 pr-2 text-xs bg-transparent border-0 focus:outline-none text-neutral-900 placeholder:text-neutral-400"
+                        className="w-full h-9 sm:h-8 pl-2.5 pr-2 text-base sm:text-xs bg-transparent border-0 focus:outline-none text-neutral-900 placeholder:text-neutral-400"
                     />
                     {searchQuery && (
                         <button
@@ -605,8 +605,8 @@ export default function PrestasiPage() {
                     )}
                 </div>
 
-                {/* 1. DESKTOP ONLY: Seamless Integrated Tabs Filter (Menyatu tanpa jarak atas, bawah, kanan — garis merah aktif di bawah) */}
-                <div className="hidden md:flex items-stretch border-l border-neutral-200/80 shrink-0">
+                {/* 1. WIDE DESKTOP ONLY (xl+): Seamless Integrated Tabs Filter */}
+                <div className="hidden xl:flex items-stretch border-l border-neutral-200/80 shrink-0">
                     {[
                         { key: 'all', label: 'Semua Tingkat' },
                         { key: 'sekolah', label: 'Sekolah' },
@@ -634,12 +634,12 @@ export default function PrestasiPage() {
                     })}
                 </div>
 
-                {/* 2. MOBILE ONLY: Native Dropdown Filter (Hemat Ruang & Responsif) */}
-                <div className="flex md:hidden items-center border-l border-neutral-200/80 px-2 shrink-0">
+                {/* 2. MOBILE & TABLET (0px–1279px): Native Dropdown Filter agar Search tetap lega */}
+                <div className="flex xl:hidden items-center border-l border-neutral-200/80 px-2 shrink-0">
                     <select
                         value={selectedTingkat}
                         onChange={(e) => setSelectedTingkat(e.target.value)}
-                        className="h-8 px-2 text-xs font-semibold text-neutral-800 bg-transparent border-0 focus:outline-none cursor-pointer"
+                        className="h-9 sm:h-8 px-2 text-base sm:text-xs font-semibold text-neutral-800 bg-transparent border-0 focus:outline-none cursor-pointer"
                     >
                         <option value="all">Semua Tingkat</option>
                         <option value="sekolah">Sekolah</option>

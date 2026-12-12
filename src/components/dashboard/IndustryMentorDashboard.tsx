@@ -492,7 +492,7 @@ export const IndustryMentorDashboard: React.FC = () => {
                         <Banknote className="w-5 h-5 text-emerald-600 shrink-0" />
                     </div>
                     <div>
-                        <div className="text-2xl sm:text-3xl font-bold font-mono text-neutral-900 truncate">
+                        <div className="text-xl lg:text-2xl xl:text-3xl font-bold font-mono text-neutral-900 truncate">
                             Rp {totalHonor.toLocaleString('id-ID')}
                         </div>
                         <div className="flex items-center gap-2 mt-2 flex-wrap">

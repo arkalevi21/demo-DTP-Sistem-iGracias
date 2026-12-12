@@ -7,7 +7,7 @@ import Sidebar from './Sidebar/Sidebar';
 import TopHeader from './TopHeader';
 import { AdminMobileBottomDock } from '@/components/dashboard/admin/AdminMobileBottomDock';
 import { useSidebar } from '@/components/SidebarContext';
-import { authStorage } from '@/services/apiClient';
+import { AUTH_TOKEN_KEY, authStorage } from '@/services/apiClient';
 import { canRoleAccessPath } from './navigationConfig';
 
 function subscribeNoop() {
@@ -97,6 +97,40 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         }
     }, [isMounted, authState.authenticated, authState.expired, isLoginPage, pathname, accessCheck, router]);
 
+    useEffect(() => {
+        if (!isMounted || typeof window === 'undefined') return;
+
+        const navigateToExpiredLogin = (rawPath?: string) => {
+            if (isLoginPage || pathname === '/login') return;
+            const targetPath = rawPath || `${pathname}${window.location.search}`;
+            const redirectSuffix =
+                targetPath && targetPath !== '/' && !targetPath.startsWith('/login')
+                    ? `&redirect=${encodeURIComponent(targetPath)}`
+                    : '';
+            router.replace(`/login?error=session_expired${redirectSuffix}`);
+        };
+
+        const handleAuthExpired = (event: Event) => {
+            event.preventDefault();
+            const customEvent = event as CustomEvent<{ redirectPath?: string }>;
+            navigateToExpiredLogin(customEvent.detail?.redirectPath);
+        };
+
+        const handleStorageSync = (event: StorageEvent) => {
+            if (event.key === AUTH_TOKEN_KEY && !event.newValue) {
+                authStorage.clearToken();
+                navigateToExpiredLogin();
+            }
+        };
+
+        window.addEventListener('dtp:auth-expired', handleAuthExpired);
+        window.addEventListener('storage', handleStorageSync);
+        return () => {
+            window.removeEventListener('dtp:auth-expired', handleAuthExpired);
+            window.removeEventListener('storage', handleStorageSync);
+        };
+    }, [isMounted, isLoginPage, pathname, router]);
+
     if (isLoginPage) {
         return <main className="min-h-screen bg-white text-neutral-900">{children}</main>;
     }
@@ -124,8 +158,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 <main
                     className={`flex-1 ${
                         isDashboard
-                            ? 'p-0 pb-12'
-                            : 'p-3.5 pb-24 sm:p-6 md:pb-6 lg:p-7 2xl:p-9'
+                            ? 'p-0'
+                            : 'p-3.5 sm:p-6 pb-24 md:pb-6 lg:p-7 2xl:p-9'
                     } min-h-[calc(100vh-3.5rem)] sm:min-h-[calc(100vh-4rem)] flex flex-col`}
                 >
                     {children}

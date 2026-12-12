@@ -118,7 +118,7 @@ function CustomFilterDropdown({
             {isOpen && (
                 <div
                     className={clsx(
-                        'absolute top-full mt-1.5 w-64 bg-white border border-neutral-200 rounded-2xl shadow-xl z-40 overflow-hidden animate-in fade-in zoom-in-95 duration-100',
+                        'absolute top-full mt-1.5 w-64 max-w-[calc(100vw-2rem)] bg-white border border-neutral-200 rounded-2xl shadow-xl z-40 overflow-hidden animate-in fade-in zoom-in-95 duration-100',
                         align === 'right' ? 'right-0' : 'left-0'
                     )}
                 >
@@ -271,8 +271,8 @@ export function HistoryFilterBar({
             <div className="space-y-2 lg:space-y-0 lg:flex lg:items-center lg:justify-between lg:gap-3">
                 <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 flex-1 min-w-0">
                     {/* Baris 1 Mobile (Search + CSV) */}
-                    <div className="flex items-center gap-2 w-full sm:w-auto">
-                        <div className="relative flex-1 sm:w-60 lg:w-64">
+                    <div className="flex items-center gap-2 w-full sm:w-auto min-w-0">
+                        <div className="relative flex-1 min-w-0 sm:w-56 lg:w-64">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400 pointer-events-none" />
                             <input
                                 type="text"
@@ -357,7 +357,7 @@ export function HistoryFilterBar({
                             <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
                             <span>Filter</span>
                             {activeDropdownCount > 0 && (
-                                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold bg-white text-neutral-900">
+                                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-white text-neutral-900">
                                     {activeDropdownCount}
                                 </span>
                             )}
@@ -434,32 +434,34 @@ export function HistoryFilterBar({
                     </div>
                 </div>
 
-                {/* Desktop Right Info & Export */}
-                <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+                {/* Desktop & Tablet Info + Export */}
+                <div className="hidden sm:flex items-center justify-between lg:justify-end gap-2.5 shrink-0 pt-0.5 lg:pt-0">
                     <span className="text-xs font-mono text-neutral-500">
                         {filteredCount} / {totalCount} Sesi
                     </span>
-                    {onExportExcel && (
+                    <div className="flex items-center gap-2">
+                        {onExportExcel && (
+                            <button
+                                type="button"
+                                onClick={onExportExcel}
+                                disabled={filteredCount === 0}
+                                className="inline-flex items-center gap-1.5 h-9 px-3 bg-white border border-neutral-200/90 hover:border-neutral-900 rounded-xl text-xs font-semibold text-neutral-800 shadow-2xs transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                                title="Unduh Riwayat Jurnal (.XLSX)"
+                            >
+                                <Download className="w-3.5 h-3.5 text-neutral-600" />
+                                <span>Ekspor .xlsx</span>
+                            </button>
+                        )}
                         <button
                             type="button"
-                            onClick={onExportExcel}
+                            onClick={onExportCSV}
                             disabled={filteredCount === 0}
-                            className="inline-flex items-center gap-1.5 h-9 px-3 bg-white border border-neutral-200/90 hover:border-neutral-900 rounded-xl text-xs font-semibold text-neutral-800 shadow-2xs transition-colors disabled:opacity-50 cursor-pointer shrink-0"
-                            title="Unduh Riwayat Jurnal (.XLSX)"
+                            className="inline-flex items-center gap-1.5 h-9 px-2.5 bg-white border border-neutral-200/90 hover:border-neutral-900 rounded-xl text-xs font-semibold text-neutral-600 shadow-2xs transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                            title="Unduh Riwayat Jurnal (.CSV)"
                         >
-                            <Download className="w-3.5 w-3.5 text-neutral-600" />
-                            <span>Ekspor .xlsx</span>
+                            <span>.csv</span>
                         </button>
-                    )}
-                    <button
-                        type="button"
-                        onClick={onExportCSV}
-                        disabled={filteredCount === 0}
-                        className="inline-flex items-center gap-1.5 h-9 px-2.5 bg-white border border-neutral-200/90 hover:border-neutral-900 rounded-xl text-xs font-semibold text-neutral-600 shadow-2xs transition-colors disabled:opacity-50 cursor-pointer shrink-0"
-                        title="Unduh Riwayat Jurnal (.CSV)"
-                    >
-                        <span>.csv</span>
-                    </button>
+                    </div>
                 </div>
             </div>
 

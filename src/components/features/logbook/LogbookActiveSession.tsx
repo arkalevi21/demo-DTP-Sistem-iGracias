@@ -259,15 +259,15 @@ export function LogbookActiveSession({
 
                                     {/* Metadata Pengajar Datar (Tanpa Card-in-Card) */}
                                     <div className="py-2.5 border-y border-neutral-200/70 divide-y divide-neutral-100 text-[13px] md:text-xs">
-                                        <div className="flex items-center justify-between py-1.5">
-                                            <span className="text-neutral-500">Pengajar</span>
-                                            <span className="font-semibold text-neutral-900">
+                                        <div className="flex items-center justify-between gap-2 py-1.5 min-w-0">
+                                            <span className="text-neutral-500 shrink-0">Pengajar</span>
+                                            <span className="font-semibold text-neutral-900 truncate text-right">
                                                 {todayMaterial.teacherName || user?.bidang?.nama_guru || 'Instruktur DTP'}
                                             </span>
                                         </div>
-                                        <div className="flex items-center justify-between py-1.5">
-                                            <span className="text-neutral-500">Bidang</span>
-                                            <span className="font-semibold text-neutral-800">
+                                        <div className="flex items-center justify-between gap-2 py-1.5 min-w-0">
+                                            <span className="text-neutral-500 shrink-0">Bidang</span>
+                                            <span className="font-semibold text-neutral-800 truncate text-right">
                                                 {todayMaterial.subject || bidangName || 'Bidang Keahlian DTP'}
                                             </span>
                                         </div>
@@ -317,15 +317,15 @@ export function LogbookActiveSession({
                                     </div>
 
                                     <div className="py-2.5 border-y border-neutral-200/70 divide-y divide-neutral-100 text-[13px] md:text-xs">
-                                        <div className="flex items-center justify-between py-1.5">
-                                            <span className="text-neutral-500">Pengajar</span>
-                                            <span className="font-semibold text-neutral-900">
+                                        <div className="flex items-center justify-between gap-2 py-1.5 min-w-0">
+                                            <span className="text-neutral-500 shrink-0">Pengajar</span>
+                                            <span className="font-semibold text-neutral-900 truncate text-right">
                                                 {user?.bidang?.nama_guru || referenceMaterial?.material.teacherName || 'Instruktur DTP'}
                                             </span>
                                         </div>
-                                        <div className="flex items-center justify-between py-1.5">
-                                            <span className="text-neutral-500">Bidang</span>
-                                            <span className="font-semibold text-neutral-800">
+                                        <div className="flex items-center justify-between gap-2 py-1.5 min-w-0">
+                                            <span className="text-neutral-500 shrink-0">Bidang</span>
+                                            <span className="font-semibold text-neutral-800 truncate text-right">
                                                 {bidangName || 'Bidang Keahlian DTP'}
                                             </span>
                                         </div>

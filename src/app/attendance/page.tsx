@@ -945,7 +945,7 @@ export default function AttendancePage() {
             )}
 
             {/* HEADER: Clean, Flat & Integrated (judul disembunyikan di mobile karena tampil di app bar) */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 pt-0 sm:pt-1">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-4 pt-0 sm:pt-1">
                 <div className="hidden md:block">
                     <h1 className="text-xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
                         Rekap Presensi DTP
@@ -1009,13 +1009,13 @@ export default function AttendancePage() {
                     {/* Baris 2 Mobile: Pemilih Bulan + Buka Jurnal sejajar penuh */}
                     <div className="flex items-center gap-2 w-full sm:w-auto">
                         {rekapPeriod === 'monthly' ? (
-                            <div className="relative flex-1 sm:flex-initial shrink-0" ref={monthDropdownRef}>
+                            <div className="relative min-w-0 flex-1 sm:flex-initial" ref={monthDropdownRef}>
                                 <div className="flex items-center justify-between border border-neutral-200 rounded-lg p-0.5 bg-neutral-50/50">
                                     <button
                                         type="button"
                                         disabled={selectedMonthIndex === 0}
                                         onClick={() => setSelectedMonthIndex(prev => Math.max(0, prev - 1))}
-                                        className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center hover:bg-neutral-200/60 disabled:opacity-30 rounded-md transition-colors cursor-pointer"
+                                        className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center hover:bg-neutral-200/60 disabled:opacity-30 rounded-md transition-colors cursor-pointer shrink-0"
                                         title="Bulan Sebelumnya"
                                     >
                                         <ChevronLeft className="h-3.5 w-3.5 text-neutral-600" />
@@ -1024,17 +1024,17 @@ export default function AttendancePage() {
                                     <button
                                         type="button"
                                         onClick={() => setIsMonthDropdownOpen(prev => !prev)}
-                                        className="px-2.5 py-1 text-xs font-semibold font-mono text-neutral-800 hover:text-black flex items-center gap-1.5 cursor-pointer"
+                                        className="min-w-0 flex-1 justify-center px-2 py-1 text-xs font-semibold font-mono text-neutral-800 hover:text-black flex items-center gap-1 cursor-pointer"
                                     >
-                                        <span>{activeMonth.label}</span>
-                                        <ChevronDown className={clsx('w-3 h-3 text-neutral-400 transition-transform duration-150', isMonthDropdownOpen && 'rotate-180')} />
+                                        <span className="truncate">{activeMonth.label}</span>
+                                        <ChevronDown className={clsx('w-3 h-3 text-neutral-400 transition-transform duration-150 shrink-0', isMonthDropdownOpen && 'rotate-180')} />
                                     </button>
 
                                     <button
                                         type="button"
                                         disabled={selectedMonthIndex === ACADEMIC_MONTHS.length - 1}
                                         onClick={() => setSelectedMonthIndex(prev => Math.min(ACADEMIC_MONTHS.length - 1, prev + 1))}
-                                        className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center hover:bg-neutral-200/60 disabled:opacity-30 rounded-md transition-colors cursor-pointer"
+                                        className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center hover:bg-neutral-200/60 disabled:opacity-30 rounded-md transition-colors cursor-pointer shrink-0"
                                         title="Bulan Berikutnya"
                                     >
                                         <ChevronRight className="h-3.5 w-3.5 text-neutral-600" />
@@ -1156,7 +1156,7 @@ export default function AttendancePage() {
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-white py-2 sm:py-3.5 !mt-0 mb-0 select-none">
                 <div className="grid grid-cols-4 divide-x divide-neutral-200 text-left">
                     {/* Metric 1: Rata-Rata Kehadiran */}
-                    <div className="px-1.5 sm:px-4 first:pl-0">
+                    <div className="px-1.5 sm:px-4 first:pl-0 min-w-0">
                         <span className="text-[10px] sm:text-[11px] font-bold text-neutral-700 uppercase tracking-wider block truncate">
                             <span className="sm:hidden">Hadir</span>
                             <span className="hidden sm:inline">Rata Kehadiran</span>
@@ -1172,7 +1172,7 @@ export default function AttendancePage() {
                     </div>
 
                     {/* Metric 2: Total Siswa */}
-                    <div className="px-1.5 sm:px-4">
+                    <div className="px-1.5 sm:px-4 min-w-0">
                         <span className="text-[10px] sm:text-[11px] font-bold text-neutral-700 uppercase tracking-wider block truncate">
                             <span className="sm:hidden">Siswa</span>
                             <span className="hidden sm:inline">Total Siswa</span>
@@ -1189,7 +1189,7 @@ export default function AttendancePage() {
                     </div>
 
                     {/* Metric 3: Disiplin Prima */}
-                    <div className="px-1.5 sm:px-4">
+                    <div className="px-1.5 sm:px-4 min-w-0">
                         <span className="text-[10px] sm:text-[11px] font-bold text-neutral-700 uppercase tracking-wider block truncate">
                             <span className="sm:hidden">Prima</span>
                             <span className="hidden sm:inline">Prima (≥90%)</span>
@@ -1206,7 +1206,7 @@ export default function AttendancePage() {
                     </div>
 
                     {/* Metric 4: Perlu Perhatian */}
-                    <div className="px-1.5 sm:px-4 last:pr-0">
+                    <div className="px-1.5 sm:px-4 last:pr-0 min-w-0">
                         <span className="text-[10px] sm:text-[11px] font-bold text-neutral-700 uppercase tracking-wider block truncate">
                             <span className="sm:hidden">Kritis</span>
                             <span className="hidden sm:inline">Kritis (&lt;75%)</span>
@@ -1237,7 +1237,7 @@ export default function AttendancePage() {
                         placeholder="Cari nama, NIS, atau kelas..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="w-full h-8 pl-2.5 pr-2 text-xs bg-transparent border-0 focus:outline-none text-neutral-900 placeholder:text-neutral-400"
+                        className="w-full h-9 sm:h-8 pl-2.5 pr-2 text-base sm:text-xs bg-transparent border-0 focus:outline-none text-neutral-900 placeholder:text-neutral-400"
                     />
                     {searchQuery && (
                         <button

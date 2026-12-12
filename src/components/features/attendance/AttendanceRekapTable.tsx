@@ -46,8 +46,8 @@ export function AttendanceRekapTable({
 
     return (
         <>
-            {/* MOBILE VIEW: Dense Single-Row List (Edge-to-Edge) */}
-            <div className="block md:hidden divide-y divide-neutral-100 border-b border-neutral-200/80 bg-white -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 !mt-0">
+            {/* MOBILE & TABLET VIEW: Dense Single-Row List (Edge-to-Edge) */}
+            <div className="block lg:hidden divide-y divide-neutral-100 border-b border-neutral-200/80 bg-white -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 !mt-0">
                 {filtered.map((student) => {
                     const isLowAttendance = student.percent !== null && student.percent < 75;
                     const pendingSessions = (student.rawSessions || []).filter((r) =>
@@ -120,7 +120,7 @@ export function AttendanceRekapTable({
             </div>
 
             {/* DESKTOP VIEW: High-Precision Enterprise Matrix Table (Edge-to-Edge without boxed card) */}
-            <div className="hidden md:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
+            <div className="hidden lg:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
                 <table className="w-full text-left border-collapse text-xs">
                     <thead>
                         <tr className="border-b border-neutral-200 text-neutral-400 text-[11px] uppercase tracking-wider font-semibold bg-neutral-50/40">

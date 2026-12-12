@@ -297,8 +297,8 @@ export function AttendanceDetailDrawer({
                     )}
 
                     {/* Qualification Status */}
-                    <div className="py-3.5 border-y border-neutral-200 flex items-center justify-between text-xs">
-                        <div>
+                    <div className="py-3.5 border-y border-neutral-200 flex items-center justify-between gap-3 text-xs">
+                        <div className="min-w-0 flex-1">
                             <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 block">
                                 Status Kualifikasi DTP
                             </span>

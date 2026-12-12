@@ -252,10 +252,14 @@ export const materialService = {
             const res = await apiClient.post<unknown>('/materi-pembelajaran/store', body);
             const m = extractRecord(res) || {};
             const mapped = mapBackendMaterial(m);
+            const fallbackJudul =
+                payload instanceof FormData
+                    ? String(payload.get('judul_materi') ?? '')
+                    : payload.title;
             return {
                 ...mapped,
-                title: mapped.title || (payload instanceof FormData ? String(payload.get('judul_materi')) : payload.title),
-                judul_materi: mapped.judul_materi || (payload instanceof FormData ? String(payload.get('judul_materi')) : payload.title),
+                title: mapped.title || fallbackJudul,
+                judul_materi: mapped.judul_materi || fallbackJudul,
                 dayOfWeek: !(payload instanceof FormData) && payload.dayOfWeek ? payload.dayOfWeek : mapped.dayOfWeek,
                 type: !(payload instanceof FormData) && payload.type ? payload.type : mapped.type,
                 contentUrl: mapped.contentUrl || (!(payload instanceof FormData) ? payload.contentUrl || '' : ''),

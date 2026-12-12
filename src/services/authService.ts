@@ -1,5 +1,5 @@
 import { AppUserDTO, AuthResponse, LoginPayload, toFrontendRole } from '@/types';
-import { apiClient, authStorage, ApiValidationError } from './apiClient';
+import { apiClient, authStorage, ApiValidationError, notifySessionExpired } from './apiClient';
 import { asRecord, extractRecord, optStr, RawRecord, str } from '@/utils/apiHelpers';
 import { DEMO_USERS } from '@/lib/demoUsers';
 
@@ -146,7 +146,7 @@ export const authService = {
                         lower.includes('not found') ||
                         lower.includes('tidak terdaftar')
                     ) {
-                        throw new ApiValidationError('Akun tidak ditemukan dalam sistem', {}, 404, 'AF1.3');
+                        throw new ApiValidationError('Akun tidak ditemukan dalam sistem', err.errors || {}, 404, 'AF1.3');
                     }
                     if (
                         err.status === 401 ||
@@ -155,7 +155,7 @@ export const authService = {
                         lower.includes('password salah') ||
                         lower.includes('salah')
                     ) {
-                        throw new ApiValidationError('Username atau Password salah', {}, 401, 'AF1.2');
+                        throw new ApiValidationError('Username atau Password salah', err.errors || {}, 401, 'AF1.2');
                     }
                     if (err.status === 422 && (err.errors?.username || err.errors?.password)) {
                         throw new ApiValidationError('Username dan Password wajib diisi', err.errors, 422, 'AF1.1');
@@ -251,9 +251,19 @@ export const authService = {
             exp: Math.floor(Date.now() / 1000) + 3600,
             iat: Math.floor(Date.now() / 1000),
         };
-        const encodedPayload = typeof window !== 'undefined'
-            ? btoa(JSON.stringify(payloadToken))
-            : Buffer.from(JSON.stringify(payloadToken)).toString('base64');
+        const encodeBase64Json = (val: unknown): string => {
+            const json = JSON.stringify(val);
+            if (typeof window !== 'undefined') {
+                const bytes = new TextEncoder().encode(json);
+                let binary = '';
+                bytes.forEach((b) => {
+                    binary += String.fromCharCode(b);
+                });
+                return btoa(binary);
+            }
+            return Buffer.from(json, 'utf-8').toString('base64');
+        };
+        const encodedPayload = encodeBase64Json(payloadToken);
         const mockJwt = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${encodedPayload}.mock_dtp_signature`;
 
         const localUser: AppUserDTO = {
@@ -293,12 +303,10 @@ export const authService = {
             exp: Math.floor(Date.now() / 1000) - 300,
         };
         const encoded = typeof window !== 'undefined'
-            ? btoa(JSON.stringify(expiredPayload))
-            : Buffer.from(JSON.stringify(expiredPayload)).toString('base64');
+            ? btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(expiredPayload))))
+            : Buffer.from(JSON.stringify(expiredPayload), 'utf-8').toString('base64');
         authStorage.setToken(`eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${encoded}.expired_sig`);
-        if (typeof window !== 'undefined') {
-            window.location.href = '/login?error=session_expired';
-        }
+        notifySessionExpired('/login');
     },
 
     /**
@@ -435,7 +443,7 @@ export const authService = {
                 avatar: optStr(data.foto_profil) || fallbackUser.foto_profil || fallbackUser.avatar || '',
                 tarif_per_sesi: data.tarif_per_sesi ? Number(data.tarif_per_sesi) : fallbackUser.tarif_per_sesi,
                 bidang_id: data.bidang_id !== undefined ? optStr(data.bidang_id) || null : fallbackUser.bidang_id,
-                bio: optStr(data.bio) ?? fallbackUser.bio,
+                bio: data.bio !== undefined ? (optStr(data.bio) ?? '') : fallbackUser.bio,
                 skills: Array.isArray(data.skills)
                     ? (data.skills as unknown[]).map((s) => str(s)).filter(Boolean)
                     : fallbackUser.skills,

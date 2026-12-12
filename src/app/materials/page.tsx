@@ -774,7 +774,7 @@ export default function MaterialsPage() {
                             </div>
 
                             {isMonthDropdownOpen && (
-                                <div className="absolute right-0 md:right-0 left-0 md:left-auto top-full mt-1.5 w-60 max-h-72 overflow-y-auto bg-white border border-neutral-200 rounded-xl shadow-lg py-1.5 z-40">
+                                <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 w-60 max-h-72 overflow-y-auto bg-white border border-neutral-200 rounded-xl shadow-lg py-1.5 z-40">
                                     <button
                                         type="button"
                                         onClick={() => handleSelectMonthCode('all')}

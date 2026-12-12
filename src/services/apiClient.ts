@@ -1,4 +1,10 @@
-import { ApiResponse, AppUserDTO, LaravelErrorResponse } from '@/types/api';
+import type { ApiResponse, AppUserDTO } from '@/types/api';
+import {
+    isHtmlErrorPayload,
+    type LaravelErrorPayload,
+    resolveLaravelHttpError,
+    translateNetworkError,
+} from '@/utils/laravelErrorHandler';
 import { apiRequestCache } from '@/utils/requestCache';
 
 /**
@@ -125,8 +131,34 @@ export const authStorage = {
         localStorage.removeItem('dtp_user_role');
         sessionStorage.removeItem('dtp_user_role');
         localStorage.removeItem('dtp_user_name');
+        window.dispatchEvent(new Event('dtp:role-change'));
     }
 };
+
+/**
+ * Membersihkan sesi lokal dan memberi tahu router SPA (ClientLayout) untuk mengarahkan
+ * ke halaman login tanpa reload penuh bila listener aktif.
+ */
+export function notifySessionExpired(redirectPath?: string): void {
+    authStorage.clearToken();
+    apiRequestCache.invalidate();
+    if (typeof window === 'undefined') return;
+
+    const currentPath = redirectPath ?? `${window.location.pathname}${window.location.search}`;
+    const expiredEvent = new CustomEvent('dtp:auth-expired', {
+        cancelable: true,
+        detail: { redirectPath: currentPath },
+    });
+    window.dispatchEvent(expiredEvent);
+
+    if (!expiredEvent.defaultPrevented && !window.location.pathname.startsWith('/login')) {
+        const redirectQuery =
+            currentPath && currentPath !== '/'
+                ? `&redirect=${encodeURIComponent(currentPath)}`
+                : '';
+        window.location.href = `/login?error=session_expired${redirectQuery}`;
+    }
+}
 
 /**
  * Custom error class untuk response validasi standar Laravel (HTTP 422)
@@ -160,13 +192,17 @@ export async function apiFetch<T = unknown>(
     const url = isFullUrl ? endpoint : `${apiBase}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
     const method = (options.method || 'GET').toUpperCase();
 
+    const isLoginRequest =
+        endpoint.toLowerCase().includes('/login') ||
+        url.toLowerCase().includes('/login');
+
     const executeFetch = async (): Promise<ApiResponse<T>> => {
         const headers: Record<string, string> = {
             'Accept': 'application/json',
             ...(options.headers as Record<string, string>),
         };
 
-        if (!(options.body instanceof FormData)) {
+        if (options.body !== undefined && !(options.body instanceof FormData) && !headers['Content-Type']) {
             headers['Content-Type'] = 'application/json';
         }
 
@@ -176,50 +212,77 @@ export async function apiFetch<T = unknown>(
             headers['Authorization'] = `Bearer ${token}`;
         }
 
+        const controller =
+            typeof AbortController !== 'undefined' && !options.signal ? new AbortController() : null;
+        const timeoutId = controller ? setTimeout(() => controller.abort(), 30_000) : null;
+
         try {
             const response = await fetch(url, {
                 ...options,
                 headers,
+                signal: options.signal || controller?.signal,
             });
 
-            const data = await response.json().catch(() => ({}));
+            const rawText = await response.text().catch(() => '');
+            let jsonData: LaravelErrorPayload | null = null;
+            if (rawText.trim()) {
+                try {
+                    const parsed = JSON.parse(rawText);
+                    if (parsed && typeof parsed === 'object') {
+                        jsonData = parsed as LaravelErrorPayload;
+                    }
+                } catch {
+                    jsonData = null;
+                }
+            }
 
             if (!response.ok) {
-                const errData = data as LaravelErrorResponse;
-                let message = errData.message || `Request gagal dengan status ${response.status}`;
-                if (response.status === 401) {
+                if (response.status === 401 && !isLoginRequest) {
                     // AF1.4 (Token Expired / Sesi Habis)
-                    authStorage.clearToken();
-                    message = 'Sesi Anda telah habis, silakan login kembali';
-                    if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
-                        const currentPath = window.location.pathname + window.location.search;
-                        const redirectQuery = currentPath && currentPath !== '/' ? `&redirect=${encodeURIComponent(currentPath)}` : '';
-                        window.location.href = `/login?error=session_expired${redirectQuery}`;
-                    }
-                } else if (response.status === 403) {
-                    message = errData.message || 'Akses ditolak (403 Forbidden). Anda tidak memiliki hak akses admin ke resource ini.';
-                } else if (errData.errors && typeof errData.errors === 'object') {
-                    const details = Object.entries(errData.errors)
-                        .map(([field, errs]) => `${field}: ${Array.isArray(errs) ? errs.join(', ') : errs}`)
-                        .join('; ');
-                    if (details) {
-                        message = `${message} (${details})`;
-                    }
+                    notifySessionExpired();
                 }
+
+                const resolved = resolveLaravelHttpError({
+                    status: response.status,
+                    rawText,
+                    jsonData,
+                    isLoginRequest,
+                });
+
                 throw new ApiValidationError(
-                    message,
-                    errData.errors || {},
+                    resolved.message,
+                    resolved.errors,
                     response.status,
-                    errData.code
+                    resolved.code
                 );
             }
 
-            return data as ApiResponse<T>;
+            if (isHtmlErrorPayload(rawText)) {
+                throw new ApiValidationError(
+                    'Server mengembalikan halaman HTML yang tidak valid. Periksa konfigurasi API backend.',
+                    {},
+                    502
+                );
+            }
+
+            if (response.status === 204 || !rawText.trim()) {
+                return { success: true } as ApiResponse<T>;
+            }
+
+            if (jsonData === null) {
+                throw new ApiValidationError('Format respons server tidak valid.', {}, response.status);
+            }
+
+            return jsonData as unknown as ApiResponse<T>;
         } catch (err) {
             if (err instanceof ApiValidationError) {
                 throw err;
             }
-            throw new Error(err instanceof Error ? err.message : 'Terjadi kesalahan jaringan');
+            throw new Error(translateNetworkError(err));
+        } finally {
+            if (timeoutId) {
+                clearTimeout(timeoutId);
+            }
         }
     };
 
@@ -236,7 +299,10 @@ export async function apiFetch<T = unknown>(
         return executeFetch();
     }
 
-    const tokenScope = (authStorage.getToken() || 'anon').slice(-12);
+    const rawToken = authStorage.getToken();
+    const tokenScope = rawToken
+        ? `${rawToken.slice(Math.floor(rawToken.length / 2), Math.floor(rawToken.length / 2) + 12)}:${rawToken.slice(-12)}`
+        : 'anon';
     const isRealtimeEndpoint =
         endpoint.includes('/me') ||
         endpoint.includes('/check-session') ||

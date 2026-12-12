@@ -516,10 +516,10 @@ export const AdminDashboard: React.FC = () => {
                     <div className="flex items-center gap-2">
                         <Link
                             href={primaryAction.href}
-                            className="flex-1 h-10 px-3 rounded-xl bg-[#D6001C] hover:bg-[#B50018] active:scale-[0.98] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-xs transition-all"
+                            className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-[#D6001C] hover:bg-[#B50018] active:scale-[0.98] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-xs transition-all"
                         >
-                            <span>{primaryAction.label}</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
+                            <span className="truncate">{primaryAction.label}</span>
+                            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                         </Link>
                         <Link
                             href="/users"
@@ -563,7 +563,7 @@ export const AdminDashboard: React.FC = () => {
                 </section>
 
                 {/* ── DESKTOP EXECUTIVE HEADER (Prioritas Admin: Pengawasan & Antrean Tindak Lanjut) ── */}
-                <div className="hidden md:flex items-center justify-between gap-4 pb-3.5 border-b border-neutral-200/80">
+                <div className="hidden md:flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4 pb-3.5 border-b border-neutral-200/80">
                     <div className="flex items-center gap-3.5 min-w-0">
                         <div className="w-11 h-11 rounded-full bg-neutral-100 overflow-hidden relative shrink-0 border border-neutral-200 shadow-2xs">
                             <Image
@@ -585,7 +585,7 @@ export const AdminDashboard: React.FC = () => {
                         </div>
                     </div>
 
-                    <div className="flex items-center flex-wrap gap-2 shrink-0">
+                    <div className="flex items-center flex-wrap gap-2 min-w-0">
                         {subjects.length > 0 && (
                             <select
                                 value={selectedBidang}
@@ -708,7 +708,7 @@ export const AdminDashboard: React.FC = () => {
                             <Banknote className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 shrink-0" />
                         </div>
                         <div>
-                            <div className="text-lg sm:text-2xl font-bold font-mono text-neutral-900 truncate">
+                            <div className="text-base sm:text-xl xl:text-2xl font-bold font-mono text-neutral-900 truncate">
                                 {formatRupiah(payrollStats.totalAmount)}
                             </div>
                             <p
@@ -917,13 +917,13 @@ export const AdminDashboard: React.FC = () => {
                             </p>
                         </div>
 
-                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <div className="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-stretch sm:items-center gap-2">
                             {subjects.length > 0 && (
-                                <div className="md:hidden">
+                                <div className="md:hidden sm:w-44">
                                     <select
                                         value={selectedBidang}
                                         onChange={(e) => setSelectedBidang(e.target.value)}
-                                        className="w-full h-10 px-3 rounded-xl border border-neutral-200 bg-white text-base font-semibold text-neutral-800 outline-none focus:border-[#D6001C]"
+                                        className="w-full h-10 sm:h-9 px-3 rounded-xl border border-neutral-200 bg-white text-base sm:text-xs font-semibold text-neutral-800 outline-none focus:border-[#D6001C]"
                                         aria-label="Filter bidang mobile"
                                     >
                                         <option value="all">Semua Bidang</option>
@@ -1110,14 +1110,14 @@ export const AdminDashboard: React.FC = () => {
                                             </div>
 
                                             <div className="space-y-1 text-xs text-neutral-700">
-                                                <div className="flex items-center justify-between gap-2">
-                                                    <span className="text-neutral-500">Rabu (Internal):</span>
+                                                <div className="flex items-center justify-between gap-2 min-w-0">
+                                                    <span className="text-neutral-500 shrink-0">Rabu (Internal):</span>
                                                     <span className="font-semibold text-neutral-900 truncate">
                                                         {row.internalMentorName || 'Belum ada'}
                                                     </span>
                                                 </div>
-                                                <div className="flex items-center justify-between gap-2">
-                                                    <span className="text-neutral-500">Kamis (Industri):</span>
+                                                <div className="flex items-center justify-between gap-2 min-w-0">
+                                                    <span className="text-neutral-500 shrink-0">Kamis (Industri):</span>
                                                     <span className="font-semibold text-neutral-900 truncate">
                                                         {row.industryMentorName || 'Belum ada'}
                                                     </span>

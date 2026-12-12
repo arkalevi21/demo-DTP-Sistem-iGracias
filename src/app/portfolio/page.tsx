@@ -392,8 +392,8 @@ export default function PortfolioManagerPage() {
                 </FormNotice>
             )}
 
-            {/* Profile Header (Desktop & Mobile) - Full Width Edge-to-Edge */}
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 pt-2 sm:pt-4 pb-4 border-b border-neutral-200/80 space-y-4">
+            {/* Profile Header (Desktop, Tablet & Mobile) - Full Width Edge-to-Edge */}
+            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 -mt-3.5 sm:-mt-6 lg:-mt-7 2xl:-mt-9 pt-4 sm:pt-6 pb-4 border-b border-neutral-200/80 space-y-4">
                 {/* Desktop Profile Header */}
                 <div className="hidden sm:flex items-start gap-8 md:gap-10">
                     {/* Foto Profil Bersih Tanpa Border Warna-Warni */}
@@ -407,7 +407,7 @@ export default function PortfolioManagerPage() {
                     <div className="flex-1 min-w-0 space-y-3.5">
                         {/* Baris 1: Nama di Kiri, Tombol Aksi di Kanan */}
                         <div className="flex items-start justify-between gap-4">
-                            <div>
+                            <div className="min-w-0 flex-1">
                                 <h1 className="text-xl md:text-2xl font-bold text-neutral-900 tracking-tight truncate">
                                     {profile.name}
                                 </h1>
