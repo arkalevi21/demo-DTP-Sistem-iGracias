@@ -17,6 +17,7 @@ import { userService } from '@/services/userService';
 import { LampiranMateri, Material } from '@/types';
 import { AppUserDTO } from '@/types/api';
 import { getSafeAvatarUrl } from '@/utils/imageHelper';
+import { getFileExtensionLabel, isInlineImageUrl, isInlinePdfUrl } from '@/utils/urlHelper';
 import { getStorageUrl } from '@/services/apiClient';
 import {
     AttachmentDraftItem,
@@ -26,10 +27,7 @@ import {
     validateAttachmentDrafts,
 } from '@/components/features/materials/MaterialAttachmentListEditor';
 
-function isEmbeddableDoc(url: string): boolean {
-    const cleanUrl = url.split('?')[0].toLowerCase();
-    return cleanUrl.endsWith('.pdf') || cleanUrl.includes('/storage/') || cleanUrl.startsWith('blob:') || cleanUrl.startsWith('data:application/pdf');
-}
+// Pratinjau dokumen PDF & gambar diimpor dari '@/utils/urlHelper' agar file non-PDF di /storage/ tidak memicu auto-download via iframe.
 
 function getHumanContentTypeLabel(rawType?: string | null): string {
     const lower = (rawType || '').toLowerCase();
@@ -420,8 +418,7 @@ export default function MaterialDetailPage() {
             );
         }
 
-        if (activeAttachmentType === 'pdf' || activeAttachmentType === 'document' || activeAttachmentType === 'file_berkas') {
-            const canEmbed = isEmbeddableDoc(storageUrl) && failedEmbedUrl !== storageUrl;
+        if (isInlineImageUrl(storageUrl)) {
             return (
                 <div className="w-full rounded-xl overflow-hidden border border-neutral-200 bg-white">
                     <div className="min-h-[44px] px-3.5 sm:px-4 py-2 bg-neutral-50 text-neutral-800 flex items-center justify-between gap-3 border-b border-neutral-200 text-xs">
@@ -439,6 +436,38 @@ export default function MaterialDetailPage() {
                             <ExternalLink className="w-3.5 h-3.5" />
                         </a>
                     </div>
+                    <div className="p-3 sm:p-5 bg-neutral-50 flex items-center justify-center">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                            src={storageUrl}
+                            alt={activeAttachment?.nama_lampiran || material.title}
+                            className="max-w-full max-h-[60vh] rounded-lg object-contain bg-white"
+                        />
+                    </div>
+                </div>
+            );
+        }
+
+        if (activeAttachmentType === 'pdf' || activeAttachmentType === 'document' || activeAttachmentType === 'file_berkas') {
+            const canEmbed = isInlinePdfUrl(storageUrl) && failedEmbedUrl !== storageUrl;
+            const extLabel = getFileExtensionLabel(storageUrl);
+            return (
+                <div className="w-full rounded-xl overflow-hidden border border-neutral-200 bg-white">
+                    <div className="min-h-[44px] px-3.5 sm:px-4 py-2 bg-neutral-50 text-neutral-800 flex items-center justify-between gap-3 border-b border-neutral-200 text-xs">
+                        <span className="font-semibold truncate flex items-center gap-2 min-w-0">
+                            <FileText className="w-4 h-4 text-[#D6001C] shrink-0" />
+                            <span className="truncate">{activeAttachment?.nama_lampiran || material.title}</span>
+                        </span>
+                        <a
+                            href={storageUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-neutral-800 hover:text-[#D6001C] inline-flex items-center gap-1.5 text-xs font-bold transition-colors shrink-0 py-1"
+                        >
+                            <span>{canEmbed ? 'Buka di Tab Baru' : 'Unduh / Buka Berkas'}</span>
+                            <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                    </div>
                     {canEmbed ? (
                         <div className="w-full h-[46vh] sm:h-[600px] bg-white">
                             <iframe
@@ -449,16 +478,26 @@ export default function MaterialDetailPage() {
                             />
                         </div>
                     ) : (
-                        <div className="p-8 text-center space-y-3">
-                            <FileText className="w-9 h-9 text-neutral-400 mx-auto" />
-                            <p className="text-sm font-bold text-neutral-900">Pratinjau tidak tersedia</p>
+                        <div className="p-6 sm:p-8 text-center space-y-3">
+                            <div className="w-12 h-12 rounded-2xl bg-neutral-100 border border-neutral-200 flex items-center justify-center mx-auto">
+                                <FileText className="w-6 h-6 text-neutral-500" />
+                            </div>
+                            <div className="space-y-1">
+                                <p className="text-sm font-bold text-neutral-900">
+                                    {extLabel ? `Berkas ${extLabel}` : 'Pratinjau tidak tersedia'}
+                                </p>
+                                <p className="text-xs text-neutral-500 max-w-md mx-auto">
+                                    Pratinjau langsung tidak tersedia untuk format berkas ini. Klik tombol di bawah untuk mengunduh atau membukanya.
+                                </p>
+                            </div>
                             <a
                                 href={storageUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
+                                download
                                 className="inline-flex items-center justify-center gap-2 h-11 sm:h-9.5 px-5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-sm sm:text-xs font-bold transition-colors"
                             >
-                                <span>Buka Dokumen</span>
+                                <span>Unduh / Buka Berkas</span>
                                 <ExternalLink className="w-3.5 h-3.5" />
                             </a>
                         </div>

@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { ArrowLeft, Bell, Menu, X, Check } from 'lucide-react';
 import clsx from 'clsx';
@@ -176,12 +177,17 @@ export default function TopHeader({
             {/* Mobile Center Brand / Logo (disembunyikan saat mode Opsi B agar header mobile hanya icon kembali + judul menu) */}
             <div
                 className={clsx(
-                    'items-center gap-1.5 lg:hidden select-none',
+                    'items-center justify-center lg:hidden select-none',
                     useBackOnMobile ? 'hidden md:flex' : 'flex'
                 )}
             >
-                <span className="w-2 h-2 rounded-full bg-[#D6001C]" />
-                <span className="text-xs font-black tracking-tight text-neutral-900 font-mono">DTP SYSTEM</span>
+                <Image
+                    src="/DTP_Monogram.svg"
+                    alt="Digital Talent Program"
+                    width={55}
+                    height={20}
+                    className="h-5 w-auto object-contain shrink-0"
+                />
             </div>
 
             <div className="hidden lg:block" />

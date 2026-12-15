@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { ArrowUpRight, Download, FileText, X } from 'lucide-react';
 import { Material } from '@/types';
 import { getStorageUrl } from '@/services/apiClient';
+import { getFileExtensionLabel, isInlineImageUrl, isInlinePdfUrl } from '@/utils/urlHelper';
 
 interface LogbookModalsProps {
     previewMaterialModal: Material | null;
@@ -16,10 +17,7 @@ interface LogbookModalsProps {
     onConfirmReset: () => void;
 }
 
-function isEmbeddableInIframe(url: string): boolean {
-    const cleanUrl = url.split('?')[0].toLowerCase();
-    return cleanUrl.endsWith('.pdf') || cleanUrl.includes('/storage/') || cleanUrl.startsWith('blob:') || cleanUrl.startsWith('data:application/pdf');
-}
+// Pengecekan jenis lampiran memakai '@/utils/urlHelper' agar file non-PDF di /storage/ tidak memicu auto-download di iframe.
 
 /**
  * Kumpulan modal pendukung halaman logbook: pratinjau modul, pratinjau foto, dan konfirmasi bersihkan draf.
@@ -60,7 +58,9 @@ export function LogbookModals({
         ? getStorageUrl(previewMaterialModal.contentUrl)
         : '';
     const iframeFailed = Boolean(resolvedMaterialUrl && failedUrl === resolvedMaterialUrl);
-    const canEmbed = Boolean(resolvedMaterialUrl) && isEmbeddableInIframe(resolvedMaterialUrl) && !iframeFailed;
+    const isImagePreview = Boolean(resolvedMaterialUrl) && isInlineImageUrl(resolvedMaterialUrl);
+    const canEmbed = Boolean(resolvedMaterialUrl) && isInlinePdfUrl(resolvedMaterialUrl) && !iframeFailed;
+    const extLabel = resolvedMaterialUrl ? getFileExtensionLabel(resolvedMaterialUrl) : '';
 
     return (
         <>
@@ -130,7 +130,14 @@ export function LogbookModals({
 
                         <div className="flex-1 bg-neutral-100 p-2 sm:p-4 h-[65vh] sm:h-[75vh] flex items-center justify-center overflow-hidden">
                             {resolvedMaterialUrl ? (
-                                canEmbed ? (
+                                isImagePreview ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                        src={resolvedMaterialUrl}
+                                        alt={previewMaterialModal.title}
+                                        className="max-w-full max-h-full rounded-lg border border-neutral-200 bg-white object-contain"
+                                    />
+                                ) : canEmbed ? (
                                     <div className="w-full h-full flex flex-col gap-2">
                                         <iframe
                                             src={resolvedMaterialUrl}
@@ -153,14 +160,16 @@ export function LogbookModals({
                                 ) : (
                                     <div className="text-center p-6 sm:p-8 max-w-md space-y-3 bg-white rounded-xl border border-neutral-200 shadow-2xs">
                                         <FileText className="w-9 h-9 text-neutral-400 mx-auto" />
-                                        <p className="text-sm font-bold text-neutral-900">Pratinjau tidak tersedia</p>
+                                        <p className="text-sm font-bold text-neutral-900">
+                                            {extLabel ? `Berkas ${extLabel} — Pratinjau tidak tersedia` : 'Pratinjau tidak tersedia'}
+                                        </p>
                                         <a
                                             href={resolvedMaterialUrl}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-bold transition-colors"
                                         >
-                                            <span>Buka Dokumen di Tab Baru</span>
+                                            <span>Buka / Unduh Dokumen</span>
                                             <ArrowUpRight className="w-3.5 h-3.5" />
                                         </a>
                                     </div>

@@ -555,11 +555,15 @@ export const StudentDashboard: React.FC = () => {
                 {/* ── 2. FLOATING ACADEMIC KBM CARD (PERSIS SEPERTI KARTU MATKUL DI REFERENSI) ── */}
                 <div className="relative z-20 -mt-10 sm:-mt-12">
                     <div className="relative bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-lg transition-all hover:shadow-xl overflow-hidden">
-                        {/* Watermark Logo Telkom Shield (Persis Watermark di Kartu Referensi) */}
-                        <div className="absolute -right-6 -bottom-6 pointer-events-none opacity-[0.05] select-none" aria-hidden="true">
-                            <svg width="140" height="140" viewBox="0 0 100 100" fill="currentColor" className="text-[#D6001C]">
-                                <path d="M50 5 L85 22 V52 C85 75 50 95 50 95 C50 95 15 75 15 52 V22 Z" />
-                            </svg>
+                        {/* Watermark Logo DTP Monogram */}
+                        <div className="absolute -right-4 -bottom-3 pointer-events-none opacity-[0.06] select-none" aria-hidden="true">
+                            <Image
+                                src="/DTP_Monogram.svg"
+                                alt=""
+                                width={165}
+                                height={60}
+                                className="w-36 sm:w-44 h-auto object-contain grayscale"
+                            />
                         </div>
 
                         {/* Baris Atas: Kode & Judul Modul / Sesi KBM */}

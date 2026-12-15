@@ -453,13 +453,13 @@ export function PayrollSlipModal({
             {activeSlip && (
                 <div className="space-y-4">
                     <div className="flex items-center gap-3 pb-3 border-b border-neutral-200">
-                        <div className="relative h-10 w-10 shrink-0">
+                        <div className="shrink-0 flex items-center justify-center">
                             <Image
-                                src="/logo-telkom.png"
-                                alt="SMK Telkom"
-                                fill
-                                sizes="40px"
-                                className="object-contain"
+                                src="/DTP_Monogram.svg"
+                                alt="Logo DTP SMK Telkom Sidoarjo"
+                                width={66}
+                                height={24}
+                                className="h-6 w-auto object-contain"
                             />
                         </div>
                         <div>

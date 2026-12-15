@@ -162,6 +162,13 @@ function MaterialItemContent({
     const hasLink = Boolean(mat.contentUrl && mat.contentUrl !== '#');
     const attachmentCount = mat.lampiran?.length || (hasLink ? 1 : 0);
     const typeLabel = summarizeMaterialAttachments(mat);
+    const primaryType = (mat.lampiran?.[0]?.tipe_lampiran || mat.contentType || '').toLowerCase();
+    const isExternalOnly =
+        hasLink &&
+        attachmentCount === 1 &&
+        (primaryType === 'url_eksternal' || primaryType === 'tautan_video' || primaryType === 'link' || primaryType === 'video') &&
+        /^https?:\/\//i.test(mat.contentUrl) &&
+        !mat.contentUrl.includes('/storage/');
 
     return (
         <div className="flex items-center justify-between gap-2.5 sm:gap-3.5 py-0.5">
@@ -225,7 +232,7 @@ function MaterialItemContent({
             </Link>
 
             <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
-                {hasLink && (
+                {isExternalOnly && (
                     <a
                         href={getStorageUrl(mat.contentUrl)}
                         target="_blank"
@@ -234,11 +241,11 @@ function MaterialItemContent({
                             'h-10 sm:h-9 px-2.5 sm:px-3 rounded-xl text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 text-xs font-semibold items-center justify-center gap-1.5 transition-colors',
                             canManage ? 'hidden sm:inline-flex' : 'inline-flex'
                         )}
-                        title="Buka Berkas / Tautan"
-                        aria-label="Buka Berkas Materi"
+                        title="Buka Tautan"
+                        aria-label="Buka Tautan Materi"
                     >
                         <ExternalLink className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                        <span className="hidden sm:inline">{attachmentCount > 1 ? `${attachmentCount} Berkas` : 'Berkas'}</span>
+                        <span className="hidden sm:inline">Tautan</span>
                     </a>
                 )}
 

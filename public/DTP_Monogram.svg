@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1208" height="440" viewBox="0 0 1208 440" version="1.1" role="img" aria-labelledby="logo-title logo-description">
+  <title id="logo-title">Monogram DTP</title>
+  <desc id="logo-description">Monogram DTP tanpa nama program dan sekolah. Rekonstruksi vektor berdasarkan desain yang diberikan. Latar transparan; bentuk dan huruf berupa path, tanpa gambar raster atau ketergantungan font.</desc>
+  <defs>
+    <linearGradient id="red-main" gradientUnits="userSpaceOnUse" x1="115" y1="490" x2="470" y2="740">
+      <stop offset="0" stop-color="#F4001C"/><stop offset="1" stop-color="#EA0019"/>
+    </linearGradient>
+    <linearGradient id="red-fold-d" gradientUnits="userSpaceOnUse" x1="240" y1="350" x2="470" y2="600">
+      <stop offset="0" stop-color="#C60018"/><stop offset="1" stop-color="#B80014"/>
+    </linearGradient>
+    <linearGradient id="red-p" gradientUnits="userSpaceOnUse" x1="800" y1="590" x2="1130" y2="610">
+      <stop offset="0" stop-color="#E60019"/><stop offset="1" stop-color="#F9001C"/>
+    </linearGradient>
+    <linearGradient id="red-fold-p" gradientUnits="userSpaceOnUse" x1="830" y1="370" x2="1160" y2="530">
+      <stop offset="0" stop-color="#F3001B"/><stop offset="1" stop-color="#B90014"/>
+    </linearGradient>
+    <linearGradient id="charcoal" gradientUnits="userSpaceOnUse" x1="500" y1="375" x2="710" y2="725">
+      <stop offset="0" stop-color="#454648"/><stop offset="1" stop-color="#3F4042"/>
+    </linearGradient>
+    <clipPath id="clip-d"><path d="M 219,369 H 325 C 353,369 373,377 394,398 L 454,458 C 470,474 479,491 479,515 V 592 C 479,668 403,729 323,729 H 77 Q 63,729 63,715 V 515 Q 63,501 77,501 H 162 Q 176,501 176,515 V 628 Q 176,638 187,638 H 271 C 323,638 363,597 363,548 C 363,498 324,458 274,458 H 219 Q 205,458 205,444 V 383 Q 205,369 219,369 Z"/></clipPath>
+    <clipPath id="clip-p"><path d="M 788,369 H 1058 C 1134,369 1191,425 1191,496 C 1191,570 1134,625 1058,625 H 867 C 857,625 852,629 852,640 V 715 Q 852,729 839,729 H 757 Q 743,729 743,715 V 616 C 743,567 784,527 832,527 H 1037 C 1059,527 1075,508 1075,491 C 1075,471 1060,458 1037,458 H 878 C 865,458 855,454 844,443 L 784,383 Q 776,374 782,371 Q 784,369 788,369 Z"/></clipPath>
+  </defs>
+  <g id="logo-artwork" transform="translate(-23,-329)">
+    <g id="monogram-dtp" aria-label="DTP">
+    <g id="letter-d">
+      <path d="M 219,369 H 325 C 353,369 373,377 394,398 L 454,458 C 470,474 479,491 479,515 V 592 C 479,668 403,729 323,729 H 77 Q 63,729 63,715 V 515 Q 63,501 77,501 H 162 Q 176,501 176,515 V 628 Q 176,638 187,638 H 271 C 323,638 363,597 363,548 C 363,498 324,458 274,458 H 219 Q 205,458 205,444 V 383 Q 205,369 219,369 Z" fill="url(#red-main)"/>
+      <path d="M 219,369 H 325 C 353,369 373,377 394,398 L 454,458 C 470,474 479,491 479,515 V 592 Q 479,605 475,617 L 342,484 C 323,467 300,458 274,458 H 219 Q 205,458 205,444 V 383 Q 205,369 219,369 Z" fill="url(#red-fold-d)" clip-path="url(#clip-d)"/>
+    </g>
+    <g id="letter-t" fill="url(#charcoal)">
+      <path id="t-crossbar" d="M 406,369 H 730 C 746,369 753,373 764,385 L 823,445 Q 829,455 820,455 H 500 C 483,455 473,451 461,439 L 403,382 Q 396,374 402,371 Q 403,369 406,369 Z"/>
+      <path id="t-stem" d="M 565,470 H 618 C 649,470 673,494 673,525 V 716 Q 673,729 661,729 H 617 C 582,729 559,704 559,667 V 476 Q 559,470 565,470 Z"/>
+    </g>
+    <g id="letter-p">
+      <path d="M 788,369 H 1058 C 1134,369 1191,425 1191,496 C 1191,570 1134,625 1058,625 H 867 C 857,625 852,629 852,640 V 715 Q 852,729 839,729 H 757 Q 743,729 743,715 V 616 C 743,567 784,527 832,527 H 1037 C 1059,527 1075,508 1075,491 C 1075,471 1060,458 1037,458 H 878 C 865,458 855,454 844,443 L 784,383 Q 776,374 782,371 Q 784,369 788,369 Z" fill="url(#red-p)"/>
+      <path d="M 775,355 H 1205 V 492 C 1205,516 1184,520 1168,520 H 1055 L 770,520 Z" fill="url(#red-fold-p)" clip-path="url(#clip-p)"/>
+    </g>
+  </g>
+    
+  </g>
+</svg>

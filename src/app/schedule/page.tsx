@@ -27,6 +27,7 @@ import { authService } from '@/services/authService';
 import { logbookService, LogbookEntryDTO } from '@/services/logbookService';
 import { authStorage, getStorageUrl } from '@/services/apiClient';
 import { generateMonthOptions } from '@/utils/dateHelpers';
+import { isInlineImageUrl, isInlinePdfUrl } from '@/utils/urlHelper';
 import { Material, JournalEntry, SubjectDTO } from '@/types';
 
 const MONTH_NAMES_ID = [
@@ -81,21 +82,13 @@ function formatClockRange(startStr?: string, endStr?: string): string {
 }
 
 function getPreviewKind(url: string): 'image' | 'pdf' | 'external' {
-    const clean = url.split('?')[0].toLowerCase();
-    if (/\.(png|jpe?g|webp|gif|svg)$/.test(clean) || url.startsWith('data:image/')) {
+    if (isInlineImageUrl(url)) {
         return 'image';
     }
-    if (
-        clean.includes('youtube.com') ||
-        clean.includes('youtu.be') ||
-        clean.includes('github.com') ||
-        clean.includes('figma.com') ||
-        clean.includes('drive.google.com') ||
-        /\.(docx?|pptx?|xlsx?|zip|rar)$/.test(clean)
-    ) {
-        return 'external';
+    if (isInlinePdfUrl(url)) {
+        return 'pdf';
     }
-    return 'pdf';
+    return 'external';
 }
 
 export default function SchedulePage() {

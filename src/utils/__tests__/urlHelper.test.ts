@@ -1,7 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { getSafeExternalUrl, normalizeHttpUrlInput } from '../urlHelper.ts';
+import {
+    getFileExtensionLabel,
+    getSafeExternalUrl,
+    isInlineImageUrl,
+    isInlinePdfUrl,
+    normalizeHttpUrlInput,
+} from '../urlHelper.ts';
 
 describe('urlHelper', () => {
     it('allows safe http, https, and single-slash relative URLs', () => {
@@ -31,5 +37,22 @@ describe('urlHelper', () => {
         assert.equal(normalizeHttpUrlInput('javascript:alert(1)'), null);
         assert.equal(normalizeHttpUrlInput('/storage/relative.pdf'), null);
         assert.equal(normalizeHttpUrlInput('   '), null);
+    });
+
+    it('detects inline PDFs and images strictly without matching office/archive files in /storage/', () => {
+        assert.equal(isInlinePdfUrl('https://dtp.example/storage/lampiran_materi/modul.pdf'), true);
+        assert.equal(isInlinePdfUrl('/storage/lampiran_materi/modul.PDF?v=2'), true);
+        assert.equal(isInlinePdfUrl('data:application/pdf;base64,JVBERi0='), true);
+        assert.equal(isInlinePdfUrl('https://dtp.example/storage/lampiran_materi/slide.pptx'), false);
+        assert.equal(isInlinePdfUrl('https://dtp.example/storage/lampiran_materi/modul.docx'), false);
+        assert.equal(isInlinePdfUrl('https://dtp.example/storage/lampiran_materi/praktik.zip'), false);
+        assert.equal(isInlinePdfUrl('https://dtp.example/storage/lampiran_materi/topologi.pkt'), false);
+
+        assert.equal(isInlineImageUrl('https://dtp.example/storage/lampiran_materi/diagram.png'), true);
+        assert.equal(isInlineImageUrl('https://dtp.example/storage/lampiran_materi/foto.jpeg?t=1'), true);
+        assert.equal(isInlineImageUrl('https://dtp.example/storage/lampiran_materi/slide.pptx'), false);
+
+        assert.equal(getFileExtensionLabel('/storage/lampiran_materi/materi.pptx?t=123'), 'PPTX');
+        assert.equal(getFileExtensionLabel('https://github.com/smk/repo'), '');
     });
 });

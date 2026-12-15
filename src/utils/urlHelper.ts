@@ -73,3 +73,38 @@ export function normalizeHttpUrlInput(rawUrl?: string | null): string | null {
         return null;
     }
 }
+
+/**
+ * Mengambil label ekstensi berkas (misal "PDF", "PPTX", "DOCX", "ZIP") dari URL tanpa query/hash.
+ */
+export function getFileExtensionLabel(url?: string | null): string {
+    if (!url || typeof url !== 'string') return '';
+    const clean = url.split(/[?#]/)[0].trim();
+    const lastSegment = clean.split('/').pop() || '';
+    const dotIdx = lastSegment.lastIndexOf('.');
+    if (dotIdx <= 0 || dotIdx === lastSegment.length - 1) return '';
+    return lastSegment.slice(dotIdx + 1).toUpperCase();
+}
+
+/**
+ * Hanya true untuk berkas PDF eksplisit yang aman dirender di viewer PDF browser.
+ * Mencegah file non-PDF (DOCX, PPTX, ZIP, PKT, SQL, dll.) di /storage/ memicu auto-download saat iframe dimuat.
+ */
+export function isInlinePdfUrl(url?: string | null): boolean {
+    if (!url || typeof url !== 'string') return false;
+    const trimmed = url.trim().toLowerCase();
+    if (trimmed.startsWith('data:application/pdf')) return true;
+    const clean = trimmed.split(/[?#]/)[0];
+    return clean.endsWith('.pdf');
+}
+
+/**
+ * Mengidentifikasi URL gambar raster yang dapat langsung dirender di elemen <img>.
+ */
+export function isInlineImageUrl(url?: string | null): boolean {
+    if (!url || typeof url !== 'string') return false;
+    const trimmed = url.trim().toLowerCase();
+    if (trimmed.startsWith('data:image/') && !trimmed.startsWith('data:image/svg')) return true;
+    const clean = trimmed.split(/[?#]/)[0];
+    return /\.(png|jpe?g|webp|gif|bmp)$/.test(clean);
+}
