@@ -507,8 +507,8 @@ export default function PayrollPage() {
             )}
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 pt-0.5 sm:pt-1">
-                <div className="hidden md:block">
-                    <h1 className="text-xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
+                <div className="hidden md:block shrink-0">
+                    <h1 className="text-xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
                         {isAdmin ? 'Honor Mentor Industri' : 'Honorarium Saya'}
                     </h1>
                 </div>
@@ -517,9 +517,9 @@ export default function PayrollPage() {
                         <button
                             type="button"
                             onClick={() => setShowConfig(true)}
-                            className="inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 bg-neutral-900 hover:bg-black active:scale-[0.98] text-white rounded-lg text-xs font-semibold shadow-2xs transition-all cursor-pointer"
+                            className="inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 bg-neutral-900 hover:bg-black active:scale-[0.98] text-white rounded-lg text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
                         >
-                            <Calculator className="h-3.5 w-3.5" />
+                            <Calculator className="h-3.5 w-3.5 shrink-0" />
                             <span>Atur Tarif</span>
                         </button>
                     )}
@@ -528,7 +528,7 @@ export default function PayrollPage() {
                             type="button"
                             onClick={handleExportCSV}
                             disabled={isExporting}
-                            className="inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 bg-white border border-neutral-200/90 hover:bg-neutral-50 hover:border-neutral-300 active:scale-[0.98] text-neutral-700 rounded-lg text-xs font-semibold shadow-2xs transition-all cursor-pointer"
+                            className="inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 bg-white border border-neutral-200/90 hover:bg-neutral-50 hover:border-neutral-300 active:scale-[0.98] text-neutral-700 rounded-lg text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
                         >
                             <Download className="h-3.5 w-3.5 text-neutral-500" />
                             <span className="hidden sm:inline">{isExporting ? 'Mengekspor...' : 'Export (.CSV)'}</span>
@@ -1044,19 +1044,19 @@ export default function PayrollPage() {
                                                             <button
                                                                 type="button"
                                                                 onClick={() => handleOpenAdminSanggahan(item)}
-                                                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-white border border-amber-300 px-2 py-0.5 rounded-lg cursor-pointer hover:bg-neutral-50 transition-colors"
+                                                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-white border border-amber-300 px-2 py-0.5 rounded-lg cursor-pointer hover:bg-neutral-50 transition-colors whitespace-nowrap shrink-0"
                                                                 title="Klik untuk meninjau sanggahan kehadiran"
                                                             >
-                                                                <AlertCircle className="w-3 h-3 text-amber-600" />
+                                                                <AlertCircle className="w-3 h-3 text-amber-600 shrink-0" />
                                                                 <span>Sanggahan Masuk</span>
                                                             </button>
                                                         ) : (
                                                             <button
                                                                 type="button"
                                                                 onClick={() => handleOpenSanggahan(item)}
-                                                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-white border border-amber-300 px-2 py-0.5 rounded-lg cursor-pointer hover:bg-neutral-50"
+                                                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-white border border-amber-300 px-2 py-0.5 rounded-lg cursor-pointer hover:bg-neutral-50 whitespace-nowrap shrink-0"
                                                             >
-                                                                <Clock className="w-3 h-3 text-amber-600" />
+                                                                <Clock className="w-3 h-3 text-amber-600 shrink-0" />
                                                                 <span>Sanggahan Diajukan</span>
                                                             </button>
                                                         )}
@@ -1064,16 +1064,16 @@ export default function PayrollPage() {
                                                 )}
                                                 {!isZero && item.status_sanggahan === 'disetujui' && (
                                                     <div className="mt-1">
-                                                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-white border border-emerald-300 px-2 py-0.5 rounded-lg">
-                                                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-white border border-emerald-300 px-2 py-0.5 rounded-lg whitespace-nowrap shrink-0">
+                                                            <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
                                                             <span>Disetujui</span>
                                                         </span>
                                                     </div>
                                                 )}
                                                 {!isZero && item.status_sanggahan === 'ditolak' && (
                                                     <div className="mt-1">
-                                                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#D6001C] bg-white border border-red-300 px-2 py-0.5 rounded-lg">
-                                                            <X className="w-3 h-3 text-[#D6001C]" />
+                                                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#D6001C] bg-white border border-red-300 px-2 py-0.5 rounded-lg whitespace-nowrap shrink-0">
+                                                            <X className="w-3 h-3 text-[#D6001C] shrink-0" />
                                                             <span>Ditolak</span>
                                                         </span>
                                                     </div>
@@ -1084,10 +1084,10 @@ export default function PayrollPage() {
                                                     <button
                                                         type="button"
                                                         onClick={() => setPreviewProofModal({ isOpen: true, item })}
-                                                        className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-medium shadow-2xs transition-colors cursor-pointer"
+                                                        className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-medium shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                                                         title="Lihat Berkas Bukti Transfer"
                                                     >
-                                                        <FileCheck className="w-3.5 h-3.5 text-emerald-600" />
+                                                        <FileCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                                                         <span>Lihat</span>
                                                     </button>
                                                 ) : (
@@ -1106,19 +1106,19 @@ export default function PayrollPage() {
                                                                         type="button"
                                                                         disabled={actioningPayrollId === item.id}
                                                                         onClick={() => handleValidateStatus(item.id)}
-                                                                        className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+                                                                        className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
                                                                         title="Setujui dan Validasi Honor"
                                                                     >
-                                                                        <Check className="w-3.5 h-3.5" />
+                                                                        <Check className="w-3.5 h-3.5 shrink-0" />
                                                                         <span>Validasi</span>
                                                                     </button>
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => openPayModal(item)}
-                                                                        className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                                                                        className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                                                                         title="Bayar & Unggah Bukti"
                                                                     >
-                                                                        <Upload className="w-3.5 h-3.5" />
+                                                                        <Upload className="w-3.5 h-3.5 shrink-0" />
                                                                         <span>Bayar</span>
                                                                     </button>
                                                                 </>
@@ -1129,20 +1129,20 @@ export default function PayrollPage() {
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => openPayModal(item)}
-                                                                        className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                                                                        className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                                                                         title="Bayar & Unggah Bukti Transfer"
                                                                     >
-                                                                        <Upload className="w-3.5 h-3.5" />
+                                                                        <Upload className="w-3.5 h-3.5 shrink-0" />
                                                                         <span>Bayar</span>
                                                                     </button>
                                                                     <button
                                                                         type="button"
                                                                         disabled={actioningPayrollId === item.id}
                                                                         onClick={() => handleRejectToPending(item.id)}
-                                                                        className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-neutral-200 hover:bg-neutral-50 text-neutral-600 text-xs font-medium shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+                                                                        className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-neutral-200 hover:bg-neutral-50 text-neutral-600 text-xs font-medium shadow-2xs transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
                                                                         title="Kembalikan ke Status Menunggu"
                                                                     >
-                                                                        <RotateCcw className="w-3 h-3" />
+                                                                        <RotateCcw className="w-3 h-3 shrink-0" />
                                                                         <span>Tolak</span>
                                                                     </button>
                                                                 </>
@@ -1152,10 +1152,10 @@ export default function PayrollPage() {
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => openPayModal(item)}
-                                                                    className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-medium shadow-2xs transition-colors cursor-pointer"
+                                                                    className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-medium shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                                                                     title="Unggah Ulang Bukti Transfer"
                                                                 >
-                                                                    <Upload className="w-3 h-3 text-neutral-500" />
+                                                                    <Upload className="w-3 h-3 text-neutral-500 shrink-0" />
                                                                     <span>Ganti</span>
                                                                 </button>
                                                             )}
@@ -1163,10 +1163,10 @@ export default function PayrollPage() {
                                                             <button
                                                                 type="button"
                                                                 onClick={() => setActiveSlip(item)}
-                                                                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-medium shadow-2xs transition-colors cursor-pointer"
+                                                                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-medium shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                                                                 title="Cetak Slip Gaji Resmi"
                                                             >
-                                                                <FileText className="w-3 h-3 text-neutral-500" />
+                                                                <FileText className="w-3 h-3 text-neutral-500 shrink-0" />
                                                                 <span>Slip</span>
                                                             </button>
                                                         </>
@@ -1175,19 +1175,19 @@ export default function PayrollPage() {
                                                             <button
                                                                 type="button"
                                                                 onClick={() => handleOpenSanggahan(item)}
-                                                                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-medium shadow-2xs transition-colors cursor-pointer"
+                                                                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-medium shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                                                                 title="Ajukan Sanggahan Sesi KBM"
                                                             >
-                                                                <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
+                                                                <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                                                                 <span>Sanggahan</span>
                                                             </button>
                                                             <button
                                                                 type="button"
                                                                 onClick={() => setActiveSlip(item)}
-                                                                className="inline-flex items-center gap-1 h-8 px-3 rounded-lg bg-neutral-900 hover:bg-black text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                                                                className="inline-flex items-center gap-1 h-8 px-3 rounded-lg bg-neutral-900 hover:bg-black text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                                                                 title="Buka Slip Gaji"
                                                             >
-                                                                <FileText className="w-3.5 h-3.5" />
+                                                                <FileText className="w-3.5 h-3.5 shrink-0" />
                                                                 <span>Lihat Slip</span>
                                                             </button>
                                                         </div>

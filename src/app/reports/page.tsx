@@ -225,33 +225,33 @@ export default function ReportsPage() {
 
     return (
         <div className="w-full space-y-4 pb-12">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-0.5 md:pt-1">
-                <div className="hidden md:block">
-                    <h1 className="text-xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pt-0.5 md:pt-1">
+                <div className="hidden md:block shrink-0">
+                    <h1 className="text-xl sm:text-2xl xl:text-[26px] font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
                         Laporan Bidang
                     </h1>
-                    <p className="text-xs text-neutral-500 mt-0.5">
+                    <p className="text-xs text-neutral-500 mt-0.5 whitespace-nowrap">
                         {selectedPeriod === 'all'
                             ? `Akumulasi Semua Bulan • ${getCurrentSemesterLabel()}`
                             : `Periode: ${formatYearMonthLabel(selectedPeriod)}`}
                     </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <div className="flex flex-wrap xl:flex-nowrap xl:justify-end items-center gap-2 w-full xl:w-auto">
                     <select
                         value={selectedPeriod}
                         onChange={(e) => setSelectedPeriod(e.target.value)}
                         aria-label="Pilih periode laporan"
-                        className="h-9 sm:h-8.5 px-2.5 bg-white border border-neutral-200/90 hover:border-neutral-400 rounded-xl text-xs font-semibold text-neutral-800 shadow-2xs focus:outline-none focus:border-neutral-900 cursor-pointer"
+                        className="h-9 sm:h-8.5 px-2.5 bg-white border border-neutral-200/90 hover:border-neutral-400 rounded-xl text-xs font-semibold text-neutral-800 shadow-2xs focus:outline-none focus:border-neutral-900 cursor-pointer shrink-0"
                     >
-                        <option value="all">Semua Bulan (Akumulasi)</option>
+                        <option value="all">Semua Bulan</option>
                         {periodOptions.map((opt) => (
                             <option key={opt.code} value={opt.code}>
                                 {opt.label}
                             </option>
                         ))}
                     </select>
-                    <div className="relative flex-1 sm:w-56">
+                    <div className="relative flex-1 sm:w-44 xl:w-44 min-w-[140px]">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400 pointer-events-none" />
                         <input
                             type="text"
@@ -265,27 +265,27 @@ export default function ReportsPage() {
                         type="button"
                         onClick={handleExportNilaiDocx}
                         disabled={filteredSubjects.length === 0}
-                        className="inline-flex items-center gap-1.5 h-8.5 px-3 bg-white border border-neutral-300 hover:border-neutral-900 rounded-xl text-xs font-semibold text-neutral-900 shadow-2xs transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1.5 h-8.5 px-3 bg-white border border-neutral-300 hover:border-neutral-900 rounded-xl text-xs font-semibold text-neutral-900 shadow-2xs transition-colors disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
                         title="Unduh Daftar Nilai Lengkap Semua Bidang (.DOCX)"
                     >
-                        <FileText className="h-3.5 w-3.5 text-[#D6001C]" />
+                        <FileText className="h-3.5 w-3.5 text-[#D6001C] shrink-0" />
                         <span>Daftar Nilai (.docx)</span>
                     </button>
                     <button
                         type="button"
                         onClick={handleExportExcel}
                         disabled={filteredSubjects.length === 0}
-                        className="inline-flex items-center gap-1.5 h-8.5 px-3 bg-white border border-neutral-200/90 hover:border-neutral-900 rounded-xl text-xs font-semibold text-neutral-800 shadow-2xs transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1.5 h-8.5 px-2.5 bg-white border border-neutral-200/90 hover:border-neutral-900 rounded-xl text-xs font-semibold text-neutral-800 shadow-2xs transition-colors disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
                         title="Unduh Rekap Laporan Bidang (.XLSX)"
                     >
-                        <Download className="h-3.5 w-3.5 text-neutral-600" />
+                        <Download className="h-3.5 w-3.5 text-neutral-600 shrink-0" />
                         <span>.xlsx</span>
                     </button>
                     <button
                         type="button"
                         onClick={handleExportCSV}
                         disabled={filteredSubjects.length === 0}
-                        className="inline-flex items-center gap-1.5 h-8.5 px-2.5 bg-white border border-neutral-200/90 hover:border-neutral-900 rounded-xl text-xs font-semibold text-neutral-600 shadow-2xs transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1.5 h-8.5 px-2.5 bg-white border border-neutral-200/90 hover:border-neutral-900 rounded-xl text-xs font-semibold text-neutral-600 shadow-2xs transition-colors disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
                         title="Unduh Rekap Laporan Bidang (.CSV)"
                     >
                         <span>.csv</span>

@@ -427,27 +427,27 @@ export default function CompetitionPage() {
             )}
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pt-0.5 sm:pt-1 pb-1.5 sm:pb-3">
-                <div className="hidden md:block">
-                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-neutral-900 tracking-tight">
+                <div className="hidden md:block shrink-0">
+                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
                         {isAdmin ? 'Kelola Info Lomba' : 'Info Kompetisi & Lomba'}
                     </h1>
                 </div>
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
                     {isAdmin && (
                         <button
                             type="button"
                             onClick={openCreateModal}
-                            className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-3 sm:px-3.5 bg-neutral-900 hover:bg-black active:scale-[0.98] rounded-xl text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer"
+                            className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-3 sm:px-3.5 bg-neutral-900 hover:bg-black active:scale-[0.98] rounded-xl text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
                         >
-                            <Plus className="h-3.5 w-3.5" />
+                            <Plus className="h-3.5 w-3.5 shrink-0" />
                             <span>Tambah Info Lomba</span>
                         </button>
                     )}
                     <Link
                         href="/prestasi"
-                        className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-3 sm:px-3.5 bg-white border border-neutral-200 hover:border-neutral-900 active:scale-[0.98] rounded-xl text-neutral-800 hover:text-neutral-900 text-xs font-semibold shadow-2xs transition-all cursor-pointer"
+                        className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-3 sm:px-3.5 bg-white border border-neutral-200 hover:border-neutral-900 active:scale-[0.98] rounded-xl text-neutral-800 hover:text-neutral-900 text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
                     >
-                        <Trophy className="h-3.5 w-3.5 text-neutral-500" />
+                        <Trophy className="h-3.5 w-3.5 text-neutral-500 shrink-0" />
                         <span>Lihat Prestasi Siswa</span>
                     </Link>
                 </div>

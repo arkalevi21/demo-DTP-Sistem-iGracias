@@ -579,12 +579,12 @@ export const AdminDashboard: React.FC = () => {
                         </div>
                     </div>
 
-                    <div className="flex items-center flex-wrap gap-2 min-w-0">
+                    <div className="flex items-center flex-wrap lg:flex-nowrap gap-2 shrink-0">
                         {subjects.length > 0 && (
                             <select
                                 value={selectedBidang}
                                 onChange={(e) => setSelectedBidang(e.target.value)}
-                                className="h-9.5 px-3 rounded-xl border border-neutral-300 bg-white text-xs font-semibold text-neutral-800 outline-none focus:border-[#D6001C] cursor-pointer max-w-[190px]"
+                                className="h-9.5 px-3 rounded-xl border border-neutral-300 bg-white text-xs font-semibold text-neutral-800 outline-none focus:border-[#D6001C] cursor-pointer max-w-[190px] shrink-0"
                                 aria-label="Filter bidang dashboard"
                             >
                                 <option value="all">Semua Bidang</option>
@@ -597,14 +597,14 @@ export const AdminDashboard: React.FC = () => {
                         )}
                         <Link
                             href="/reports"
-                            className="h-9.5 px-3.5 rounded-xl border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                            className="h-9.5 px-3.5 rounded-xl border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
                         >
-                            <BarChart3 className="w-3.5 h-3.5" />
+                            <BarChart3 className="w-3.5 h-3.5 shrink-0" />
                             <span>Laporan Bidang</span>
                         </Link>
                         <Link
                             href={urgentTodosCount > 0 ? primaryAction.href : '/planner'}
-                            className="h-9.5 px-4 rounded-xl bg-[#D6001C] hover:bg-[#B50018] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition-colors"
+                            className="h-9.5 px-4 rounded-xl bg-[#D6001C] hover:bg-[#B50018] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition-colors whitespace-nowrap shrink-0"
                         >
                             {urgentTodosCount > 0 ? (
                                 <>

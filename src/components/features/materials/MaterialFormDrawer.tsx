@@ -9,6 +9,12 @@ import {
     MaterialAttachmentListEditor,
 } from './MaterialAttachmentListEditor';
 
+export interface SessionDateOption {
+    value: string;
+    label: string;
+    teachingType: 'Internal' | 'Industrial';
+}
+
 interface MaterialFormDrawerProps {
     isOpen: boolean;
     isAdmin: boolean;
@@ -19,8 +25,9 @@ interface MaterialFormDrawerProps {
     setFormSubjectId: (value: string) => void;
     formDate: string;
     onDateChange: (value: string) => void;
+    sessionDateOptions?: SessionDateOption[];
     formTeachingType: 'Internal' | 'Industrial';
-    setFormTeachingType: (value: 'Internal' | 'Industrial') => void;
+    onTeachingTypeChange: (value: 'Internal' | 'Industrial') => void;
     formTitle: string;
     setFormTitle: (value: string) => void;
     formDescription: string;
@@ -46,8 +53,9 @@ export function MaterialFormDrawer({
     setFormSubjectId,
     formDate,
     onDateChange,
+    sessionDateOptions = [],
     formTeachingType,
-    setFormTeachingType,
+    onTeachingTypeChange,
     formTitle,
     setFormTitle,
     formDescription,
@@ -138,19 +146,36 @@ export function MaterialFormDrawer({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-3">
                         <div>
                             <label className="block text-[13px] md:text-xs font-bold text-neutral-700 mb-1.5">
-                                Tanggal Sesi KBM <span className="text-[#D6001C]">*</span>
+                                Tanggal Sesi KBM (Rabu / Kamis) <span className="text-[#D6001C]">*</span>
                             </label>
-                            <input
-                                type="date"
-                                value={formDate}
-                                onChange={(e) => onDateChange(e.target.value)}
-                                className={clsx(
-                                    'w-full h-11 md:h-10 px-3.5 md:px-3 rounded-xl border bg-white text-base md:text-xs font-mono font-semibold text-neutral-900 focus:outline-none transition-colors',
-                                    formError?.includes('Tanggal')
-                                        ? 'border-red-500 focus:border-red-600'
-                                        : 'border-neutral-200 focus:border-[#D6001C]'
-                                )}
-                            />
+                            {isAdmin && sessionDateOptions.length > 0 ? (
+                                <select
+                                    value={formDate}
+                                    onChange={(e) => onDateChange(e.target.value)}
+                                    aria-label="Pilih tanggal sesi KBM hari Rabu atau Kamis"
+                                    className={clsx(
+                                        'w-full h-11 md:h-10 px-3.5 md:px-3 rounded-xl border bg-white text-base md:text-xs font-semibold text-neutral-900 focus:outline-none transition-colors cursor-pointer',
+                                        formError?.includes('Tanggal')
+                                            ? 'border-red-500 focus:border-red-600'
+                                            : 'border-neutral-200 focus:border-[#D6001C]'
+                                    )}
+                                >
+                                    {sessionDateOptions.map((opt) => (
+                                        <option key={opt.value} value={opt.value}>
+                                            {opt.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            ) : (
+                                <div className="flex items-center justify-between min-h-[44px] md:min-h-[40px] px-3.5 rounded-xl border border-neutral-200 bg-neutral-50/80 gap-2">
+                                    <span className="font-mono font-semibold text-[13px] md:text-xs text-neutral-800 truncate">
+                                        {sessionDateOptions.find((opt) => opt.value === formDate)?.label || formDate}
+                                    </span>
+                                    <span className="text-[11px] md:text-[10px] font-semibold text-neutral-500 bg-neutral-200/60 px-2 py-0.5 rounded-md shrink-0">
+                                        Sesi Slot
+                                    </span>
+                                </div>
+                            )}
                         </div>
 
                         <div>
@@ -159,7 +184,7 @@ export function MaterialFormDrawer({
                             </label>
                             <select
                                 value={formTeachingType}
-                                onChange={(e) => setFormTeachingType(e.target.value as 'Internal' | 'Industrial')}
+                                onChange={(e) => onTeachingTypeChange(e.target.value as 'Internal' | 'Industrial')}
                                 disabled={userRole !== 'admin'}
                                 className="w-full h-11 md:h-10 px-3.5 md:px-3 rounded-xl border border-neutral-200 bg-white text-base md:text-xs font-semibold text-neutral-900 focus:outline-none focus:border-[#D6001C] transition-colors disabled:bg-neutral-100 disabled:text-neutral-500"
                             >

@@ -728,32 +728,32 @@ export default function PlannerPage() {
                 />
             )}
 
-            <div className="hidden md:flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4 pt-1">
-                <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                        <h1 className="text-xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
+            <div className="hidden md:flex flex-col xl:flex-row xl:items-center justify-between gap-3 pt-1">
+                <div className="min-w-0 shrink-0">
+                    <div className="flex items-center gap-2">
+                        <h1 className="text-xl sm:text-2xl xl:text-[26px] font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
                             Kelola Bidang Keahlian DTP
                         </h1>
-                        <span className="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600 font-mono shrink-0">
+                        <span className="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600 font-mono whitespace-nowrap shrink-0">
                             {subjects.length} Bidang
                         </span>
                     </div>
                 </div>
 
                 {isAdmin && (
-                    <div className="flex items-center flex-wrap gap-2 min-w-0">
+                    <div className="flex items-center flex-wrap xl:flex-nowrap xl:justify-end gap-2 shrink-0">
                         {missingOfficialPresets.length > 0 && (
                             <button
                                 type="button"
                                 disabled={isSeedingPresets}
                                 onClick={handleSeedOfficialPresets}
-                                className="inline-flex items-center justify-center gap-1.5 h-8.5 sm:h-9 px-3 bg-white hover:bg-neutral-50 text-neutral-800 font-semibold text-xs rounded-xl border border-neutral-300 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+                                className="inline-flex items-center justify-center gap-1.5 h-8.5 sm:h-9 px-3 bg-white hover:bg-neutral-50 text-neutral-800 font-semibold text-xs rounded-xl border border-neutral-300 transition-all cursor-pointer active:scale-95 disabled:opacity-50 whitespace-nowrap shrink-0"
                                 title="Tambahkan preset baku 9 bidang DTP yang belum terdaftar"
                             >
                                 {isSeedingPresets ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#D6001C]" />
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#D6001C] shrink-0" />
                                 ) : (
-                                    <Sparkles className="h-3.5 w-3.5 text-[#D6001C]" />
+                                    <Sparkles className="h-3.5 w-3.5 text-[#D6001C] shrink-0" />
                                 )}
                                 <span>Lengkapi 9 Bidang ({missingOfficialPresets.length})</span>
                             </button>
@@ -761,13 +761,13 @@ export default function PlannerPage() {
                         <button
                             type="button"
                             onClick={handleOpenRestoreModal}
-                            className="inline-flex items-center justify-center gap-1.5 h-8.5 sm:h-9 px-3 sm:px-3.5 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-semibold text-xs rounded-xl border border-neutral-200 transition-all cursor-pointer active:scale-95"
+                            className="inline-flex items-center justify-center gap-1.5 h-8.5 sm:h-9 px-3 sm:px-3.5 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-semibold text-xs rounded-xl border border-neutral-200 transition-all cursor-pointer active:scale-95 whitespace-nowrap shrink-0"
                             title="Pulihkan Bidang Terhapus"
                         >
-                            <RotateCcw className="h-3.5 w-3.5 text-neutral-600" />
+                            <RotateCcw className="h-3.5 w-3.5 text-neutral-600 shrink-0" />
                             <span>Pulihkan Bidang</span>
                             {trashedSubjects.length > 0 && (
-                                <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#D6001C] text-white">
+                                <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#D6001C] text-white whitespace-nowrap shrink-0">
                                     {trashedSubjects.length}
                                 </span>
                             )}
@@ -775,9 +775,9 @@ export default function PlannerPage() {
                         <button
                             type="button"
                             onClick={handleOpenAdd}
-                            className="hidden md:inline-flex items-center justify-center gap-1.5 h-8.5 sm:h-9 px-3.5 sm:px-4 bg-[#D6001C] hover:bg-[#B50018] active:scale-95 text-white font-bold text-xs rounded-xl shadow-2xs transition-all cursor-pointer"
+                            className="hidden md:inline-flex items-center justify-center gap-1.5 h-8.5 sm:h-9 px-3.5 sm:px-4 bg-[#D6001C] hover:bg-[#B50018] active:scale-95 text-white font-bold text-xs rounded-xl shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
                         >
-                            <Plus className="h-3.5 w-3.5" />
+                            <Plus className="h-3.5 w-3.5 shrink-0" />
                             <span>Tambah Bidang Baru</span>
                         </button>
                     </div>

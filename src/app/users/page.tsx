@@ -1023,10 +1023,10 @@ export default function UserManagementPage() {
                 />
             )}
 
-            <div className="hidden md:flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4 pt-1">
-                <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <h1 className="text-2xl lg:text-3xl font-extrabold text-neutral-900 tracking-tight leading-tight">
+            <div className="hidden md:flex flex-col xl:flex-row xl:items-center justify-between gap-3 pt-1">
+                <div className="min-w-0 shrink-0">
+                    <div className="flex items-center gap-2">
+                        <h1 className="text-2xl xl:text-[26px] font-extrabold text-neutral-900 tracking-tight leading-tight whitespace-nowrap">
                             Kelola Pengguna Sistem DTP
                         </h1>
                         <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-600 font-mono whitespace-nowrap shrink-0">
@@ -1035,23 +1035,23 @@ export default function UserManagementPage() {
                     </div>
                 </div>
 
-                <div className="flex items-center flex-wrap gap-2 min-w-0">
+                <div className="flex items-center flex-wrap xl:flex-nowrap xl:justify-end gap-2 shrink-0">
                     <button
                         type="button"
                         onClick={loadInitialData}
                         disabled={isLoading}
-                        className="inline-flex items-center justify-center h-9 px-3 bg-white hover:bg-neutral-50 text-neutral-600 border border-neutral-200/90 font-semibold text-xs rounded-xl shadow-2xs transition-all cursor-pointer shrink-0 disabled:opacity-50"
+                        className="inline-flex items-center justify-center h-9 px-3 bg-white hover:bg-neutral-50 text-neutral-600 border border-neutral-200/90 font-semibold text-xs rounded-xl shadow-2xs transition-all cursor-pointer shrink-0 whitespace-nowrap disabled:opacity-50"
                         title="Segarkan data dari backend"
                         aria-label="Segarkan data pengguna"
                     >
-                        <RotateCcw className={clsx('h-3.5 w-3.5 mr-1.5', isLoading && 'animate-spin')} />
+                        <RotateCcw className={clsx('h-3.5 w-3.5 mr-1.5 shrink-0', isLoading && 'animate-spin')} />
                         <span>Segarkan</span>
                     </button>
 
                     <button
                         type="button"
                         onClick={handleExportUsersExcel}
-                        className="inline-flex items-center justify-center gap-1.5 h-9 px-3 bg-white hover:bg-neutral-50 hover:border-neutral-300 active:scale-[0.98] text-neutral-800 border border-neutral-200/90 font-semibold text-xs rounded-xl shadow-2xs transition-all cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center justify-center gap-1.5 h-9 px-3 bg-white hover:bg-neutral-50 hover:border-neutral-300 active:scale-[0.98] text-neutral-800 border border-neutral-200/90 font-semibold text-xs rounded-xl shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
                         title="Ekspor daftar pengguna ke Excel (.xlsx)"
                     >
                         <Download className="h-3.5 w-3.5 text-neutral-700 shrink-0" />
@@ -1061,7 +1061,7 @@ export default function UserManagementPage() {
                     <button
                         type="button"
                         onClick={handleExportUsersCsv}
-                        className="inline-flex items-center justify-center gap-1.5 h-9 px-3 bg-white hover:bg-neutral-50 hover:border-neutral-300 active:scale-[0.98] text-neutral-700 border border-neutral-200/90 font-semibold text-xs rounded-xl shadow-2xs transition-all cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center justify-center gap-1.5 h-9 px-3 bg-white hover:bg-neutral-50 hover:border-neutral-300 active:scale-[0.98] text-neutral-700 border border-neutral-200/90 font-semibold text-xs rounded-xl shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
                         title="Ekspor daftar pengguna tersaring ke CSV"
                     >
                         <Download className="h-3.5 w-3.5 text-neutral-500 shrink-0" />
@@ -1075,7 +1075,7 @@ export default function UserManagementPage() {
                             setImportError(null);
                             setImportFile(null);
                         }}
-                        className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 bg-white hover:bg-neutral-50 hover:border-neutral-300 active:scale-[0.98] text-neutral-700 border border-neutral-200/90 font-semibold text-xs rounded-xl shadow-2xs transition-all cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 bg-white hover:bg-neutral-50 hover:border-neutral-300 active:scale-[0.98] text-neutral-700 border border-neutral-200/90 font-semibold text-xs rounded-xl shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
                         title="Impor Pengguna dari Excel/CSV"
                     >
                         <FileSpreadsheet className="h-3.5 w-3.5 text-neutral-700 shrink-0" />
@@ -1085,7 +1085,7 @@ export default function UserManagementPage() {
                     <button
                         type="button"
                         onClick={handleOpenAdd}
-                        className="inline-flex items-center justify-center gap-1.5 h-9 px-4 bg-[#D6001C] hover:bg-[#A30015] active:scale-[0.98] text-white font-semibold text-xs rounded-xl shadow-2xs transition-all cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center justify-center gap-1.5 h-9 px-4 bg-[#D6001C] hover:bg-[#A30015] active:scale-[0.98] text-white font-semibold text-xs rounded-xl shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
                     >
                         <Plus className="h-3.5 w-3.5 shrink-0" />
                         <span>Tambah User</span>

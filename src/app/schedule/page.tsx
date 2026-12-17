@@ -703,12 +703,12 @@ export default function SchedulePage() {
                 </div>
 
                 <div className="hidden sm:flex flex-row items-center justify-between gap-4 py-2 border-b border-neutral-200/80">
-                    <div className="flex items-center gap-2.5 flex-wrap min-w-0">
-                        <h1 className="text-xl sm:text-2xl font-extrabold text-neutral-900 tracking-tight">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <h1 className="text-xl sm:text-2xl font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
                             {isStudent ? 'Jadwal Saya' : 'Jadwal Mengajar & KBM'}
                         </h1>
                         {!isStudent && !isAdmin && (
-                            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-neutral-100 text-neutral-700 shrink-0">
+                            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-neutral-100 text-neutral-700 shrink-0 whitespace-nowrap">
                                 {isInternalTeacher && 'Guru Internal (Rabu)'}
                                 {isIndustryMentor && 'Mentor Industri (Kamis)'}
                             </span>

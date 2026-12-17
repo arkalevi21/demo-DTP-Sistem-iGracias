@@ -261,19 +261,19 @@ export default function SubjectReportDetailPage() {
     return (
         <div className="w-full space-y-4 sm:space-y-5 pb-16">
             <div className="space-y-1.5 pt-0.5 md:pt-1">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
                     <div className="min-w-0">
                         <div className="flex items-center gap-2 min-w-0">
                             <Link
                                 href="/reports"
-                                className="hidden md:inline-flex items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-neutral-900 transition-colors shrink-0"
+                                className="hidden md:inline-flex items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-neutral-900 transition-colors shrink-0 whitespace-nowrap"
                                 title="Kembali ke Laporan Bidang"
                             >
                                 <ArrowLeft className="h-3.5 w-3.5" />
                                 <span>Laporan</span>
                             </Link>
                             <span className="hidden md:inline text-neutral-300 shrink-0">/</span>
-                            <span className="font-mono text-xs font-bold text-neutral-700 bg-neutral-100 px-2 sm:px-2.5 py-1 rounded border border-neutral-200 shrink-0">
+                            <span className="font-mono text-xs font-bold text-neutral-700 bg-neutral-100 px-2 sm:px-2.5 py-1 rounded border border-neutral-200 shrink-0 whitespace-nowrap">
                                 {subject.code || 'BD'}
                             </span>
                             <h1 className="text-lg sm:text-2xl font-black text-neutral-900 tracking-tight truncate">
@@ -287,12 +287,12 @@ export default function SubjectReportDetailPage() {
                         </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+                    <div className="flex flex-wrap xl:flex-nowrap xl:justify-end items-center gap-1.5 sm:gap-2 shrink-0">
                         <select
                             value={selectedPeriod}
                             onChange={(e) => setSelectedPeriod(e.target.value)}
                             aria-label="Pilih periode laporan bidang"
-                            className="h-8 px-2.5 rounded-lg border border-neutral-200 bg-white hover:border-neutral-400 text-xs font-semibold text-neutral-800 focus:outline-none focus:border-neutral-900 cursor-pointer"
+                            className="h-8 px-2.5 rounded-lg border border-neutral-200 bg-white hover:border-neutral-400 text-xs font-semibold text-neutral-800 focus:outline-none focus:border-neutral-900 cursor-pointer shrink-0"
                         >
                             <option value="all">Semua Bulan</option>
                             {periodOptions.map((opt) => (
@@ -305,27 +305,27 @@ export default function SubjectReportDetailPage() {
                             type="button"
                             onClick={handleExportNilaiDocx}
                             disabled={subjectStudents.length === 0}
-                            className="px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white hover:border-neutral-900 text-xs font-semibold text-neutral-900 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+                            className="px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white hover:border-neutral-900 text-xs font-semibold text-neutral-900 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                             title="Unduh Daftar Nilai Format Word (.DOCX)"
                         >
-                            <Download className="h-3.5 w-3.5 text-[#D6001C]" />
+                            <Download className="h-3.5 w-3.5 text-[#D6001C] shrink-0" />
                             <span>Daftar Nilai (.docx)</span>
                         </button>
                         <button
                             type="button"
                             onClick={handleExportExcel}
                             disabled={filteredStudents.length === 0}
-                            className="px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-800 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+                            className="px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-800 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                             title="Unduh Data Siswa Bidang (.XLSX)"
                         >
-                            <Download className="h-3.5 w-3.5 text-neutral-600" />
+                            <Download className="h-3.5 w-3.5 text-neutral-600 shrink-0" />
                             <span>.xlsx</span>
                         </button>
                         <button
                             type="button"
                             onClick={handleExportCSV}
                             disabled={filteredStudents.length === 0}
-                            className="px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-600 inline-flex items-center gap-1 transition-colors disabled:opacity-50 cursor-pointer"
+                            className="px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-600 inline-flex items-center gap-1 transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                             title="Unduh Data Siswa Bidang (.CSV)"
                         >
                             <span>.csv</span>
@@ -334,9 +334,9 @@ export default function SubjectReportDetailPage() {
                         <button
                             type="button"
                             onClick={() => window.print()}
-                            className="px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-600 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                            className="px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-600 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                         >
-                            <Printer className="h-3.5 w-3.5 text-neutral-400" />
+                            <Printer className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
                             <span>Cetak</span>
                         </button>
                     </div>

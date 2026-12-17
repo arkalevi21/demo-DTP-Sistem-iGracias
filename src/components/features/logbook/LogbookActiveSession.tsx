@@ -394,7 +394,7 @@ export function LogbookActiveSession({
                                 <div className="space-y-4">
                                     <div className="space-y-2 pb-2.5 border-b border-neutral-100">
                                         <div className="flex items-center justify-between gap-2 flex-wrap">
-                                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-white text-emerald-700 border border-emerald-300">
+                                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-white text-emerald-700 border border-emerald-300 whitespace-nowrap shrink-0">
                                                 <Check className="w-3.5 h-3.5 text-emerald-700" />
                                                 Logbook Terkirim
                                             </span>
@@ -970,11 +970,11 @@ export function LogbookActiveSession({
             ) : (
                 <div className="bg-transparent md:bg-white rounded-none md:rounded-2xl border-0 md:border md:border-neutral-200/90 py-3 px-0 md:p-6 shadow-none md:shadow-xs space-y-4">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-neutral-200/80 md:border-neutral-100">
-                        <div className="flex items-center gap-3.5">
+                        <div className="flex items-center gap-3.5 min-w-0 flex-1">
                             <div className="w-10 h-10 rounded-xl bg-neutral-100 border border-neutral-200 text-neutral-600 flex items-center justify-center shrink-0">
                                 <CalendarClock className="w-5 h-5 text-neutral-600" />
                             </div>
-                            <div className="space-y-0.5">
+                            <div className="min-w-0 flex-1 space-y-0.5">
                                 <h2 className="text-[15px] sm:text-base font-bold text-neutral-900 tracking-tight">
                                     {sessionWindowMeta?.reasonCode === 'WINDOW_EXPIRED'
                                         ? 'Batas Pengisian Logbook Berakhir (24 Jam)'
@@ -989,8 +989,8 @@ export function LogbookActiveSession({
                             </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-                            <span className="text-xs font-mono font-semibold px-3 py-1.5 rounded-lg bg-neutral-100 md:bg-neutral-50 border-0 md:border md:border-neutral-200 text-neutral-700">
+                        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+                            <span className="text-xs font-mono font-semibold px-3 py-1.5 rounded-lg bg-neutral-100 md:bg-neutral-50 border-0 md:border md:border-neutral-200 text-neutral-700 whitespace-nowrap shrink-0">
                                 Jadwal: Setiap {scheduleDay}
                             </span>
                         </div>

@@ -1204,16 +1204,16 @@ export default function JurnalPage() {
     return (
         <div className="w-full max-w-[1680px] mx-auto pb-16">
             <div className="hidden md:flex items-center justify-between gap-2 pt-1 mb-4">
-                <div>
-                    <h1 className="text-xl sm:text-2xl font-black text-neutral-900 tracking-tight">
+                <div className="min-w-0">
+                    <h1 className="text-xl sm:text-2xl font-black text-neutral-900 tracking-tight whitespace-nowrap">
                         Jurnal Mengajar
                     </h1>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                     <Link
                         href="/jurnal/history"
-                        className="inline-flex items-center gap-1.5 h-9 px-3.5 bg-white border border-neutral-200/90 hover:border-neutral-900 rounded-xl text-neutral-800 text-xs font-semibold shadow-2xs transition-all cursor-pointer"
+                        className="inline-flex items-center gap-1.5 h-9 px-3.5 bg-white border border-neutral-200/90 hover:border-neutral-900 rounded-xl text-neutral-800 text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
                     >
                         <History className="w-3.5 h-3.5 text-neutral-500" />
                         <span>Riwayat Sesi</span>

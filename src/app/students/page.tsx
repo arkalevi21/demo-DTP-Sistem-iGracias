@@ -172,10 +172,10 @@ export default function StudentMappingPage() {
             <div className={clsx('flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 pt-1', userRole !== 'student' && 'hidden md:flex')}>
                 <div>
                     <div className="flex items-center gap-2">
-                        <h1 className="text-xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
+                        <h1 className="text-xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
                             Pemetaan Talenta Siswa DTP
                         </h1>
-                        <span className="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600 font-mono shrink-0">
+                        <span className="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600 font-mono whitespace-nowrap shrink-0">
                             {counts.All} Siswa
                         </span>
                     </div>

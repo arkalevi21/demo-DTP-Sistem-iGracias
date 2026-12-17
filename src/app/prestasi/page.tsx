@@ -360,12 +360,12 @@ export default function PrestasiPage() {
             )}
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pt-0.5 sm:pt-1 pb-1.5 sm:pb-3">
-                <div className="hidden md:block">
-                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-neutral-900 tracking-tight">
+                <div className="hidden md:block shrink-0">
+                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
                         {isStudent ? 'Prestasi & Sertifikat Saya' : 'Arsip Prestasi Siswa'}
                     </h1>
                 </div>
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
                     {isStudent && (
                         <button
                             type="button"
@@ -374,9 +374,9 @@ export default function PrestasiPage() {
                                 setFormError(null);
                                 setShowClaimModal(true);
                             }}
-                            className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-3 sm:px-3.5 bg-neutral-900 hover:bg-black active:scale-[0.98] rounded-xl text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer"
+                            className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-3 sm:px-3.5 bg-neutral-900 hover:bg-black active:scale-[0.98] rounded-xl text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
                         >
-                            <Plus className="h-3.5 w-3.5" />
+                            <Plus className="h-3.5 w-3.5 shrink-0" />
                             <span>Tambah Prestasi Baru</span>
                         </button>
                     )}
@@ -384,26 +384,26 @@ export default function PrestasiPage() {
                         type="button"
                         onClick={handleExportExcel}
                         disabled={filteredPrestasi.length === 0}
-                        className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-3 bg-white border border-neutral-200 hover:border-neutral-900 active:scale-[0.98] rounded-xl text-neutral-800 hover:text-neutral-900 text-xs font-semibold shadow-2xs transition-all disabled:opacity-50 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-3 bg-white border border-neutral-200 hover:border-neutral-900 active:scale-[0.98] rounded-xl text-neutral-800 hover:text-neutral-900 text-xs font-semibold shadow-2xs transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                         title="Unduh Rekap Prestasi (.XLSX)"
                     >
-                        <Download className="h-3.5 w-3.5 text-neutral-600" />
+                        <Download className="h-3.5 w-3.5 text-neutral-600 shrink-0" />
                         <span>.xlsx</span>
                     </button>
                     <button
                         type="button"
                         onClick={handleExportCSV}
                         disabled={filteredPrestasi.length === 0}
-                        className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-2.5 bg-white border border-neutral-200 hover:border-neutral-900 active:scale-[0.98] rounded-xl text-neutral-600 hover:text-neutral-900 text-xs font-semibold shadow-2xs transition-all disabled:opacity-50 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-2.5 bg-white border border-neutral-200 hover:border-neutral-900 active:scale-[0.98] rounded-xl text-neutral-600 hover:text-neutral-900 text-xs font-semibold shadow-2xs transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                         title="Unduh Rekap Prestasi (.CSV)"
                     >
                         <span>.csv</span>
                     </button>
                     <Link
                         href="/competition"
-                        className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-3 sm:px-3.5 bg-white border border-neutral-200 hover:border-neutral-900 active:scale-[0.98] rounded-xl text-neutral-800 hover:text-neutral-900 text-xs font-semibold shadow-2xs transition-all cursor-pointer"
+                        className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-3 sm:px-3.5 bg-white border border-neutral-200 hover:border-neutral-900 active:scale-[0.98] rounded-xl text-neutral-800 hover:text-neutral-900 text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
                     >
-                        <Award className="h-3.5 w-3.5 text-neutral-500" />
+                        <Award className="h-3.5 w-3.5 text-neutral-500 shrink-0" />
                         <span>Lihat Info Lomba</span>
                     </Link>
                 </div>

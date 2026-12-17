@@ -328,7 +328,7 @@ export default function JurnalHistoryPage() {
                 )}
             >
                 <div className="min-w-0">
-                    <h1 className="text-xl sm:text-2xl font-black text-neutral-900 tracking-tight">
+                    <h1 className="text-xl sm:text-2xl font-black text-neutral-900 tracking-tight whitespace-nowrap">
                         Riwayat Jurnal &amp; Sesi Mengajar
                     </h1>
                     {!isAdmin && mentorBidangName && (
@@ -341,7 +341,7 @@ export default function JurnalHistoryPage() {
                 {!isAdmin && (
                     <Link
                         href="/jurnal"
-                        className="inline-flex items-center gap-1.5 h-9 px-4 bg-white border border-neutral-200/90 hover:border-neutral-900 rounded-xl text-neutral-800 text-xs font-semibold shadow-2xs transition-all self-start sm:self-auto cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1.5 h-9 px-4 bg-white border border-neutral-200/90 hover:border-neutral-900 rounded-xl text-neutral-800 text-xs font-semibold shadow-2xs transition-all self-start sm:self-auto cursor-pointer shrink-0 whitespace-nowrap"
                     >
                         <span>Ke Lembar Jurnal</span>
                         <ChevronRight className="w-3.5 h-3.5 text-neutral-500" />

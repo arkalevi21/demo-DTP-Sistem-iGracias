@@ -2,7 +2,6 @@
 
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
-    Plus,
     ChevronDown,
     ChevronRight, ChevronLeft, Check, CheckCircle2, X,
     Search,
@@ -11,7 +10,7 @@ import clsx from 'clsx';
 import { Toast, FormNotice } from '@/components/ui/Toast';
 import { useSidebar } from '@/components/SidebarContext';
 import { MaterialTimelineView, MaterialSessionSlot } from '@/components/features/materials/MaterialTimelineView';
-import { MaterialFormDrawer } from '@/components/features/materials/MaterialFormDrawer';
+import { MaterialFormDrawer, SessionDateOption } from '@/components/features/materials/MaterialFormDrawer';
 import { MaterialDeleteModal } from '@/components/features/materials/MaterialDeleteModal';
 import {
     AttachmentDraftItem,
@@ -66,6 +65,79 @@ function parseLocalWeekday(rawDate?: string | null): number {
     }
     const parsed = new Date(rawDate);
     return isNaN(parsed.getTime()) ? -1 : parsed.getDay();
+}
+
+function formatSessionDateIso(d: Date): string {
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+}
+
+function buildWedThuDateOptions(
+    centerYear: number,
+    centerMonth: number,
+    extraDate?: string
+): SessionDateOption[] {
+    const options: SessionDateOption[] = [];
+    const seen = new Set<string>();
+    const start = new Date(centerYear, centerMonth - 3, 1);
+    const end = new Date(centerYear, centerMonth + 4, 0);
+
+    const cur = new Date(start);
+    while (cur <= end) {
+        const day = cur.getDay();
+        if (day === 3 || day === 4) {
+            const iso = formatSessionDateIso(cur);
+            if (!seen.has(iso)) {
+                seen.add(iso);
+                options.push({
+                    value: iso,
+                    label: cur.toLocaleDateString('id-ID', {
+                        weekday: 'long',
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                    }),
+                    teachingType: day === 4 ? 'Industrial' : 'Internal',
+                });
+            }
+        }
+        cur.setDate(cur.getDate() + 1);
+    }
+
+    if (extraDate && !seen.has(extraDate)) {
+        const day = parseLocalWeekday(extraDate);
+        if (day === 3 || day === 4) {
+            const parts = extraDate.split('-');
+            const parsed = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+            if (!Number.isNaN(parsed.getTime())) {
+                options.push({
+                    value: extraDate,
+                    label: parsed.toLocaleDateString('id-ID', {
+                        weekday: 'long',
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                    }),
+                    teachingType: day === 4 ? 'Industrial' : 'Internal',
+                });
+                options.sort((a, b) => a.value.localeCompare(b.value));
+            }
+        }
+    }
+
+    return options;
+}
+
+function getNearestWedThuIso(base = new Date()): string {
+    const d = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+    for (let i = 0; i < 7; i++) {
+        const day = d.getDay();
+        if (day === 3 || day === 4) return formatSessionDateIso(d);
+        d.setDate(d.getDate() + 1);
+    }
+    return formatSessionDateIso(base);
 }
 
 export default function MaterialsPage() {
@@ -255,6 +327,11 @@ export default function MaterialsPage() {
         }
     }, [userRole]);
 
+    const sessionDateOptions = useMemo(
+        () => buildWedThuDateOptions(selectedYear, selectedMonth, formDate),
+        [selectedYear, selectedMonth, formDate]
+    );
+
     const handleDateChange = (dateVal: string) => {
         setFormDate(dateVal);
         if (!dateVal || !isAdmin) return;
@@ -266,6 +343,23 @@ export default function MaterialsPage() {
         }
     };
 
+    const handleTeachingTypeChange = (nextType: 'Internal' | 'Industrial') => {
+        setFormTeachingType(nextType);
+        if (!isAdmin || !formDate) return;
+        const parts = formDate.split('-');
+        if (parts.length !== 3) return;
+        const current = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        if (Number.isNaN(current.getTime())) return;
+        const day = current.getDay();
+        if (nextType === 'Industrial' && day === 3) {
+            current.setDate(current.getDate() + 1);
+            setFormDate(formatSessionDateIso(current));
+        } else if (nextType === 'Internal' && day === 4) {
+            current.setDate(current.getDate() - 1);
+            setFormDate(formatSessionDateIso(current));
+        }
+    };
+
     const handleOpenAdd = (presetDate?: string, presetSubjectId?: string) => {
         setFormError(null);
         let targetSubject = presetSubjectId || (selectedFilterSubject !== 'all' ? selectedFilterSubject : (subjects[0]?.id || ''));
@@ -274,7 +368,16 @@ export default function MaterialsPage() {
         }
         setFormSubjectId(targetSubject);
 
-        const initialDate = presetDate || new Date().toLocaleDateString('sv-SE');
+        const todayIso = formatSessionDateIso(new Date());
+        const fallbackFromMonth =
+            monthlySessionSlots.find((s) => s.date >= todayIso)?.date ||
+            monthlySessionSlots[0]?.date ||
+            getNearestWedThuIso();
+        const presetDay = parseLocalWeekday(presetDate);
+        const initialDate =
+            presetDate && (presetDay === 3 || presetDay === 4)
+                ? presetDate
+                : fallbackFromMonth;
         setFormDate(initialDate);
         handleDateChange(initialDate);
 
@@ -331,6 +434,12 @@ export default function MaterialsPage() {
         }
 
         const dayNum = parseLocalWeekday(formDate);
+        if (dayNum !== 3 && dayNum !== 4) {
+            const msg = 'Tanggal sesi KBM hanya dapat dipilih pada hari Rabu atau Kamis';
+            setFormError(msg);
+            showToast(msg, 'error');
+            return;
+        }
         const dayOfWeek: TeachingDay = dayNum === 4 ? 'Kamis' : 'Rabu';
         const effectiveSubjectId = (!isAdmin && teacherBidang) ? String(teacherBidang.id) : formSubjectId;
         const subjectObj = subjects.find((s) => String(s.id) === effectiveSubjectId);
@@ -608,39 +717,28 @@ export default function MaterialsPage() {
             <div className="hidden md:flex items-center justify-between gap-4 pt-1">
                 <div>
                     <div className="flex items-center gap-2.5 flex-wrap">
-                        <h1 className="text-2xl lg:text-3xl font-extrabold text-neutral-900 tracking-tight">
+                        <h1 className="text-2xl lg:text-3xl font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
                             {isStudent ? 'Materi Pembelajaran DTP' : 'Kelola Materi Pembelajaran'}
                         </h1>
                         {isStudent && teacherBidang && (
-                            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-700">
+                            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-700 whitespace-nowrap shrink-0">
                                 Bidang: {teacherBidang.name}
                             </span>
                         )}
                     </div>
                 </div>
 
-                <div className="flex items-center gap-3 shrink-0">
-                    {isStudent && filteredMaterials.length > 0 && (
-                        <div className="flex items-center gap-1.5 text-xs bg-white border border-neutral-200 rounded-xl px-3 h-9 shadow-2xs">
+                {isStudent && filteredMaterials.length > 0 && (
+                    <div className="flex items-center gap-3 shrink-0">
+                        <div className="flex items-center gap-1.5 text-xs bg-white border border-neutral-200 rounded-xl px-3 h-9 shadow-2xs whitespace-nowrap shrink-0">
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                             <span className="text-neutral-500">Selesai:</span>
                             <span className="font-mono font-bold text-neutral-900">
                                 {completedCount}/{filteredMaterials.length}
                             </span>
                         </div>
-                    )}
-
-                    {isTeacher && (
-                        <button
-                            type="button"
-                            onClick={() => handleOpenAdd()}
-                            className="inline-flex items-center justify-center gap-1.5 h-9.5 px-4 bg-[#D6001C] hover:bg-[#B50018] active:scale-95 text-white font-bold text-xs rounded-xl shadow-2xs transition-all cursor-pointer shrink-0"
-                        >
-                            <Plus className="h-4 w-4" />
-                            <span>Tambah Materi</span>
-                        </button>
-                    )}
-                </div>
+                    </div>
+                )}
             </div>
 
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pb-3 border-b border-neutral-200/80">
@@ -845,8 +943,9 @@ export default function MaterialsPage() {
                 setFormSubjectId={setFormSubjectId}
                 formDate={formDate}
                 onDateChange={handleDateChange}
+                sessionDateOptions={sessionDateOptions}
                 formTeachingType={formTeachingType}
-                setFormTeachingType={setFormTeachingType}
+                onTeachingTypeChange={handleTeachingTypeChange}
                 formTitle={formTitle}
                 setFormTitle={setFormTitle}
                 formDescription={formDescription}
