@@ -1,7 +1,3 @@
-/**
- * Master preset 9 Bidang DTP resmi SMK Telkom Sidoarjo.
- */
-
 export interface DtpBidangPreset {
     code: string;
     name: string;

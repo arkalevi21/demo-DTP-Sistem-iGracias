@@ -73,16 +73,12 @@ function hasKeywordMatch(haystack: string, keyword: string): boolean {
     return regex.test(haystack);
 }
 
-/**
- * Mengekstrak kata kunci relevan dari nama/kode bidang kompetensi DTP untuk pencocokan info lomba.
- */
 export function getBidangKeywords(bidangName?: string | null, bidangCode?: string | null): string[] {
     const combined = `${normalizeText(bidangName)} ${normalizeText(bidangCode)}`.trim();
     if (!combined) return [];
 
     const collected = new Set<string>();
 
-    // Token langsung dari nama dan kode bidang (>= 2 huruf untuk kode/singkatan populer seperti AI/UI/UX/IoT)
     const rawTokens = combined.split(/[^a-z0-9/+]+/).filter(Boolean);
     for (const token of rawTokens) {
         if (BIDANG_STOPWORDS.has(token)) continue;
@@ -91,7 +87,6 @@ export function getBidangKeywords(bidangName?: string | null, bidangCode?: strin
         }
     }
 
-    // Padanan domain kompetisi berdasarkan kelompok keahlian
     for (const group of BIDANG_SYNONYM_GROUPS) {
         if (group.triggers.some((trigger) => hasKeywordMatch(combined, trigger))) {
             for (const kw of group.keywords) {
@@ -103,9 +98,6 @@ export function getBidangKeywords(bidangName?: string | null, bidangCode?: strin
     return Array.from(collected);
 }
 
-/**
- * Mengecek apakah sebuah kompetisi relevan dengan bidang keahlian pengguna.
- */
 export function matchesCompetitionBidang(
     competition: Pick<Competition, 'title' | 'judul_lomba' | 'description' | 'deskripsi' | 'tags'>,
     bidangName?: string | null,
@@ -128,9 +120,6 @@ export function matchesCompetitionBidang(
     return keywords.some((kw) => hasKeywordMatch(haystack, kw));
 }
 
-/**
- * Mengurutkan daftar kompetisi secara stabil dengan memprioritaskan lomba yang sesuai bidang pengguna di urutan teratas.
- */
 export function prioritizeCompetitionsByBidang<
     T extends Pick<Competition, 'title' | 'judul_lomba' | 'description' | 'deskripsi' | 'tags'>
 >(

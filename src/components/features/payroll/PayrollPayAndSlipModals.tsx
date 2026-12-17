@@ -39,9 +39,6 @@ interface PayrollPayModalProps {
     onConfirmPayment: () => void;
 }
 
-/**
- * Modal for admins to upload transfer proof and settle a mentor's payroll row.
- */
 export function PayrollPayModal({
     payModal,
     setPayModal,
@@ -260,9 +257,6 @@ interface PayrollPreviewProofModalProps {
     onReplaceProof: (item: PayrollItem) => void;
 }
 
-/**
- * Modal for viewing uploaded bank transfer proof (image or PDF) and transaction metadata.
- */
 export function PayrollPreviewProofModal({
     isOpen,
     item,
@@ -377,9 +371,6 @@ interface PayrollSlipModalProps {
     onOpenSanggahan: (item: PayrollItem) => void;
 }
 
-/**
- * Print-ready honorarium slip modal for mentors and administrators.
- */
 export function PayrollSlipModal({
     activeSlip,
     monthCode,

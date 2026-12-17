@@ -27,8 +27,6 @@ import {
     validateAttachmentDrafts,
 } from '@/components/features/materials/MaterialAttachmentListEditor';
 
-// Pratinjau dokumen PDF & gambar diimpor dari '@/utils/urlHelper' agar file non-PDF di /storage/ tidak memicu auto-download via iframe.
-
 function getHumanContentTypeLabel(rawType?: string | null): string {
     const lower = (rawType || '').toLowerCase();
     if (lower.includes('video')) return 'Video Tutorial';
@@ -82,7 +80,6 @@ function resolveVideoSource(url: string): { kind: 'video' | 'iframe'; src: strin
             if (id) return { kind: 'iframe', src: `https://player.vimeo.com/video/${id}` };
         }
     } catch {
-        // use raw url
     }
     return { kind: 'iframe', src: url };
 }
@@ -106,7 +103,6 @@ export default function MaterialDetailPage() {
     const isTeacher = userRole === 'internal_mentor' || userRole === 'industry_mentor' || userRole === 'admin';
     const isStudent = userRole === 'student';
 
-    // ── In-Place Edit Mode State ──
     const [isEditing, setIsEditing] = useState(false);
     const [editTitle, setEditTitle] = useState('');
     const [editDescription, setEditDescription] = useState('');
@@ -221,7 +217,6 @@ export default function MaterialDetailPage() {
         : '';
     const activeAttachmentType = activeAttachment?.tipe_lampiran || material?.contentType;
 
-    // ── Edit Handlers ──
     const handleStartEdit = () => {
         if (!material) return;
         setEditTitle(material.title || '');
@@ -506,7 +501,6 @@ export default function MaterialDetailPage() {
             );
         }
 
-        // Link type (datar bersih tanpa card bertumpuk)
         return (
             <div className="py-6 sm:py-8 border-y border-neutral-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start gap-3 min-w-0">
@@ -588,14 +582,12 @@ export default function MaterialDetailPage() {
 
     return (
         <div className="w-full max-w-[1680px] mx-auto space-y-5 pb-20">
-            {/* Toast Notification */}
             <Toast
                 message={toast?.message ?? null}
                 variant={toast?.type}
                 onClose={() => setToast(null)}
             />
 
-            {/* Error Notification */}
             {errorMessage && (
                 <div className="p-3.5 rounded-xl bg-white border border-neutral-200 border-l-4 border-l-[#D6001C] text-neutral-900 text-[13px] sm:text-xs flex items-center justify-between gap-2 shadow-2xs animate-in fade-in duration-200">
                     <div className="flex items-center gap-2">
@@ -612,7 +604,6 @@ export default function MaterialDetailPage() {
                 </div>
             )}
 
-            {/* 1. Top Breadcrumb & Primary Action Toolbar */}
             <div
                 className={clsx(
                     'flex items-center justify-end md:justify-between gap-3 pt-0.5 md:pt-1',
@@ -655,13 +646,10 @@ export default function MaterialDetailPage() {
                 )}
             </div>
 
-            {/* 2. Split Layout (Flat & Clean tanpa Card Bertumpuk) */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-                {/* Main Column (8 cols) */}
                 <div className="lg:col-span-8 space-y-5">
                     {!isEditing ? (
                         <>
-                            {/* Header Konten: 1 Baris Metadata Bersih + Judul + Ringkasan + Challenge */}
                             <div className="space-y-3 pb-4 border-b border-neutral-200/80">
                                 <p className="text-xs font-medium text-neutral-500 flex flex-wrap items-center gap-x-2 gap-y-1">
                                     <span className="font-semibold text-neutral-800">{material.subject}</span>
@@ -693,12 +681,10 @@ export default function MaterialDetailPage() {
                                 )}
                             </div>
 
-                            {/* Mobile Only: Ringkasan Pengajar & Sesi sebelum Viewer PDF */}
                             <div className="block lg:hidden pb-4 border-b border-neutral-200/80">
                                 {renderTeacherSessionInfo()}
                             </div>
 
-                            {/* Media Viewer */}
                             <div className="space-y-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5 min-w-0">
@@ -797,7 +783,6 @@ export default function MaterialDetailPage() {
                                 )}
                             </div>
 
-                            {/* Monitoring Akses & Progres Siswa (khusus Pengajar/Admin) */}
                             {isTeacher && (bidangStudents.length > 0 || (material.completedStudents && material.completedStudents.length > 0)) && (
                                 <div className="pt-4 border-t border-neutral-200/80 space-y-3">
                                     <div className="flex items-center justify-between gap-2">
@@ -878,7 +863,6 @@ export default function MaterialDetailPage() {
                             )}
                         </>
                     ) : (
-                        /* In-Place Edit Form */
                         <div className="space-y-5">
                             <div className="space-y-4 pb-4 border-b border-neutral-200/80">
                                 <p className="text-xs font-medium text-neutral-500 flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -941,7 +925,6 @@ export default function MaterialDetailPage() {
                                 </div>
                             </div>
 
-                            {/* Multi-Lampiran Editor */}
                             <MaterialAttachmentListEditor
                                 items={editAttachments}
                                 onChange={setEditAttachments}
@@ -955,7 +938,6 @@ export default function MaterialDetailPage() {
                                 )}
                             />
 
-                            {/* Tombol Simpan/Batal di bawah form edit agar tidak perlu scroll ke atas */}
                             <div className="pt-4 border-t border-neutral-200/80">
                                 {renderEditActionButtons()}
                             </div>
@@ -963,7 +945,6 @@ export default function MaterialDetailPage() {
                     )}
                 </div>
 
-                {/* Desktop Sidebar Column (4 cols - Sticky, Datar Tanpa Card) */}
                 <div className="hidden lg:block lg:col-span-4 lg:sticky lg:top-20 lg:border-l lg:border-neutral-200/80 lg:pl-7 space-y-4">
                     <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-500">
                         Informasi Pengajar &amp; Sesi

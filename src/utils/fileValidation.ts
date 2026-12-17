@@ -28,10 +28,6 @@ export interface FileValidationOptions {
     label?: string;
 }
 
-/**
- * Memvalidasi berkas unggahan (ukuran 0-byte, batas maksimal MB, dan ekstensi yang diizinkan).
- * Mengembalikan pesan error berbahasa Indonesia jika tidak valid, atau null jika lolos.
- */
 export function validateUploadFile(
     file: Pick<File, 'name' | 'size' | 'type'>,
     options: FileValidationOptions
@@ -64,9 +60,6 @@ export function validateUploadFile(
     return null;
 }
 
-/**
- * Memvalidasi format username (3–50 karakter: huruf, angka, titik, garis bawah, atau tanda hubung).
- */
 export function isValidUsernameFormat(username: string): boolean {
     return /^[a-zA-Z0-9._-]{3,50}$/.test(username.trim());
 }

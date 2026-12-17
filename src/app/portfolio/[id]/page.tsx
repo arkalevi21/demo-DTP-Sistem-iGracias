@@ -257,14 +257,12 @@ export default function PortfolioPublicPage() {
 
     return (
         <div className="w-full pb-16 space-y-4">
-            {/* Toast Notification */}
             <Toast
                 message={toast?.message ?? null}
                 variant={toast?.type}
                 onClose={() => setToast(null)}
             />
 
-            {/* Back Navigation Desktop/Tablet */}
             <div className="hidden md:flex pt-1 items-center justify-between gap-2">
                 <Link
                     href="/gallery"
@@ -275,9 +273,7 @@ export default function PortfolioPublicPage() {
                 </Link>
             </div>
 
-            {/* Profile Header (Desktop & Mobile) - Persis seperti Portofolio Saya */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 -mt-3.5 sm:-mt-6 md:mt-0 pt-4 sm:pt-6 md:pt-4 pb-4 border-b border-neutral-200/80 space-y-4">
-                {/* Desktop Profile Header */}
                 <div className="hidden sm:flex items-start gap-8 md:gap-10">
                     <div className="shrink-0 relative">
                         <div className="w-28 h-28 md:w-32 md:h-32 rounded-full overflow-hidden bg-neutral-100 border border-neutral-200/90 shadow-2xs relative">
@@ -286,7 +282,6 @@ export default function PortfolioPublicPage() {
                     </div>
 
                     <div className="flex-1 min-w-0 space-y-3.5">
-                        {/* Baris 1: Nama di Kiri, Tombol Aksi di Kanan */}
                         <div className="flex items-start justify-between gap-4">
                             <div className="min-w-0 flex-1">
                                 <h1 className="text-xl md:text-2xl font-bold text-neutral-900 tracking-tight truncate">
@@ -324,7 +319,6 @@ export default function PortfolioPublicPage() {
                             </div>
                         </div>
 
-                        {/* Baris 2: Statistik Karya, Suka & Keahlian */}
                         <div className="flex items-center gap-8 text-sm">
                             <div>
                                 <span className="font-bold text-neutral-900 mr-1.5">{projects.length}</span>
@@ -340,7 +334,6 @@ export default function PortfolioPublicPage() {
                             </div>
                         </div>
 
-                        {/* Baris 3: Nama & Daftar Keahlian */}
                         <div className="space-y-1.5">
                             <p className="text-xs font-bold text-neutral-900">{profile.name}</p>
 
@@ -363,7 +356,6 @@ export default function PortfolioPublicPage() {
                     </div>
                 </div>
 
-                {/* Mobile Profile Header */}
                 <div className="sm:hidden space-y-3 pb-2">
                     <div className="flex items-center gap-4">
                         <div className="w-16 h-16 rounded-full overflow-hidden bg-neutral-100 border border-neutral-200 shrink-0 relative">
@@ -434,7 +426,6 @@ export default function PortfolioPublicPage() {
                 </div>
             </div>
 
-            {/* Header Judul Bagian Postingan */}
             <div className="flex items-center justify-between pt-1">
                 <div className="flex items-center gap-2">
                     <h2 className="text-xs sm:text-sm font-bold text-neutral-900 uppercase tracking-wider">
@@ -446,7 +437,6 @@ export default function PortfolioPublicPage() {
                 </div>
             </div>
 
-            {/* Section Card Karya: Edge-to-Edge persis seperti Portofolio Saya */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-0">
                 {projects.length === 0 ? (
                     <div className="text-center py-20 px-4 border border-dashed border-neutral-200 rounded-none bg-white space-y-3 mx-3.5 sm:mx-6 lg:mx-7 2xl:mx-9">
@@ -536,7 +526,6 @@ export default function PortfolioPublicPage() {
                 )}
             </div>
 
-            {/* Modal Detail Postingan */}
             {selectedProject && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-6 bg-black/80 backdrop-blur-xs animate-in fade-in duration-200"

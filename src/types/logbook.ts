@@ -1,8 +1,3 @@
-/**
- * Tabel: dtp_logbook_siswa
- * Kolom: id_logbook, siswa_id, tanggal_kegiatan, ringkasan_aktivitas, status_capaian, link_bukti_karya,
- *        created_at, updated_at, deleted_at
- */
 export interface DtpLogbookSiswa {
     id_logbook: string;
     id?: string;

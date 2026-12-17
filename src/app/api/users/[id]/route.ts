@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { demoApiStore } from '@/lib/demoApiStore';
 import { guardLocalApiRoute } from '@/lib/apiDemoGuard';
 
-// PUT /api/users/[id]
 export async function PUT(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
@@ -16,7 +15,6 @@ export async function PUT(
         const username = typeof body.username === 'string' ? body.username.trim().toLowerCase() : '';
         const identifier = typeof body.identifier === 'string' ? body.identifier.trim() : '';
 
-        // AF3.2: Semua field wajib diisi
         if (!name || !username || !identifier) {
             return NextResponse.json(
                 {
@@ -64,7 +62,6 @@ export async function PUT(
     }
 }
 
-// DELETE /api/users/[id]
 export async function DELETE(
     request: Request,
     { params }: { params: Promise<{ id: string }> }

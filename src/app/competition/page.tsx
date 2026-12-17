@@ -69,7 +69,6 @@ export default function CompetitionPage() {
     const [userBidang, setUserBidang] = useState<{ id: string; name: string; code?: string } | null>(null);
     const [onlyRelevantBidang, setOnlyRelevantBidang] = useState(false);
 
-    // Modal state for Lomba CRUD
     const [modalState, setModalState] = useState<{
         isOpen: boolean;
         mode: 'create' | 'edit';
@@ -87,7 +86,6 @@ export default function CompetitionPage() {
     const [isSaving, setIsSaving] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
 
-    // Toast State
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
     const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -159,7 +157,6 @@ export default function CompetitionPage() {
         };
     }, []);
 
-    // Check if competition deadline is active
     const isDeadlineActive = (deadlineStr?: string) => {
         if (!deadlineStr) return true;
         const d = new Date(deadlineStr);
@@ -168,7 +165,6 @@ export default function CompetitionPage() {
         return d.getTime() >= Date.now();
     };
 
-    // Prioritaskan kompetisi sesuai bidang pengguna lebih dulu
     const prioritizedChallenges = useMemo(
         () => prioritizeCompetitionsByBidang(challenges, userBidang?.name, userBidang?.code),
         [challenges, userBidang]
@@ -179,7 +175,6 @@ export default function CompetitionPage() {
         [prioritizedChallenges]
     );
 
-    // Filtered challenges
     const filteredChallenges = useMemo(() => {
         return prioritizedChallenges.filter((c) => {
             if (onlyRelevantBidang && !c.isRelevantBidang) return false;
@@ -198,7 +193,6 @@ export default function CompetitionPage() {
         });
     }, [prioritizedChallenges, searchQuery, statusFilter, onlyRelevantBidang]);
 
-    // Open Modal Handlers
     const [filePreviewUrl, setFilePreviewUrl] = useState<string | null>(null);
 
     useEffect(() => {
@@ -248,7 +242,6 @@ export default function CompetitionPage() {
         });
     };
 
-    // Save Lomba (Create / Update)
     const handleSaveLomba = async (e: React.FormEvent) => {
         e.preventDefault();
         setFormError(null);
@@ -373,7 +366,6 @@ export default function CompetitionPage() {
         }
     };
 
-    // Confirm Delete
     const handleConfirmDelete = async () => {
         if (!deleteModal.id) return;
         try {
@@ -390,7 +382,6 @@ export default function CompetitionPage() {
         }
     };
 
-    // Metrics calculation
     const nationalCount = challenges.filter(
         (c) =>
             (c.level || c.tingkat_lomba || '').toLowerCase().includes('nasional') ||
@@ -410,7 +401,6 @@ export default function CompetitionPage() {
 
     return (
         <div className="w-full max-w-[1680px] mx-auto pb-16">
-            {/* Toast Notification */}
             <Toast
                 message={toast?.message ?? null}
                 variant={toast?.type}
@@ -436,7 +426,6 @@ export default function CompetitionPage() {
                 </FormNotice>
             )}
 
-            {/* Header: Clean & Integrated (judul disembunyikan di mobile karena tampil di app bar) */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pt-0.5 sm:pt-1 pb-1.5 sm:pb-3">
                 <div className="hidden md:block">
                     <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-neutral-900 tracking-tight">
@@ -464,7 +453,6 @@ export default function CompetitionPage() {
                 </div>
             </div>
 
-            {/* Edge-to-Edge Flat Seamless Metric Strip (Ultra Compact on Mobile: 1 Baris Horizontal, Divide-X) */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-2 sm:py-3.5 mt-1 sm:mt-1.5 !mb-0 select-none">
                 <div className="grid grid-cols-3 divide-x divide-neutral-200">
                     <div className="px-2 sm:px-4 first:pl-0">
@@ -517,9 +505,7 @@ export default function CompetitionPage() {
                 </div>
             </div>
 
-            {/* -- SEARCH & FILTER BAR: Flush Edge-to-Edge (Nempel dengan Kotak-Kotak) -- */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 border-b border-neutral-200/80 bg-white flex items-stretch justify-between !mt-0">
-                {/* Left: Input Pencarian Luas & Lapang */}
                 <div className="relative flex-1 min-w-0 flex items-center pl-3.5 sm:pl-6 lg:pl-7 2xl:pl-9 pr-2 sm:pr-3 py-2 sm:py-2.5">
                     <Search className="h-3.5 w-3.5 text-neutral-400 shrink-0 pointer-events-none" />
                     <input
@@ -541,7 +527,6 @@ export default function CompetitionPage() {
                     )}
                 </div>
 
-                {/* 1. DESKTOP ONLY: Seamless Integrated Status Filter Tabs */}
                 <div className="hidden md:flex items-stretch border-l border-neutral-200/80 shrink-0">
                     {[
                         { key: 'all' as const, label: 'Semua Lomba' },
@@ -567,7 +552,6 @@ export default function CompetitionPage() {
                     })}
                 </div>
 
-                {/* 2. MOBILE ONLY: Native Dropdown Filter (Hemat Ruang & Responsif) */}
                 <div className="flex md:hidden items-center border-l border-neutral-200/80 px-2 shrink-0">
                     <select
                         value={statusFilter}
@@ -581,7 +565,6 @@ export default function CompetitionPage() {
                 </div>
             </div>
 
-            {/* Strip Relevansi Bidang Pengguna (Aktif jika akun terhubung ke bidang kompetensi DTP) */}
             {userBidang && (
                 <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2 border-b border-neutral-200/80 bg-neutral-50/70 flex items-center justify-between gap-2 !mt-0">
                     <div className="flex items-center gap-1.5 min-w-0">
@@ -613,7 +596,6 @@ export default function CompetitionPage() {
                 </div>
             )}
 
-            {/* -- CARD GRID: Langsung nempel di bawah bar filter, compact dan rapi pada mobile -- */}
             <div className="pt-3 sm:pt-4">
                 {filteredChallenges.length === 0 ? (
                     <EmptyState
@@ -645,7 +627,6 @@ export default function CompetitionPage() {
                                             : 'border-neutral-200/90 hover:border-neutral-300'
                                     )}
                                 >
-                                    {/* ── MOBILE HORIZONTAL CARD (Poster Portrait di Kiri, Info di Kanan) ── */}
                                     <div className="flex md:hidden p-3.5 gap-3.5">
                                         <Link
                                             href={detailHref}
@@ -754,7 +735,6 @@ export default function CompetitionPage() {
                                         </div>
                                     </div>
 
-                                    {/* ── DESKTOP VERTICAL CARD (Poster Full-Bleed aspect-[4/5] object-cover) ── */}
                                     <div className="hidden md:flex md:flex-col md:justify-between md:h-full">
                                         <div>
                                             <div className="relative aspect-[4/5] w-full bg-neutral-100 border-b border-neutral-100 overflow-hidden">
@@ -773,7 +753,6 @@ export default function CompetitionPage() {
                                                     </div>
                                                 )}
 
-                                                {/* Tingkat Lomba & Relevansi Bidang Pills */}
                                                 <div className="absolute top-3 left-3 right-16 flex items-center gap-1.5 flex-wrap">
                                                     <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-neutral-900 text-white shadow-2xs">
                                                         {formatTingkat(c.level || c.tingkat_lomba)}
@@ -786,7 +765,6 @@ export default function CompetitionPage() {
                                                     )}
                                                 </div>
 
-                                                {/* Admin Action Buttons (Edit & Delete) */}
                                                 {isAdmin && (
                                                     <div className="absolute top-3 right-3 flex items-center gap-1 bg-white rounded-xl p-1 shadow-xs border border-neutral-200/80">
                                                         <button
@@ -878,7 +856,6 @@ export default function CompetitionPage() {
                 )}
             </div>
 
-            {/* Modal Tambah / Edit Lomba (Admin) */}
             {modalState.isOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-3.5 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200 overflow-hidden">
                     <div className="bg-white rounded-2xl max-w-lg w-full max-h-[86vh] overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none p-4 sm:p-6 shadow-2xl border border-neutral-200 animate-in zoom-in-95 duration-150">
@@ -909,7 +886,6 @@ export default function CompetitionPage() {
                         )}
 
                         <form onSubmit={handleSaveLomba} noValidate className="space-y-3.5 text-xs">
-                            {/* Judul Lomba */}
                             <div>
                                 <label className="font-semibold text-neutral-700 block mb-1">
                                     Judul Lomba <span className="text-[#D6001C]">*</span>
@@ -932,7 +908,6 @@ export default function CompetitionPage() {
                                 />
                             </div>
 
-                            {/* Tingkat & Deadline */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label className="font-semibold text-neutral-700 block mb-1">
@@ -971,7 +946,6 @@ export default function CompetitionPage() {
                                 </div>
                             </div>
 
-                            {/* Deskripsi */}
                             <div>
                                 <label className="font-semibold text-neutral-700 block mb-1">
                                     Deskripsi Singkat <span className="text-[#D6001C]">*</span>
@@ -994,7 +968,6 @@ export default function CompetitionPage() {
                                 />
                             </div>
 
-                            {/* Link Pendaftaran */}
                             <div>
                                 <label className="font-semibold text-neutral-700 block mb-1">Link Pendaftaran (Opsional)</label>
                                 <div className="relative">
@@ -1018,7 +991,6 @@ export default function CompetitionPage() {
                                 </div>
                             </div>
 
-                            {/* Upload Poster File / URL + Live Preview */}
                             <div>
                                 <label className="font-semibold text-neutral-700 block mb-1">Poster Lomba (Berkas Gambar / URL)</label>
                                 <div className="flex items-start gap-3">
@@ -1105,7 +1077,6 @@ export default function CompetitionPage() {
                                 </div>
                             </div>
 
-                            {/* Submit Buttons */}
                             <div className="pt-3 border-t border-neutral-100 flex items-center justify-end gap-2">
                                 <button
                                     type="button"
@@ -1136,7 +1107,6 @@ export default function CompetitionPage() {
                 </div>
             )}
 
-            {/* Modal Konfirmasi Hapus Lomba (Admin) */}
             {deleteModal.isOpen && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-2xs animate-in fade-in duration-150 cursor-pointer"

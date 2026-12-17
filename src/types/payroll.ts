@@ -1,9 +1,3 @@
-/**
- * Tabel: dtp_payroll_pengajar
- * Kolom: id_payroll, pengajar_id, periode_bulan, total_sesi_diajar,
- *        nominal_tarif_dasar, total_honor, status_pembayaran, bukti_transfer_url,
- *        created_at, updated_at, deleted_at
- */
 export interface DtpPayrollPengajar {
     id_payroll: string;
     id?: string;

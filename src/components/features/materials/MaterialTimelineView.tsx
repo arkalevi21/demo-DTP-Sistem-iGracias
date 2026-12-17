@@ -179,7 +179,6 @@ function MaterialItemContent({
                     </p>
                 </div>
 
-                {/* Ringkasan isi materi agar siswa langsung paham konteks tanpa harus masuk detail */}
                 {mat.description && (
                     <p className="text-[13px] sm:text-sm text-neutral-600 leading-snug line-clamp-2 sm:line-clamp-1">
                         {mat.description}
@@ -192,7 +191,6 @@ function MaterialItemContent({
                     </p>
                 )}
 
-                {/* Metadata ringkas & bersih */}
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-neutral-500 pt-0.5">
                     {sessionNum !== undefined && (
                         <span className="hidden sm:inline font-mono font-semibold text-neutral-600">
@@ -286,9 +284,6 @@ function MaterialItemContent({
     );
 }
 
-/**
- * Daftar Materi Pembelajaran bergaya Flat Timeline List (Opsi 1, tanpa card di desktop maupun mobile).
- */
 export function MaterialTimelineView({
     isLoading,
     viewMode,
@@ -437,7 +432,6 @@ export function MaterialTimelineView({
         );
     }
 
-    /* ── TAMPILAN SEMUA BULAN / HASIL PENCARIAN (Flat Timeline List Tanpa Card) ── */
     const sortedArchive = [...filteredMaterials].sort((a, b) =>
         String(b.date || b.tanggal_sesi || '').localeCompare(String(a.date || a.tanggal_sesi || ''))
     );

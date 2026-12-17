@@ -11,9 +11,6 @@ export interface UserDeleteModalProps {
     onConfirm: () => void;
 }
 
-/**
- * Confirmation dialog before permanently deleting a user account.
- */
 export function UserDeleteModal({
     isOpen,
     userName,

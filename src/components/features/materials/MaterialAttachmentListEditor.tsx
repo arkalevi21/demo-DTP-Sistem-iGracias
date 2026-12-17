@@ -187,9 +187,6 @@ interface MaterialAttachmentListEditorProps {
     maxItems?: number;
 }
 
-/**
- * Editor daftar lampiran materi yang mendukung lebih dari 1 berkas/tautan/video dalam satu materi.
- */
 export function MaterialAttachmentListEditor({
     items,
     onChange,
@@ -252,7 +249,6 @@ export function MaterialAttachmentListEditor({
                             key={item.key}
                             className="rounded-xl border border-neutral-200/90 bg-neutral-50/40 p-3 space-y-2.5"
                         >
-                            {/* Item Header */}
                             <div className="flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-2 min-w-0">
                                     <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-neutral-900 text-white font-mono text-[11px] font-bold shrink-0">
@@ -282,7 +278,6 @@ export function MaterialAttachmentListEditor({
                                 )}
                             </div>
 
-                            {/* Segmented Type Selector */}
                             <div className="grid grid-cols-3 gap-1 p-1 bg-neutral-200/70 rounded-xl">
                                 {[
                                     { key: 'file' as const, label: 'Dokumen' },
@@ -310,7 +305,6 @@ export function MaterialAttachmentListEditor({
                                 ))}
                             </div>
 
-                            {/* Label Opsional */}
                             <input
                                 type="text"
                                 maxLength={100}
@@ -326,7 +320,6 @@ export function MaterialAttachmentListEditor({
                                 className="w-full h-10 md:h-9 px-3 rounded-lg border border-neutral-200 bg-white text-base md:text-xs font-medium text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-[#D6001C] transition-colors"
                             />
 
-                            {/* Input File atau URL */}
                             {item.mode === 'file' ? (
                                 <label
                                     className={clsx(

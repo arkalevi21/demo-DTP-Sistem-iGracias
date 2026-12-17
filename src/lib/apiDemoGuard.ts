@@ -28,11 +28,6 @@ function parseTokenPayload(token: string): TokenPayload | null {
     }
 }
 
-/**
- * Menjaga endpoint mock Next.js (`/api/*`):
- * 1. Saat `NEXT_PUBLIC_API_URL` aktif (mode backend live), seluruh endpoint mock lokal dinonaktifkan (403).
- * 2. Pada mode lokal/pengujian, mewajibkan sesi token aktif dan (jika diperlukan) peran admin.
- */
 export function guardLocalApiRoute(
     request: Request,
     options: { requireAuth?: boolean; requireAdmin?: boolean } = {}

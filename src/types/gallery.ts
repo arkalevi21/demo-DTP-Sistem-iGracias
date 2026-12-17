@@ -1,8 +1,3 @@
-/**
- * Tabel: dtp_portofolio_showcase
- * Kolom: id_portofolio, siswa_id, judul_karya, deskripsi, gambar_thumbnail, link_karya,
- *        teknologi_digunakan, total_likes, created_at, updated_at, deleted_at
- */
 export interface DtpPortofolioShowcase {
     id_portofolio: string;
     id?: string;
@@ -33,10 +28,6 @@ export interface DtpPortofolioShowcase {
     deleted_at?: string | null;
 }
 
-/**
- * Tabel: dtp_komentar_showcase
- * Kolom: id_komentar, portofolio_id, user_id, teks_komentar, created_at, updated_at, deleted_at
- */
 export interface DtpKomentarShowcase {
     id_komentar: string;
     id?: string;
@@ -54,10 +45,6 @@ export interface DtpKomentarShowcase {
     deleted_at?: string | null;
 }
 
-/**
- * Tabel: dtp_like_showcase
- * Kolom: id_like, portofolio_id, user_id, created_at, updated_at
- */
 export interface DtpLikeShowcase {
     id_like: string;
     id?: string;

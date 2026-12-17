@@ -1,7 +1,3 @@
-/**
- * Utilitas deduplikasi request paralel (in-flight) & memory cache ber-TTL singkat untuk GET API.
- * Menggunakan generation counter agar respons GET lama yang datang setelah mutasi tidak menimpa cache baru.
- */
 export interface RequestCacheOptions {
     defaultTtlMs?: number;
     maxEntries?: number;

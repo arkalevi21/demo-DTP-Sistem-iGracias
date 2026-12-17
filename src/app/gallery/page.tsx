@@ -32,7 +32,6 @@ interface BidangFilterOption {
 function GallerySkeleton() {
     return (
         <div>
-            {/* Mobile Skeleton (Feed) */}
             <div className="sm:hidden -mx-3.5 flex flex-col gap-0 divide-y-8 divide-neutral-100">
                 {[1, 2, 3].map(i => (
                     <div key={i} className="bg-white flex flex-col justify-between animate-pulse pb-3">
@@ -52,7 +51,6 @@ function GallerySkeleton() {
                 ))}
             </div>
 
-            {/* Desktop Skeleton (3-Column Square Grid) */}
             <div className="hidden sm:grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4 lg:gap-5">
                 {[1, 2, 3, 4, 5, 6].map(i => (
                     <div
@@ -86,7 +84,6 @@ function writeStoredLikes(uid: string, map: Record<string, boolean>) {
     try {
         localStorage.setItem(getLikedStorageKey(uid), JSON.stringify(map));
     } catch {
-        // ignore storage quota errors
     }
 }
 
@@ -100,19 +97,15 @@ function GalleryContent() {
     const [isLoading, setIsLoading] = useState(true);
     const [currentUser, setCurrentUser] = useState<AppUserDTO | null>(null);
 
-    // Filters
     const [activeCategory, setActiveCategory] = useState('all');
     const [searchQuery, setSearchQuery] = useState('');
 
-    // Likes state
     const [likedProjects, setLikedProjects] = useState<Record<string, boolean>>({});
     const [projectLikes, setProjectLikes] = useState<Record<string, number>>({});
     const [heartPopId, setHeartPopId] = useState<string | null>(null);
 
-    // Lightbox state
     const [lightboxImage, setLightboxImage] = useState<{ url: string; title: string } | null>(null);
 
-    // Bottom Sheet Comments Modal state
     const [activeCommentProject, setActiveCommentProject] = useState<Project | null>(null);
     const [projectComments, setProjectComments] = useState<Record<string, ProjectComment[]>>({});
     const [newComment, setNewComment] = useState('');
@@ -240,7 +233,6 @@ function GalleryContent() {
             setProjectComments(initialComments);
             setIsLoading(false);
 
-            // Jika endpoint daftar tidak menyertakan flag per-user (is_liked / likes[]), hidrasi dari detail portofolio agar status like sinkron lintas perangkat
             if (unknownLikeIds.length > 0 && resolvedUid) {
                 try {
                     const details = await Promise.all(
@@ -284,7 +276,6 @@ function GalleryContent() {
                         setProjectLikes(syncedLikesCount);
                     }
                 } catch {
-                    // abaikan kegagalan hidrasi opsional
                 }
             }
         }).catch(() => {
@@ -308,7 +299,6 @@ function GalleryContent() {
         }
     }, [searchParams, projects]);
 
-    // Lock background scroll completely when modal is open (iOS Safari position:fixed pattern)
     useEffect(() => {
         if (!activeCommentProject || typeof window === 'undefined') return;
 
@@ -351,7 +341,6 @@ function GalleryContent() {
         };
     }, [activeCommentProject]);
 
-    // Escape key to close modal or lightbox
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
@@ -640,7 +629,6 @@ function GalleryContent() {
                     {loadError}
                 </FormNotice>
             )}
-            {/* Desktop Header (pada mobile judul & tombol kembali tampil di TopHeader app bar) */}
             <div className="hidden md:flex flex-row sm:items-center justify-between gap-3 pt-1">
                 <div>
                     <h1 className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight">
@@ -662,7 +650,6 @@ function GalleryContent() {
                 )}
             </div>
 
-            {/* Filter Toolbar */}
             <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 pt-1">
                 <div className="relative w-full lg:w-72 shrink-0">
                     <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-neutral-400" />
@@ -708,7 +695,6 @@ function GalleryContent() {
                 </div>
             </div>
 
-            {/* Gallery Feed / Grid Area */}
             {isLoading ? (
                 <GallerySkeleton />
             ) : filteredProjects.length === 0 ? (
@@ -752,7 +738,6 @@ function GalleryContent() {
                 />
             )}
 
-            {/* Modal Komentar & Bedah Karya */}
             <GalleryCommentsModal
                 project={activeCommentProject}
                 currentUser={currentUser}
@@ -785,7 +770,6 @@ function GalleryContent() {
                 onAddComment={handleAddComment}
             />
 
-            {/* Modal Konfirmasi Hapus Komentar */}
             <Modal
                 isOpen={commentDeleteModal.isOpen}
                 onClose={() => {
@@ -825,7 +809,6 @@ function GalleryContent() {
                 </div>
             </Modal>
 
-            {/* Lightbox Modal untuk Pratinjau Gambar Penuh */}
             {lightboxImage && (
                 <div
                     className="fixed inset-0 z-50 bg-black/95 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"

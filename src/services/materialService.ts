@@ -140,7 +140,6 @@ function appendAttachmentsToFormData(
         }
     });
 
-    // Backward-compatible fields untuk item pertama agar endpoint lama tetap berjalan lancar
     const primary = attachments[0];
     if (primary) {
         const primaryType = resolveAttachmentTypeCode(primary.mode);
@@ -167,7 +166,6 @@ export const materialService = {
                 const list = extractArray(res);
                 return list.map(mapBackendMaterial);
             } catch {
-                // fallback
             }
         }
 
@@ -186,7 +184,6 @@ export const materialService = {
                 if (!m) return null;
                 return mapBackendMaterial(m);
             } catch {
-                // fallback
             }
         }
 

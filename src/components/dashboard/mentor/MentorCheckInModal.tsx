@@ -20,9 +20,6 @@ interface MentorCheckInModalProps {
     onConfirm: () => void;
 }
 
-/**
- * Dialog konfirmasi Check-In kelas yang ringkas, kontras tinggi, dan mudah dipahami lintas usia.
- */
 export function MentorCheckInModal({
     isOpen,
     roleLabel,

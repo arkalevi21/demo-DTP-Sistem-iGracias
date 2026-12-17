@@ -32,9 +32,6 @@ interface CustomFilterDropdownProps {
     align?: 'left' | 'right';
 }
 
-/**
- * Custom popover dropdown bergaya modern SaaS dengan check icon & hitungan sesi.
- */
 function CustomFilterDropdown({
     icon: Icon,
     defaultLabel,
@@ -228,11 +225,6 @@ interface HistoryFilterBarProps {
     onExportExcel?: () => void;
 }
 
-/**
- * Toolbar pencarian & filter terpadu untuk Riwayat Jurnal:
- * - Desktop: search + segmented hari + custom popover dropdown (Periode, Pengajar, Bidang).
- * - Mobile: tetap 2 baris simetris (Baris 1: Search + CSV, Baris 2: Hari + Tombol Filter Bottom Sheet).
- */
 export function HistoryFilterBar({
     searchQuery,
     onSearchChange,
@@ -270,7 +262,6 @@ export function HistoryFilterBar({
         <>
             <div className="space-y-2 lg:space-y-0 lg:flex lg:items-center lg:justify-between lg:gap-3">
                 <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 flex-1 min-w-0">
-                    {/* Baris 1 Mobile (Search + CSV) */}
                     <div className="flex items-center gap-2 w-full sm:w-auto min-w-0">
                         <div className="relative flex-1 min-w-0 sm:w-56 lg:w-64">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400 pointer-events-none" />
@@ -318,7 +309,6 @@ export function HistoryFilterBar({
                         </div>
                     </div>
 
-                    {/* Baris 2 Mobile: Pill Hari + Tombol Filter Bottom Sheet (Selalu rapi 2 baris) */}
                     <div className="flex sm:hidden items-center justify-between gap-2 w-full">
                         <div className="flex-1 inline-flex items-center p-0.5 bg-white border border-neutral-200/90 rounded-xl shadow-2xs min-w-0">
                             {(
@@ -364,7 +354,6 @@ export function HistoryFilterBar({
                         </button>
                     </div>
 
-                    {/* Desktop/Tablet Controls: Segmented Hari + Custom Popover Dropdowns */}
                     <div className="hidden sm:flex flex-wrap items-center gap-2 min-w-0">
                         <div className="inline-flex items-center p-1 bg-white border border-neutral-200/90 rounded-xl shadow-2xs shrink-0">
                             {(
@@ -434,7 +423,6 @@ export function HistoryFilterBar({
                     </div>
                 </div>
 
-                {/* Desktop & Tablet Info + Export */}
                 <div className="hidden sm:flex items-center justify-between lg:justify-end gap-2.5 shrink-0 pt-0.5 lg:pt-0">
                     <span className="text-xs font-mono text-neutral-500">
                         {filteredCount} / {totalCount} Sesi
@@ -465,7 +453,6 @@ export function HistoryFilterBar({
                 </div>
             </div>
 
-            {/* Active Filter Summary Chips di Mobile (hanya muncul kalau ada filter dropdown aktif) */}
             {activeDropdownCount > 0 && (
                 <div className="flex sm:hidden flex-wrap items-center gap-1.5">
                     {selectedPeriod !== 'all' && (
@@ -501,7 +488,6 @@ export function HistoryFilterBar({
                 </div>
             )}
 
-            {/* Mobile Filter Modal */}
             {isMobileSheetOpen && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center p-3.5 bg-black/45 backdrop-blur-2xs sm:hidden animate-in fade-in duration-150 overflow-hidden"
@@ -526,7 +512,6 @@ export function HistoryFilterBar({
                         </div>
 
                         <div className="flex-1 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none p-4 space-y-5">
-                            {/* Periode (Bulan) */}
                             <div className="space-y-2">
                                 <span className="text-xs font-bold text-neutral-900 block">Periode</span>
                                 <div className="flex flex-wrap gap-1.5">
@@ -560,7 +545,6 @@ export function HistoryFilterBar({
                                 </div>
                             </div>
 
-                            {/* Pengajar */}
                             {mentorOptions.length > 0 && (
                                 <div className="space-y-2 pt-3 border-t border-neutral-100">
                                     <span className="text-xs font-bold text-neutral-900 block">Pengajar</span>
@@ -605,7 +589,6 @@ export function HistoryFilterBar({
                                 </div>
                             )}
 
-                            {/* Bidang (Admin) */}
                             {isAdmin && bidangOptions.length > 0 && (
                                 <div className="space-y-2 pt-3 border-t border-neutral-100">
                                     <span className="text-xs font-bold text-neutral-900 block">Bidang Keahlian</span>

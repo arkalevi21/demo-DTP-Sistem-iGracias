@@ -36,9 +36,6 @@ interface MaterialFormDrawerProps {
     onSubmit: (e: React.FormEvent) => void;
 }
 
-/**
- * Slide-over drawer form untuk menambahkan materi pembelajaran per sesi KBM.
- */
 export function MaterialFormDrawer({
     isOpen,
     isAdmin,
@@ -78,7 +75,6 @@ export function MaterialFormDrawer({
                 aria-modal="true"
                 onClick={(e) => e.stopPropagation()}
             >
-                {/* Drawer / Modal Header */}
                 <div className="px-4 py-3.5 sm:p-5 border-b border-neutral-100 flex items-center justify-between gap-3 shrink-0">
                     <h3 className="text-base font-bold text-neutral-900 leading-tight">
                         Tambah Materi
@@ -94,7 +90,6 @@ export function MaterialFormDrawer({
                     </button>
                 </div>
 
-                {/* Drawer Body (Formulir) */}
                 <form id="material-form" onSubmit={onSubmit} noValidate className="p-4 sm:p-5 space-y-4 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none flex-1 text-[13px] md:text-xs">
                     {formError && (
                         <div className="p-3.5 rounded-xl bg-white border border-neutral-200 border-l-4 border-l-[#D6001C] text-neutral-900 flex items-center gap-2.5 shadow-2xs">
@@ -103,7 +98,6 @@ export function MaterialFormDrawer({
                         </div>
                     )}
 
-                    {/* Bidang Keahlian */}
                     <div>
                         <label className="block text-[13px] md:text-xs font-bold text-neutral-700 mb-1.5">
                             Bidang Keahlian <span className="text-[#D6001C]">*</span>
@@ -141,7 +135,6 @@ export function MaterialFormDrawer({
                         )}
                     </div>
 
-                    {/* Tanggal Sesi & Tipe */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-3">
                         <div>
                             <label className="block text-[13px] md:text-xs font-bold text-neutral-700 mb-1.5">
@@ -176,7 +169,6 @@ export function MaterialFormDrawer({
                         </div>
                     </div>
 
-                    {/* Judul Materi */}
                     <div>
                         <label className="block text-[13px] md:text-xs font-bold text-neutral-700 mb-1.5">
                             Judul Pokok Materi <span className="text-[#D6001C]">*</span>
@@ -196,7 +188,6 @@ export function MaterialFormDrawer({
                         />
                     </div>
 
-                    {/* Deskripsi / Silabus */}
                     <div>
                         <label className="block text-[13px] md:text-xs font-bold text-neutral-700 mb-1.5">
                             Silabus / Ringkasan Materi
@@ -211,7 +202,6 @@ export function MaterialFormDrawer({
                         />
                     </div>
 
-                    {/* Latihan / Challenge Praktik */}
                     <div>
                         <label className="block text-[13px] md:text-xs font-bold text-neutral-700 mb-1.5">
                             Latihan / Challenge
@@ -226,7 +216,6 @@ export function MaterialFormDrawer({
                         />
                     </div>
 
-                    {/* Lampiran Pembelajaran (Mendukung 1 atau Lebih Dokumen/Video/Tautan) */}
                     <MaterialAttachmentListEditor
                         items={formAttachments}
                         onChange={setFormAttachments}
@@ -241,7 +230,6 @@ export function MaterialFormDrawer({
                     />
                 </form>
 
-                {/* Drawer Footer Actions */}
                 <div className="p-4 pb-6 sm:pb-4 border-t border-neutral-100 flex items-center justify-end gap-2.5 shrink-0 bg-neutral-50/70">
                     <button
                         type="button"

@@ -52,10 +52,6 @@ function matchesMonthOrSemester(
     return semesterMode === 'ganjil' ? m >= 7 : m <= 6;
 }
 
-/**
- * Menyusun rekap kehadiran Guru Internal & Mentor Industri otomatis dari sesi_kelas selesai (Jurnal KBM)
- * beserta keterhubungannya ke Honor (/payroll).
- */
 export function buildMentorAttendanceRecords(params: {
     users: AppUserDTO[];
     journals: JournalEntry[];
@@ -93,7 +89,6 @@ export function buildMentorAttendanceRecords(params: {
         const tarifPerSesi = Number(u.tarif_per_sesi ?? 0);
 
         const mentorJournals = journals.filter((j) => {
-            // Kehadiran pengajar otomatis dihitung hanya dari sesi KBM yang sudah diakhiri (status_sesi === 'selesai')
             if (j.status_sesi && j.status_sesi !== 'selesai') return false;
             const rawDate = j.waktu_mulai || j.date;
             if (!matchesMonthOrSemester(rawDate, periodMode, monthCode)) return false;
@@ -120,7 +115,6 @@ export function buildMentorAttendanceRecords(params: {
         );
         const hadirCount = sessions.length;
 
-        // Keterhubungan ke payroll (khusus Mentor Industri)
         let payrollSessionsCount = 0;
         let payrollStatus: MentorAttendanceRow['payrollStatus'] = null;
         if (role === 'industry_mentor') {

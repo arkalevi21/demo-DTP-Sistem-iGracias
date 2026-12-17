@@ -123,7 +123,6 @@ describe('analyzeStudent', () => {
                 projectCount: 10, // capped at 5 -> 20 pts
             })
         );
-        // 80*0.3 (24) + 50*0.3 (15) + 80*0.2 (16) + 20 = 75
         assert.equal(res.category, 'Middle');
         assert.equal(res.isReadyToHire, false);
         assert.equal(res.readinessScore, 75);

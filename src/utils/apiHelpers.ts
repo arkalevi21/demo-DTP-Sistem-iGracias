@@ -1,7 +1,3 @@
-/**
- * Helper tipe-aman (tanpa `any`) untuk mengekstrak data dari respons API Laravel yang bervariasi.
- */
-
 export type RawRecord = Record<string, unknown>;
 
 export function asRecord(val: unknown): RawRecord {

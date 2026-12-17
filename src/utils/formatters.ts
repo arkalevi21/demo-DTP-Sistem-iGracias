@@ -1,7 +1,3 @@
-/**
- * Utilitas pemformatan data untuk UI DTP System
- */
-
 export function formatRupiah(amount: number): string {
     return new Intl.NumberFormat('id-ID', {
         style: 'currency',

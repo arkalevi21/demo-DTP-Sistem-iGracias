@@ -41,7 +41,6 @@ export default function SettingsPage() {
     const [user, setUser] = useState<AppUserDTO | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
-    // Profile Edit State
     const [profileData, setProfileData] = useState({
         name: '',
         username: '',
@@ -52,16 +51,13 @@ export default function SettingsPage() {
     const [profileFormError, setProfileFormError] = useState<string | null>(null);
     const [isSavingProfile, setIsSavingProfile] = useState(false);
 
-    // Password State
     const [passwordData, setPasswordData] = useState({ new: '', confirm: '' });
     const [passwordFormError, setPasswordFormError] = useState<string | null>(null);
     const [isSavingPassword, setIsSavingPassword] = useState(false);
 
-    // Logout Modal State
     const [showLogoutModal, setShowLogoutModal] = useState(false);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-    // Toast State
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
     const [copiedIdentifier, setCopiedIdentifier] = useState(false);
 
@@ -76,7 +72,6 @@ export default function SettingsPage() {
         try {
             const currentUser = (await authService.getCurrentUser().catch(() => null)) || authStorage.getUser();
             if (currentUser) {
-                // Ambil data profil lengkap dari database via userService
                 let dbUser: AppUserDTO | null = null;
                 const userId = currentUser.id || currentUser.id_user;
                 const username = currentUser.username;
@@ -96,7 +91,6 @@ export default function SettingsPage() {
                             ) || null;
                         }
                     } catch {
-                        // Fallback
                     }
                 }
 
@@ -138,7 +132,6 @@ export default function SettingsPage() {
         loadUserData();
     }, [loadUserData]);
 
-    // Password Strength Evaluator
     const getPasswordStrength = (pass: string) => {
         if (!pass) return { score: 0, label: '', color: 'bg-neutral-200' };
         let score = 0;
@@ -155,7 +148,6 @@ export default function SettingsPage() {
 
     const strength = getPasswordStrength(passwordData.new);
 
-    // Photo Selection
     const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (file) {
@@ -175,7 +167,6 @@ export default function SettingsPage() {
         }
     };
 
-    // Save Profile Information
     const handleSaveProfile = async (e: React.FormEvent) => {
         e.preventDefault();
         setProfileFormError(null);
@@ -247,7 +238,6 @@ export default function SettingsPage() {
         }
     };
 
-    // Save New Password
     const handleSavePassword = async (e: React.FormEvent) => {
         e.preventDefault();
         setPasswordFormError(null);
@@ -292,7 +282,6 @@ export default function SettingsPage() {
         }
     };
 
-    // Logout Handler
     const handleConfirmLogout = async () => {
         setIsLoggingOut(true);
         try {
@@ -345,7 +334,6 @@ export default function SettingsPage() {
 
     return (
         <div className="w-full max-w-[1680px] mx-auto space-y-5 sm:space-y-6 pb-20 pt-1">
-            {/* Header Judul Halaman (disembunyikan di mobile karena tampil di app bar TopHeader) */}
             <div className="hidden md:flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2 border-b border-neutral-200/80">
                 <div>
                     <h1 className="text-xl sm:text-2xl font-extrabold text-neutral-900 tracking-tight">
@@ -361,7 +349,6 @@ export default function SettingsPage() {
                 </div>
             </div>
 
-            {/* Toast Notification (Bersih, Putih dengan Garis Aksen Warna) */}
             {toast && (
                 <Toast
                     message={toast.message}
@@ -370,7 +357,6 @@ export default function SettingsPage() {
                 />
             )}
 
-            {/* Modal Konfirmasi Logout */}
             {showLogoutModal && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/30 backdrop-blur-2xs animate-in fade-in duration-150 cursor-pointer"
@@ -426,14 +412,10 @@ export default function SettingsPage() {
                 </div>
             )}
 
-            {/* GRID UTAMA 2 KOLOM PADA DESKTOP (Mencegah kekosongan di sisi kanan & kiri) */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 xl:gap-7 items-start">
-                {/* SISI KIRI: PROFIL RINGKAS, NAVIGASI TAB & AKSI LOGOUT (lg:col-span-4 xl:col-span-4) */}
                 <div className="lg:col-span-4 xl:col-span-4 space-y-4">
-                    {/* Kartu Profil Ringkas */}
                     <div className="bg-white rounded-2xl border border-neutral-200/90 p-4 sm:p-5 shadow-2xs space-y-4">
                         <div className="flex items-center gap-3.5">
-                            {/* Avatar dengan Tombol Kamera */}
                             <div className="relative group shrink-0">
                                 <div className="relative w-16 h-16 rounded-2xl overflow-hidden bg-neutral-100 border border-neutral-200 shadow-2xs">
                                     <Image
@@ -498,7 +480,6 @@ export default function SettingsPage() {
                             </div>
                         )}
 
-                        {/* Ringkasan Kredensial Cepat */}
                         <div className="pt-3 border-t border-neutral-100 space-y-2 text-xs">
                             <div className="flex items-center justify-between gap-2">
                                 <span className="text-neutral-500 font-medium shrink-0">Nomor Induk:</span>
@@ -533,7 +514,6 @@ export default function SettingsPage() {
                         </div>
                     </div>
 
-                    {/* Navigasi Tab (Pill Vertikal di Desktop, Horizontal di Mobile) */}
                     <div className="bg-white rounded-2xl border border-neutral-200/90 p-2 shadow-2xs">
                         <div className="flex lg:flex-col gap-1">
                             {TABS.map((tab) => {
@@ -559,7 +539,6 @@ export default function SettingsPage() {
                         </div>
                     </div>
 
-                    {/* Sesi & Logout Card */}
                     <div className="bg-white rounded-2xl border border-neutral-200/90 p-4 shadow-2xs space-y-3">
                         <span className="text-[11px] font-bold text-neutral-700 uppercase tracking-wider block">
                             Sesi Akun
@@ -575,12 +554,9 @@ export default function SettingsPage() {
                     </div>
                 </div>
 
-                {/* SISI KANAN: FORMULIR UTAMA & PENGATURAN (lg:col-span-8 xl:col-span-8) */}
                 <div className="lg:col-span-8 xl:col-span-8 space-y-5">
-                    {/* TAB 1: DATA PROFIL */}
                     {activeTab === 'profile' && (
                         <div className="space-y-5">
-                            {/* Card 1: Formulir Data Diri */}
                             <div className="bg-white rounded-2xl border border-neutral-200/90 p-4 sm:p-6 shadow-2xs space-y-5">
                                 <div className="border-b border-neutral-100 pb-3">
                                     <h2 className="text-sm sm:text-base font-bold text-neutral-900">
@@ -657,7 +633,6 @@ export default function SettingsPage() {
                                 </form>
                             </div>
 
-                            {/* Card 2: Data Sekolah Resmi */}
                             <div className="bg-white rounded-2xl border border-neutral-200/90 p-4 sm:p-6 shadow-2xs space-y-4">
                                 <div className="border-b border-neutral-100 pb-3">
                                     <h2 className="text-sm sm:text-base font-bold text-neutral-900">
@@ -717,7 +692,6 @@ export default function SettingsPage() {
                         </div>
                     )}
 
-                    {/* TAB 2: KEAMANAN AKUN */}
                     {activeTab === 'security' && (
                         <div className="bg-white rounded-2xl border border-neutral-200/90 p-4 sm:p-6 shadow-2xs space-y-5">
                             <div className="border-b border-neutral-100 pb-3">

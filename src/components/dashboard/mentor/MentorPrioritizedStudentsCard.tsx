@@ -20,9 +20,6 @@ interface MentorPrioritizedStudentsCardProps {
     };
 }
 
-/**
- * Daftar siswa binaan yang diurutkan otomatis agar siswa yang butuh pendampingan muncul paling atas.
- */
 export function MentorPrioritizedStudentsCard({
     title,
     subtitle,

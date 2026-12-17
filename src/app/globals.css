@@ -56,7 +56,6 @@ select {
   display: none;
 }
 
-/* Mencegah auto-zoom browser mobile (iOS Safari, Chrome, WebView) saat fokus ke field input */
 @media (max-width: 1023px), (hover: none) and (pointer: coarse) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]),
   textarea,

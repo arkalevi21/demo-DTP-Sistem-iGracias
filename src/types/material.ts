@@ -12,9 +12,6 @@ export interface MaterialAttachmentInput {
     existingUrl?: string;
 }
 
-/**
- * Tabel: dtp_lampiran_materi
- */
 export interface LampiranMateri {
     id_lampiran?: string;
     materi_id?: string;
@@ -32,9 +29,6 @@ export interface MaterialCompletedStudent {
     completedAt?: string;
 }
 
-/**
- * Tabel: dtp_materi_pembelajaran
- */
 export interface Material {
     id_materi?: string;
     id: string; // alias id_materi

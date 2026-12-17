@@ -131,7 +131,6 @@ export const StudentDashboard: React.FC = () => {
                 const studentBidangId = currentUser?.bidang_id || currentUser?.bidang_kompetensi?.id_bidang;
                 const studentBidangName = currentUser?.bidang_kompetensi?.nama_bidang || currentUser?.subject;
 
-                // 1. Ambil data bidang & pengajar yang bertugas di bidang ini
                 let resolvedBidang: Partial<SubjectDTO> | null = currentUser?.bidang_kompetensi || null;
                 let teachersList: StudentTeacherInfo[] = currentUser?.bidang_kompetensi?.pengajar || [];
 
@@ -143,7 +142,6 @@ export const StudentDashboard: React.FC = () => {
                             teachersList = fetchedBidang.pengajar || [];
                         }
                     } catch {
-                        // ignore fallback
                     }
                 }
 
@@ -152,7 +150,6 @@ export const StudentDashboard: React.FC = () => {
                     setAssignedTeachers(teachersList);
                 }
 
-                // 2. Muat paralel data portofolio, prestasi, modul, kompetisi, dan logbook siswa
                 const [galleryList, prestasiList, materials, compList, logbooks, notifList] = await Promise.all([
                     galleryService.getAll().catch(() => []),
                     competitionService.getPrestasiList().catch(() => [] as KlaimPrestasiDTO[]),
@@ -165,7 +162,6 @@ export const StudentDashboard: React.FC = () => {
                 if (!isMounted) return;
                 setUnreadNotificationsCount(notifList.filter((n) => !n.read).length);
 
-                // 3. Portofolio karya & prestasi siswa
                 const studentProjects = galleryList.filter((p) => {
                     const ext = p as Project & { author_id?: string; siswa_id?: string };
                     return (
@@ -189,7 +185,6 @@ export const StudentDashboard: React.FC = () => {
                 });
                 setMyPrestasi(studentPrestasi);
 
-                // 4. Modul pembelajaran KHUSUS bidang siswa
                 const matchedMaterials = materials.filter((m) => {
                     if (studentBidangId && m.bidang_id) {
                         return String(m.bidang_id) === String(studentBidangId);
@@ -201,7 +196,6 @@ export const StudentDashboard: React.FC = () => {
                 });
                 setFieldMaterials(matchedMaterials);
 
-                // Pengajar internal & mentor industri bidang siswa
                 const internalTeacher = teachersList.find(
                     (t) => t.role === 'pengajar_internal' || t.role === 'internal_mentor'
                 );
@@ -209,7 +203,6 @@ export const StudentDashboard: React.FC = () => {
                     (t) => t.role === 'pengajar_industri' || t.role === 'industry_mentor'
                 );
 
-                // Hubungkan modul sesi Rabu (Internal) & Kamis (Industri)
                 const wedMat = matchedMaterials.find((m) => {
                     const ext = m as Material & { tipe_pengajar?: string };
                     const matchDay = m.dayOfWeek === 'Rabu' || m.type === 'Internal' || ext.tipe_pengajar === 'internal';
@@ -237,7 +230,6 @@ export const StudentDashboard: React.FC = () => {
                 const bidangMatchedComps = prioritizedComps.filter((c) => c.isRelevantBidang);
                 setCompetitions((bidangMatchedComps.length > 0 ? bidangMatchedComps : prioritizedComps).slice(0, 2));
 
-                // 5. Verifikasi status logbook hari ini
                 const todayIso = today.toLocaleDateString('sv-SE');
                 const hasFilledToday = logbooks.some((lb) => {
                     const rawDate = lb.tanggal_kegiatan || lb.tanggal || lb.created_at || '';
@@ -245,7 +237,6 @@ export const StudentDashboard: React.FC = () => {
                 });
                 setIsTodayLogbookFilled(hasFilledToday);
             } catch {
-                // abaikan error muat dashboard siswa
             }
         }
 
@@ -264,7 +255,6 @@ export const StudentDashboard: React.FC = () => {
         };
     }, [today]);
 
-    // Identitas Siswa (tanpa fallback dummy hardcoded)
     const studentName = user?.nama_lengkap || user?.name || 'Siswa DTP';
     const studentClass = user?.kelas || user?.class || 'Kelas DTP';
     const studentSubject =
@@ -285,7 +275,6 @@ export const StudentDashboard: React.FC = () => {
             : 'NIS belum diisi';
     const studentMappingCategory = user?.kategori_mapping || 'belum_dipetakan';
 
-    // Pengajar Terdaftar di Bidang Siswa
     const internalTeacher = assignedTeachers.find(
         (t) => t.role === 'pengajar_internal' || t.role === 'internal_mentor'
     );
@@ -293,11 +282,9 @@ export const StudentDashboard: React.FC = () => {
         (t) => t.role === 'pengajar_industri' || t.role === 'industry_mentor'
     );
 
-    // Asesmen & Catatan Evaluasi Terakhir dari Pengajar
     const assessments = user?.asesmen_siswa || user?.asesmenSiswa || [];
     const latestAssessment = assessments.length > 0 ? assessments[0] : null;
 
-    // Evaluasi Fokus KBM Utama (Single Actionable Focus Hero)
     const kbmFocus = useMemo(() => {
         if (isWednesday) {
             return {
@@ -328,7 +315,6 @@ export const StudentDashboard: React.FC = () => {
             };
         }
 
-        // Jika hari ini bukan hari KBM (Senin, Selasa, Jumat, dsb)
         if (dayOfWeek < 3) {
             const daysLeft = 3 - dayOfWeek;
             return {
@@ -360,7 +346,6 @@ export const StudentDashboard: React.FC = () => {
         }
     }, [dayOfWeek, isWednesday, isThursday, internalTeacher, industryMentor, wednesdayMaterial, thursdayMaterial]);
 
-    // Kode Dosen / Pengajar (Sesuai Format 3 Huruf Referensi iGracias)
     const teacherCode = useMemo(() => {
         const raw = kbmFocus.teacherName || '';
         if (!raw) return 'DTP';
@@ -375,7 +360,6 @@ export const StudentDashboard: React.FC = () => {
         return clean.slice(0, 3).toUpperCase();
     }, [kbmFocus.teacherName]);
 
-    // Avatar Siswa (Hanya bersumber dari foto database; jika tidak ada, gunakan inisial huruf)
     const hasDatabaseAvatar = Boolean(
         user?.foto_profil &&
         typeof user.foto_profil === 'string' &&
@@ -383,7 +367,6 @@ export const StudentDashboard: React.FC = () => {
     );
     const avatarSrc = hasDatabaseAvatar ? getSafeAvatarUrl(user?.foto_profil, studentName) : null;
 
-    // Singkatan Inisial Nama Siswa (Contoh: Aryasatya Kalevi -> "AK")
     const studentInitials = useMemo(() => {
         const clean = (studentName || '').trim();
         if (!clean) return 'SW';
@@ -394,7 +377,6 @@ export const StudentDashboard: React.FC = () => {
         return clean.slice(0, 2).toUpperCase();
     }, [studentName]);
 
-    // Status Kesiapan / Pemetaan Siswa (selaras istilah sekolah)
     const readinessLabel = useMemo(() => {
         if (studentMappingCategory === 'slow' || latestAssessment?.is_perlu_recovery) {
             return {
@@ -426,21 +408,17 @@ export const StudentDashboard: React.FC = () => {
         };
     }, [studentMappingCategory, latestAssessment]);
 
-    // Progres Modul Kejuruan (bersumber status selesai modul milik siswa, tanpa tebakan heuristik)
     const totalFieldModules = fieldMaterials.length;
     const completedModulesCount = fieldMaterials.filter((m) => Boolean(m.is_completed_by_me)).length;
     const moduleProgressPct =
         totalFieldModules > 0 ? Math.round((completedModulesCount / totalFieldModules) * 100) : 0;
 
-    // Lomba Terpilih
     const topCompetition = competitions[0];
 
-    // Mini Thumbnail & Total Likes Portofolio
     const firstProject = myProjects[0];
     const firstProjectImage = firstProject ? getSafeImageUrl(firstProject.image || firstProject.imageUrl) : '';
     const totalLikes = myProjects.reduce((acc, p) => acc + (p.likes || 0), 0);
 
-    // Daftar Fitur Aplikasi Khusus Mobile diurutkan sesuai prioritas utama Siswa (tanpa duplikasi menu)
     const mobileAppFeatures = [
         {
             name: 'Logbook Harian',
@@ -486,15 +464,12 @@ export const StudentDashboard: React.FC = () => {
 
     return (
         <div className="w-full text-neutral-900 font-sans">
-            {/* ── 1. TELKOM RED HEADER BANNER (REFERENSI APLIKASI TELKOM IGRACIAS) ── */}
             <div className="relative w-full bg-gradient-to-r from-[#D6001C] via-[#ED1C24] to-[#C00018] text-white rounded-b-[28px] sm:rounded-b-[36px] pt-4 sm:pt-6 pb-16 sm:pb-20 px-4 sm:px-8 shadow-sm overflow-hidden">
-                {/* Subtle Ambient Decorative Circles */}
                 <div className="absolute -bottom-10 -right-10 w-44 h-44 rounded-full bg-white/10 blur-xl pointer-events-none" />
                 <div className="absolute top-0 right-1/4 w-32 h-32 rounded-full bg-black/5 blur-lg pointer-events-none" />
 
                 <div className="relative z-10 max-w-[1400px] mx-auto flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                        {/* Avatar Profil Siswa: Tanpa border putih, dapat diklik langsung untuk menuju Profil & Pengaturan */}
                         <Link
                             href="/settings"
                             className="w-12 h-12 sm:w-13 sm:h-13 rounded-full overflow-hidden shrink-0 relative flex items-center justify-center active:scale-95 transition-transform cursor-pointer shadow-xs"
@@ -525,16 +500,13 @@ export const StudentDashboard: React.FC = () => {
                         </div>
                     </div>
 
-                    {/* Informasi Tanggal Realtime Header Sisi Kanan + Tombol Notifikasi */}
                     <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
-                        {/* Di Desktop: Menampilkan tanggal realtime */}
                         <div className="hidden sm:flex flex-col items-end text-right">
                             <span className="text-xs font-mono font-medium tracking-tight text-white/90">
                                 {formattedDate}
                             </span>
                         </div>
 
-                        {/* Tombol Notifikasi (Tampil di Desktop & Mobile pada Banner Merah) */}
                         <Link
                             href="/notifications"
                             className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-neutral-100 active:scale-95 text-neutral-900 flex items-center justify-center transition-all cursor-pointer shadow-xs shrink-0"
@@ -550,12 +522,9 @@ export const StudentDashboard: React.FC = () => {
                 </div>
             </div>
 
-            {/* Container Konten Utama Siswa: Sisi Kiri & Kanan Simetris Sempurna */}
             <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 space-y-4 pb-24 md:pb-12">
-                {/* ── 2. FLOATING ACADEMIC KBM CARD (PERSIS SEPERTI KARTU MATKUL DI REFERENSI) ── */}
                 <div className="relative z-20 -mt-10 sm:-mt-12">
                     <div className="relative bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-lg transition-all hover:shadow-xl overflow-hidden">
-                        {/* Watermark Logo DTP Monogram */}
                         <div className="absolute -right-4 -bottom-3 pointer-events-none opacity-[0.06] select-none" aria-hidden="true">
                             <Image
                                 src="/DTP_Monogram.svg"
@@ -566,7 +535,6 @@ export const StudentDashboard: React.FC = () => {
                             />
                         </div>
 
-                        {/* Baris Atas: Kode & Judul Modul / Sesi KBM */}
                         <div className="relative z-10 flex items-start justify-between gap-3 pb-3 sm:pb-4 border-b border-neutral-100">
                             <div className="space-y-1 min-w-0 flex-1">
                                 <div className="flex items-center gap-2 flex-wrap">
@@ -594,7 +562,6 @@ export const StudentDashboard: React.FC = () => {
                                 )}
                             </div>
 
-                            {/* Tombol Aksi Langsung Desktop */}
                             <div className="hidden sm:flex items-center gap-2 shrink-0">
                                 {kbmFocus.materialId && (
                                     <Link
@@ -629,9 +596,7 @@ export const StudentDashboard: React.FC = () => {
                             </div>
                         </div>
 
-                        {/* 2 Kolom Metadata (Waktu & Pengajar) */}
                         <div className="relative z-10 grid grid-cols-2 gap-2 sm:gap-4 pt-3 sm:pt-4 text-xs">
-                            {/* Kolom 1: Waktu */}
                             <div className="space-y-0.5 min-w-0">
                                 <span className="text-[11px] text-neutral-400 font-medium block">Waktu</span>
                                 <span className="font-bold text-neutral-900 text-xs sm:text-sm font-mono block truncate">
@@ -639,7 +604,6 @@ export const StudentDashboard: React.FC = () => {
                                 </span>
                             </div>
 
-                            {/* Kolom 2: Pengajar */}
                             <div className="space-y-0.5 border-l border-neutral-100 pl-3 sm:pl-4 min-w-0">
                                 <span className="text-[11px] text-neutral-400 font-medium block">Pengajar</span>
                                 <div className="flex items-center gap-1.5 min-w-0">
@@ -653,7 +617,6 @@ export const StudentDashboard: React.FC = () => {
                             </div>
                         </div>
 
-                        {/* Tombol Aksi Khusus Layar Ponsel */}
                         <div className="flex sm:hidden items-center gap-2 pt-3 mt-3 border-t border-neutral-100">
                             {kbmFocus.materialId && (
                                 <Link
@@ -685,7 +648,6 @@ export const StudentDashboard: React.FC = () => {
                     </div>
                 </div>
 
-                {/* ── 3. KHUSUS MOBILE: BAGIAN FITUR APLIKASI (PERSIS SEPERTI SCREENSHOT REFERENSI) ── */}
                 <div className="block md:hidden pt-2 space-y-3">
                     <h3 className="text-base font-extrabold text-neutral-900 tracking-tight">
                         Fitur Aplikasi
@@ -712,9 +674,7 @@ export const StudentDashboard: React.FC = () => {
                     </div>
                 </div>
 
-                {/* ── 4. PANEL EVALUASI & JALUR PINTAS (RESPONSIF MOBILE, TABLET & DESKTOP) ── */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 py-2">
-                    {/* Kolom Kiri (7/12): Catatan Bimbingan & Progress Kurikulum (Shadow Seimbang Seperti Radar Kompetisi) */}
                     <section
                         aria-label="Catatan Pengajar dan Status Capaian"
                         className="lg:col-span-7 p-5 rounded-2xl bg-white shadow-sm hover:shadow-md transition-all space-y-3 flex flex-col justify-between"
@@ -787,7 +747,6 @@ export const StudentDashboard: React.FC = () => {
                             )}
                         </div>
 
-                        {/* Target Kompetensi Bidang & Progres Capaian Kurikulum */}
                         {targetKompetensi && (
                             <div className="pt-2 border-t border-neutral-100 space-y-1">
                                 <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block">
@@ -918,10 +877,8 @@ export const StudentDashboard: React.FC = () => {
                         </Modal>
                     </section>
 
-                    {/* Kolom Kanan (5/12): Panel Terpadu Portofolio, Radar Lomba & Prestasi (Flat Divider Strip) */}
                     <div className="lg:col-span-5">
                         <div className="bg-white rounded-2xl shadow-sm hover:shadow-md transition-all divide-y divide-neutral-100 overflow-hidden">
-                            {/* Baris Portofolio Saya */}
                             <div className="p-4 flex items-center justify-between gap-3">
                                 <div className="flex items-center gap-3 min-w-0">
                                     <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-neutral-100 shrink-0 flex items-center justify-center">
@@ -967,7 +924,6 @@ export const StudentDashboard: React.FC = () => {
                                 </Link>
                             </div>
 
-                            {/* Baris Radar Kompetisi (Sesuai Bidang) */}
                             <div className="p-4 flex items-center justify-between gap-3">
                                 <div className="flex items-center gap-3 min-w-0">
                                     <div className="w-12 h-12 rounded-xl bg-neutral-50 border border-neutral-200/80 flex items-center justify-center shrink-0">
@@ -1001,7 +957,6 @@ export const StudentDashboard: React.FC = () => {
                                 </Link>
                             </div>
 
-                            {/* Baris Ringkasan Prestasi Siswa */}
                             <div className="p-4 flex items-center justify-between gap-3">
                                 <div className="flex items-center gap-3 min-w-0">
                                     <div className="w-12 h-12 rounded-xl bg-neutral-50 border border-neutral-200/80 flex items-center justify-center shrink-0">

@@ -193,7 +193,6 @@ export const galleryService = {
                 const list = extractArray(res);
                 return list.map((p) => mapPortfolioProject(p, 'Bidang Keahlian', currentUserId));
             } catch {
-                // fallback
             }
         }
         return [];
@@ -207,7 +206,6 @@ export const galleryService = {
                 if (!p) return null;
                 return mapPortfolioProject(p, 'Teknik Telekomunikasi', currentUserId);
             } catch {
-                // fallback
             }
         }
         return null;

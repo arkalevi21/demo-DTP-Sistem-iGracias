@@ -61,9 +61,6 @@ export interface MissingJournalSessionItem {
     trackLabel: 'Rabu • Internal' | 'Kamis • Industri';
 }
 
-/**
- * Mendeteksi sesi materi terjadwal yang tanggalnya sudah lewat namun belum memiliki jurnal mengajar.
- */
 export function findMissingJournalSessions(params: {
     materials: Material[];
     journals: JournalEntry[];
@@ -140,7 +137,6 @@ function resolveMentorNameForRole(params: {
 }): string | null {
     const { subject, users, targetRole, materials } = params;
 
-    // 1. Cek daftar pengajar yang tertaut langsung pada DTO bidang dari backend
     const fromSubjectPengajar = (subject.pengajar || []).find((p) => {
         const r = String(p.role || '').toLowerCase();
         if (targetRole === 'internal_mentor') {
@@ -152,7 +148,6 @@ function resolveMentorNameForRole(params: {
         return fromSubjectPengajar.nama_lengkap;
     }
 
-    // 2. Cek master user berdasarkan role + bidang_id / subject name
     const fromUsers = users.find(
         (u) =>
             u.role === targetRole &&
@@ -162,7 +157,6 @@ function resolveMentorNameForRole(params: {
         return fromUsers.nama_lengkap || fromUsers.name || null;
     }
 
-    // 3. Fallback dari pembuat materi sesuai tipe sesi (Internal/Rabu vs Industrial/Kamis)
     const fromMaterial = materials.find((m) => {
         if (!matchesSubjectRecord(m.bidang_id, m.subject, subject)) return false;
         const isInternalMat = m.type === 'Internal' || m.dayOfWeek === 'Rabu';
@@ -174,9 +168,6 @@ function resolveMentorNameForRole(params: {
     return fromMaterial?.teacherName || null;
 }
 
-/**
- * Membangun matriks status per bidang DTP lengkap dengan pengajar Rabu & Kamis, jumlah siswa, modul, jurnal, dan presensi riil.
- */
 export function buildAdminBidangMatrix(params: {
     subjects: SubjectDTO[];
     students: Student[];
@@ -259,9 +250,6 @@ export function buildAdminBidangMatrix(params: {
     });
 }
 
-/**
- * Menghasilkan daftar pekerjaan Admin yang benar-benar bersumber dari kondisi riil data (tanpa angka dummy).
- */
 export function buildAdminTodoList(params: {
     matrix: AdminBidangRow[];
     payrolls: PayrollItem[];
@@ -416,9 +404,6 @@ export function buildAdminTodoList(params: {
     return todos;
 }
 
-/**
- * Mengumpulkan agenda terdekat dari jadwal materi yang akan datang serta lomba yang masih aktif.
- */
 export function buildAdminNearestAgendas(params: {
     materials: Material[];
     competitions: Competition[];
@@ -481,9 +466,6 @@ export function buildAdminNearestAgendas(params: {
     return agendas.slice(0, 4);
 }
 
-/**
- * Menghitung ringkasan jurnal mengajar bulan berjalan dipisah antara sesi Rabu (Internal) & Kamis (Industri).
- */
 export function computeJournalMonthSummary(params: {
     journals: JournalEntry[];
     monthPrefix: string;

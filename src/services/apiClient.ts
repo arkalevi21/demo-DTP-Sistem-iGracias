@@ -7,23 +7,12 @@ import {
 } from '@/utils/laravelErrorHandler';
 import { apiRequestCache } from '@/utils/requestCache';
 
-/**
- * Konfigurasi API Base URL.
- * Secara default mengarah ke Next.js API proxy (`/api`), namun dapat langsung
- * diarahkan ke backend Laravel live dengan mengatur `NEXT_PUBLIC_API_URL`
- * di file `.env.local` (contoh: `http://localhost:8000/api`).
- */
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '/api';
 
 function isLoopbackApiUrl(url: string): boolean {
     return url.includes('localhost') || url.includes('127.0.0.1');
 }
 
-/**
- * Mendapatkan API Base URL dinamis.
- * Jika backend masih berjalan di localhost/127.0.0.1 dan frontend diakses dari perangkat lain
- * (misal HP via ngrok atau IP jaringan lokal), otomatis gunakan proxy Next.js `/laravel-api`.
- */
 export function getApiBaseUrl(): string {
     const configuredUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api').replace(/\/+$/, '');
     if (typeof window !== 'undefined') {
@@ -35,9 +24,6 @@ export function getApiBaseUrl(): string {
     return configuredUrl;
 }
 
-/**
- * Helper untuk mendapatkan URL absolut berkas dari storage Laravel (misal foto profil, bukti transfer, lampiran).
- */
 export function getStorageUrl(path?: string | null): string {
     if (!path) return '';
     if (path.startsWith('data:') || path.startsWith('blob:')) return path;
@@ -76,9 +62,6 @@ export function getStorageUrl(path?: string | null): string {
 export const AUTH_TOKEN_KEY = 'dtp_auth_token';
 export const USER_SESSION_KEY = 'dtp_user_session';
 
-/**
- * Helper untuk token otentikasi
- */
 export const authStorage = {
     getToken(): string | null {
         if (typeof window === 'undefined') return null;
@@ -135,10 +118,6 @@ export const authStorage = {
     }
 };
 
-/**
- * Membersihkan sesi lokal dan memberi tahu router SPA (ClientLayout) untuk mengarahkan
- * ke halaman login tanpa reload penuh bila listener aktif.
- */
 export function notifySessionExpired(redirectPath?: string): void {
     authStorage.clearToken();
     apiRequestCache.invalidate();
@@ -160,10 +139,6 @@ export function notifySessionExpired(redirectPath?: string): void {
     }
 }
 
-/**
- * Custom error class untuk response validasi standar Laravel (HTTP 422)
- * dan error kode Alternative Flow (AF2 / AF3).
- */
 export class ApiValidationError extends Error {
     public status: number;
     public errors: Record<string, string[]>;
@@ -178,11 +153,6 @@ export class ApiValidationError extends Error {
     }
 }
 
-/**
- * Helper fetcher yang siap menghubungkan frontend dengan backend Laravel.
- * Menyertakan header Accept: application/json, Bearer Token otomatis,
- * serta parsing error validasi Laravel 422.
- */
 export async function apiFetch<T = unknown>(
     endpoint: string,
     options: RequestInit = {}
@@ -206,7 +176,6 @@ export async function apiFetch<T = unknown>(
             headers['Content-Type'] = 'application/json';
         }
 
-        // Ambil auth token jika tersimpan di localStorage / sessionStorage
         const token = authStorage.getToken();
         if (token && !headers['Authorization']) {
             headers['Authorization'] = `Bearer ${token}`;
@@ -238,7 +207,6 @@ export async function apiFetch<T = unknown>(
 
             if (!response.ok) {
                 if (response.status === 401 && !isLoginRequest) {
-                    // AF1.4 (Token Expired / Sesi Habis)
                     notifySessionExpired();
                 }
 
@@ -315,9 +283,6 @@ export async function apiFetch<T = unknown>(
     });
 }
 
-/**
- * REST Client Object memudahkan pemanggilan api.<method>(endpoint, data)
- */
 export const apiClient = {
     get: <T = unknown>(endpoint: string, headers?: HeadersInit) =>
         apiFetch<T>(endpoint, { method: 'GET', headers }),

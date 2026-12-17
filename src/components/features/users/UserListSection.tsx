@@ -43,9 +43,6 @@ const ROLE_TEXT: Record<AppUserDTO['role'], string> = {
     student: 'Siswa',
 };
 
-/**
- * Tampilan tabel pengguna desktop (flush edge-to-edge) dan dense single-row list mobile bergaya native.
- */
 export function UserListSection({
     users,
     filteredUsers,
@@ -71,7 +68,6 @@ export function UserListSection({
 
     return (
         <>
-            {/* 1. DESKTOP VIEW: SEAMLESS FLUSH MASTER TABLE */}
             <div className="hidden lg:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
                 <table className="w-full min-w-[880px] text-left border-collapse text-xs">
                     <thead>
@@ -182,7 +178,6 @@ export function UserListSection({
                                             isSelected ? 'bg-red-50/70' : 'hover:bg-neutral-50/80'
                                         )}
                                     >
-                                        {/* Pengguna */}
                                         <td className="py-3.5 pl-3.5 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 align-middle">
                                             <div className="flex items-center gap-3">
                                                 <div className="relative h-9 w-9 rounded-full overflow-hidden bg-neutral-100 shrink-0 border border-neutral-200">
@@ -207,14 +202,12 @@ export function UserListSection({
                                             </div>
                                         </td>
 
-                                        {/* Nomor Induk / NIS */}
                                         <td className="py-3.5 px-3 lg:px-4 align-middle whitespace-nowrap">
                                             <span className="font-mono text-xs font-medium text-neutral-700 whitespace-nowrap">
                                                 {user.identifier || '-'}
                                             </span>
                                         </td>
 
-                                        {/* Role */}
                                         <td className="py-3.5 px-3 lg:px-4 align-middle whitespace-nowrap">
                                             <span
                                                 className={clsx(
@@ -230,7 +223,6 @@ export function UserListSection({
                                             </span>
                                         </td>
 
-                                        {/* Bidang & Keterangan */}
                                         <td className="py-3.5 px-3 lg:px-4 align-middle">
                                             <div className="min-w-0">
                                                 {user.role === 'student' ? (
@@ -277,7 +269,6 @@ export function UserListSection({
                                             </div>
                                         </td>
 
-                                        {/* Status */}
                                         <td className="py-3.5 px-3 lg:px-4 align-middle text-center whitespace-nowrap">
                                             <span
                                                 className={clsx(
@@ -295,7 +286,6 @@ export function UserListSection({
                                             </span>
                                         </td>
 
-                                        {/* Aksi */}
                                         <td className="py-3.5 pr-3.5 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 align-middle text-right">
                                             <div
                                                 className="flex items-center justify-end gap-1"
@@ -336,7 +326,6 @@ export function UserListSection({
                 </table>
             </div>
 
-            {/* 2. MOBILE & TABLET VIEW: NATIVE DENSE LIST (Meniru pola Pemetaan Siswa, tap baris untuk Detail/Edit/Hapus) */}
             <div className="block lg:hidden bg-white border-b border-neutral-200/80 divide-y divide-neutral-100 -mx-3.5 sm:-mx-6 !mt-0">
                 {isLoading ? (
                     <div className="p-8 text-center text-neutral-400 text-xs flex items-center justify-center gap-2">

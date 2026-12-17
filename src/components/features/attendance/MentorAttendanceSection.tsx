@@ -12,10 +12,6 @@ interface MentorAttendanceSectionProps {
     periodLabel: string;
 }
 
-/**
- * Rekap otomatis presensi Guru Internal (Rabu) & Mentor Industri (Kamis) dari sesi kelas selesai
- * beserta keterhubungannya ke Honor (/payroll).
- */
 export function MentorAttendanceSection({
     aggregate,
     periodLabel,
@@ -67,7 +63,6 @@ export function MentorAttendanceSection({
 
     return (
         <div className="!mt-0">
-            {/* Ringkasan 4 Kolom Datar (Flush Edge-to-Edge konsisten Desktop & Mobile) */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-white py-2.5 sm:py-3.5 select-none">
                 <div className="grid grid-cols-4 divide-x divide-neutral-200 text-left">
                     <div className="px-1.5 sm:px-4 first:pl-0 min-w-0">
@@ -109,7 +104,6 @@ export function MentorAttendanceSection({
                 </div>
             </div>
 
-            {/* Bar Filter Peran & Input Cepat: Flush Edge-to-Edge & 1 Baris Sejajar di Mobile maupun Desktop */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-white py-2 sm:py-2.5 flex items-center justify-between gap-2">
                 <div className="min-w-0 flex-1 flex items-center">
                     <div className="inline-flex items-center p-0.5 bg-neutral-100 border border-neutral-200 rounded-lg max-w-full overflow-x-auto no-scrollbar">
@@ -155,7 +149,6 @@ export function MentorAttendanceSection({
                 </div>
             </div>
 
-            {/* Daftar / Tabel Rekap Pengajar Datar (Flush Edge-to-Edge Desktop & Mobile) */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 border-b border-neutral-200/80 bg-white">
                 {visibleRows.length === 0 ? (
                     <div className="py-12 text-center text-xs text-neutral-500">
@@ -163,7 +156,6 @@ export function MentorAttendanceSection({
                     </div>
                 ) : (
                     <>
-                        {/* Mobile & Tablet List */}
                         <div className="lg:hidden divide-y divide-neutral-100">
                             {visibleRows.map((row) => (
                                 <div key={row.mentorId} className="px-3.5 sm:px-6 py-3 space-y-1.5 text-xs">
@@ -199,7 +191,6 @@ export function MentorAttendanceSection({
                             ))}
                         </div>
 
-                        {/* Desktop Table */}
                         <div className="hidden lg:block overflow-x-auto">
                             <table className="w-full min-w-[780px] text-left text-xs border-collapse">
                                 <thead>

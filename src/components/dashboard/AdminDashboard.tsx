@@ -417,7 +417,6 @@ export const AdminDashboard: React.FC = () => {
                 onClose={() => setSelectedBidangSheet(null)}
             />
 
-            {/* ── MOBILE NATIVE HERO BANNER (Telkom Red seragam dengan Siswa & Pengajar, tanpa double header) ── */}
             <div className="md:hidden relative w-full bg-gradient-to-r from-[#D6001C] via-[#ED1C24] to-[#C00018] text-white rounded-b-[28px] pt-5 pb-16 px-4 shadow-sm overflow-hidden">
                 <div className="absolute -bottom-10 -right-10 w-44 h-44 rounded-full bg-white/10 blur-xl pointer-events-none" />
                 <div className="absolute top-0 right-1/4 w-32 h-32 rounded-full bg-black/5 blur-lg pointer-events-none" />
@@ -463,7 +462,6 @@ export const AdminDashboard: React.FC = () => {
                 </div>
             </div>
 
-            {/* ── FLOATING HERO COMMAND CARD KHUSUS MOBILE ── */}
             <div className="md:hidden relative z-10 -mt-10 px-3.5">
                 <div className="bg-white rounded-2xl border border-neutral-200/80 p-4 shadow-md space-y-3.5">
                     <div className="flex items-start justify-between gap-2">
@@ -488,7 +486,6 @@ export const AdminDashboard: React.FC = () => {
                         </span>
                     </div>
 
-                    {/* 3 Angka Cepat */}
                     <div className="grid grid-cols-3 divide-x divide-neutral-100 py-2 bg-neutral-50/80 rounded-xl border border-neutral-200/60 text-center">
                         <div className="px-1">
                             <span className="text-[11px] text-neutral-500 font-medium block">Siswa</span>
@@ -529,9 +526,7 @@ export const AdminDashboard: React.FC = () => {
                 </div>
             </div>
 
-            {/* ── KONTEN UTAMA CONTAINER ── */}
             <div className="w-full max-w-[1680px] mx-auto px-3.5 sm:px-6 lg:px-7 2xl:px-8 pt-4 md:pt-5 space-y-4 sm:space-y-5 pb-24 md:pb-12">
-                {/* ── MYTELU-STYLE 4x2 APP GRID KHUSUS MOBILE ── */}
                 <section aria-label="Menu Utama Admin" className="md:hidden space-y-3 pt-1">
                     <div className="flex items-center justify-between">
                         <h3 className="text-sm font-extrabold text-neutral-900 tracking-tight">
@@ -559,7 +554,6 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                 </section>
 
-                {/* ── DESKTOP EXECUTIVE HEADER (Prioritas Admin: Pengawasan & Antrean Tindak Lanjut) ── */}
                 <div className="hidden md:flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4 pb-3.5 border-b border-neutral-200/80">
                     <div className="flex items-center gap-3.5 min-w-0">
                         <div className="w-11 h-11 rounded-full bg-neutral-100 overflow-hidden relative shrink-0 border border-neutral-200 shadow-2xs">
@@ -624,7 +618,6 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                 </div>
 
-                {/* ── RINGKASAN EKSEKUTIF FLAT DIVIDER STRIP (2x2 MOBILE, 4-COL DESKTOP) ── */}
                 <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xs grid grid-cols-2 lg:grid-cols-4 overflow-hidden">
                     <Link
                         href="/students"
@@ -722,9 +715,7 @@ export const AdminDashboard: React.FC = () => {
                     </Link>
                 </div>
 
-                {/* ── ANTREAN TUGAS ADMIN (TO DO LIST) & AGENDA TERDEKAT (SEJAJAR PENUH TANPA SPACE KOSONG) ── */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
-                    {/* To-Do List Validasi & Tindak Lanjut Admin */}
                     <div className="lg:col-span-7 bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3">
                         <div className="space-y-3">
                             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
@@ -797,7 +788,6 @@ export const AdminDashboard: React.FC = () => {
                         </div>
                     </div>
 
-                    {/* Agenda Terdekat (Materi Terjadwal & Lomba Aktif) */}
                     <div className="lg:col-span-5 bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3">
                         <div className="space-y-3">
                             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
@@ -884,7 +874,6 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                 </div>
 
-                {/* ── MATRIKS BIDANG DTP: KESINAMBUNGAN RABU (INTERNAL) & KAMIS (INDUSTRI) ── */}
                 <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xs overflow-hidden">
                     <div className="p-4 sm:p-5 border-b border-neutral-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                         <div className="min-w-0">
@@ -964,7 +953,6 @@ export const AdminDashboard: React.FC = () => {
                         </div>
                     ) : (
                         <>
-                            {/* Desktop Table */}
                             <div className="hidden md:block overflow-x-auto">
                                 <table className="w-full min-w-[860px] text-left text-xs">
                                     <thead>
@@ -1057,7 +1045,6 @@ export const AdminDashboard: React.FC = () => {
                                 </table>
                             </div>
 
-                            {/* Mobile Cards: Native Tap -> Opens Bottom Sheet */}
                             <div className="md:hidden divide-y divide-neutral-100">
                                 {filteredMatrix.map((row) => {
                                     const meta = BIDANG_STATUS_META[row.status];
@@ -1124,9 +1111,7 @@ export const AdminDashboard: React.FC = () => {
                     )}
                 </div>
 
-                {/* ── DUA PANEL PENDUKUNG BAWAH: PEMETAAN SISWA & JURNAL TERBARU (SEJAJAR PENUH) ── */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
-                    {/* Sebaran Pemetaan Siswa (Istilah Sekolah) */}
                     <div className="lg:col-span-6 bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3.5">
                         <div className="space-y-3.5">
                             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
@@ -1194,7 +1179,6 @@ export const AdminDashboard: React.FC = () => {
                         </div>
                     </div>
 
-                    {/* Jurnal Mengajar Terbaru Lintas Hari */}
                     <div className="lg:col-span-6 bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3.5">
                         <div className="space-y-3.5">
                             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">

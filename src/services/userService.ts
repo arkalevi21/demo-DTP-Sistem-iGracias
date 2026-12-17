@@ -72,10 +72,6 @@ function mapBackendUser(u: RawRecord, fallback?: Partial<AppUserDTO>): AppUserDT
 }
 
 export const userService = {
-    /**
-     * Mengambil daftar pengguna dari Laravel (dtp_users).
-     * Route: GET /users
-     */
     async getAll(roleFilter?: string): Promise<AppUserDTO[]> {
         if (process.env.NEXT_PUBLIC_API_URL) {
             try {
@@ -106,9 +102,6 @@ export const userService = {
         return local;
     },
 
-    /**
-     * Mengambil detail user berdasarkan ID
-     */
     async getById(id: string): Promise<AppUserDTO | null> {
         if (process.env.NEXT_PUBLIC_API_URL) {
             try {
@@ -118,16 +111,12 @@ export const userService = {
                     return mapBackendUser(u);
                 }
             } catch {
-                // Fallback
             }
         }
         const local = getLocalUsers();
         return local.find((u) => u.id === id || u.id_user === id) || null;
     },
 
-    /**
-     * Validasi data input pengguna
-     */
     validateUser(
         data: {
             name: string;
@@ -172,10 +161,6 @@ export const userService = {
         }
     },
 
-    /**
-     * Tambah Pengguna Baru
-     * Route: POST /users/store
-     */
     async create(data: Omit<AppUserDTO, 'id'>): Promise<AppUserDTO> {
         if (process.env.NEXT_PUBLIC_API_URL) {
             const backendRole = toBackendRole(data.role);
@@ -235,10 +220,6 @@ export const userService = {
         return newUser;
     },
 
-    /**
-     * Edit/Update Pengguna
-     * Route: PUT /users/update/{id}
-     */
     async update(id: string, data: Partial<AppUserDTO>): Promise<AppUserDTO> {
         if (process.env.NEXT_PUBLIC_API_URL) {
             let existingUser: AppUserDTO | null = null;
@@ -345,10 +326,6 @@ export const userService = {
         return [];
     },
 
-    /**
-     * Hapus Pengguna
-     * Route: DELETE /users/delete/{id}
-     */
     async delete(id: string): Promise<void> {
         if (process.env.NEXT_PUBLIC_API_URL) {
             await apiFetch(`/users/delete/${id}`, { method: 'DELETE' });
@@ -360,9 +337,6 @@ export const userService = {
         saveLocalUsers(updatedList);
     },
 
-    /**
-     * Bulk Import Data Siswa
-     */
     async importCsv(csvContent: string): Promise<BulkImportResult> {
         const localData = getLocalUsers();
 
@@ -444,9 +418,6 @@ export const userService = {
         };
     },
 
-    /**
-     * Impor data siswa dari berkas Excel (.xlsx / .xls) maupun CSV menggunakan parser workbook terstandar.
-     */
     async importSpreadsheetFile(
         file: File,
         subjects: Array<{ id: string; name: string }> = [],
@@ -594,9 +565,6 @@ export const userService = {
         };
     },
 
-    /**
-     * Template CSV untuk import pengguna / siswa
-     */
     generateCsvTemplate(): string {
         return 'NOMOR INDUK,KELAS,BIDANG DTP,NAMA\n1445/202.065,XI SIJA 1,Software Developer,Budi Santoso\n1518/1152.067,XI TJAT 2,Artificial Intelligence (AI) Specialist,Siti Rahma';
     },

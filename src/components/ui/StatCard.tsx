@@ -39,7 +39,6 @@ export const StatCard: React.FC<StatCardProps> = ({
             )}
         >
             <div>
-                {/* Header: Label & Naked Minimal Icon */}
                 <div className="flex items-center justify-between text-neutral-500 mb-2">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 truncate">
                         {label}
@@ -52,13 +51,11 @@ export const StatCard: React.FC<StatCardProps> = ({
                     </div>
                 </div>
 
-                {/* Main Metric Value */}
                 <div className="text-2xl sm:text-3xl font-bold tracking-tight text-neutral-900">
                     {value}
                 </div>
             </div>
 
-            {/* Bottom Meta / Trend */}
             <div className="mt-3 pt-3 border-t border-neutral-100 text-xs">
                 {meta ? (
                     <div>{meta}</div>

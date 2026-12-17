@@ -1,8 +1,3 @@
-/**
- * Helper terpusat untuk menerjemahkan & menyaring error respons Laravel
- * serta error jaringan agar ramah pengguna dan tidak membocorkan detail teknis.
- */
-
 export interface LaravelErrorPayload {
     message?: unknown;
     errors?: unknown;
@@ -95,14 +90,12 @@ const LARAVEL_FIELD_LABELS: Record<string, string> = {
 const RAW_TECHNICAL_LEAK_RE =
     /(SQLSTATE\[|QueryException|PDOException|Illuminate\\|Symfony\\|Stack trace:|#0\s+\/|vendor\/|\.php\s+on\s+line\s+\d+|Call to (?:a member function|undefined)|Integrity constraint violation|Unknown column|Base table or view not found|Trying to access array offset)/i;
 
-/** Deteksi apakah payload respons berupa halaman HTML error (Apache/Nginx/Laravel debug/Cloudflare). */
 export function isHtmlErrorPayload(text: string): boolean {
     const trimmed = text.trim();
     if (!trimmed) return false;
     return /^(?:<!DOCTYPE\s+html|<html\b|<head\b|<body\b|<title\b)/i.test(trimmed);
 }
 
-/** Mengubah nama field snake_case Laravel menjadi label UI yang mudah dibaca. */
 export function formatLaravelFieldLabel(field: string): string {
     const baseKey = field.replace(/\.\d+$/, '').trim();
     if (LARAVEL_FIELD_LABELS[baseKey]) {
@@ -117,7 +110,6 @@ export function formatLaravelFieldLabel(field: string): string {
     return spaced.replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
-/** Menyaring pesan teknis backend (SQLSTATE, trace PHP, pesan default Inggris) menjadi Bahasa Indonesia yang aman. */
 export function sanitizeLaravelErrorMessage(rawMessage: string): string {
     const trimmed = String(rawMessage || '').trim();
     if (!trimmed) return '';
@@ -163,7 +155,6 @@ export function sanitizeLaravelErrorMessage(rawMessage: string): string {
     return trimmed;
 }
 
-/** Menormalisasi dan menerjemahkan objek `errors` 422 Laravel ke format aman + ringkasan singkat. */
 export function translateLaravelFieldErrors(errors: unknown): {
     summary: string;
     normalizedErrors: Record<string, string[]>;
@@ -220,7 +211,6 @@ function getDefaultHttpStatusMessage(status: number, isLoginRequest?: boolean): 
     return `Permintaan gagal diproses (kode ${status}).`;
 }
 
-/** Mengubah respons gagal dari Laravel/proxy menjadi pesan error dan field errors yang konsisten. */
 export function resolveLaravelHttpError({
     status,
     rawText = '',
@@ -239,7 +229,6 @@ export function resolveLaravelHttpError({
 
     const { summary, normalizedErrors } = translateLaravelFieldErrors(jsonData?.errors);
 
-    // Untuk 401 di endpoint terproteksi, paksa pesan sesi habis agar tidak tertukar error lain
     if (status === 401 && !isLoginRequest) {
         return {
             message: getDefaultHttpStatusMessage(401, false),
@@ -252,7 +241,6 @@ export function resolveLaravelHttpError({
     const sanitizedMsg = sanitizeLaravelErrorMessage(rawMsg);
     const defaultMsg = getDefaultHttpStatusMessage(status, isLoginRequest);
 
-    // Untuk 5xx / 413 / 419 / 429, prioritaskan pesan ramah jika backend hanya mengirim pesan generic
     let finalMessage = sanitizedMsg || defaultMsg;
     if (status >= 500 && !rawMsg) {
         finalMessage = defaultMsg;
@@ -274,7 +262,6 @@ export function resolveLaravelHttpError({
     };
 }
 
-/** Menerjemahkan exception fetch / timeout / koneksi terputus ke pesan Bahasa Indonesia. */
 export function translateNetworkError(err: unknown): string {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         return 'Perangkat sedang offline. Periksa koneksi internet Anda lalu coba lagi.';

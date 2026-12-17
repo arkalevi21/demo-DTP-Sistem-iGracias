@@ -23,7 +23,6 @@ export default function Sidebar() {
 
     return (
         <>
-            {/* Mobile backdrop */}
             <div
                 className={clsx(
                     'fixed inset-0 z-30 bg-black/50 transition-opacity duration-300 lg:hidden',
@@ -33,7 +32,6 @@ export default function Sidebar() {
                 aria-hidden="true"
             />
 
-            {/* Sidebar drawer */}
             <aside
                 className={clsx(
                     'fixed left-0 top-0 z-40 h-screen w-64 border-r border-neutral-200/90 bg-white transition-transform duration-300 ease-in-out flex flex-col shadow-sm lg:shadow-none',
@@ -41,7 +39,6 @@ export default function Sidebar() {
                 )}
                 aria-label="Sidebar Navigasi"
             >
-                {/* Logo Brand Header */}
                 <div className="flex h-16 items-center justify-between gap-2 border-b border-neutral-200/80 px-4 shrink-0 bg-white">
                     <div className="flex-1 min-w-0 flex items-center">
                         <Image
@@ -62,10 +59,8 @@ export default function Sidebar() {
                     </button>
                 </div>
 
-                {/* Navigation Items */}
                 <SidebarNav menus={currentMenus} onItemClick={handleNavClick} />
 
-                {/* User Profile Footer Card */}
                 <SidebarProfile user={currentUser} currentRole={currentRole} />
             </aside>
         </>

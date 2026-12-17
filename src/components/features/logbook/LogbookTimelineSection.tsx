@@ -42,9 +42,6 @@ interface LogbookTimelineSectionProps {
     onOpenPreviewPhoto: (url: string) => void;
 }
 
-/**
- * Seksi Arsip & Linimasa Praktikum siswa beserta filter bulan, status, dan pencariannya.
- */
 export function LogbookTimelineSection({
     mobileTab,
     unifiedSessions,
@@ -86,7 +83,6 @@ export function LogbookTimelineSection({
     return (
         <div className={`space-y-4 ${mobileTab === 'today' ? 'hidden md:block' : 'block'}`}>
             <div className="bg-transparent md:bg-white rounded-none md:rounded-2xl border-0 md:border md:border-neutral-200/90 py-2 px-0 md:p-5 shadow-none md:shadow-xs space-y-4">
-                {/* Header Riwayat */}
                 <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3 border-b border-neutral-200/80 md:border-neutral-100">
                     <div className="flex items-center gap-2">
                         <h2 className="text-base font-bold text-neutral-900 tracking-tight">
@@ -140,7 +136,6 @@ export function LogbookTimelineSection({
                     </div>
                 </div>
 
-                {/* Filter Segmented Status */}
                 <div className="flex items-center gap-2 md:gap-1.5 flex-wrap">
                     <button
                         type="button"
@@ -197,7 +192,6 @@ export function LogbookTimelineSection({
                     </button>
                 </div>
 
-                {/* Linimasa Sesi Terpadu (Dikelompokkan per Bulan) */}
                 {loading ? (
                     <div className="py-12 flex flex-col items-center justify-center text-neutral-400 gap-2">
                         <Loader2 className="w-6 h-6 animate-spin text-[#D6001C]" />
@@ -247,7 +241,6 @@ export function LogbookTimelineSection({
                                                 />
 
                                                 <div className="py-3 px-0 md:p-4 rounded-none md:rounded-xl border-0 border-b md:border border-neutral-200/80 md:border-neutral-200/90 bg-transparent md:bg-white md:hover:border-neutral-300 transition-all shadow-none md:shadow-2xs space-y-2.5">
-                                                    {/* Baris Tanggal & Badge Status */}
                                                     <div className="flex items-center justify-between gap-2 flex-wrap">
                                                         <div className="flex items-center gap-2">
                                                             <span className="text-[13px] md:text-xs font-bold text-neutral-900">
@@ -306,7 +299,6 @@ export function LogbookTimelineSection({
                                                         </div>
                                                     </div>
 
-                                                    {/* Materi yang Diajarkan pada Sesi Ini */}
                                                     {item.material && (
                                                         <div className="flex items-center justify-between gap-3 py-2.5 px-3 md:py-2 md:px-2.5 rounded-xl md:rounded-lg bg-neutral-100/70 md:bg-neutral-50 border-0 md:border md:border-neutral-200/70 text-[13px] md:text-xs">
                                                             <div className="min-w-0 flex items-center gap-2">
@@ -346,7 +338,6 @@ export function LogbookTimelineSection({
                                                         </div>
                                                     )}
 
-                                                    {/* Cuplikan Refleksi Logbook */}
                                                     {item.logbook && (
                                                         <div className="space-y-1.5 pt-0.5">
                                                             <p
@@ -387,7 +378,6 @@ export function LogbookTimelineSection({
                                                             )}
 
                                                             <div className="flex items-center justify-between pt-1 gap-2 flex-wrap">
-                                                                {/* Link Bukti Karya / Berkas Praktik */}
                                                                 {artifactMeta ? (
                                                                     item.logbook.link_bukti_karya && artifactMeta.isPhoto ? (
                                                                         <button

@@ -141,13 +141,11 @@ export const IndustryMentorDashboard: React.FC = () => {
         user?.bidang?.target_kompetensi ||
         '';
 
-    // Payroll Summary
     const latestPayroll = payrolls[0] || null;
     const tarifDasar = Number(latestPayroll?.nominal_tarif_dasar ?? user?.tarif_per_sesi ?? 0);
     const rawHonor = Number(latestPayroll?.total_honor || latestPayroll?.honor || 0);
     const payrollStatus = (latestPayroll?.status || 'pending').toLowerCase();
 
-    // Slot Kamis khusus bidang praktisi ini
     const thursdaySlots = useMemo(
         () =>
             getMonthlyWeekdaySlots({
@@ -207,7 +205,6 @@ export const IndustryMentorDashboard: React.FC = () => {
         return futureSlot || thursdaySlots[0] || null;
     }, [thursdaySlots, todayIso]);
 
-    // Siswa strictly sesuai bidang praktisi
     const mentorStudents = useMemo(
         () =>
             students.filter((s) =>
@@ -432,7 +429,6 @@ export const IndustryMentorDashboard: React.FC = () => {
                 onConfirm={handleCheckInNow}
             />
 
-            {/* 2. AGENDA MENGAJAR UTAMA DESKTOP (di mobile menyatu dengan Floating Command Card agar tidak ganda) */}
             <div className="hidden md:block">
                 <MentorHeroBanner
                     dayUpperLabel="KAMIS"
@@ -451,7 +447,6 @@ export const IndustryMentorDashboard: React.FC = () => {
                 />
             </div>
 
-            {/* 3. RINGKASAN PRAKTIK & HONOR DESKTOP (pada mobile sudah terwakilkan di kartu atas agar ringkas) */}
             <div className="hidden md:grid md:grid-cols-3 gap-4">
                 <div className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
@@ -555,9 +550,7 @@ export const IndustryMentorDashboard: React.FC = () => {
                 </Link>
             </div>
 
-            {/* 4. DUA KOLOM KONTEKS CEPAT PRAKTISI INDUSTRI */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
-                {/* KOLOM KIRI: PENGINGAT SESI TERAKHIR & MODUL PRAKTIK */}
                 <div className="lg:col-span-7 space-y-4">
                     <div className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs space-y-3.5">
                         <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
@@ -642,7 +635,6 @@ export const IndustryMentorDashboard: React.FC = () => {
                         )}
                     </div>
 
-                    {/* Modul Praktik Industri */}
                     <div className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs space-y-3">
                         <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
                             <h3 className="text-sm font-bold text-neutral-900">
@@ -707,7 +699,6 @@ export const IndustryMentorDashboard: React.FC = () => {
                     </div>
                 </div>
 
-                {/* KOLOM KANAN (di mobile muncul duluan untuk Review Karya & Siswa Prioritas) */}
                 <div className="lg:col-span-5 space-y-4 order-first lg:order-none">
                     <MentorPrioritizedStudentsCard
                         title="Prioritas Pendampingan"
@@ -715,7 +706,6 @@ export const IndustryMentorDashboard: React.FC = () => {
                         items={prioritizedStudents}
                     />
 
-                    {/* Ringkasan Presensi Kelas & To Do List Mentor */}
                     <div className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs space-y-3.5">
                         <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
                             <div>
@@ -773,7 +763,6 @@ export const IndustryMentorDashboard: React.FC = () => {
                         )}
                     </div>
 
-                    {/* Karya Terbaru Siswa untuk Masukan Industri */}
                     <div className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs space-y-3">
                         <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
                             <h3 className="text-sm font-bold text-neutral-900">

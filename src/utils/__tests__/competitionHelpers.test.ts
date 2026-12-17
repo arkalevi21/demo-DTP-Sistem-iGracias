@@ -33,7 +33,6 @@ describe('competitionHelpers', () => {
         };
 
         assert.equal(matchesCompetitionBidang(uiCompetition, 'UI/UX Design', 'UIX'), true);
-        // Kata 'ui' / 'ai' tidak boleh cocok secara keliru di dalam 'pendaftaran' atau 'juara'
         assert.equal(matchesCompetitionBidang(genericCompetition, 'UI/UX Design', 'UIX'), false);
         assert.equal(matchesCompetitionBidang(genericCompetition, 'AI Engineering', 'AI'), false);
     });

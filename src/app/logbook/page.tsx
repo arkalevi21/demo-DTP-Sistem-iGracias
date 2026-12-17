@@ -59,7 +59,6 @@ type WindowWithSpeech = Window & {
     webkitSpeechRecognition?: SpeechRecognitionConstructor;
 };
 
-// Helper kompresi gambar foto dokumentasi lab langsung di sisi klien
 function compressImageFile(file: File, maxWidth = 1200, quality = 0.75): Promise<string> {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -124,17 +123,13 @@ export default function DailyWorkbenchPage() {
     const [submitting, setSubmitting] = useState(false);
     const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
 
-    // Jadwal Sesi Siswa: 'Rabu' atau 'Kamis'
     const [scheduleDay, setScheduleDay] = useState<'Rabu' | 'Kamis'>('Rabu');
 
-    // Mode Mobile: Switch antara "Sesi Hari Ini" (Workbench) vs "Arsip Semester" (History)
     const [mobileTab, setMobileTab] = useState<'today' | 'archive'>('today');
 
-    // Mode Edit & Sesi Susulan / Mandiri
     const [isEditing, setIsEditing] = useState(false);
     const [selectedCatchUpDate, setSelectedCatchUpDate] = useState<string | null>(null);
 
-    // Form State Mikro Terstruktur
     const [statusCapaian, setStatusCapaian] = useState<'hijau' | 'kuning' | 'merah'>('hijau');
     const [capaianPraktik, setCapaianPraktik] = useState('');
     const [kendalaPraktik, setKendalaPraktik] = useState('');
@@ -142,7 +137,6 @@ export default function DailyWorkbenchPage() {
     const [refleksiPraktik, setRefleksiPraktik] = useState('');
     const [capaianError, setCapaianError] = useState<string | null>(null);
 
-    // Mode Input Bukti: 'url' (Tautan), 'photo' (Foto Lab), atau 'file' (Berkas Praktik)
     const [buktiType, setBuktiType] = useState<'url' | 'photo' | 'file'>('url');
     const [linkBuktiKarya, setLinkBuktiKarya] = useState('');
     const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
@@ -153,7 +147,6 @@ export default function DailyWorkbenchPage() {
     const [practiceFileName, setPracticeFileName] = useState<string>('');
     const [isCompressingPhoto, setIsCompressingPhoto] = useState(false);
 
-    // Voice-to-Text (Speech Recognition) State
     const [isListeningCapaian, setIsListeningCapaian] = useState(false);
     const [speechSupported, setSpeechSupported] = useState(false);
     const [speechError, setSpeechError] = useState<string | null>(null);
@@ -162,16 +155,13 @@ export default function DailyWorkbenchPage() {
     const speechCommittedRef = useRef(false);
     const speechInterimBufferRef = useRef('');
 
-    // Draf & Modal State
     const [draftRestored, setDraftRestored] = useState(false);
     const [showResetConfirm, setShowResetConfirm] = useState(false);
     const [previewPhotoModal, setPreviewPhotoModal] = useState<string | null>(null);
     const [previewMaterialModal, setPreviewMaterialModal] = useState<Material | null>(null);
 
-    // State Expand Riwayat
     const [expandedIds, setExpandedIds] = useState<Record<string | number, boolean>>({});
 
-    // Filter Riwayat Arsip
     const [filterStatus, setFilterStatus] = useState<'all' | 'hijau' | 'kuning' | 'merah'>('all');
     const [selectedMonthKey, setSelectedMonthKey] = useState<string>('all');
     const [searchQuery, setSearchQuery] = useState('');
@@ -181,7 +171,6 @@ export default function DailyWorkbenchPage() {
     const practiceFileInputRef = useRef<HTMLInputElement>(null);
     const capaianTextareaRef = useRef<HTMLTextAreaElement>(null);
 
-    // Konteks Hari & Tanggal Hari Ini (Real time: Rabu = Internal, Kamis = Industri)
     const today = useMemo(() => new Date(), []);
     const dayOfWeek = today.getDay();
     const todayDateString = today.toLocaleDateString('sv-SE');
@@ -209,7 +198,6 @@ export default function DailyWorkbenchPage() {
     const draftKey = `dtp_logbook_draft_${activeSessionDate}`;
     const offlinePendingKey = 'dtp_logbook_offline_pending';
 
-    // Perhitungan Countdown Sesi KBM Berikutnya
     const nextSessionInfo = useMemo(() => {
         let diff = targetDayNumber - dayOfWeek;
         if (diff <= 0) diff += 7;
@@ -236,7 +224,6 @@ export default function DailyWorkbenchPage() {
         };
     }, [dayOfWeek, targetDayNumber, scheduleDay, today]);
 
-    // Muat data terpadu (Logbook + Materi Pembelajaran)
     const fetchData = async () => {
         try {
             const [lbData, matData] = await Promise.all([
@@ -251,7 +238,6 @@ export default function DailyWorkbenchPage() {
         }
     };
 
-    // Deteksi Web Speech API & bersihkan saat unmount
     useEffect(() => {
         if (typeof window !== 'undefined') {
             const w = window as WindowWithSpeech;
@@ -265,7 +251,6 @@ export default function DailyWorkbenchPage() {
         };
     }, []);
 
-    // Resiliensi Offline
     useEffect(() => {
         const handleOnline = async () => {
             if (typeof window === 'undefined') return;
@@ -302,7 +287,6 @@ export default function DailyWorkbenchPage() {
         return () => window.removeEventListener('online', handleOnline);
     }, []);
 
-    // Inisialisasi awal
     useEffect(() => {
         let isMounted = true;
         const init = async () => {
@@ -340,7 +324,6 @@ export default function DailyWorkbenchPage() {
         };
     }, []);
 
-    // Materi Terfilter Sesuai Bidang Siswa
     const studentMaterials = useMemo(() => {
         const bidangId = user?.bidang_id || user?.siswa?.bidang_id;
         if (!bidangId) return materials;
@@ -348,7 +331,6 @@ export default function DailyWorkbenchPage() {
         return filtered.length > 0 ? filtered : materials;
     }, [materials, user]);
 
-    // Deteksi Otomatis Jadwal Siswa: utamakan hari mengajar aktual (Kamis/Rabu), lalu profil atau preferensi tersimpan
     useEffect(() => {
         if (dayOfWeek === 4) {
             setScheduleDay('Kamis');
@@ -378,7 +360,6 @@ export default function DailyWorkbenchPage() {
         setScheduleDay('Rabu');
     }, [user, dayOfWeek]);
 
-    // Modul Materi Khusus Jalur Siswa (Siswa hanya melihat materi jalurnya sendiri)
     const trackMaterials = useMemo(() => {
         return studentMaterials.filter((m) => {
             if (scheduleDay === 'Rabu') {
@@ -388,7 +369,6 @@ export default function DailyWorkbenchPage() {
         });
     }, [studentMaterials, scheduleDay]);
 
-    // Modul Materi Sesi Aktif (harus cocok tepat dengan tanggal sesi, tanpa fallback diam-diam ke materi lama)
     const todayMaterial = useMemo(() => {
         if (!isTodayActiveSession && !isCatchUpMode) return null;
         return trackMaterials.find((m) => {
@@ -397,7 +377,6 @@ export default function DailyWorkbenchPage() {
         }) || null;
     }, [trackMaterials, isTodayActiveSession, isCatchUpMode, activeSessionDate]);
 
-    // Referensi Modul Terdekat jika modul tepat hari ini belum diunggah
     const referenceMaterial = useMemo(() => {
         if (todayMaterial || trackMaterials.length === 0) return null;
         const pastOrCurrent = trackMaterials.filter((m) => {
@@ -419,7 +398,6 @@ export default function DailyWorkbenchPage() {
         };
     }, [todayMaterial, trackMaterials, activeSessionDate]);
 
-    // Modul Sesi Berikutnya Khusus untuk Jalur Ini (Persiapan Belajar Mandiri)
     const upcomingMaterialForTrack = useMemo(() => {
         const futureMaterials = trackMaterials.filter(m => {
             const mDate = (m.date || m.tanggal_sesi || '').split('T')[0];
@@ -430,7 +408,6 @@ export default function DailyWorkbenchPage() {
         return trackMaterials[0] || null;
     }, [trackMaterials, todayDateString]);
 
-    // Identifikasi entri logbook untuk tanggal sesi aktif (hari ini atau tanggal susulan)
     const todayLogbook = useMemo(() => {
         return logbooks.find((lb) => {
             const rawDate = lb.tanggal_kegiatan || lb.tanggal || '';
@@ -438,7 +415,6 @@ export default function DailyWorkbenchPage() {
         }) || null;
     }, [logbooks, activeSessionDate]);
 
-    // Pulihkan draf otomatis
     useEffect(() => {
         if (!todayLogbook && typeof window !== 'undefined') {
             try {
@@ -473,12 +449,10 @@ export default function DailyWorkbenchPage() {
                     }
                 }
             } catch {
-                // Abaikan
             }
         }
     }, [todayLogbook, draftKey]);
 
-    // Debounced auto-save ke localStorage (350ms)
     useEffect(() => {
         if (todayLogbook || typeof window === 'undefined') return;
 
@@ -508,7 +482,6 @@ export default function DailyWorkbenchPage() {
                     }));
                 }
             } catch {
-                // Abaikan
             }
         }, 350);
 
@@ -619,7 +592,6 @@ export default function DailyWorkbenchPage() {
         try {
             recognitionRef.current?.abort?.();
         } catch {
-            // Abaikan
         }
 
         try {
@@ -668,7 +640,6 @@ export default function DailyWorkbenchPage() {
             };
 
             recognition.onend = () => {
-                // Safari iOS terkadang menutup sesi sebelum menandai hasil akhir sebagai isFinal
                 if (!speechCommittedRef.current && speechInterimBufferRef.current.trim()) {
                     const fallbackText = speechInterimBufferRef.current.trim();
                     setCapaianPraktik((prev) => (prev ? `${prev.trimEnd()} ${fallbackText}` : fallbackText));
@@ -931,7 +902,6 @@ export default function DailyWorkbenchPage() {
         }
     };
 
-    // Submit Logbook
     const handleSubmit = async (e?: React.FormEvent) => {
         if (e) e.preventDefault();
 
@@ -1082,7 +1052,6 @@ export default function DailyWorkbenchPage() {
         }
     };
 
-    // Statistik Capaian Logbook
     const stats = useMemo(() => {
         let green = 0;
         let yellow = 0;
@@ -1098,7 +1067,6 @@ export default function DailyWorkbenchPage() {
         return { green, yellow, red, total: logbooks.length };
     }, [logbooks]);
 
-    // Linimasa Sesi Terpadu (Hanya untuk modul jalur siswa dan logbook siswa)
     const unifiedSessions = useMemo(() => {
         const dateSet = new Set<string>();
 
@@ -1154,7 +1122,6 @@ export default function DailyWorkbenchPage() {
         return Array.from(map.entries()).map(([key, label]) => ({ key, label }));
     }, [unifiedSessions]);
 
-    // Filter Linimasa Sesi
     const filteredSessions = useMemo(() => {
         return unifiedSessions.filter((item) => {
             if (selectedMonthKey !== 'all' && item.monthKey !== selectedMonthKey) {
@@ -1209,9 +1176,7 @@ export default function DailyWorkbenchPage() {
 
     return (
         <div className="w-full max-w-[1680px] mx-auto space-y-4 sm:space-y-5 pb-20 sm:pb-16">
-            {/* ── 1. HEADER HALAMAN ── */}
             <div className="pt-1 space-y-3">
-                {/* Desktop Header + Progress Strip (pada mobile judul & tombol kembali tampil di TopHeader app bar) */}
                 <div className="hidden md:flex flex-row items-end justify-between gap-4 pb-3 border-b border-neutral-200/80">
                     <div>
                         <h1 className="text-2xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
@@ -1248,7 +1213,6 @@ export default function DailyWorkbenchPage() {
                     </div>
                 </div>
 
-                {/* Mobile View Switcher */}
                 <div className="flex md:hidden p-1 bg-neutral-100 rounded-xl border border-neutral-200/80 -mt-1">
                     <button
                         type="button"
@@ -1275,7 +1239,6 @@ export default function DailyWorkbenchPage() {
                 </div>
             </div>
 
-            {/* Alert Status Global (Bersih tanpa latar pastel) */}
             {statusMessage && (
                 <FormNotice
                     variant={statusMessage.type}
@@ -1285,7 +1248,6 @@ export default function DailyWorkbenchPage() {
                 </FormNotice>
             )}
 
-            {/* ── 2. SEKSI UTAMA: SESI AKTIF / SUSULAN ATAU INFO JADWAL ── */}
             <LogbookActiveSession
                 mobileTab={mobileTab}
                 isTodayActiveSession={isTodayActiveSession}
@@ -1352,7 +1314,6 @@ export default function DailyWorkbenchPage() {
                 onOpenResetConfirm={() => setShowResetConfirm(true)}
             />
 
-            {/* ── 3. SEKSI ARSIP: RIWAYAT PRAKTIKUM & MODUL ── */}
             <LogbookTimelineSection
                 mobileTab={mobileTab}
                 unifiedSessions={unifiedSessions}

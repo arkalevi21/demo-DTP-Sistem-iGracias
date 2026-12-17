@@ -42,9 +42,6 @@ interface PayrollSanggahanModalProps {
     onSubmit: () => void;
 }
 
-/**
- * Dialog allowing industry mentors to submit session count disputes with optional supporting proof.
- */
 export function PayrollSanggahanModal({
     sanggahanModal,
     setSanggahanModal,
@@ -250,9 +247,6 @@ interface PayrollAdminSanggahanModalProps {
     onResolve: (status: 'disetujui' | 'ditolak') => void;
 }
 
-/**
- * Admin review modal for approving or rejecting mentor session disputes and adjusting session totals.
- */
 export function PayrollAdminSanggahanModal({
     adminSanggahanModal,
     setAdminSanggahanModal,

@@ -66,7 +66,6 @@ function groupComments(list: ProjectComment[]) {
     for (const c of list) {
         if (c.text.startsWith('@')) {
             const afterAt = c.text.slice(1).toLowerCase();
-            // Cocokkan nama lengkap penulis (termasuk multi-kata seperti "@Arka Levi ...") sebelum fallback ke kata pertama
             const exactMultiWordParent = rootComments.find((rc) => {
                 const fullAuthor = rc.parent.author.trim().toLowerCase();
                 if (fullAuthor && (afterAt === fullAuthor || afterAt.startsWith(`${fullAuthor} `))) {
@@ -140,9 +139,6 @@ interface GalleryCommentsModalProps {
     onAddComment: (e: React.FormEvent) => void;
 }
 
-/**
- * Modal detail karya dan thread komentar (Bottom Sheet mobile & 2-Column Split desktop).
- */
 export function GalleryCommentsModal({
     project,
     currentUser,
@@ -212,7 +208,6 @@ export function GalleryCommentsModal({
         const fixedTopPx = Math.round(initialH * 0.14);
         const fixedCardHeightPx = initialH - fixedTopPx;
 
-        // Animasi masuk sheet + input bar sekali saat modal dibuka
         let clearTransitionTimer: number | undefined;
         let isEntering = true;
         const card = mobileSheetCardRef.current;
@@ -266,7 +261,6 @@ export function GalleryCommentsModal({
                 window.scrollTo(0, 0);
             }
 
-            // Gunakan GPU translate3d agar modal tetap diam di posisi & tinggi fixed tanpa reflow top
             sheetCard.style.top = `${fixedTopPx}px`;
             sheetCard.style.height = `${fixedCardHeightPx}px`;
             if (!isEntering) {
@@ -274,7 +268,6 @@ export function GalleryCommentsModal({
                 inputWrap.style.transform = offsetTop > 0 ? `translate3d(0, ${offsetTop}px, 0)` : '';
             }
 
-            // Hanya section input komentar yang bergerak mengikuti tinggi area di atas keyboard
             inputWrap.style.height = `${vh}px`;
 
             if (scrollEl) {
@@ -305,7 +298,6 @@ export function GalleryCommentsModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [projectId]);
 
-    // Auto-scroll ke komentar terbaru saat komentar baru berhasil ditambahkan
     useEffect(() => {
         if (!project) return;
         if (activeCommentsCount > prevCommentsCountRef.current) {
@@ -545,22 +537,18 @@ export function GalleryCommentsModal({
 
     return (
         <>
-            {/* A. Mobile View (< sm): Static Backdrop + Fixed-Height Sheet + Keyboard-Pinned Input */}
             <div className="sm:hidden fixed inset-0 z-50">
-                {/* Backdrop statis */}
                 <div
                     className="fixed inset-0 z-0 bg-black/60 touch-none cursor-pointer"
                     onClick={onClose}
                 />
 
-                {/* Modal Sheet dengan Tinggi & Posisi Atas Tetap (Tidak Ikut Bergerak) */}
                 <div
                     ref={mobileSheetCardRef}
                     className="fixed inset-x-0 z-10 w-full bg-white rounded-t-2xl flex flex-col overflow-hidden shadow-2xl transform-gpu overscroll-none"
                     style={{ top: '14vh', height: '86vh' }}
                     onClick={(e) => e.stopPropagation()}
                 >
-                    {/* Sheet Header (Pinned Top - ala Instagram) */}
                     <div className="flex items-center justify-between px-4 py-2.5 border-b border-neutral-100 shrink-0">
                         <div className="flex items-center gap-2 min-w-0">
                             <h3 className="text-sm font-bold text-neutral-900">
@@ -581,13 +569,11 @@ export function GalleryCommentsModal({
                         </button>
                     </div>
 
-                    {/* Scrollable Caption + Comments Thread (Hanya area ini yang scrollable vertikal) */}
                     <div
                         ref={mobileScrollRef}
                         className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-contain overscroll-x-none p-4 space-y-3"
                         style={{ paddingBottom: '80px' }}
                     >
-                        {/* Caption Karya Pembuat (seperti caption post di atas komentar Instagram) */}
                         <div className="pb-3 border-b border-neutral-100 space-y-1.5">
                             {activeAuthorProfileHref ? (
                                 <button
@@ -648,7 +634,6 @@ export function GalleryCommentsModal({
                     </div>
                 </div>
 
-                {/* Section Input Komentar Fixed Terpisah: Hanya bagian ini yang naik di atas keyboard */}
                 <div
                     ref={mobileInputOverlayRef}
                     className="fixed inset-x-0 top-0 z-20 flex flex-col justify-end pointer-events-none"
@@ -709,20 +694,16 @@ export function GalleryCommentsModal({
                 </div>
             </div>
 
-            {/* B. Desktop View (>= sm): Instagram Desktop 2-Column Split Modal */}
             <div className="hidden sm:flex fixed inset-0 z-50 items-center justify-center p-4 lg:p-6 animate-in fade-in duration-200">
-                {/* Dark Backdrop */}
                 <div
                     className="fixed inset-0 bg-black/75 backdrop-blur-xs cursor-pointer"
                     onClick={onClose}
                 />
 
-                {/* Split Modal Container */}
                 <div
                     className="relative z-10 w-full max-w-5xl lg:max-w-6xl h-[86vh] max-h-[780px] bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-row border border-neutral-200/90 animate-in zoom-in-95 duration-200"
                     onClick={(e) => e.stopPropagation()}
                 >
-                    {/* Left Column: Media Canvas (60%) */}
                     <div className="w-[58%] lg:w-[62%] bg-neutral-950 relative flex items-center justify-center overflow-hidden select-none group">
                         {activeModalImgUrl ? (
                             <div
@@ -738,7 +719,6 @@ export function GalleryCommentsModal({
                                     sizes="(max-width: 1200px) 60vw, 800px"
                                 />
 
-                                {/* Zoom / Lightbox Trigger */}
                                 <button
                                     type="button"
                                     onClick={(e) => {
@@ -751,7 +731,6 @@ export function GalleryCommentsModal({
                                     <Maximize2 className="w-4 h-4" />
                                 </button>
 
-                                {/* Double Tap Floating Heart */}
                                 {heartPopId === activeIdStr && (
                                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-30 animate-in zoom-in-50 fade-in duration-200">
                                         <div className="w-20 h-20 rounded-full bg-white/20 backdrop-blur-xs flex items-center justify-center shadow-xl">
@@ -767,7 +746,6 @@ export function GalleryCommentsModal({
                             </div>
                         )}
 
-                        {/* Bottom Floating Bar on Media: Technical Links & Subject */}
                         <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent p-4 flex items-center justify-between gap-3 z-20">
                             <div className="flex flex-wrap items-center gap-2">
                                 {getSafeExternalUrl(activePrimaryLink) && (
@@ -813,9 +791,7 @@ export function GalleryCommentsModal({
                         </div>
                     </div>
 
-                    {/* Right Column: Review & Comments Sidebar (40%) */}
                     <div className="w-[42%] lg:w-[38%] bg-white flex flex-col h-full border-l border-neutral-200/90">
-                        {/* Header: Student Info & Close Button */}
                         <div className="p-4 border-b border-neutral-100 flex items-center justify-between gap-3 shrink-0">
                             {activeAuthorProfileHref ? (
                                 <button
@@ -876,12 +852,10 @@ export function GalleryCommentsModal({
                             </button>
                         </div>
 
-                        {/* Scrollable Body: Description + Comments Thread */}
                         <div
                             ref={desktopScrollRef}
                             className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-4"
                         >
-                            {/* Project Header Info */}
                             <div className="space-y-1.5 pb-3 border-b border-neutral-100">
                                 <h3 className="font-bold text-neutral-900 text-base leading-snug">
                                     {project.title}
@@ -902,13 +876,10 @@ export function GalleryCommentsModal({
                                 )}
                             </div>
 
-                            {/* Comments & Review Thread */}
                             {renderCommentThread()}
                         </div>
 
-                        {/* Sticky Footer: Action Bar + Comment Form */}
                         <div className="p-3.5 border-t border-neutral-100 bg-white shrink-0 space-y-2.5">
-                            {/* Actions Row */}
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-3">
                                     <button
@@ -947,7 +918,6 @@ export function GalleryCommentsModal({
                                 </div>
                             </div>
 
-                            {/* Likes count & Date */}
                             <div className="space-y-0.5">
                                 <p className="text-[13px] font-bold text-neutral-900">
                                     {activeLikesCount > 0 ? `${activeLikesCount} suka` : 'Belum ada suka'}
@@ -959,7 +929,6 @@ export function GalleryCommentsModal({
                                 )}
                             </div>
 
-                            {/* Replying Banner */}
                             {replyingTo && (
                                 <div className="flex items-center justify-between bg-neutral-100 px-3 py-1.5 rounded-lg text-xs text-neutral-600 animate-in fade-in duration-150">
                                     <div className="flex items-center gap-1.5 truncate">
@@ -977,7 +946,6 @@ export function GalleryCommentsModal({
                                 </div>
                             )}
 
-                            {/* Comment Input */}
                             <form onSubmit={onAddComment} noValidate className="flex items-center gap-2 pt-1 border-t border-neutral-100">
                                 <div className="w-7 h-7 rounded-full overflow-hidden bg-neutral-200 relative shrink-0">
                                     <SafeAvatar src={currentUserAvatarSrc} name={currentUserAvatarName} alt="Profil" sizes="28px" />

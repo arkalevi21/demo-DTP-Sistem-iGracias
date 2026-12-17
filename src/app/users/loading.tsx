@@ -1,18 +1,15 @@
 export default function UsersLoading() {
     return (
         <div className="min-h-screen bg-neutral-50 p-3.5 sm:p-6 space-y-4 animate-pulse">
-            {/* Header skeleton */}
             <div className="h-8 w-48 max-w-full bg-neutral-200 rounded-lg" />
             <div className="h-4 w-72 max-w-full bg-neutral-100 rounded" />
 
-            {/* Search + filter bar */}
             <div className="flex flex-wrap sm:flex-nowrap gap-2 sm:gap-3 mt-4">
                 <div className="h-10 w-full sm:flex-1 bg-neutral-200 rounded-xl" />
                 <div className="h-10 w-28 sm:w-32 bg-neutral-200 rounded-xl" />
                 <div className="h-10 w-28 sm:w-32 bg-neutral-200 rounded-xl" />
             </div>
 
-            {/* Table skeleton */}
             <div className="bg-white rounded-2xl border border-neutral-100 overflow-hidden">
                 <div className="h-12 bg-neutral-50 border-b border-neutral-100" />
                 {Array.from({ length: 8 }).map((_, i) => (

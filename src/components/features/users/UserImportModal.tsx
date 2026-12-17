@@ -23,9 +23,6 @@ export interface UserImportModalProps {
     onExecuteImport: () => void;
 }
 
-/**
- * Bulk user Excel/CSV import dialog supporting students, internal teachers, and industry mentors.
- */
 export function UserImportModal({
     isOpen,
     isImporting,

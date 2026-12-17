@@ -75,7 +75,6 @@ export default function MaterialsPage() {
     const isTeacher = userRole === 'internal_mentor' || userRole === 'industry_mentor' || isAdmin;
     const defaultTeachingType: 'all' | 'Internal' | 'Industrial' = 'all';
 
-    // Data Master & State
     const [materials, setMaterials] = useState<Material[]>([]);
     const [subjects, setSubjects] = useState<SubjectDTO[]>([]);
     const [currentUser, setCurrentUser] = useState<(import('@/types').AppUserDTO & {
@@ -84,7 +83,6 @@ export default function MaterialsPage() {
     }) | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
-    // Filter Utama: Bidang, Jenis Materi (Rabu/Kamis), dan Pencarian
     const [selectedFilterSubject, setSelectedFilterSubject] = useState<string>('all');
     const [selectedTeachingType, setSelectedTeachingType] = useState<'all' | 'Internal' | 'Industrial'>(
         defaultTeachingType
@@ -92,7 +90,6 @@ export default function MaterialsPage() {
     const [searchQuery, setSearchQuery] = useState('');
     const [viewMode, setViewMode] = useState<'roadmap' | 'all'>('roadmap');
 
-    // Waktu (Bulan & Tahun aktif untuk tampilan sesi)
     const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
     const [selectedMonth, setSelectedMonth] = useState<number>(() => new Date().getMonth());
     const [isMonthDropdownOpen, setIsMonthDropdownOpen] = useState(false);
@@ -110,12 +107,10 @@ export default function MaterialsPage() {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, [isMonthDropdownOpen]);
 
-    // Drawer Form State (Slide-over Ringkas)
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [formError, setFormError] = useState<string | null>(null);
 
-    // Form Fields
     const [formSubjectId, setFormSubjectId] = useState('');
     const [formDate, setFormDate] = useState('');
     const [formTeachingType, setFormTeachingType] = useState<'Internal' | 'Industrial'>('Internal');
@@ -126,7 +121,6 @@ export default function MaterialsPage() {
         createEmptyAttachmentDraft('file'),
     ]);
 
-    // Modal Konfirmasi Hapus
     const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; id: string | null; title: string }>({
         isOpen: false,
         id: null,
@@ -134,7 +128,6 @@ export default function MaterialsPage() {
     });
     const [isDeleting, setIsDeleting] = useState(false);
 
-    // Toast Feedback
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
     const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -151,7 +144,6 @@ export default function MaterialsPage() {
         };
     }, []);
 
-    // Load Data Materi, Bidang & User Sesi
     const loadData = useCallback(async () => {
         setIsLoading(true);
         setLoadError(null);
@@ -215,7 +207,6 @@ export default function MaterialsPage() {
         }
     }, [loadData, isTeacher, userRole]);
 
-    // Deteksi bidang keahlian yang diajar oleh pengajar (Internal / Industri)
     const teacherBidang = useMemo(() => {
         if (isAdmin) return null;
 
@@ -227,7 +218,6 @@ export default function MaterialsPage() {
             ''
         ).trim();
 
-        // 1. Cari berdasarkan ID atau nama di daftar subjects
         const matched = subjects.find(
             (s) =>
                 (userBidangId && String(s.id) === userBidangId) ||
@@ -238,7 +228,6 @@ export default function MaterialsPage() {
 
         if (matched) return matched;
 
-        // 2. Jika ada nama atau ID tetapi tidak ada di daftar subjects, buat fallback
         if (userBidangName || userBidangId) {
             return {
                 id: userBidangId || (subjects[0]?.id ? String(subjects[0].id) : '1'),
@@ -247,12 +236,10 @@ export default function MaterialsPage() {
             };
         }
 
-        // 3. Fallback jika profil belum memiliki bidang yang terpetakan
         if (isStudent) return null;
         return subjects[0] || { id: '1', name: 'Bidang Keahlian DTP', code: 'DTP' };
     }, [currentUser, subjects, isAdmin, isStudent]);
 
-    // Sinkronisasi otomatis untuk pengajar: kunci bidang yang diajar
     useEffect(() => {
         if (!isAdmin && teacherBidang) {
             setSelectedFilterSubject(String(teacherBidang.id));
@@ -260,7 +247,6 @@ export default function MaterialsPage() {
         }
     }, [teacherBidang, isAdmin]);
 
-    // Sinkronisasi default tipe form input sesuai peran pengajar (tetap bisa lihat materi partner di filter)
     useEffect(() => {
         if (userRole === 'internal_mentor') {
             setFormTeachingType('Internal');
@@ -269,7 +255,6 @@ export default function MaterialsPage() {
         }
     }, [userRole]);
 
-    // Deteksi hari saat tanggal di form diubah (hanya Admin; pengajar tetap sesuai jalur Rabu/Kamis masing-masing)
     const handleDateChange = (dateVal: string) => {
         setFormDate(dateVal);
         if (!dateVal || !isAdmin) return;
@@ -281,7 +266,6 @@ export default function MaterialsPage() {
         }
     };
 
-    // Buka drawer formulir tambah materi
     const handleOpenAdd = (presetDate?: string, presetSubjectId?: string) => {
         setFormError(null);
         let targetSubject = presetSubjectId || (selectedFilterSubject !== 'all' ? selectedFilterSubject : (subjects[0]?.id || ''));
@@ -307,7 +291,6 @@ export default function MaterialsPage() {
         setFormError(null);
     };
 
-    // Simpan Materi Baru
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setFormError(null);
@@ -394,7 +377,6 @@ export default function MaterialsPage() {
         }
     };
 
-    // Hapus Materi
     const handleDelete = async () => {
         if (!deleteModal.id) return;
         setIsDeleting(true);
@@ -410,12 +392,9 @@ export default function MaterialsPage() {
         }
     };
 
-    // Filtered Materials (berdasarkan Bidang dan Kata Kunci Pencarian)
     const filteredMaterials = useMemo(() => {
         let list = materials;
 
-        // Filter Bidang Keahlian:
-        // Jika Pengajar (!isAdmin), otomatis dikunci ketat ke bidang yang dia ajar saja.
         if (!isAdmin && teacherBidang) {
             const targetId = String(teacherBidang.id);
             const targetName = teacherBidang.name.toLowerCase();
@@ -437,7 +416,6 @@ export default function MaterialsPage() {
             );
         }
 
-        // Filter Jenis Materi (Internal Rabu vs Industri Kamis)
         if (selectedTeachingType !== 'all') {
             list = list.filter((m) => {
                 const dayNum = parseLocalWeekday(m.date || m.tanggal_sesi);
@@ -447,7 +425,6 @@ export default function MaterialsPage() {
             });
         }
 
-        // Filter Kata Kunci Pencarian
         if (searchQuery.trim()) {
             const q = searchQuery.toLowerCase().trim();
             list = list.filter(
@@ -462,9 +439,7 @@ export default function MaterialsPage() {
         return list;
     }, [materials, selectedFilterSubject, selectedTeachingType, searchQuery, isAdmin, teacherBidang]);
 
-    // Deteksi hari aktif KBM (Rabu = 3, Kamis = 4) untuk filter bidang & jenis yang dipilih
     const activeDaysForFilter = useMemo((): number[] => {
-        // Prioritaskan filter hari yang dipilih user (berlaku untuk semua role termasuk internal & industri)
         if (selectedTeachingType === 'Internal') {
             return [3];
         }
@@ -472,12 +447,10 @@ export default function MaterialsPage() {
             return [4];
         }
 
-        // Filter 'Semua' pada Admin atau Pengajar (Internal/Industri) menampilkan slot Rabu dan Kamis
         if (isAdmin || userRole === 'internal_mentor' || userRole === 'industry_mentor') {
             return [3, 4];
         }
 
-        // Siswa dengan filter 'Semua': deteksi hari KBM dari materi bidangnya (default Rabu & Kamis)
         const targetBidang = !isAdmin && teacherBidang ? String(teacherBidang.id) : selectedFilterSubject;
         const bidangMaterials = materials.filter(
             (m) =>
@@ -502,13 +475,10 @@ export default function MaterialsPage() {
             }
         }
 
-        // Fallback jika belum ada data materi di bidang tersebut
         return [3, 4];
     }, [selectedFilterSubject, selectedTeachingType, materials, userRole, isAdmin, teacherBidang]);
 
-    // Generator Jadwal Sesi Kalender untuk Bulan Aktif (Menyesuaikan Hari Bidang)
     const monthlySessionSlots = useMemo(() => {
-        // Cari seluruh tanggal hari KBM aktif (Rabu/Kamis) pada bulan yang dipilih
         const dates: { dateStr: string; dayName: 'Rabu' | 'Kamis'; dayNum: number }[] = [];
         const d = new Date(selectedYear, selectedMonth, 1);
         while (d.getMonth() === selectedMonth) {
@@ -526,7 +496,6 @@ export default function MaterialsPage() {
             d.setDate(d.getDate() + 1);
         }
 
-        // Pasangkan dengan data materi yang ada
         const slots: SessionSlot[] = [];
         dates.forEach((dt, idx) => {
             const matchedMaterials = filteredMaterials.filter((m) => {
@@ -546,7 +515,6 @@ export default function MaterialsPage() {
         return slots;
     }, [selectedYear, selectedMonth, filteredMaterials, activeDaysForFilter]);
 
-    // Navigasi Bulan
     const handlePrevMonth = () => {
         if (viewMode === 'all') {
             setViewMode('roadmap');
@@ -613,7 +581,6 @@ export default function MaterialsPage() {
 
     return (
         <div className="w-full max-w-[1680px] mx-auto space-y-4 pb-28 md:pb-16">
-            {/* Toast Feedback Notification */}
             <Toast
                 message={toast?.message ?? null}
                 variant={toast?.type}
@@ -638,7 +605,6 @@ export default function MaterialsPage() {
                 </FormNotice>
             )}
 
-            {/* Header Desktop (di mobile judul tampil di app bar, tombol Tambah Materi berupa FAB di kanan bawah) */}
             <div className="hidden md:flex items-center justify-between gap-4 pt-1">
                 <div>
                     <div className="flex items-center gap-2.5 flex-wrap">
@@ -677,7 +643,6 @@ export default function MaterialsPage() {
                 </div>
             </div>
 
-            {/* TOOLBAR KONTROL RINGKAS (Search + Pemilih Bulan + Bidang Admin) */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pb-3 border-b border-neutral-200/80">
                 <div className="relative flex-1 min-w-0 md:max-w-sm">
                     <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 md:w-3.5 md:h-3.5 text-neutral-400 pointer-events-none" />
@@ -724,7 +689,6 @@ export default function MaterialsPage() {
                         </select>
                     )}
 
-                    {/* Unified Month Stepper + Dropdown */}
                     <div className="flex items-center gap-2.5">
                         <div ref={monthPickerRef} className="relative inline-flex items-center">
                             <div className="inline-flex items-center bg-white border border-neutral-200 rounded-xl p-0.5 shadow-2xs h-11 md:h-9">
@@ -824,7 +788,6 @@ export default function MaterialsPage() {
                 </div>
             </div>
 
-            {/* Filter Lintas Hari (Rabu ↔ Kamis) */}
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                     {[
@@ -849,7 +812,6 @@ export default function MaterialsPage() {
                 </div>
             </div>
 
-            {/* KONTEN UTAMA (Opsi 1: Flat Timeline List tanpa Card) */}
             <div className="pt-0.5">
                 <MaterialTimelineView
                     isLoading={isLoading}
@@ -873,7 +835,6 @@ export default function MaterialsPage() {
                 />
             </div>
 
-            {/* SLIDE-OVER DRAWER FORMULIR TAMBAH MATERI */}
             <MaterialFormDrawer
                 isOpen={isDrawerOpen}
                 isAdmin={isAdmin}
@@ -901,7 +862,6 @@ export default function MaterialsPage() {
                 onSubmit={handleSubmit}
             />
 
-            {/* MODAL KONFIRMASI HAPUS MATERI */}
             <MaterialDeleteModal
                 isOpen={deleteModal.isOpen}
                 title={deleteModal.title}
@@ -910,7 +870,6 @@ export default function MaterialsPage() {
                 onConfirm={handleDelete}
             />
 
-            {/* FLOATING ACTION BUTTON (FAB) TAMBAH MATERI DI MOBILE (Admin & Pengajar, di atas bottom dock) */}
             {isTeacher && !isDrawerOpen && (
                 <button
                     type="button"

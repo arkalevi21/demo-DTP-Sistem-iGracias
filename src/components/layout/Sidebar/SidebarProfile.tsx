@@ -69,10 +69,8 @@ export default function SidebarProfile({ user }: SidebarProfileProps) {
 
     return (
         <div className="border-t border-neutral-200/90 bg-neutral-50/50 p-3 shrink-0">
-            {/* User Profile Card */}
             <div className="bg-white border border-neutral-200/80 rounded-2xl p-2.5 shadow-2xs hover:border-neutral-300 transition-all">
                 <div className="flex items-center gap-2.5">
-                    {/* Avatar with Online Status Indicator */}
                     <div className="relative h-9 w-9 rounded-full overflow-hidden shrink-0 border border-neutral-200/80 bg-neutral-100">
                         <Image
                             src={avatarUrl}
@@ -84,7 +82,6 @@ export default function SidebarProfile({ user }: SidebarProfileProps) {
                         <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
                     </div>
 
-                    {/* Name & Role */}
                     <div className="flex-1 min-w-0">
                         <p className="text-xs font-bold text-neutral-900 truncate">
                             {profile.name}
@@ -96,7 +93,6 @@ export default function SidebarProfile({ user }: SidebarProfileProps) {
                         </div>
                     </div>
 
-                    {/* Actions: Settings & Logout */}
                     <div className="flex items-center gap-1 shrink-0">
                         <Link
                             href="/settings"
@@ -116,7 +112,6 @@ export default function SidebarProfile({ user }: SidebarProfileProps) {
                 </div>
             </div>
 
-            {/* School Footer Branding */}
             <div className="flex items-center justify-center px-2 pt-2 text-[10px] text-neutral-400 font-mono">
                 <span className="flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#D6001C]" />

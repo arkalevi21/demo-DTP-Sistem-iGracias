@@ -70,13 +70,11 @@ export default function PrestasiPage() {
     const [selectedBidang, setSelectedBidang] = useState('all');
     const [previewCert, setPreviewCert] = useState<{ title: string; siswa: string; url: string } | null>(null);
 
-    // Modal state for Input / Klaim Prestasi
     const [showClaimModal, setShowClaimModal] = useState(false);
     const [prestasiForm, setPrestasiForm] = useState<PrestasiFormData>(initialPrestasiForm);
     const [formError, setFormError] = useState<string | null>(null);
     const [isSaving, setIsSaving] = useState(false);
 
-    // Modal state for Delete
     const [deleteModal, setDeleteModal] = useState<{
         isOpen: boolean;
         id?: string;
@@ -84,7 +82,6 @@ export default function PrestasiPage() {
     }>({ isOpen: false });
     const [isDeleting, setIsDeleting] = useState(false);
 
-    // Toast state
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
     const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -149,7 +146,6 @@ export default function PrestasiPage() {
         [prestasiList, bidangMap]
     );
 
-    // Filtered Prestasi Items
     const filteredPrestasi = useMemo(() => {
         return prestasiList.filter((item) => {
             const bidangLabel = resolveBidangName(item.siswa_bidang_id, item.siswa_bidang_name);
@@ -174,7 +170,6 @@ export default function PrestasiPage() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [prestasiList, searchQuery, selectedTingkat, selectedBidang, bidangMap]);
 
-    // Metrics Calculation
     const totalClaims = prestasiList.length;
     const juaraSatuCount = prestasiList.filter((p) => {
         const c = (p.capaian_prestasi || p.capaian || '').toLowerCase();
@@ -185,7 +180,6 @@ export default function PrestasiPage() {
         return t.includes('nasional') || t.includes('inter');
     }).length;
 
-    // Handle Submit Klaim Prestasi
     const handleSavePrestasi = async (e: React.FormEvent) => {
         e.preventDefault();
         setFormError(null);
@@ -271,7 +265,6 @@ export default function PrestasiPage() {
         }
     };
 
-    // Handle Delete Prestasi
     const handleConfirmDelete = async () => {
         if (!deleteModal.id) return;
         try {
@@ -341,7 +334,6 @@ export default function PrestasiPage() {
 
     return (
         <div className="w-full max-w-[1680px] mx-auto pb-16">
-            {/* Toast Notification */}
             <Toast
                 message={toast?.message ?? null}
                 variant={toast?.type}
@@ -367,7 +359,6 @@ export default function PrestasiPage() {
                 </FormNotice>
             )}
 
-            {/* Header: Clean & Integrated (judul disembunyikan di mobile karena tampil di app bar) */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pt-0.5 sm:pt-1 pb-1.5 sm:pb-3">
                 <div className="hidden md:block">
                     <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-neutral-900 tracking-tight">
@@ -418,7 +409,6 @@ export default function PrestasiPage() {
                 </div>
             </div>
 
-            {/* Edge-to-Edge Flat Seamless Metric Strip (Ultra Compact on Mobile: 1 Baris Horizontal, Divide-X) */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-2 sm:py-3.5 mt-1 sm:mt-1.5 !mb-0 select-none">
                 <div className="grid grid-cols-3 divide-x divide-neutral-200">
                     <div className="px-2 sm:px-4 first:pl-0">
@@ -480,7 +470,6 @@ export default function PrestasiPage() {
                 </div>
             </div>
 
-            {/* Ringkasan Rekap per Tingkat & Bidang (Interaktif sebagai Quick Filter) */}
             {prestasiList.length > 0 && (levelSummaries.length > 0 || bidangSummaries.length > 0) && (
                 <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2 border-b border-neutral-200/80 bg-neutral-50/70 space-y-1.5 !mt-0">
                     {levelSummaries.length > 0 && (
@@ -553,9 +542,7 @@ export default function PrestasiPage() {
                 </div>
             )}
 
-            {/* -- SEARCH & FILTER BAR: Flush Edge-to-Edge (Sama seperti Menu Lain, Nempel dengan Metrik di atasnya) -- */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 border-b border-neutral-200/80 bg-white flex items-stretch justify-between !mt-0">
-                {/* Left: Input Pencarian Luas & Lapang */}
                 <div className="relative flex-1 min-w-0 flex items-center pl-3.5 sm:pl-6 lg:pl-7 2xl:pl-9 pr-2 sm:pr-3 py-2 sm:py-2.5">
                     <Search className="h-3.5 w-3.5 text-neutral-400 shrink-0 pointer-events-none" />
                     <input
@@ -581,7 +568,6 @@ export default function PrestasiPage() {
                     )}
                 </div>
 
-                {/* 1. WIDE DESKTOP ONLY (xl+): Seamless Integrated Tabs Filter */}
                 <div className="hidden xl:flex items-stretch border-l border-neutral-200/80 shrink-0">
                     {[
                         { key: 'all', label: 'Semua Tingkat' },
@@ -610,7 +596,6 @@ export default function PrestasiPage() {
                     })}
                 </div>
 
-                {/* 2. MOBILE & TABLET (0px–1279px): Native Dropdown Filter agar Search tetap lega */}
                 <div className="flex xl:hidden items-center border-l border-neutral-200/80 px-2 shrink-0">
                     <select
                         value={selectedTingkat}
@@ -627,7 +612,6 @@ export default function PrestasiPage() {
                 </div>
             </div>
 
-            {/* -- CONTENT: Tanpa Bentuk Card Box (Sama seperti Menu Pengguna & Laporan) -- */}
             {filteredPrestasi.length === 0 ? (
                 <div className="py-12">
                     <EmptyState
@@ -642,7 +626,6 @@ export default function PrestasiPage() {
                 </div>
             ) : (
                 <>
-                    {/* -- DESKTOP TABLE: Edge-to-Edge Flush, Tanpa Bentuk Card Box -- */}
                     <div className="-mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 hidden md:block overflow-x-auto !mt-0">
                         <table className="w-full min-w-[860px] text-left border-collapse">
                             <thead className="bg-neutral-50/70 border-b border-neutral-200/80 text-[11px] font-bold text-neutral-500 uppercase tracking-wider select-none">
@@ -669,7 +652,6 @@ export default function PrestasiPage() {
 
                                     return (
                                         <tr key={pr.id_riwayat || pr.id} className="hover:bg-neutral-50/60 transition-colors">
-                                            {/* Kolom Siswa */}
                                             <td className="py-3.5 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 align-middle">
                                                 <div>
                                                     <p className="font-bold text-neutral-900 text-xs truncate">
@@ -685,21 +667,18 @@ export default function PrestasiPage() {
                                                 </div>
                                             </td>
 
-                                            {/* Kolom Kompetisi */}
                                             <td className="py-3.5 px-3 align-middle max-w-xs">
                                                 <p className="font-semibold text-neutral-900 truncate">
                                                     {pr.nama_lomba_kustom || pr.nama_lomba}
                                                 </p>
                                             </td>
 
-                                            {/* Kolom Tingkat */}
                                             <td className="py-3.5 px-3 align-middle whitespace-nowrap">
                                                 <span className="text-xs font-medium text-neutral-700 whitespace-nowrap">
                                                     {formatTingkatLabel(pr.tingkat_lomba || pr.tingkat)}
                                                 </span>
                                             </td>
 
-                                            {/* Kolom Capaian Prestasi: Clean Dot + Dark Font */}
                                             <td className="py-3.5 px-3 align-middle whitespace-nowrap">
                                                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap">
                                                     <span
@@ -714,7 +693,6 @@ export default function PrestasiPage() {
                                                 </span>
                                             </td>
 
-                                            {/* Kolom Bukti Sertifikat */}
                                             <td className="py-3.5 px-3 align-middle text-center whitespace-nowrap">
                                                 {(() => {
                                                     const certUrl = pr.file_sertifikat || pr.bukti_sertifikat;
@@ -758,7 +736,6 @@ export default function PrestasiPage() {
                                                 })()}
                                             </td>
 
-                                            {/* Kolom Tanggal Unggah */}
                                             <td className="py-3.5 px-3 align-middle text-neutral-500 font-mono text-[11px] whitespace-nowrap">
                                                 {pr.created_at
                                                     ? new Date(pr.created_at).toLocaleDateString('id-ID', {
@@ -769,7 +746,6 @@ export default function PrestasiPage() {
                                                     : '—'}
                                             </td>
 
-                                            {/* Kolom Aksi */}
                                             {(isAdmin || isStudent) && (
                                                 <td className="py-3.5 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 align-middle text-right whitespace-nowrap">
                                                     {(isAdmin || (isStudent && currentUserId && String(pr.siswa_id || '') === currentUserId)) && (
@@ -798,7 +774,6 @@ export default function PrestasiPage() {
                         </table>
                     </div>
 
-                    {/* -- MOBILE LIST: Edge-to-Edge List -- */}
                     <div className="-mx-3.5 sm:-mx-6 block md:hidden divide-y divide-neutral-200/70 bg-white border-b border-neutral-200/80 !mt-0">
                         {filteredPrestasi.map((pr) => {
                             const isJuara1 =
@@ -874,7 +849,6 @@ export default function PrestasiPage() {
                                         )}
                                     </div>
 
-                                    {/* Mobile Proof Bar */}
                                     <div className="flex items-center justify-between gap-2 pl-11 pt-0.5">
                                         <span className="text-[10px] text-neutral-400 font-mono">
                                             {pr.created_at
@@ -926,7 +900,6 @@ export default function PrestasiPage() {
                 </>
             )}
 
-            {/* Modal Klaim / Input Prestasi */}
             {showClaimModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-3.5 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200 overflow-hidden">
                     <div className="bg-white rounded-2xl max-w-lg w-full max-h-[86vh] overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none p-4 sm:p-6 shadow-2xl border border-neutral-200 animate-in zoom-in-95 duration-150">
@@ -955,8 +928,6 @@ export default function PrestasiPage() {
                         )}
 
                         <form onSubmit={handleSavePrestasi} noValidate className="space-y-3.5 text-xs">
-                            {/* Pilihan Siswa (Khusus Admin) */}
-                            {/* Nama Kompetisi */}
                             <div>
                                 <label className="font-semibold text-neutral-700 block mb-1">
                                     Nama Kompetisi / Kejuaraan <span className="text-[#D6001C]">*</span>
@@ -979,7 +950,6 @@ export default function PrestasiPage() {
                                 />
                             </div>
 
-                            {/* Tingkat & Capaian */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label className="font-semibold text-neutral-700 block mb-1">
@@ -1022,7 +992,6 @@ export default function PrestasiPage() {
                                 </div>
                             </div>
 
-                            {/* Berkas Sertifikat File / URL */}
                             <div>
                                 <label className="font-semibold text-neutral-700 block mb-1">
                                     Berkas Sertifikat (Unggah Berkas / Tautan Cloud)
@@ -1111,7 +1080,6 @@ export default function PrestasiPage() {
                                 </div>
                             </div>
 
-                            {/* Submit Buttons */}
                             <div className="pt-3 border-t border-neutral-100 flex items-center justify-end gap-2">
                                 <button
                                     type="button"
@@ -1134,7 +1102,6 @@ export default function PrestasiPage() {
                 </div>
             )}
 
-            {/* Modal Konfirmasi Hapus Prestasi */}
             {deleteModal.isOpen && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-2xs animate-in fade-in duration-150 cursor-pointer"
@@ -1189,7 +1156,6 @@ export default function PrestasiPage() {
                 </div>
             )}
 
-            {/* Modal Preview Gambar Bukti Sertifikat */}
             {previewCert && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150 cursor-pointer"

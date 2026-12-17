@@ -66,7 +66,6 @@ export const attendanceService = {
                     };
                 });
             } catch {
-                // fallback
             }
         }
 
@@ -80,7 +79,6 @@ export const attendanceService = {
                     }
                     return parsed;
                 } catch {
-                    // abaikan error parse
                 }
             }
         }

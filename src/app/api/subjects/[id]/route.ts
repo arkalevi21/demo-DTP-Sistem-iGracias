@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { demoApiStore } from '@/lib/demoApiStore';
 import { guardLocalApiRoute } from '@/lib/apiDemoGuard';
 
-// PUT /api/subjects/[id]
 export async function PUT(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
@@ -31,7 +30,6 @@ export async function PUT(
                 ? body.deskripsi.trim()
                 : '';
 
-        // AF2.2 (Form Tambah/Edit Kosong): Nama Bidang wajib diisi
         if (!name) {
             return NextResponse.json(
                 {
@@ -43,7 +41,6 @@ export async function PUT(
             );
         }
 
-        // AF2.3 (Nama Duplikat): Jika Nama Bidang sudah ada
         const isDuplicateInStore = demoApiStore.subjects.some(
             (s) => s.id !== id && !s.deleted_at && s.name.toLowerCase() === name.toLowerCase()
         );
@@ -91,7 +88,6 @@ export async function PUT(
     }
 }
 
-// POST /api/subjects/[id] -> Restore (AF2.6)
 export async function POST(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
@@ -110,7 +106,6 @@ export async function POST(
     });
 }
 
-// DELETE /api/subjects/[id] -> Soft Delete Bidang (AF2.5)
 export async function DELETE(
     request: Request,
     { params }: { params: Promise<{ id: string }> }

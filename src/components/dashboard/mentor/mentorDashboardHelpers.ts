@@ -30,9 +30,6 @@ export interface PrioritizedStudentItem {
     reason: string;
 }
 
-/**
- * Memastikan data materi, jurnal, atau siswa benar-benar milik bidang mentor yang bersangkutan.
- */
 export function matchesMentorBidang(
     itemBidangId?: string | number | null,
     itemSubject?: string | null,
@@ -48,9 +45,6 @@ export function matchesMentorBidang(
     return !mentorBidangId && !mentorBidangName;
 }
 
-/**
- * Menghasilkan daftar slot pertemuan (Rabu = 3, Kamis = 4) pada bulan aktif dengan filter bidang yang ketat.
- */
 export function getMonthlyWeekdaySlots(params: {
     year: number;
     month: number;
@@ -121,9 +115,6 @@ export function getMonthlyWeekdaySlots(params: {
     return slots;
 }
 
-/**
- * Menghitung ketuntasan belajar kelas dari asesmen jurnal, catatan siswa, dan pemetaan talenta.
- */
 export function computeClassComprehension(
     journals: JournalEntry[],
     mentorStudents: Student[],
@@ -187,9 +178,6 @@ export function computeClassComprehension(
     };
 }
 
-/**
- * Mengurutkan siswa bimbingan berdasarkan prioritas pendampingan (kehadiran rendah, kendala logbook/jurnal, atau kategori slow).
- */
 export function prioritizeStudentsForMentor(students: Student[]): PrioritizedStudentItem[] {
     const items: PrioritizedStudentItem[] = students.map((student) => {
         const redJournal = student.journal?.red || 0;
@@ -307,10 +295,6 @@ export function formatJournalDateId(journal?: JournalEntry | null): string {
     }
 }
 
-/**
- * Mencari jurnal pertemuan partner lintas hari (Rabu <-> Kamis) paling terbaru pada bidang yang sama.
- * Memprioritaskan sesi selesai yang sudah memiliki catatan/rekomendasi serta peran partner yang eksplisit.
- */
 export function findLatestPartnerJournal(params: {
     journals: JournalEntry[];
     isIndustryMentor: boolean;
@@ -396,9 +380,6 @@ export interface MentorTodoItem {
     severity: 'urgent' | 'warning' | 'info';
 }
 
-/**
- * Menghitung ringkasan agregat tingkat kehadiran siswa binaan dalam satu bidang.
- */
 export function computeMentorAttendanceSummary(students: Student[]): MentorAttendanceSummary {
     const measured = students.filter((s) => typeof s.attendance === 'number' && !Number.isNaN(s.attendance));
     const avgPercent =
@@ -414,9 +395,6 @@ export function computeMentorAttendanceSummary(students: Student[]): MentorAtten
     };
 }
 
-/**
- * Menyusun daftar To Do List pengajar (jurnal belum terisi, materi belum siap, siswa perlu perhatian).
- */
 export function buildMentorTodoItems(params: {
     slots: TeachingSlot[];
     todayIso: string;

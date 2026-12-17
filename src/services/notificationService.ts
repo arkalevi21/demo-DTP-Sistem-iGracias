@@ -46,7 +46,6 @@ function saveReadIds(ids: Set<string>): void {
         localStorage.setItem(getReadStorageKey(), JSON.stringify(trimmed));
         window.dispatchEvent(new Event(NOTIFICATIONS_UPDATED_EVENT));
     } catch {
-        // abaikan quota error
     }
 }
 
@@ -86,9 +85,6 @@ function resolveDateGroup(rawDate?: string | null): { dateGroup: string; timeLab
     return { dateGroup: 'Terbaru', timeLabel: isoDate };
 }
 
-/**
- * Mengumpulkan notifikasi real sesuai peran pengguna dari data jurnal, payroll, lomba, materi, dan logbook.
- */
 export async function fetchRoleNotifications(role: UserRole): Promise<DtpNotificationItem[]> {
     if (typeof window === 'undefined' || !authStorage.getToken()) {
         return [];
@@ -115,7 +111,6 @@ export async function fetchRoleNotifications(role: UserRole): Promise<DtpNotific
             : Promise.resolve([] as LogbookEntryDTO[]),
     ]);
 
-    // 1. Sanggahan & Status Payroll Real
     const currentUserId = currentUser?.id ? String(currentUser.id) : '';
     const currentMentorBidangId = currentUser?.bidang_id ? String(currentUser.bidang_id) : '';
 
@@ -160,7 +155,6 @@ export async function fetchRoleNotifications(role: UserRole): Promise<DtpNotific
         }
     }
 
-    // 2. Aktivitas Jurnal Mengajar Real
     const scopedJournals =
         role === 'admin'
             ? journals
@@ -186,7 +180,6 @@ export async function fetchRoleNotifications(role: UserRole): Promise<DtpNotific
         });
     }
 
-    // 3. Materi & Pengingat Logbook untuk Siswa
     if (role === 'student') {
         const hasTodayLogbook = logbooks.some((lb) => {
             const d = String(lb.tanggal || lb.tanggal_kegiatan || lb.created_at || '').split('T')[0];
@@ -223,7 +216,6 @@ export async function fetchRoleNotifications(role: UserRole): Promise<DtpNotific
         }
     }
 
-    // 4. Info Lomba Aktif (Semua Role)
     const nowMs = Date.now();
     const activeCompetitions = competitions.filter((c) => {
         const raw = c.deadline || c.tanggal_deadline;

@@ -23,9 +23,6 @@ interface AttendanceRekapTableProps {
     onSelectStudent: (student: FormattedStudentAttendance) => void;
 }
 
-/**
- * Tabel matriks presensi siswa (desktop) dan daftar ringkas (mobile) untuk admin & pengajar.
- */
 export function AttendanceRekapTable({
     filtered,
     activeMonth,
@@ -46,7 +43,6 @@ export function AttendanceRekapTable({
 
     return (
         <>
-            {/* MOBILE & TABLET VIEW: Dense Single-Row List (Edge-to-Edge) */}
             <div className="block lg:hidden divide-y divide-neutral-100 border-b border-neutral-200/80 bg-white -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 !mt-0">
                 {filtered.map((student) => {
                     const isLowAttendance = student.percent !== null && student.percent < 75;
@@ -119,7 +115,6 @@ export function AttendanceRekapTable({
                 })}
             </div>
 
-            {/* DESKTOP VIEW: High-Precision Enterprise Matrix Table (Edge-to-Edge without boxed card) */}
             <div className="hidden lg:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
                 <table className="w-full text-left border-collapse text-xs">
                     <thead>
@@ -163,7 +158,6 @@ export function AttendanceRekapTable({
                                         (pendingCount > 0 || isLowAttendance) && 'border-l-2 border-l-[#D6001C]'
                                     )}
                                 >
-                                    {/* Nama Siswa & Identitas */}
                                     <td className="py-3 pl-3.5 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 align-middle">
                                         <div className="flex items-center gap-2.5">
                                             <Image
@@ -195,14 +189,12 @@ export function AttendanceRekapTable({
                                         </div>
                                     </td>
 
-                                    {/* 1 Siswa = 1 Bidang Keahlian */}
                                     <td className="py-3 px-3 align-middle">
                                         <span className="text-xs text-neutral-700 truncate block max-w-[170px]" title={student.subject}>
                                             {student.subject}
                                         </span>
                                     </td>
 
-                                    {/* Sesi 1..4 (Bulanan) atau Rincian H/I/S/A (Kumulatif Semester) */}
                                     {periodMode === 'semester' ? (
                                         <>
                                             <td className="py-3 px-2 text-center align-middle font-mono text-xs font-bold text-emerald-700">
@@ -250,7 +242,6 @@ export function AttendanceRekapTable({
                                         })
                                     )}
 
-                                    {/* Rekap Sesi Hadir */}
                                     <td className="py-3 px-3 text-center align-middle font-mono text-xs font-semibold text-neutral-900">
                                         {student.totalSessionsConducted > 0 ? (
                                             <span>{student.stats.hadir}/{student.totalSessionsConducted}</span>
@@ -259,7 +250,6 @@ export function AttendanceRekapTable({
                                         )}
                                     </td>
 
-                                    {/* Disiplin Progress & Percentage */}
                                     <td className="py-3 px-3 align-middle">
                                         {student.percent !== null ? (
                                             <div className="w-full max-w-[110px] space-y-1">
@@ -288,7 +278,6 @@ export function AttendanceRekapTable({
                                         )}
                                     </td>
 
-                                    {/* Aksi Detail Drawer / Tanggapi Koreksi */}
                                     <td className="py-3 pr-3.5 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-center align-middle">
                                         {pendingCount > 0 ? (
                                             <button

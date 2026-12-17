@@ -120,9 +120,6 @@ export function canRoleAccessPath(role: UserRole, pathname: string): { allowed: 
     };
 }
 
-/**
- * Cek apakah rute `/portfolio/...` yang sedang dibuka merupakan profil milik pengguna sendiri.
- */
 export function isOwnPortfolioPath(pathname: string, currentUserId?: string): boolean {
     if (pathname === '/portfolio') return true;
     if (!pathname.startsWith('/portfolio/') || !currentUserId) return false;
@@ -130,10 +127,6 @@ export function isOwnPortfolioPath(pathname: string, currentUserId?: string): bo
     return Boolean(viewedId && viewedId === String(currentUserId));
 }
 
-/**
- * Penentu status aktif item menu di sidebar & navigasi mobile.
- * Mengarahkan `/portfolio/[idSiswaLain]` agar menyorot menu Galeri, bukan Portofolio Saya.
- */
 export function isMenuItemActive(
     pathname: string | null | undefined,
     itemHref: string,

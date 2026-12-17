@@ -79,10 +79,6 @@ function isTabActive(pathname: string, tab: DockTabItem, currentUserId?: string)
     return pathname === tab.href || pathname.startsWith(`${tab.href}/`);
 }
 
-/**
- * Navigasi dock bawah bergaya aplikasi native (MyTelU) untuk Admin, Pengajar, dan Siswa:
- * 4 slot prioritas tertinggi sesuai peran + menu Lainnya (sheet modul lengkap + Profil & Keluar).
- */
 export function AdminMobileBottomDock({ role }: { role?: UserRole }) {
     const pathname = usePathname();
     const router = useRouter();
@@ -141,7 +137,6 @@ export function AdminMobileBottomDock({ role }: { role?: UserRole }) {
 
     return (
         <>
-            {/* Menu Semua Fitur (Lainnya) */}
             {isSheetOpen && (
                 <div
                     className="md:hidden fixed inset-0 z-40 flex items-end justify-center p-3 bg-black/55 animate-in fade-in duration-150 overflow-hidden"
@@ -257,7 +252,6 @@ export function AdminMobileBottomDock({ role }: { role?: UserRole }) {
                 </div>
             )}
 
-            {/* Floating Bottom Bar: 5 Slot Prioritas Tertinggi */}
             <nav
                 aria-label={`Navigasi Cepat Mobile ${roleShortLabel}`}
                 className="md:hidden fixed bottom-3 left-3.5 right-3.5 z-30 bg-white border border-neutral-200/90 rounded-2xl shadow-lg px-1.5 py-1.5"

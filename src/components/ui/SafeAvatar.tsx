@@ -12,9 +12,6 @@ interface SafeAvatarProps {
     sizes?: string;
 }
 
-/**
- * Menampilkan foto profil dengan bypass proxy untuk URL storage dan fallback otomatis jika berkas gagal dimuat.
- */
 export function SafeAvatar({
     src,
     name = 'User',

@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { demoApiStore, DemoSubjectStoreItem } from '@/lib/demoApiStore';
 import { guardLocalApiRoute } from '@/lib/apiDemoGuard';
 
-// GET /api/subjects
 export async function GET(request: Request) {
     const blocked = guardLocalApiRoute(request, { requireAuth: true });
     if (blocked) return blocked;
@@ -14,7 +13,6 @@ export async function GET(request: Request) {
     });
 }
 
-// POST /api/subjects
 export async function POST(request: Request) {
     const blocked = guardLocalApiRoute(request, { requireAdmin: true });
     if (blocked) return blocked;

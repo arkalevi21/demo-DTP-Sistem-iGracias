@@ -3,7 +3,6 @@ import { demoApiStore, DemoUserStoreItem } from '@/lib/demoApiStore';
 import { parseSpreadsheetBuffer } from '@/utils/excelExport';
 import { guardLocalApiRoute } from '@/lib/apiDemoGuard';
 
-// POST /api/users/import (Mendukung .xlsx, .xls, dan .csv)
 export async function POST(request: Request) {
     const blocked = guardLocalApiRoute(request, { requireAdmin: true });
     if (blocked) return blocked;

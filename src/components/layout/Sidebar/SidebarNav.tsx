@@ -27,7 +27,6 @@ export default function SidebarNav({ menus, onItemClick }: SidebarNavProps) {
     const pathname = usePathname();
     const currentUserId = useSyncExternalStore(subscribeStorage, getCurrentUserIdSnapshot, () => '');
 
-    // Group menus logically by their assigned section
     const groupedMenus = useMemo(() => {
         const groups: { [key: string]: MenuItem[] } = {};
         menus.forEach((item) => {
@@ -56,7 +55,6 @@ export default function SidebarNav({ menus, onItemClick }: SidebarNavProps) {
                             : 'text-neutral-600 hover:bg-neutral-100/80 hover:text-neutral-900'
                     )}
                 >
-                    {/* Active Accent Indicator */}
                     {isActive && (
                         <span className="absolute -left-3 top-1/2 -translate-y-1/2 w-1.5 h-5 rounded-r-full bg-[#A30015]" />
                     )}

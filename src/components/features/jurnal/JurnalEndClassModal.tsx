@@ -15,9 +15,6 @@ interface JurnalEndClassModalProps {
     onConfirm: (target: 'dashboard' | 'asesmen') => void;
 }
 
-/**
- * Dialog konfirmasi akhir sesi KBM dan transisi opsional ke Jurnal Asesmen.
- */
 export function JurnalEndClassModal({
     isOpen,
     materiList,

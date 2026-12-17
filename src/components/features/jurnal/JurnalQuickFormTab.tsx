@@ -83,9 +83,6 @@ interface JurnalQuickFormTabProps {
     onNoteBlur: (sid: string) => void;
 }
 
-/**
- * Tab Quick Journal untuk Check-In kelas, catatan KBM harian, lampiran foto, dan checklist presensi siswa.
- */
 export function JurnalQuickFormTab({
     sesiStatus,
     justCompletedSession,
@@ -146,7 +143,6 @@ export function JurnalQuickFormTab({
 
     return (
         <div className="space-y-4">
-            {/* SINERGI LINTAS HARI (RABU <-> KAMIS): CATATAN PERTEMUAN PARTNER SEBELUMNYA (Hanya tampil bila sudah ada catatan) */}
             {partnerLatestJournal && (
             <div className="-mx-3.5 sm:mx-0 bg-white border-y sm:border border-neutral-200/90 sm:rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-neutral-100">
@@ -201,7 +197,6 @@ export function JurnalQuickFormTab({
             </div>
             )}
 
-            {/* KONDISI 1: SESI HARI INI TELAH SELESAI & TERKUNCI */}
             {(sesiStatus.is_completed_today || justCompletedSession) && (
                 <div className="bg-white rounded-2xl border border-neutral-200/90 shadow-2xs p-5 sm:p-8 text-center max-w-xl mx-auto space-y-4">
                     <div className="w-12 h-12 rounded-2xl bg-neutral-100 mx-auto flex items-center justify-center text-neutral-800 border border-neutral-200">
@@ -256,7 +251,6 @@ export function JurnalQuickFormTab({
                 </div>
             )}
 
-            {/* KONDISI 2: SEBELUM CHECK-IN (Bukan Hari Mengajar / Belum Jam / Siap Mulai) */}
             {!sesiStatus.is_active && !sesiStatus.is_completed_today && !justCompletedSession && (
                 <div className="bg-white rounded-2xl border border-neutral-200/90 shadow-2xs p-5 sm:p-8 text-center max-w-xl mx-auto space-y-4">
                     {isNotTeachingDay ? (
@@ -349,7 +343,6 @@ export function JurnalQuickFormTab({
                                 </h2>
                             </div>
 
-                            {/* Ringkasan Modul Terjadwal dari Kelola Materi */}
                             <div className="max-w-md mx-auto p-3.5 bg-neutral-50 rounded-xl border border-neutral-200/90 text-left space-y-2">
                                 <div className="flex items-center justify-between text-xs">
                                     <span className="text-neutral-500">Tanggal:</span>
@@ -389,10 +382,8 @@ export function JurnalQuickFormTab({
                 </div>
             )}
 
-            {/* KONDISI 3: SESI KBM AKTIF (FORM QUICK JOURNAL) */}
             {sesiStatus.is_active && (
                 <div className="space-y-3.5">
-                    {/* Bar Informasi Sesi Aktif + Nama Pengajar Otomatis */}
                     <div className="p-3 sm:px-4 bg-neutral-900 text-white rounded-xl flex flex-wrap items-center justify-between gap-2.5 shadow-2xs">
                         <div className="flex items-center gap-2.5 min-w-0">
                             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
@@ -432,7 +423,6 @@ export function JurnalQuickFormTab({
                         </div>
                     </div>
 
-                    {/* Modul Materi & Catatan KBM Terstruktur (Flat edge-to-edge di mobile) */}
                     <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white border-y md:border border-neutral-200/90 md:rounded-xl md:shadow-2xs px-4 py-4 sm:px-6 md:p-5 space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-2.5">
                             <div className="flex items-center gap-2 min-w-0">
@@ -521,7 +511,6 @@ export function JurnalQuickFormTab({
                             </div>
                         </div>
 
-                        {/* Aktivitas Teori & Praktik */}
                         <div id="jurnal-field-activities" className="space-y-2 pt-1 border-t border-neutral-100">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-3">
                                 <div className="space-y-1.5">
@@ -560,7 +549,6 @@ export function JurnalQuickFormTab({
                             )}
                         </div>
 
-                        {/* Kendala & Rekomendasi Sesi Berikutnya */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-3 pt-1 border-t border-neutral-100">
                             <div className="space-y-1.5">
                                 <label className="block text-xs font-semibold text-neutral-700">
@@ -588,7 +576,6 @@ export function JurnalQuickFormTab({
                             </div>
                         </div>
 
-                        {/* Foto Dokumentasi Lampiran */}
                         <div id="jurnal-field-foto" className="space-y-1.5 pt-1">
                             <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5">
                                 <input
@@ -655,7 +642,6 @@ export function JurnalQuickFormTab({
                         </div>
                     </div>
 
-                    {/* Checklist Presensi Siswa Harian (Flush edge-to-edge di mobile/tablet, card rapi di desktop) */}
                     <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white border-y md:border border-neutral-200/90 md:rounded-xl md:shadow-2xs overflow-hidden">
                         <div className="px-3.5 sm:px-6 md:px-5 pt-3.5 md:pt-5 pb-3 space-y-3">
                             <div className="flex items-center justify-between gap-3 border-b border-neutral-100 pb-2.5">
@@ -673,7 +659,6 @@ export function JurnalQuickFormTab({
                                 </button>
                             </div>
 
-                            {/* Strip Indikator Presensi */}
                             <div className="flex items-center gap-1.5 font-mono text-xs font-semibold text-neutral-700 flex-wrap">
                                 <span className="px-2.5 py-0.5 rounded bg-neutral-100 text-neutral-800">
                                     {attendanceStats.hadir} Hadir
@@ -690,7 +675,6 @@ export function JurnalQuickFormTab({
                             </div>
                         </div>
 
-                        {/* Tabel Presensi Siswa Reguler (Desktop) */}
                         <div className="hidden md:block px-5 pb-5">
                             <div className="overflow-x-auto border border-neutral-200/80 rounded-xl bg-white">
                                 <table className="w-full text-left border-collapse text-xs">
@@ -817,7 +801,6 @@ export function JurnalQuickFormTab({
                             </div>
                         </div>
 
-                        {/* List Presensi Siswa Reguler (Mobile - Tanpa Card Bersarang, Full Width) */}
                         <div className="block md:hidden divide-y divide-neutral-200/80 border-t border-neutral-200/80 bg-white">
                             {students.length === 0 ? (
                                 <div className="py-6 text-center text-xs text-neutral-400">
@@ -879,7 +862,6 @@ export function JurnalQuickFormTab({
                                                 })}
                                             </div>
 
-                                            {/* Catatan kehadiran atau opsi terlambat (mobile) */}
                                             {shouldShowNote ? (
                                                 <input
                                                     type="text"
@@ -926,7 +908,6 @@ export function JurnalQuickFormTab({
                         </div>
                     </div>
 
-                    {/* Bar Bawah: Konfirmasi Akhiri Kelas */}
                     <div className="sticky bottom-22 md:bottom-4 z-20 bg-white/95 backdrop-blur-md rounded-2xl border border-neutral-200/90 p-3 flex items-center justify-between gap-3 shadow-lg">
                         <div className="text-xs text-neutral-600 font-mono">
                             <span className="font-bold text-neutral-900">{attendanceStats.hadir}</span>/{students.length} Hadir

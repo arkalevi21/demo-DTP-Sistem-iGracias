@@ -17,11 +17,6 @@ interface LogbookModalsProps {
     onConfirmReset: () => void;
 }
 
-// Pengecekan jenis lampiran memakai '@/utils/urlHelper' agar file non-PDF di /storage/ tidak memicu auto-download di iframe.
-
-/**
- * Kumpulan modal pendukung halaman logbook: pratinjau modul, pratinjau foto, dan konfirmasi bersihkan draf.
- */
 export function LogbookModals({
     previewMaterialModal,
     onCloseMaterial,
@@ -64,7 +59,6 @@ export function LogbookModals({
 
     return (
         <>
-            {/* ── MODAL: PRATINJAU MODUL AJAR ── */}
             {previewMaterialModal && (
                 <div
                     className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5"
@@ -185,7 +179,6 @@ export function LogbookModals({
                 </div>
             )}
 
-            {/* ── MODAL: PRATINJAU FOTO DOKUMENTASI ── */}
             {previewPhotoModal && (
                 <div
                     className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
@@ -215,7 +208,6 @@ export function LogbookModals({
                 </div>
             )}
 
-            {/* ── MODAL: KONFIRMASI BERSIHKAN DRAF ── */}
             {showResetConfirm && (
                 <div
                     className="fixed inset-0 z-50 bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4"

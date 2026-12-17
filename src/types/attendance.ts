@@ -1,10 +1,5 @@
 export type AttendanceStatus = 'hadir' | 'izin' | 'sakit' | 'alpa';
 
-/**
- * Tabel: dtp_sesi_kelas
- * Kolom: id_sesi, pengajar_id, materi_id, waktu_mulai, waktu_selesai,
- *        ringkasan_jurnal, foto_dokumentasi, status_sesi, created_at, updated_at, deleted_at
- */
 export interface DtpSesiKelas {
     id_sesi: string;
     id?: string;
@@ -20,10 +15,6 @@ export interface DtpSesiKelas {
     deleted_at?: string | null;
 }
 
-/**
- * Tabel: dtp_presensi_siswa
- * Kolom: id_presensi, sesi_id, siswa_id, status_kehadiran, catatan, created_at, updated_at
- */
 export interface DtpPresensiSiswa {
     id_presensi: string;
     id?: string;

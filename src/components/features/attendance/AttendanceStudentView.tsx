@@ -53,9 +53,6 @@ interface AttendanceStudentViewProps {
     onSubmitCorrection?: (presensiId: string, alasanKoreksi: string) => Promise<boolean>;
 }
 
-/**
- * Tampilan halaman Presensi Saya khusus peran siswa beserta agenda sesi bulanan.
- */
 export function AttendanceStudentView({
     me,
     activeMonth,
@@ -234,13 +231,11 @@ export function AttendanceStudentView({
 
     return (
         <div className="w-full max-w-[1680px] mx-auto space-y-5 sm:space-y-6 pb-24 sm:pb-16">
-            {/* -- 1. DESKTOP/TABLET APP HEADER (Mobile title & back button already in TopHeader < md) -- */}
             <div className="hidden md:flex flex-row items-center justify-between gap-4 pt-1 py-2 border-b border-neutral-200/80">
                 <h1 className="text-xl sm:text-2xl font-extrabold text-neutral-900 tracking-tight">
                     Presensi Saya
                 </h1>
 
-                {/* Desktop Month & Semester Switcher */}
                 <div className="flex items-center gap-2.5 flex-wrap">
                     <div className="inline-flex items-center p-0.5 bg-neutral-100 border border-neutral-200 rounded-xl">
                         {(
@@ -282,7 +277,6 @@ export function AttendanceStudentView({
                 </div>
             </div>
 
-            {/* -- 2. CUMULATIVE STANDING & MONTHLY METRIC STRIP -- */}
             <div className="space-y-3.5">
                 <div className="space-y-1 pt-1 sm:pt-0">
                     <div className="flex items-center justify-between gap-2">
@@ -313,7 +307,6 @@ export function AttendanceStudentView({
                     </div>
                 </div>
 
-                {/* Mobile & Small-Tablet Unified Filter Bar (Periode + Month Stepper) */}
                 <div className="flex flex-col md:hidden gap-2">
                     <div className="grid grid-cols-2 gap-1 p-1 bg-neutral-100 border border-neutral-200 rounded-xl">
                         {(
@@ -354,7 +347,6 @@ export function AttendanceStudentView({
                     )}
                 </div>
 
-                {/* Flat 4-Column Metric Strip (Bulan atau Semester Aktif) */}
                 <div className="border-y border-neutral-200/80 py-3.5 sm:py-4 grid grid-cols-4 divide-x divide-neutral-200 text-center select-none bg-neutral-50/40 rounded-xl sm:rounded-none">
                     <div>
                         <span className="text-xl sm:text-2xl font-bold font-mono text-neutral-900 block">{displayedStats.hadir}</span>
@@ -375,7 +367,6 @@ export function AttendanceStudentView({
                 </div>
             </div>
 
-            {/* -- 3. SESI PEMBELAJARAN LIST (Clean Flat Timeline) -- */}
             <div className="space-y-2.5 pt-1">
                 <div className="flex items-center justify-between pb-1">
                     <h3 className="text-xs font-bold text-neutral-500 uppercase tracking-wider">
@@ -453,7 +444,6 @@ export function AttendanceStudentView({
                                         </div>
                                     </div>
 
-                                    {/* Status & Action */}
                                     <div className="flex flex-col sm:flex-row items-end sm:items-center gap-2 shrink-0">
                                         <span className={clsx('inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-semibold whitespace-nowrap', statusTextClass)}>
                                             <span className={clsx('w-2 h-2 rounded-full shrink-0', cfg.dotClass)} />

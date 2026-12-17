@@ -10,7 +10,6 @@ export async function POST(request: Request) {
     const username = typeof body.username === 'string' ? body.username.trim() : '';
     const password = typeof body.password === 'string' ? body.password : '';
 
-    // AF1.1 (Form Kosong): Jika username atau password kosong
     if (!username || !password) {
       return NextResponse.json(
         {
@@ -31,7 +30,6 @@ export async function POST(request: Request) {
       (u) => u.username.toLowerCase() === cleanUsername
     );
 
-    // AF1.3 (Akun Tidak Terdaftar): Jika akun belum terdaftar
     if (!user) {
       return NextResponse.json(
         {
@@ -43,7 +41,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // AF1.2 (Kredensial Salah): Jika data tidak cocok dengan database
     if (user.password !== password) {
       return NextResponse.json(
         {
@@ -55,7 +52,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Login Berhasil - Buat Demo JWT Token dengan payload standar
     const payload = {
       sub: user.username,
       name: user.name,
@@ -79,7 +75,6 @@ export async function POST(request: Request) {
       },
     });
 
-    // Simpan token di cookie httpOnly untuk keamanan sesi demo
     response.cookies.set('dtp_auth_token', mockJwt, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',

@@ -1,18 +1,15 @@
 export default function AttendanceLoading() {
     return (
         <div className="min-h-screen bg-neutral-50 p-6 space-y-4 animate-pulse">
-            {/* Header */}
             <div className="h-8 w-56 bg-neutral-200 rounded-lg" />
             <div className="h-4 w-72 bg-neutral-100 rounded" />
 
-            {/* Filter bar */}
             <div className="flex flex-wrap gap-3 mt-4">
                 <div className="h-10 w-36 bg-neutral-200 rounded-xl" />
                 <div className="h-10 w-36 bg-neutral-200 rounded-xl" />
                 <div className="h-10 w-36 bg-neutral-200 rounded-xl" />
             </div>
 
-            {/* Stats row */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {Array.from({ length: 4 }).map((_, i) => (
                     <div key={i} className="bg-white rounded-2xl border border-neutral-100 p-4 space-y-2">
@@ -23,7 +20,6 @@ export default function AttendanceLoading() {
                 ))}
             </div>
 
-            {/* Attendance grid/table */}
             <div className="bg-white rounded-2xl border border-neutral-100 overflow-hidden">
                 <div className="h-12 bg-neutral-50 border-b border-neutral-100" />
                 {Array.from({ length: 7 }).map((_, i) => (

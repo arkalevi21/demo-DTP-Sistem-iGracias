@@ -90,9 +90,7 @@ export default function CompetitionDetailPage() {
 
     return (
         <div className="w-full max-w-[1680px] mx-auto pb-16">
-            {/* Layout Editorial Ala Luma / Eventbrite / Dicoding (Tanpa Card Boxy & Tanpa Rounded/Border pada Poster) */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-10 items-start">
-                {/* KOLOM KIRI: POSTER KOMPETISI (Edge-to-Edge di Mobile, Sticky Tanpa Border/Rounded di Desktop) */}
                 <div className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-20 -mx-3.5 sm:mx-0 -mt-3.5 sm:mt-0">
                     {posterSrc ? (
                         <button
@@ -122,9 +120,7 @@ export default function CompetitionDetailPage() {
                     )}
                 </div>
 
-                {/* KOLOM KANAN: KONTEN EDITORIAL BERSIH */}
                 <div className="lg:col-span-7 xl:col-span-8 space-y-6 pt-1 lg:pt-0">
-                    {/* Header Info & Judul */}
                     <div className="space-y-3">
                         <div className="flex flex-wrap items-center gap-2">
                             <Link
@@ -161,7 +157,6 @@ export default function CompetitionDetailPage() {
                         </h1>
                     </div>
 
-                    {/* Key Details Strip + CTA (Ala Luma / Eventbrite) */}
                     <div className="py-4 border-y border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div className="flex items-center gap-3">
                             <div className="w-10 h-10 rounded-xl bg-neutral-100 flex items-center justify-center shrink-0">
@@ -192,7 +187,6 @@ export default function CompetitionDetailPage() {
                         )}
                     </div>
 
-                    {/* Deskripsi & Ketentuan (Tipografi Nyaman Dibaca) */}
                     <div className="space-y-3">
                         <h2 className="text-base sm:text-lg font-bold text-neutral-900 tracking-tight">
                             Deskripsi &amp; Ketentuan Lomba
@@ -218,7 +212,6 @@ export default function CompetitionDetailPage() {
                 </div>
             </div>
 
-            {/* Lightbox Zoom Poster */}
             {isPosterZoomed && posterSrc && (
                 <div
                     className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"

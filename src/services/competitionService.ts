@@ -62,7 +62,6 @@ export const competitionService = {
                     };
                 });
             } catch {
-                // fallback
             }
         }
         return INITIAL_CHALLENGES;
@@ -147,7 +146,6 @@ export const competitionService = {
                     };
                 });
             } catch {
-                // fallback
             }
         }
         return [];

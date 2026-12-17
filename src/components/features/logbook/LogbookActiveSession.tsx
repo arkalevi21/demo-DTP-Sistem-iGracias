@@ -89,9 +89,6 @@ interface LogbookActiveSessionProps {
     onOpenResetConfirm: () => void;
 }
 
-/**
- * Seksi utama Logbook Hari Ini (Modul + Form/Hasil Logbook atau Info Jadwal Mendatang).
- */
 export function LogbookActiveSession({
     mobileTab,
     isTodayActiveSession,
@@ -188,11 +185,7 @@ export function LogbookActiveSession({
     return (
         <div className={`${mobileTab === 'archive' ? 'hidden md:block' : 'block'}`}>
             {canFillSession ? (
-                /* ═══════════════════════════════════════════════════════════════════ */
-                /* SESI PRAKTIKUM AKTIF ATAU PENGISIAN SUSULAN / MANDIRI              */
-                /* ═══════════════════════════════════════════════════════════════════ */
                 <div className="bg-transparent md:bg-white rounded-none md:rounded-2xl border-0 md:border md:border-neutral-200/90 shadow-none md:shadow-xs">
-                    {/* Header Baris Sesi */}
                     <div className="bg-transparent md:bg-neutral-50/80 md:rounded-t-2xl px-0 md:px-6 py-2.5 md:py-3 border-b border-neutral-200/80 flex items-center justify-between gap-2 flex-wrap">
                         <div className="flex items-center gap-2 min-w-0">
                             <span
@@ -237,9 +230,7 @@ export function LogbookActiveSession({
                         </div>
                     </div>
 
-                    {/* Split 2 Kolom: Modul Sticky di Kiri & Form/Hasil di Kanan */}
                     <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-neutral-200/80">
-                        {/* KOLOM KIRI: MODUL PEMBELAJARAN (Sticky saat desktop scroll) */}
                         <div className="lg:col-span-5 py-4 px-0 md:p-6 space-y-4 bg-transparent md:bg-neutral-50/20 md:rounded-bl-2xl lg:sticky lg:top-20 lg:self-start">
                             {todayMaterial ? (
                                 <>
@@ -257,7 +248,6 @@ export function LogbookActiveSession({
                                         )}
                                     </div>
 
-                                    {/* Metadata Pengajar Datar (Tanpa Card-in-Card) */}
                                     <div className="py-2.5 border-y border-neutral-200/70 divide-y divide-neutral-100 text-[13px] md:text-xs">
                                         <div className="flex items-center justify-between gap-2 py-1.5 min-w-0">
                                             <span className="text-neutral-500 shrink-0">Pengajar</span>
@@ -273,7 +263,6 @@ export function LogbookActiveSession({
                                         </div>
                                     </div>
 
-                                    {/* Aksi Modul */}
                                     {todayMaterial.contentUrl ? (
                                         <div className="space-y-2.5 md:space-y-2 pt-1">
                                             <a
@@ -360,10 +349,8 @@ export function LogbookActiveSession({
                             )}
                         </div>
 
-                        {/* KOLOM KANAN: FORM ATAU HASIL LOGBOOK */}
                         <div className="lg:col-span-7 py-4 px-0 md:p-6 space-y-4 bg-transparent md:bg-white md:rounded-br-2xl">
                             {todayLogbook && !isEditing ? (
-                                /* HASIL JURNAL JIKA SUDAH DISIMPAN */
                                 <div className="space-y-4">
                                     <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100 flex-wrap">
                                         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-white text-emerald-700 border border-emerald-300">
@@ -482,7 +469,6 @@ export function LogbookActiveSession({
                                     </div>
                                 </div>
                             ) : (
-                                /* FORM PENGISIAN LOGBOOK */
                                 <form onSubmit={handleSubmit} onPaste={handleFormPaste} noValidate className="space-y-5 md:space-y-4">
                                     <div className="flex items-center justify-between pb-1.5 border-b border-neutral-100">
                                         <h3 className="text-sm font-bold text-neutral-900">
@@ -505,7 +491,6 @@ export function LogbookActiveSession({
                                         )}
                                     </div>
 
-                                    {/* Status Capaian Praktikum */}
                                     <div className="space-y-2 md:space-y-1.5">
                                         <label className="text-[13px] md:text-xs font-bold text-neutral-800 block">
                                             Status Pengerjaan
@@ -552,7 +537,6 @@ export function LogbookActiveSession({
                                         </div>
                                     </div>
 
-                                    {/* Hasil Praktikum */}
                                     <div className="space-y-2 md:space-y-1.5">
                                         <div className="flex items-center justify-between">
                                             <label htmlFor="capaian" className="text-[13px] md:text-xs font-bold text-neutral-900 block">
@@ -628,7 +612,6 @@ export function LogbookActiveSession({
                                         )}
                                     </div>
 
-                                    {/* Kendala & Solusi yang Dilakukan (Ringkas, tidak membebani siswa) */}
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         <div className="space-y-1.5">
                                             <label htmlFor="kendala" className="text-[13px] md:text-xs font-bold text-neutral-800 block">
@@ -661,7 +644,6 @@ export function LogbookActiveSession({
                                         </div>
                                     </div>
 
-                                    {/* Refleksi Pembelajaran Singkat */}
                                     <div className="space-y-1.5">
                                         <label htmlFor="refleksi" className="text-[13px] md:text-xs font-bold text-neutral-800 block">
                                             Refleksi Pembelajaran (Opsional)
@@ -677,7 +659,6 @@ export function LogbookActiveSession({
                                         />
                                     </div>
 
-                                    {/* Dokumentasi Karya */}
                                     <div className="space-y-2.5 md:space-y-2">
                                         <div className="flex items-center justify-between gap-2 flex-wrap">
                                             <label className="text-[13px] md:text-xs font-bold text-neutral-800 block">
@@ -812,7 +793,6 @@ export function LogbookActiveSession({
                                                     </div>
                                                 ) : (
                                                     <>
-                                                        {/* Mobile: Pilihan Kamera & Galeri */}
                                                         <div className="grid grid-cols-2 gap-2.5 md:hidden">
                                                             <button
                                                                 type="button"
@@ -835,7 +815,6 @@ export function LogbookActiveSession({
                                                             </button>
                                                         </div>
 
-                                                        {/* Desktop: Dropzone + Paste Screenshot Ctrl+V */}
                                                         <div
                                                             onClick={() => galleryInputRef.current?.click()}
                                                             onDragOver={(e) => {
@@ -941,9 +920,6 @@ export function LogbookActiveSession({
                     </div>
                 </div>
             ) : (
-                /* ═══════════════════════════════════════════════════════════════════ */
-                /* BUKAN HARI JADWAL PRAKTIKUM SISWA                                  */
-                /* ═══════════════════════════════════════════════════════════════════ */
                 <div className="bg-transparent md:bg-white rounded-none md:rounded-2xl border-0 md:border md:border-neutral-200/90 py-3 px-0 md:p-6 shadow-none md:shadow-xs space-y-4">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-neutral-200/80 md:border-neutral-100">
                         <div className="flex items-center gap-3.5">

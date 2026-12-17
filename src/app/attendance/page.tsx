@@ -117,7 +117,6 @@ export default function AttendancePage() {
     const [selectedStudentDetail, setSelectedStudentDetail] = useState<FormattedStudentAttendance | null>(null);
     const [reloadNonce, setReloadNonce] = useState(0);
 
-    // Dropdowns
     const [isBidangDropdownOpen, setIsBidangDropdownOpen] = useState(false);
     const [isMonthDropdownOpen, setIsMonthDropdownOpen] = useState(false);
     const [isStatusDropdownOpen, setIsStatusDropdownOpen] = useState(false);
@@ -129,7 +128,6 @@ export default function AttendancePage() {
     const activeSessions = activeMonth.sessions;
     const totalSessionsInMonth = activeSessions.length;
 
-    // Deteksi bidang keahlian ajar untuk pengajar
     const teacherBidang = useMemo(() => {
         if (isAdmin) return null;
 
@@ -166,7 +164,6 @@ export default function AttendancePage() {
         return subjects[0] || null;
     }, [currentUser, subjects, isAdmin]);
 
-    // Kunci otomatis bidang presensi untuk pengajar
     useEffect(() => {
         if (!isAdmin && teacherBidang) {
             setSelectedBidang(teacherBidang.name);
@@ -211,10 +208,6 @@ export default function AttendancePage() {
             const cached = typeof window !== 'undefined' ? authStorage.getUser() : null;
             const currentIsStudent = userRole === 'student' || cached?.role === 'student';
 
-            // ==============================================================
-            // STUDENT FETCH: Langsung panggil /presensi & profil diri sendiri
-            // Mencegah error 403 Forbidden dari /users atau /sesi-kelas/daftar-siswa
-            // ==============================================================
             if (currentIsStudent) {
                 try {
                     const [rekapMonthRes, rekapCumulativeRes, currentUserRes] = await Promise.all([
@@ -232,7 +225,6 @@ export default function AttendancePage() {
                     const monthData = extractArray(rekapMonthRes);
                     const cumulativeData = extractArray(rekapCumulativeRes);
 
-                    // Cari data presensi siswa yang bersesuaian dengan akun login
                     const myMonthRecord = monthData.find((b) =>
                         str(b.id) === currentUserId ||
                         (Boolean(b.identifier) && str(b.identifier).toLowerCase() === currentUsername.toLowerCase())
@@ -252,7 +244,6 @@ export default function AttendancePage() {
                     const studentAvatar = optStr(myMonthRecord?.avatar) || user?.foto_profil || user?.avatar || studentName;
                     const studentBidangId = optStr(myMonthRecord?.bidang_id) || user?.bidang_id || null;
 
-                    // Statistik Bulan Aktif
                     const hadir = Number(monthStats.hadir ?? 0);
                     const izin = Number(monthStats.izin ?? 0);
                     const sakit = Number(monthStats.sakit ?? 0);
@@ -263,7 +254,6 @@ export default function AttendancePage() {
                     const monthSessionsArr = Array.isArray(myMonthRecord?.sessions) ? myMonthRecord.sessions : [];
                     const totalMonthSessions = monthSessionsArr.length;
 
-                    // Statistik Kumulatif Semester
                     const cumHadir = Number(cumStats.hadir ?? hadir);
                     const cumIzin = Number(cumStats.izin ?? izin);
                     const cumSakit = Number(cumStats.sakit ?? sakit);
@@ -298,7 +288,6 @@ export default function AttendancePage() {
                     );
                     setStudentCumSessions(mappedCumSessions);
 
-                    // Sesi Riil dari database backend untuk bulan ini
                     const rawSessions: RawSessionDetail[] = monthSessionsArr.map((rawSes, idx: number) => {
                         const ses = asRecord(rawSes);
                         const sesStatus = optStr(ses.status);
@@ -376,9 +365,6 @@ export default function AttendancePage() {
                 return;
             }
 
-            // ==============================================================
-            // TEACHER / ADMIN FETCH: Rekap seluruh siswa dari database
-            // ==============================================================
             try {
                 const rekapPromise =
                     rekapPeriod === 'semester'
@@ -596,7 +582,6 @@ export default function AttendancePage() {
         [bidangScopedStudents]
     );
 
-    // Filter logic: Berdasarkan Bidang Keahlian, Pencarian, & Status Kehadiran
     const filtered = useMemo(() => {
         const query = searchQuery.toLowerCase().trim();
         return bidangScopedStudents.filter(s => {
@@ -620,7 +605,6 @@ export default function AttendancePage() {
         });
     }, [bidangScopedStudents, searchQuery, statusFilter]);
 
-    // Executive Metrics: Bersumber dari sesi riil yang sudah terlaksana
     const totalStudentsCount = filtered.length;
     const studentsWithSessions = useMemo(() => filtered.filter(s => s.percent !== null), [filtered]);
 
@@ -646,7 +630,6 @@ export default function AttendancePage() {
         [allUsers, allJournals, allPayrolls, rekapPeriod, activeMonth.key, selectedBidang]
     );
 
-    // Bidang Attendance Health Breakdown
     const bidangStats = useMemo(() => {
         const map: Record<string, { count: number; totalPercent: number; countEvaluated: number }> = {};
         students.forEach(s => {
@@ -734,9 +717,6 @@ export default function AttendancePage() {
         );
     }
 
-    // =========================================================================
-    // STUDENT VIEW: Native Feel, Flat & Bersumber dari Jurnal Riil
-    // =========================================================================
     if (isStudent) {
         const me = students[0];
         if (!me) {
@@ -762,7 +742,6 @@ export default function AttendancePage() {
         const hasCumEvaluated = cumStats.percent !== null && cumStats.totalSessionsConducted > 0;
         const isCumEligible = hasCumEvaluated && (cumStats.percent ?? 0) >= 85;
 
-        // Hari jadwal siswa: 3 untuk Rabu, 4 untuk Kamis
         let studentDay = 3;
         if (me.rawSessions && me.rawSessions.length > 0) {
             try {
@@ -773,7 +752,6 @@ export default function AttendancePage() {
             } catch {}
         }
 
-        // Kalkulasi tanggal sesi dalam bulan aktif
         const [yStr, mStr] = activeMonth.key.split('-');
         const year = parseInt(yStr, 10);
         const month = parseInt(mStr, 10) - 1;
@@ -788,7 +766,6 @@ export default function AttendancePage() {
             d.setDate(d.getDate() + 1);
         }
 
-        // Susun daftar 4 sesi dalam bulan aktif secara konsisten (S1, S2, S3, S4)
         const recorded = me.rawSessions || [];
         const totalSessionsCount = Math.max(4, recorded.length);
         const timelineSessions: {
@@ -814,7 +791,6 @@ export default function AttendancePage() {
 
         for (let sessionNum = 1; sessionNum <= totalSessionsCount; sessionNum++) {
             const idx = sessionNum - 1;
-            // Cari sesi riil dari backend untuk sesi_ke ini (hindari duplikasi slot jika sesi_ke loncat)
             const rec = hasExplicitSessionNum
                 ? recorded.find((r) => r.sesi_ke === sessionNum)
                 : recorded[idx];
@@ -837,7 +813,6 @@ export default function AttendancePage() {
                     isRecorded: true,
                 });
             } else {
-                // Tentukan tanggal slot yang belum terlaksana
                 let slotDate = '';
                 if (recorded.length > 0) {
                     const lastRec = recorded[recorded.length - 1];
@@ -916,9 +891,6 @@ export default function AttendancePage() {
         );
     }
 
-    // =========================================================================
-    // ADMIN / KOORDINATOR / MENTOR VIEW: Data Riil Jurnal Pengajar
-    // =========================================================================
     return (
         <div className="w-full space-y-3 sm:space-y-4 pb-12">
             <Toast
@@ -944,7 +916,6 @@ export default function AttendancePage() {
                 </FormNotice>
             )}
 
-            {/* HEADER: Clean, Flat & Integrated (judul disembunyikan di mobile karena tampil di app bar) */}
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-4 pt-0 sm:pt-1">
                 <div className="hidden md:block">
                     <h1 className="text-xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
@@ -953,7 +924,6 @@ export default function AttendancePage() {
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
-                    {/* Baris 1 Mobile: Switch Periode + Tombol CSV sejajar */}
                     <div className="flex items-center justify-between gap-2 w-full sm:w-auto">
                         <div className="inline-flex items-center p-0.5 bg-neutral-100 border border-neutral-200 rounded-lg">
                             <button
@@ -1003,7 +973,6 @@ export default function AttendancePage() {
                         </div>
                     </div>
 
-                    {/* Baris 2 Mobile: Pemilih Bulan + Buka Jurnal sejajar penuh */}
                     <div className="flex items-center gap-2 w-full sm:w-auto">
                         {rekapPeriod === 'monthly' ? (
                             <div className="relative min-w-0 flex-1 sm:flex-initial" ref={monthDropdownRef}>
@@ -1038,7 +1007,6 @@ export default function AttendancePage() {
                                     </button>
                                 </div>
 
-                                {/* Month Picker Dropdown */}
                                 {isMonthDropdownOpen && (
                                     <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 w-56 max-h-72 overflow-y-auto bg-white border border-neutral-200 rounded-lg shadow-lg py-1 z-40">
                                         <div className="px-3 py-1.5 text-[10px] font-semibold text-neutral-400 uppercase tracking-wider border-b border-neutral-100">
@@ -1112,7 +1080,6 @@ export default function AttendancePage() {
                 </div>
             </div>
 
-            {/* TAB SWITCHER: PRESENSI SISWA VS PRESENSI PENGAJAR (Flush Edge-to-Edge konsisten Desktop & Mobile) */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-y border-neutral-200/80 bg-white flex items-center gap-1 overflow-x-auto no-scrollbar mt-1.5 sm:mt-2 mb-0">
                 <button
                     type="button"
@@ -1147,12 +1114,8 @@ export default function AttendancePage() {
                 />
             ) : (
                 <>
-            {/* ============================================================== */}
-            {/* FLAT EXECUTIVE METRIC STRIP: Single-Row 4-Column Compact Strip */}
-            {/* ============================================================== */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-white py-2 sm:py-3.5 !mt-0 mb-0 select-none">
                 <div className="grid grid-cols-4 divide-x divide-neutral-200 text-left">
-                    {/* Metric 1: Rata-Rata Kehadiran */}
                     <div className="px-1.5 sm:px-4 first:pl-0 min-w-0">
                         <span className="text-[10px] sm:text-[11px] font-bold text-neutral-700 uppercase tracking-wider block truncate">
                             <span className="sm:hidden">Hadir</span>
@@ -1168,7 +1131,6 @@ export default function AttendancePage() {
                         </p>
                     </div>
 
-                    {/* Metric 2: Total Siswa */}
                     <div className="px-1.5 sm:px-4 min-w-0">
                         <span className="text-[10px] sm:text-[11px] font-bold text-neutral-700 uppercase tracking-wider block truncate">
                             <span className="sm:hidden">Siswa</span>
@@ -1184,7 +1146,6 @@ export default function AttendancePage() {
                         </p>
                     </div>
 
-                    {/* Metric 3: Disiplin Prima */}
                     <div className="px-1.5 sm:px-4 min-w-0">
                         <span className="text-[10px] sm:text-[11px] font-bold text-neutral-700 uppercase tracking-wider block truncate">
                             <span className="sm:hidden">Prima</span>
@@ -1197,7 +1158,6 @@ export default function AttendancePage() {
                         </div>
                     </div>
 
-                    {/* Metric 4: Perlu Perhatian */}
                     <div className="px-1.5 sm:px-4 last:pr-0 min-w-0">
                         <span className="text-[10px] sm:text-[11px] font-bold text-neutral-700 uppercase tracking-wider block truncate">
                             <span className="sm:hidden">Kritis</span>
@@ -1220,9 +1180,7 @@ export default function AttendancePage() {
                 </div>
             </div>
 
-            {/* -- SEARCH & FILTER BAR: Sejajar, Ringkas, Hemat Ruang & Modern -- */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-white py-2 sm:py-2.5 flex items-center justify-between gap-2 sm:gap-2.5 !mt-0">
-                {/* Left: Input Pencarian */}
                 <div className="relative flex-1 min-w-0 flex items-center">
                     <Search className="h-3.5 w-3.5 text-neutral-400 shrink-0 pointer-events-none" />
                     <input
@@ -1244,9 +1202,7 @@ export default function AttendancePage() {
                     )}
                 </div>
 
-                {/* Right: Filter Buttons (Sejajar dengan kolom search) */}
                 <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                    {/* Filter 1: Bidang Keahlian (khusus Admin) */}
                     {isAdmin && (
                         <div className="relative shrink-0" ref={bidangDropdownRef}>
                             <button
@@ -1313,7 +1269,6 @@ export default function AttendancePage() {
                         </div>
                     )}
 
-                    {/* Filter 2: Status Disiplin Dropdown */}
                     <div className="relative shrink-0" ref={statusDropdownRef}>
                         <button
                             type="button"
@@ -1391,7 +1346,6 @@ export default function AttendancePage() {
                 </div>
             </div>
 
-            {/* Pending Correction Queue for Admin / Mentor (Flat Clean Editorial Strip) */}
             {pendingCorrectionItems.length > 0 && (
                 <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 border-b border-neutral-200/80 bg-neutral-50/60 !mt-0">
                     <div className="px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2 flex flex-wrap items-center justify-between gap-2 text-xs border-b border-neutral-200/70">
@@ -1533,9 +1487,6 @@ export default function AttendancePage() {
                 </div>
             )}
 
-            {/* ============================================================== */}
-            {/* FLAT ATTENDANCE DATA TABLE (NO CARD WRAPPER)                   */}
-            {/* ============================================================== */}
             <AttendanceRekapTable
                 filtered={filtered}
                 activeMonth={activeMonth}
@@ -1545,9 +1496,6 @@ export default function AttendancePage() {
                 onSelectStudent={setSelectedStudentDetail}
             />
 
-            {/* ============================================================== */}
-            {/* SLIDE-OVER DRAWER: CLEAN, FLAT & TYPOGRAPHIC                   */}
-            {/* ============================================================== */}
             <AttendanceDetailDrawer
                 student={selectedStudentDetail}
                 activeMonth={activeMonth}

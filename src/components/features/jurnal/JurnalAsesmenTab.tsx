@@ -50,9 +50,6 @@ interface JurnalAsesmenTabProps {
     onSaveAsesmen: () => void;
 }
 
-/**
- * Tab Jurnal Asesmen berkala untuk evaluasi kompetensi, portofolio, dan pemetaan talenta siswa.
- */
 export function JurnalAsesmenTab({
     sesiOptions,
     selectedSesiId,
@@ -83,7 +80,6 @@ export function JurnalAsesmenTab({
 }: JurnalAsesmenTabProps) {
     return (
         <div className="space-y-4">
-            {/* Header Kontrol Asesmen: Pemilih Periode & Ringkasan Pemetaan */}
             <div className="bg-white rounded-xl border border-neutral-200/90 shadow-2xs p-4 sm:p-5 space-y-4">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-neutral-100 pb-3">
                     <div>
@@ -134,7 +130,6 @@ export function JurnalAsesmenTab({
                     </div>
                 )}
 
-                {/* Strip Ringkasan Pemetaan (Real-Time Stats) */}
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
                     <div className="p-3 rounded-xl border border-neutral-200 bg-neutral-50/70">
                         <span className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider block">
@@ -178,7 +173,6 @@ export function JurnalAsesmenTab({
                     </div>
                 </div>
 
-                {/* Search & Filter Kategori */}
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 pt-1">
                     <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto pb-0.5 sm:pb-0">
                         {[
@@ -216,7 +210,6 @@ export function JurnalAsesmenTab({
                 </div>
             </div>
 
-            {/* Tabel Master Asesmen Siswa (Desktop) */}
             <div className="hidden md:block overflow-x-auto border border-neutral-200/90 rounded-xl bg-white shadow-2xs">
                 <table className="w-full text-left border-collapse text-xs whitespace-nowrap">
                     <thead>
@@ -278,7 +271,6 @@ export function JurnalAsesmenTab({
                                             </div>
                                         </td>
 
-                                        {/* Capaian Kompetensi */}
                                         <td className="py-2.5 px-2 align-middle text-center">
                                             <div
                                                 className={clsx(
@@ -311,7 +303,6 @@ export function JurnalAsesmenTab({
                                             </div>
                                         </td>
 
-                                        {/* Status Portofolio */}
                                         <td className="py-2.5 px-2 align-middle text-center">
                                             <div
                                                 className={clsx(
@@ -344,7 +335,6 @@ export function JurnalAsesmenTab({
                                             </div>
                                         </td>
 
-                                        {/* Student Mapping Badge */}
                                         <td className="py-2.5 px-2 align-middle text-center font-mono">
                                             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-neutral-200 bg-neutral-50 text-[11px] font-bold text-neutral-800">
                                                 <span className={clsx('w-1.5 h-1.5 rounded-full shrink-0', mapping.dotClass)} />
@@ -352,7 +342,6 @@ export function JurnalAsesmenTab({
                                             </span>
                                         </td>
 
-                                        {/* Flags: Lomba / Recovery */}
                                         <td className="py-2.5 px-2 align-middle text-center">
                                             <div className="flex items-center justify-center gap-1">
                                                 <button
@@ -385,7 +374,6 @@ export function JurnalAsesmenTab({
                                             </div>
                                         </td>
 
-                                        {/* Catatan / Masukan Guru */}
                                         <td className="py-2.5 px-3 align-middle">
                                             <input
                                                 type="text"
@@ -414,7 +402,6 @@ export function JurnalAsesmenTab({
                 </table>
             </div>
 
-            {/* List Master Asesmen Siswa (Mobile - Flush edge-to-edge tanpa card bersarang) */}
             <div className="block md:hidden -mx-3.5 sm:-mx-6 md:mx-0 divide-y divide-neutral-200/80 border-y border-neutral-200/90 overflow-hidden bg-white">
                 {filteredAsesmenStudents.length === 0 ? (
                     <div className="py-8 text-center text-xs text-neutral-400">
@@ -553,7 +540,6 @@ export function JurnalAsesmenTab({
                 )}
             </div>
 
-            {/* Bar Bawah Simpan Asesmen */}
             <div className="sticky bottom-22 md:bottom-4 z-20 bg-white/95 backdrop-blur-md rounded-xl border border-neutral-200 p-3 flex flex-col sm:flex-row items-center justify-between gap-2.5 shadow-lg">
                 <div className="text-xs text-neutral-600 font-mono">
                     <span className="font-bold text-neutral-900">Total {students.length} Siswa:</span>{' '}

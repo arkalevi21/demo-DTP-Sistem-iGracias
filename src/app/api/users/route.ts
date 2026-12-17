@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { demoApiStore, DemoUserStoreItem } from '@/lib/demoApiStore';
 import { guardLocalApiRoute } from '@/lib/apiDemoGuard';
 
-// GET /api/users
 export async function GET(request: Request) {
     const blocked = guardLocalApiRoute(request, { requireAdmin: true });
     if (blocked) return blocked;
@@ -21,7 +20,6 @@ export async function GET(request: Request) {
     });
 }
 
-// POST /api/users
 export async function POST(request: Request) {
     const blocked = guardLocalApiRoute(request, { requireAdmin: true });
     if (blocked) return blocked;
@@ -35,7 +33,6 @@ export async function POST(request: Request) {
         const email = typeof body.email === 'string' ? body.email.trim() : '';
         const studentClass = typeof body.class === 'string' ? body.class.trim() : '';
 
-        // AF3.2 (Form Kosong): Jika field wajib kosong
         if (!name || !username || !identifier || !role) {
             return NextResponse.json(
                 {
@@ -51,7 +48,6 @@ export async function POST(request: Request) {
             );
         }
 
-        // AF3.3 (Username Duplikat): Jika username terdaftar
         const isDuplicate = demoApiStore.users.some((u) => u.username.toLowerCase() === username);
         if (isDuplicate) {
             return NextResponse.json(

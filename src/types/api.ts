@@ -53,10 +53,6 @@ export function toFrontendRole(role: BackendUserRole | string): UserRole {
     return 'admin';
 }
 
-/**
- * Tabel: dtp_bidang_kompetensi
- * Kolom: id_bidang, kode_bidang, nama_bidang, deskripsi, created_at, updated_at, deleted_at
- */
 export interface SubjectDTO {
     id_bidang?: string;
     id: string; // alias id_bidang
@@ -85,11 +81,6 @@ export interface SubjectDTO {
     deleted_at?: string | null;
 }
 
-/**
- * Tabel: dtp_users
- * Kolom: id_user, bidang_id, nama_lengkap, username, password, foto_profil,
- *        role, kategori_mapping, tarif_per_sesi, remember_token, created_at, updated_at, deleted_at
- */
 export interface AppUserDTO {
     id_user?: string;
     id: string; // alias id_user

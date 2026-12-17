@@ -66,7 +66,6 @@ export const logbookService = {
                     const fallbackRes = await apiClient.get<unknown>(fallbackEndpoint);
                     return extractArray(fallbackRes).map(mapLogbookItem);
                 } catch {
-                    // fallback
                 }
             }
         }
@@ -80,7 +79,6 @@ export const logbookService = {
                 const item = extractRecord(res);
                 return item ? mapLogbookItem(item) : null;
             } catch {
-                // fallback
             }
         }
         return null;

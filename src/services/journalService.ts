@@ -224,10 +224,6 @@ function mapSesiKelasToJournalEntry(sesi: RawRecord): JournalEntry {
 }
 
 export const journalService = {
-    /**
-     * Mengambil seluruh riwayat sesi mengajar & jurnal asesmen pengajar.
-     * Route: GET /sesi-kelas/riwayat
-     */
     async getAll(subjectFilter?: string): Promise<JournalEntry[]> {
         if (process.env.NEXT_PUBLIC_API_URL) {
             try {
@@ -237,7 +233,6 @@ export const journalService = {
                     return list.map(mapSesiKelasToJournalEntry);
                 }
             } catch {
-                // fallback
             }
         }
 
@@ -257,16 +252,12 @@ export const journalService = {
                     return mapSesiKelasToJournalEntry(data);
                 }
             } catch {
-                // fallback to list search
             }
         }
         const list = await this.getAll();
         return list.find((j) => str(j.id) === str(id) || str(j.id_sesi) === str(id)) || null;
     },
 
-    /**
-     * Laravel: Route::post('/sesi-kelas/{id_sesi}/jurnal-asesmen', [JurnalAsesmenController::class, 'store'])
-     */
     async create(payload: CreateJournalPayload & { id_sesi?: string; sesi_id?: string }): Promise<JournalEntry> {
         const sesiId = payload.sesi_id || payload.id_sesi || '1';
 

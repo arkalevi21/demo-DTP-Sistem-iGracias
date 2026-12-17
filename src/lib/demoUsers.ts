@@ -11,9 +11,6 @@ export interface DemoAccountRecord {
     kelas?: string;
 }
 
-/**
- * Daftar akun demo lokal terpusat (dipakai oleh /api/auth/login dan fallback offline authService).
- */
 export const DEMO_USERS: DemoAccountRecord[] = [
     {
         id: 'local-admin',

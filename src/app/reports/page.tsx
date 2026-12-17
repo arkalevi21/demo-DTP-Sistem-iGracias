@@ -53,7 +53,6 @@ export default function ReportsPage() {
         };
     }, []);
 
-    // Filter daftar bidang berdasarkan search query
     const filteredSubjects = subjects.filter((sub) => {
         const query = searchTerm.toLowerCase();
         return (
@@ -152,7 +151,6 @@ export default function ReportsPage() {
 
     return (
         <div className="w-full space-y-4 pb-12">
-            {/* HEADER */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-0.5 md:pt-1">
                 <div className="hidden md:block">
                     <h1 className="text-xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
@@ -160,7 +158,6 @@ export default function ReportsPage() {
                     </h1>
                 </div>
 
-                {/* Search Bar & Export CSV */}
                 <div className="flex items-center gap-2 w-full sm:w-auto">
                     <div className="relative flex-1 sm:w-64">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400 pointer-events-none" />
@@ -194,7 +191,6 @@ export default function ReportsPage() {
                 </div>
             </div>
 
-            {/* TOP KPI METRICS: Rapi 2x2 di mobile/tablet, flat divider strip di desktop */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-3.5 sm:py-4 !mb-0 select-none">
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 lg:gap-0 lg:divide-x lg:divide-neutral-200">
                     <div className="p-3 sm:p-3.5 lg:p-0 lg:pr-4 rounded-xl lg:rounded-none bg-neutral-50/70 lg:bg-transparent border border-neutral-200/80 lg:border-0 min-w-0">
@@ -253,7 +249,6 @@ export default function ReportsPage() {
                 </div>
             </div>
 
-            {/* MAIN CONTENT: DUAL VIEW (Mobile List + Desktop Table) */}
             {filteredSubjects.length === 0 ? (
                 <div className="bg-white rounded-2xl border border-neutral-200/90 p-8 text-center">
                     <EmptyState
@@ -263,7 +258,6 @@ export default function ReportsPage() {
                 </div>
             ) : (
                 <>
-                    {/* MOBILE & TABLET VIEW (block lg:hidden): Selaras dengan padding ClientLayout */}
                     <div className="block lg:hidden divide-y divide-neutral-100 border-b border-neutral-200/80 bg-white -mx-3.5 sm:-mx-6 !mt-0">
                         {filteredSubjects.map((sub) => {
                             const subStudents = getSubjectStudents(sub.id);
@@ -288,7 +282,6 @@ export default function ReportsPage() {
                                     href={`/reports/${sub.id}`}
                                     className="flex items-center justify-between py-3.5 px-3.5 sm:px-6 hover:bg-neutral-50 active:bg-neutral-100/80 transition-colors gap-3"
                                 >
-                                    {/* Left: Code Badge + Title & Subtitle */}
                                     <div className="flex items-center gap-3 min-w-0 flex-1">
                                         <span className="font-mono text-xs font-bold text-neutral-700 bg-neutral-100 px-2 py-1 rounded border border-neutral-200 shrink-0">
                                             {sub.code || 'BD'}
@@ -315,7 +308,6 @@ export default function ReportsPage() {
                                         </div>
                                     </div>
 
-                                    {/* Right: Micro Bar + Counts + Chevron */}
                                     <div className="flex items-center gap-2.5 shrink-0">
                                         {subStudents.length > 0 ? (
                                             <div className="text-right">
@@ -357,7 +349,6 @@ export default function ReportsPage() {
                         })}
                     </div>
 
-                    {/* DESKTOP VIEW (hidden lg:block): Edge-to-Edge Full Table (Seamless Tanpa Jarak) */}
                     <div className="hidden lg:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
                         <table className="w-full min-w-[820px] text-left border-collapse text-xs">
                             <thead>
@@ -434,7 +425,6 @@ export default function ReportsPage() {
                                             <td className="py-3.5 px-3">
                                                 {subStudents.length > 0 ? (
                                                     <div className="w-36 mx-auto space-y-1.5">
-                                                        {/* Micro Segmented Bar */}
                                                         <div className="h-2 w-full rounded-full bg-neutral-100 flex overflow-hidden border border-neutral-200">
                                                             {fast > 0 && (
                                                                 <div

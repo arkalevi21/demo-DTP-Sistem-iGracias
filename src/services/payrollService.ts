@@ -5,10 +5,6 @@ import { asRecord, extractArray, optStr, RawRecord, str } from '@/utils/apiHelpe
 const EMPTY_PAYROLL_DATA: PayrollItem[] = [];
 
 export const payrollService = {
-    /**
-     * Laravel: Route::get('/payroll', [PayrollController::class, 'index'])
-     * Tabel: dtp_payroll_pengajar
-     */
     async getPayrollList(month?: string): Promise<PayrollItem[]> {
         if (process.env.NEXT_PUBLIC_API_URL) {
             try {
@@ -70,10 +66,6 @@ export const payrollService = {
         return EMPTY_PAYROLL_DATA;
     },
 
-    /**
-     * Laravel: Route::post('/payroll/generate', [PayrollController::class, 'generate'])
-     * Payload: periode_bulan (e.g. "2026-03")
-     */
     async generatePayroll(periode_bulan: string): Promise<RawRecord | unknown> {
         if (process.env.NEXT_PUBLIC_API_URL) {
             const res = await apiClient.post('/payroll/generate', {
@@ -84,10 +76,6 @@ export const payrollService = {
         return { success: true, message: 'Payroll berhasil di-generate' };
     },
 
-    /**
-     * Laravel: Route::post('/payroll/{id}/status', [PayrollController::class, 'update'])
-     * Valid status backend: 'pending' | 'validated' | 'paid'
-     */
     async updateStatus(
         id: number | string,
         status: string,
@@ -141,10 +129,6 @@ export const payrollService = {
         return { success: true };
     },
 
-    /**
-     * Pengajar Industri mengajukan sanggahan / koreksi kehadiran sesi
-     * Laravel: Route::post('/payroll/{id}/sanggahan', [PayrollController::class, 'ajukanSanggahan'])
-     */
     async ajukanSanggahan(id: number | string, catatan_sanggahan: string, bukti_lampiran?: File | null): Promise<RawRecord | unknown> {
         if (process.env.NEXT_PUBLIC_API_URL) {
             if (bukti_lampiran instanceof File) {
@@ -162,10 +146,6 @@ export const payrollService = {
         return { success: true, message: 'Sanggahan berhasil diajukan' };
     },
 
-    /**
-     * Admin menanggapi sanggahan pengajar industri
-     * Laravel: Route::post('/payroll/{id}/tanggapi-sanggahan', [PayrollController::class, 'tanggapiSanggahan'])
-     */
     async tanggapiSanggahan(
         id: number | string,
         payload: {

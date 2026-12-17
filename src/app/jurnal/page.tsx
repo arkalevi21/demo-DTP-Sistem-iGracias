@@ -37,7 +37,6 @@ export default function JurnalPage() {
         bidang_kompetensi?: { nama_bidang?: string };
     }) | null>(null);
 
-    // Sesi Status (UC005 & UC006)
     const [sesiStatus, setSesiStatus] = useState<SesiKelasStatus>({
         is_active: false,
         sudah_check_in: false,
@@ -45,13 +44,11 @@ export default function JurnalPage() {
 
     const [justCompletedSession, setJustCompletedSession] = useState<CompletedSessionSummary | null>(null);
 
-    // Master data dari backend pengajar
     const [students, setStudents] = useState<SiswaSesiItem[]>([]);
     const [materiList, setMateriList] = useState<OpsiMateriItem[]>([]);
     const [allJournals, setAllJournals] = useState<JournalEntry[]>([]);
     const [sessionDate, setSessionDate] = useState<string>(() => new Date().toLocaleDateString('sv-SE'));
 
-    // Form Modul & Catatan KBM (Tab 1: Quick Journal)
     const [selectedMateriId, setSelectedMateriId] = useState<string>('');
     const [ringkasanJurnal, setRingkasanJurnal] = useState('');
     const [rekomendasiBerikutnya, setRekomendasiBerikutnya] = useState('');
@@ -62,14 +59,12 @@ export default function JurnalPage() {
     const [fotoPreview, setFotoPreview] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    // Presensi Kehadiran Siswa (Tab 1: Quick Journal)
     const [attendance, setAttendance] = useState<Record<string, 'hadir' | 'izin' | 'sakit' | 'alfa'>>({});
     const [attendanceNotes, setAttendanceNotes] = useState<Record<string, string>>({});
     const [lateStatus, setLateStatus] = useState<Record<string, boolean>>({});
     const [lateMinutes, setLateMinutes] = useState<Record<string, number>>({});
     const [, setPresensiSyncStatus] = useState<Record<string, 'idle' | 'saving' | 'saved' | 'error'>>({});
 
-    // Jurnal Asesmen Siswa (Tab 2: Evaluasi Berkala / UC008)
     const [selectedAsesmenSesiId, setSelectedAsesmenSesiId] = useState<string>('');
     const [mappingFilter, setMappingFilter] = useState<'all' | 'fast' | 'middle' | 'slow'>('all');
     const [asesmenSearch, setAsesmenSearch] = useState('');
@@ -82,7 +77,6 @@ export default function JurnalPage() {
     const [savedAsesmenHistoryUrl, setSavedAsesmenHistoryUrl] = useState<string | null>(null);
     const [isSavingAsesmen, setIsSavingAsesmen] = useState(false);
 
-    // Dialog & Feedback State
     const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
     const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -114,7 +108,6 @@ export default function JurnalPage() {
     const _semesterHint = useMemo(() => getCurrentSemesterLabel(), []);
     void _semesterHint;
 
-    // Load Data Awal
     useEffect(() => {
         let isMounted = true;
         const user = authStorage.getUser();
@@ -164,7 +157,6 @@ export default function JurnalPage() {
                 }
                 setAllJournals(jList || []);
 
-                // Gabungkan materi dari materialService (berisi tanggal_sesi dari Kelola Materi) dan getOpsiMateri
                 const combinedMaterials: OpsiMateriItem[] = [];
                 (allMats || []).forEach((m) => {
                     combinedMaterials.push({
@@ -193,7 +185,6 @@ export default function JurnalPage() {
                 setStudents(stList || []);
                 setMateriList(combinedMaterials);
 
-                // Tentukan tanggal sesi aktif dari parameter URL (?date=YYYY-MM-DD), waktu_mulai, atau hari ini
                 const urlParams =
                     typeof window !== 'undefined'
                         ? new URLSearchParams(window.location.search)
@@ -209,13 +200,11 @@ export default function JurnalPage() {
                         : todayIso;
                 setSessionDate(initialSessionDate);
 
-                // Cari materi yang terjadwal pada tanggal sesi tersebut
                 const matchedOnDate = combinedMaterials.find((m) => {
                     const mDate = m.tanggal_sesi || m.date;
                     return mDate === initialSessionDate;
                 });
 
-                // Inisialisasi presensi harian
                 const initialAtt: Record<string, 'hadir' | 'izin' | 'sakit' | 'alfa'> = {};
                 const initialNotes: Record<string, string> = {};
                 const initialLate: Record<string, boolean> = {};
@@ -275,7 +264,6 @@ export default function JurnalPage() {
                     setRekomendasiBerikutnya(sStatus.rekomendasi_berikutnya);
                 }
 
-                // Inisialisasi data asesmen berkala hanya dari data tersimpan (tidak di-default-kan bila belum dinilai)
                 const initialSesiAsesmenId =
                     (sStatus.id_sesi || sStatus.id ? String(sStatus.id_sesi || sStatus.id) : '') ||
                     (jList && jList.length > 0 ? String(jList[0].id_sesi || jList[0].id) : '');
@@ -364,7 +352,6 @@ export default function JurnalPage() {
         };
     }, [userRole]);
 
-    // Live Student Mapping Formula (SRS UC008)
     const computeMappingCategory = useCallback((sid: string) => {
         const c = competency[sid];
         const p = portfolio[sid];
@@ -380,7 +367,6 @@ export default function JurnalPage() {
         return { key: 'middle', label: 'Sesuai Target', dotClass: 'bg-blue-500' };
     }, [competency, portfolio]);
 
-    // Filter siswa di Tab Jurnal Asesmen
     const filteredAsesmenStudents = useMemo(() => {
         return students.filter((s) => {
             const sid = String(s.id_user || s.id);
@@ -397,7 +383,6 @@ export default function JurnalPage() {
         });
     }, [students, asesmenSearch, mappingFilter, computeMappingCategory]);
 
-    // Rekapitulasi Presensi Tab 1
     const attendanceStats = useMemo(() => {
         let hadir = 0;
         let izin = 0;
@@ -412,7 +397,6 @@ export default function JurnalPage() {
         return { hadir, izin, sakit, alfa, total: students.length };
     }, [attendance, students]);
 
-    // Rekapitulasi Pemetaan Tab 2
     const mappingStats = useMemo(() => {
         let fast = 0;
         let middle = 0;
@@ -446,7 +430,6 @@ export default function JurnalPage() {
         }
     };
 
-    // Handler: Hadirkan Semua
     const handleMarkAllPresent = async () => {
         const next: Record<string, 'hadir' | 'izin' | 'sakit' | 'alfa'> = {};
         students.forEach((s) => {
@@ -477,7 +460,6 @@ export default function JurnalPage() {
         }
     };
 
-    // Handler Presensi Harian
     const handleAttendanceChange = async (sid: string, status: 'hadir' | 'izin' | 'sakit' | 'alfa') => {
         setAttendance((prev) => ({ ...prev, [sid]: status }));
         if (status !== 'hadir') {
@@ -568,7 +550,6 @@ export default function JurnalPage() {
         }
     };
 
-    // Check-In Kelas (Mulai Sesi KBM)
     const handleDirectCheckIn = async () => {
         setIsCheckingIn(true);
         setValidationError(null);
@@ -728,7 +709,6 @@ export default function JurnalPage() {
         return true;
     };
 
-    // Simpan Draft Quick Journal
     const handleSaveDraft = async () => {
         const targetSesiId = sesiStatus.id_sesi || sesiStatus.id;
         if (!targetSesiId) {
@@ -795,7 +775,6 @@ export default function JurnalPage() {
         }
     };
 
-    // Validasi & Buka Modal Konfirmasi Akhiri Kelas
     const handleOpenEndClassModal = () => {
         if (!validateQuickJournalBeforeEnd()) {
             return;
@@ -803,7 +782,6 @@ export default function JurnalPage() {
         setShowEndClassConfirm(true);
     };
 
-    // Akhiri Kelas & Simpan Quick Journal Sesi KBM (UC006)
     const handleConfirmEndClass = async (target: 'dashboard' | 'asesmen' = 'dashboard') => {
         const targetSesiId = sesiStatus.id_sesi || sesiStatus.id;
         if (!targetSesiId) {
@@ -954,7 +932,6 @@ export default function JurnalPage() {
         );
     };
 
-    // Simpan Penilaian Asesmen Siswa (UC008)
     const handleSaveAsesmen = async () => {
         const targetSesiId = selectedAsesmenSesiId || (sesiStatus.id_sesi ? String(sesiStatus.id_sesi) : '');
         if (!targetSesiId) {
@@ -1095,7 +1072,6 @@ export default function JurnalPage() {
         });
     }, [allJournals, isIndustryMentor, currentUser, mentorBidangName]);
 
-    // Modul yang terjadwal pada tanggal sesi yang aktif
     const matchedMaterialToday = useMemo(() => {
         return (
             materiList.find((m) => {
@@ -1164,7 +1140,6 @@ export default function JurnalPage() {
 
     return (
         <div className="w-full max-w-[1680px] mx-auto pb-16">
-            {/* Header Halaman Desktop (di mobile & tablet kecil judul tampil di TopHeader app bar) */}
             <div className="hidden md:flex items-center justify-between gap-2 pt-1 mb-4">
                 <div>
                     <h1 className="text-xl sm:text-2xl font-black text-neutral-900 tracking-tight">
@@ -1184,7 +1159,6 @@ export default function JurnalPage() {
             </div>
 
             <div className="space-y-4">
-            {/* Navigasi Tab Sesuai SRS (Flush di mobile & tablet kecil agar tanpa celah) */}
             <div className="-mx-3.5 sm:-mx-6 md:mx-0 -mt-3.5 sm:-mt-6 md:mt-0 border-b border-t-0 md:border border-neutral-200 bg-white md:rounded-xl shadow-2xs overflow-hidden">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center flex-1 min-w-0">
@@ -1239,7 +1213,6 @@ export default function JurnalPage() {
                 </div>
             </div>
 
-            {/* Toast Notifikasi */}
             <Toast
                 message={statusMessage?.text ?? null}
                 variant={statusMessage?.type}
@@ -1258,7 +1231,6 @@ export default function JurnalPage() {
                 </FormNotice>
             )}
 
-            {/* TAB 1: QUICK JOURNAL (SESI KBM HARIAN) */}
             {activeTab === 'quick' && (
                 <JurnalQuickFormTab
                     sesiStatus={sesiStatus}
@@ -1330,7 +1302,6 @@ export default function JurnalPage() {
                 />
             )}
 
-            {/* TAB 2: JURNAL ASESMEN (EVALUASI BERKALA & PEMETAAN TALENTA) */}
             {activeTab === 'asesmen' && (
                 <JurnalAsesmenTab
                     sesiOptions={asesmenSesiOptions}
@@ -1369,7 +1340,6 @@ export default function JurnalPage() {
                 />
             )}
 
-            {/* MODAL: KONFIRMASI AKHIRI KELAS & TRANSISI ASESMEN */}
             <JurnalEndClassModal
                 isOpen={showEndClassConfirm}
                 materiList={materiList}

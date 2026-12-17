@@ -52,7 +52,6 @@ export default function UserManagementPage() {
     const [mobileFilterSheet, setMobileFilterSheet] = useState<'role' | 'bidang' | 'class' | 'status' | 'mitra' | null>(null);
     const mobileActionRef = useRef<HTMLDivElement>(null);
 
-    // Contextual filters (Bidang/Kelas untuk Siswa, Mitra untuk Mentor Industri, Status untuk semua)
     const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
     const [mitraFilter, setMitraFilter] = useState<string>('all');
     const [selectedBidang, setSelectedBidang] = useState<string>('all');
@@ -103,7 +102,6 @@ export default function UserManagementPage() {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    // Drawer state: unified right slide-over for detail, edit, and add
     const [drawerState, setDrawerState] = useState<{
         isOpen: boolean;
         mode: 'detail' | 'edit' | 'add';
@@ -114,7 +112,6 @@ export default function UserManagementPage() {
         userId: null,
     });
 
-    // Form state (tanpa password pada form edit sesuai AF3.4)
     const [formData, setFormData] = useState<UserFormData>({
         name: '',
         username: '',
@@ -132,13 +129,11 @@ export default function UserManagementPage() {
         password: '',
     });
 
-    // Pilihan role diawal saat tambah user (AF3 / User Experience)
     const [addStep, setAddStep] = useState<'select_role' | 'fill_form'>('select_role');
 
     const [formError, setFormError] = useState<string | null>(null);
     const [isSaving, setIsSaving] = useState(false);
 
-    // Toast feedback (Success & Error AF3)
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
     const showToast = (message: string, type: 'success' | 'error' = 'success') => {
@@ -146,7 +141,6 @@ export default function UserManagementPage() {
         setTimeout(() => setToast(null), 3200);
     };
 
-    // AF3.5: Modal Konfirmasi Hapus Data
     const [deleteModal, setDeleteModal] = useState<{
         isOpen: boolean;
         userId: string;
@@ -158,7 +152,6 @@ export default function UserManagementPage() {
     });
     const [isDeletingUser, setIsDeletingUser] = useState(false);
 
-    // AF3.6: Modal Bulk Import Data Pengguna
     const [isImportModalOpen, setIsImportModalOpen] = useState(false);
     const [importFile, setImportFile] = useState<File | null>(null);
     const [importDefaultRole, setImportDefaultRole] = useState<ImportTargetRole>('auto');
@@ -166,7 +159,6 @@ export default function UserManagementPage() {
     const [isImporting, setIsImporting] = useState(false);
     const [importError, setImportError] = useState<string | null>(null);
 
-    // Status error spesifik untuk masalah otentikasi (401 token hangus) atau otorisasi (403 bukan admin)
     const [authError, setAuthError] = useState<{
         status: number;
         title: string;
@@ -175,7 +167,6 @@ export default function UserManagementPage() {
         actionUrl: string;
     } | null>(null);
 
-    // Inisialisasi data murni dari userService & subjectService backend
     const loadInitialData = useCallback(async () => {
         try {
             setIsLoading(true);
@@ -189,7 +180,6 @@ export default function UserManagementPage() {
                 setSubjects([]);
                 showToast('Daftar bidang gagal dimuat dari server.', 'error');
             } else {
-                // Hanya gunakan bidang murni dari database (dtp_bidang_kompetensi)
                 setSubjects(subjectsData);
             }
         } catch (err: unknown) {
@@ -238,12 +228,10 @@ export default function UserManagementPage() {
         loadInitialData();
     }, [loadInitialData]);
 
-    // Daftar opsi bidang kompetensi untuk filter kontekstual siswa
     const availableBidangs = useMemo(() => {
         const list: { id: string; name: string }[] = [];
         const seen = new Set<string>();
 
-        // 1. Dari master data bidang_kompetensi
         subjects.forEach((s) => {
             if (s.name && !seen.has(s.name.toLowerCase())) {
                 seen.add(s.name.toLowerCase());
@@ -251,7 +239,6 @@ export default function UserManagementPage() {
             }
         });
 
-        // 2. Dari data pengguna siswa yang memiliki bidang khusus
         users
             .filter((u) => u.role === 'student')
             .forEach((u) => {
@@ -265,7 +252,6 @@ export default function UserManagementPage() {
         return list;
     }, [subjects, users]);
 
-    // Daftar opsi kelas untuk filter kontekstual siswa
     const availableClasses = useMemo(() => {
         const set = new Set<string>();
         users
@@ -279,7 +265,6 @@ export default function UserManagementPage() {
         return Array.from(set).sort();
     }, [users]);
 
-    // Filter daftar pengguna berdasarkan search, role, status, mitra industri, dan filter siswa
     const filteredUsers = users.filter((u) => {
         const query = searchQuery.toLowerCase();
         const matchSearch =
@@ -334,7 +319,6 @@ export default function UserManagementPage() {
 
     const activeUser = users.find((u) => u.id === drawerState.userId || u.id_user === drawerState.userId) || null;
 
-    // Open detail mode in right slide-over drawer
     const handleOpenDetail = (user: AppUserDTO) => {
         setDrawerState({
             isOpen: true,
@@ -344,7 +328,6 @@ export default function UserManagementPage() {
         setFormError(null);
     };
 
-    // Open edit mode directly in right slide-over drawer
     const handleOpenEdit = (user: AppUserDTO, e?: React.MouseEvent) => {
         if (e) e.stopPropagation();
         const validBidangId = subjects.some((s) => s.id === user.bidang_id)
@@ -380,7 +363,6 @@ export default function UserManagementPage() {
         });
     };
 
-    // Switch from detail mode to edit mode inside the right drawer
     const handleSwitchToEdit = () => {
         if (!activeUser) return;
         const validBidangId = subjects.some((s) => s.id === activeUser.bidang_id)
@@ -412,7 +394,6 @@ export default function UserManagementPage() {
         setDrawerState((prev) => ({ ...prev, mode: 'edit' }));
     };
 
-    // Cancel edit: return to detail mode if user was being viewed, or close drawer
     const handleCancelEdit = () => {
         setFormError(null);
         if (drawerState.userId) {
@@ -422,7 +403,6 @@ export default function UserManagementPage() {
         }
     };
 
-    // Open add mode in right slide-over drawer: pilih role di awal
     const handleOpenAdd = () => {
         setAddStep('select_role');
         setFormData({
@@ -473,9 +453,6 @@ export default function UserManagementPage() {
         setFormError(null);
     };
 
-    /**
-     * AF3.2, AF3.3, AF3.4: Validasi & Simpan Perubahan / Tambah Pengguna
-     */
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
         if (isSaving) return;
@@ -487,7 +464,6 @@ export default function UserManagementPage() {
         const trimmedEmail = formData.email.trim();
         const selectedRole = formData.role;
 
-        // Validasi field spesifik per input (tidak ada fallback otomatis ke username)
         if (!trimmedName) {
             const err = 'Nama lengkap pengguna wajib diisi';
             setFormError(err);
@@ -580,7 +556,6 @@ export default function UserManagementPage() {
             return;
         }
 
-        // Khusus Siswa: jika database sudah ada bidang, wajib pilih bidang & kelas
         if (selectedRole === 'student' && subjects.length > 0 && !formData.bidang_id) {
             const err = 'Bidang keahlian wajib dipilih untuk siswa';
             setFormError(err);
@@ -602,10 +577,8 @@ export default function UserManagementPage() {
             return;
         }
 
-        // Target ID user yang sedang diedit (jika mode edit)
         const currentTargetId = drawerState.userId || activeUser?.id || activeUser?.id_user;
 
-        // AF3.3 (Username Duplikat): Jika username terdaftar pada user lain
         const isDuplicateUsername = users.some(
             (u) =>
                 (u.username || '').trim().toLowerCase() === trimmedUsername &&
@@ -638,13 +611,11 @@ export default function UserManagementPage() {
             identifier: trimmedIdentifier,
             email: trimmedEmail,
             role: selectedRole,
-            // Siswa, pengajar internal, dan pengajar industri dapat memiliki bidang keahlian
             bidang_id: (isStudent || isTeacher) ? (formData.bidang_id || null) : null,
             subject: (isStudent || isTeacher) ? (selectedSub?.name || '') : undefined,
             class: isStudent ? (formData.class.trim() || undefined) : undefined,
             kelas: isStudent ? (formData.class.trim() || undefined) : undefined,
             angkatan: isStudent ? (formData.angkatan.trim() || undefined) : undefined,
-            // Guru industri memiliki tarif_per_sesi, mitra, bank, nomor rekening
             tarif_per_sesi: isIndustry ? Number(formData.tarif_per_sesi || 0) : undefined,
             mitra: isIndustry ? (formData.mitra.trim() || undefined) : undefined,
             bank: isIndustry ? (formData.bank.trim() || undefined) : undefined,
@@ -693,13 +664,6 @@ export default function UserManagementPage() {
         }
     };
 
-    /**
-     * AF3.5 (Hapus Data):
-     * 1. Admin mengklik "Hapus".
-     * 2. Konfirmasi hapus "Yakin ingin menghapus pengguna ini?".
-     * 3. Jika "Ya" -> Data dihapus -> Pesan "Data Berhasil Dihapus".
-     * 4. Jika "Tidak" -> Batal.
-     */
     const handlePromptDelete = (id: string, name: string, e?: React.MouseEvent) => {
         if (e) e.stopPropagation();
         setDeleteModal({
@@ -734,14 +698,6 @@ export default function UserManagementPage() {
         setDeleteModal({ isOpen: false, userId: '', userName: '' });
     };
 
-    /**
-     * AF3.6 (Bulk Import Data Siswa):
-     * 1. Admin memilih opsi "Import Excel/CSV".
-     * 2. Sistem menampilkan template dan form upload berkas.
-     * 3. Admin mengunggah berkas Excel/CSV berisi data siswa.
-     * 4. Sistem memvalidasi isi berkas dan meng-generate akun secara otomatis beserta pemetaan bidangnya.
-     * 5. Sistem menampilkan pesan "Berhasil mengimpor X data siswa".
-     */
     const handleDownloadTemplate = async (format: 'xlsx' | 'csv' = 'xlsx') => {
         if (format === 'xlsx') {
             await downloadExcel(
@@ -817,7 +773,6 @@ export default function UserManagementPage() {
                 { defaultRole: importDefaultRole }
             );
 
-            // Perbarui state pengguna & bidang (jika ada bidang resmi yang otomatis dibuat)
             const [freshUsers, freshSubjects] = await Promise.all([
                 userService.getAll(),
                 subjectService.getAll().catch(() => subjects),
@@ -909,7 +864,6 @@ export default function UserManagementPage() {
 
     return (
         <div className="w-full space-y-3 sm:space-y-4 pb-12">
-            {/* TOAST FEEDBACK (Success & Error AF3) */}
             {toast && (
                 <Toast
                     message={toast.message}
@@ -918,7 +872,6 @@ export default function UserManagementPage() {
                 />
             )}
 
-            {/* TOP HEADER (Desktop/Tablet md+ — di mobile App Bar + Toolbar ringkas menggantikan header & bar tombol bertumpuk) */}
             <div className="hidden md:flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4 pt-1">
                 <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -944,7 +897,6 @@ export default function UserManagementPage() {
                         <span>Segarkan</span>
                     </button>
 
-                    {/* Tombol Ekspor Excel (.xlsx), CSV, & Impor Bulk */}
                     <button
                         type="button"
                         onClick={handleExportUsersExcel}
@@ -990,7 +942,6 @@ export default function UserManagementPage() {
                 </div>
             </div>
 
-            {/* TOP KPI METRICS: Flush menempel App Bar di mobile/tablet kecil, edge-to-edge di semua ukuran */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 -mt-3.5 sm:-mt-6 md:mt-2 border-t-0 md:border-t border-b border-neutral-200/80 bg-white py-2.5 sm:py-3.5 mb-0">
                 <div className="grid grid-cols-4 divide-x divide-neutral-200">
                     <div className="px-1.5 sm:px-3 lg:px-4 first:pl-0 min-w-0 select-none">
@@ -1059,7 +1010,6 @@ export default function UserManagementPage() {
                 </div>
             </div>
 
-            {/* SECTION TABS MASTER PENGGUNA: Daftar Pengguna | Pemetaan Terpadu */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-white flex items-center gap-1 overflow-x-auto no-scrollbar !mt-0">
                 {(
                     [
@@ -1088,7 +1038,6 @@ export default function UserManagementPage() {
                 })}
             </div>
 
-            {/* ALERT JIKA ADA KENDALA TOKEN HANGUS (401) ATAU ROLE BUKAN ADMIN (403): Flush edge-to-edge */}
             {authError && (
                 <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-3.5 border-b border-neutral-200 border-l-4 border-l-[#D6001C] bg-white !mt-0">
                     <FormNotice
@@ -1124,7 +1073,6 @@ export default function UserManagementPage() {
 
             {activeMasterTab === 'users' && (
                 <>
-                    {/* DESKTOP/TABLET (md+): Role Filter Strip terpisah agar Search & Filter lapang di 1280px+ */}
                     <div className="hidden md:flex items-stretch -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-neutral-50/70 overflow-x-auto no-scrollbar !mt-0">
                         {[
                             { key: 'all' as const, label: 'Semua' },
@@ -1160,9 +1108,7 @@ export default function UserManagementPage() {
                         })}
                     </div>
 
-                    {/* -- SEARCH & FILTER BAR: Flush edge-to-edge; mobile memakai chip horizontal + native bottom-sheet -- */}
                     <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 border-b border-neutral-200/80 bg-white !mt-0">
-                        {/* Baris 1: Search Input (+ Aksi Cepat Mobile: Tambah & Overflow Menu) + Filter Desktop Inline */}
                         <div className="flex items-center md:flex-wrap lg:flex-nowrap justify-between gap-2 md:gap-2.5 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2 sm:py-2.5">
                             <div className="relative flex-1 min-w-0 md:min-w-[200px] flex items-center">
                                 <Search className="h-3.5 w-3.5 text-neutral-400 shrink-0 pointer-events-none" />
@@ -1185,7 +1131,6 @@ export default function UserManagementPage() {
                                 )}
                             </div>
 
-                            {/* MOBILE (< md): Compact Primary Action (+ Tambah & ••• Menu Overflow) */}
                             <div className="flex md:hidden items-center gap-1.5 shrink-0" ref={mobileActionRef}>
                                 <button
                                     type="button"
@@ -1260,7 +1205,6 @@ export default function UserManagementPage() {
                                 </div>
                             </div>
 
-                            {/* DESKTOP/TABLET (md+): Filter Status, Mitra Industri, & Bidang/Kelas */}
                             <div className="hidden md:flex items-center flex-wrap gap-1.5 shrink-0">
                                 {roleFilter === 'student' && (
                                     <>
@@ -1448,7 +1392,6 @@ export default function UserManagementPage() {
                                     </>
                                 )}
 
-                                {/* Filter Status Akun (Aktif / Nonaktif) */}
                                 <div className="relative shrink-0" ref={statusFilterRef}>
                                     <button
                                         type="button"
@@ -1519,7 +1462,6 @@ export default function UserManagementPage() {
                                     )}
                                 </div>
 
-                                {/* Contextual Filter Mitra Industri (khusus Mentor Industri) */}
                                 {roleFilter === 'industry_mentor' && availableMitras.length > 0 && (
                                     <div className="relative shrink-0" ref={mitraFilterRef}>
                                         <button
@@ -1613,7 +1555,6 @@ export default function UserManagementPage() {
                             </div>
                         </div>
 
-                        {/* Baris 2 (Mobile < md): Strip chip filter horizontal tanpa wrapping & tanpa clipping dropdown */}
                         <div className="md:hidden flex flex-nowrap items-center gap-1.5 px-3.5 py-2 border-t border-neutral-100 bg-neutral-50/70 overflow-x-auto no-scrollbar">
                             <button
                                 type="button"
@@ -1814,7 +1755,6 @@ export default function UserManagementPage() {
                 onExecuteImport={handleExecuteImport}
             />
 
-            {/* NATIVE MOBILE FILTER PICKER SHEET (< md): Menghindari clipping pada chip filter horizontal */}
             {mobileFilterSheet && (
                 <div className="fixed inset-0 z-50 md:hidden flex items-center justify-center p-3.5 overflow-hidden">
                     <div

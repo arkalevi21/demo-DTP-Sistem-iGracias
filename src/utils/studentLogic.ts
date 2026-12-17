@@ -3,7 +3,6 @@ import type { Student, LearnerCategory, StudentAnalysis } from '@/types';
 export type { LearnerCategory, StudentAnalysis };
 
 export const analyzeStudent = (student: Student): StudentAnalysis => {
-    // 1. Explicit kategori_mapping from DB (SRS: Fast Learner = Ready to Hire)
     if (student.kategori_mapping === 'fast') {
         return {
             category: 'Fast',
@@ -40,7 +39,6 @@ export const analyzeStudent = (student: Student): StudentAnalysis => {
     const { attendance, journal = { green: 0, yellow: 0, red: 0 } } = student;
     const totalEntries = (journal.green || 0) + (journal.yellow || 0) + (journal.red || 0);
 
-    // Safety check for empty data
     if (totalEntries === 0 && (attendance === null || attendance === undefined)) {
         return {
             category: 'belum_dipetakan',
@@ -62,7 +60,6 @@ export const analyzeStudent = (student: Student): StudentAnalysis => {
         (Math.min(projectCount, 5) * 4) // Max 20 points for projects
     );
 
-    // 1. SLOW LEARNER Condition
     if (attendance !== null && attendance !== undefined && attendance < 70) {
         return { category: 'Slow', reason: 'Kehadiran di bawah 70% (Kritis)', isReadyToHire: false, readinessScore };
     }
@@ -70,7 +67,6 @@ export const analyzeStudent = (student: Student): StudentAnalysis => {
         return { category: 'Slow', reason: `Evaluasi pemahaman kritis (${Math.round(redPercentage)}% Merah)`, isReadyToHire: false, readinessScore };
     }
 
-    // 2. FAST LEARNER Condition (SRS Rule: Fast / Fast Learner = Ready to Hire)
     if (greenPercentage >= 75 && (student.avgScore || 0) >= 85 && attendanceVal >= 85) {
         return {
             category: 'Fast',
@@ -80,7 +76,6 @@ export const analyzeStudent = (student: Student): StudentAnalysis => {
         };
     }
 
-    // 3. MIDDLE LEARNER (Default)
     return {
         category: 'Middle',
         reason: 'Progres belajar stabil pada target kurikulum',

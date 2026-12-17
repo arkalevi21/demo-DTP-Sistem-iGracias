@@ -33,7 +33,6 @@ export interface MentorQuickStatItem {
     value: string | number;
 }
 
-// Prioritas Guru Internal (Rabu): Sesi & Jurnal -> Presensi -> Pantauan Siswa -> Materi -> Jadwal -> Riwayat -> Lomba -> Galeri
 const INTERNAL_MOBILE_MENU: MentorQuickMenuItem[] = [
     { href: '/jurnal', label: 'Jurnal', icon: BookOpen },
     { href: '/attendance', label: 'Presensi', icon: CheckSquare },
@@ -45,7 +44,6 @@ const INTERNAL_MOBILE_MENU: MentorQuickMenuItem[] = [
     { href: '/gallery', label: 'Galeri', icon: ImageIcon },
 ];
 
-// Prioritas Praktisi Industri (Kamis): Jurnal Praktik -> Siswa Binaan -> Honor Saya -> Review Galeri -> Presensi -> Materi -> Lomba -> Riwayat
 const INDUSTRY_MOBILE_MENU: MentorQuickMenuItem[] = [
     { href: '/jurnal', label: 'Jurnal', icon: BookOpen },
     { href: '/students', label: 'Siswa', icon: Users },
@@ -75,10 +73,6 @@ interface MentorDashboardShellProps {
     children: React.ReactNode;
 }
 
-/**
- * Shell layout terpadu untuk Dashboard Pengajar (Guru Internal & Praktisi Industri)
- * dengan palet merah Telkom seragam serta urutan aksi sesuai prioritas masing-masing peran.
- */
 export function MentorDashboardShell({
     variant,
     mentorName,
@@ -130,7 +124,6 @@ export function MentorDashboardShell({
 
     return (
         <div className="w-full text-neutral-900">
-            {/* ── MOBILE HERO BANNER (Telkom Red seragam dengan Dashboard Siswa & Admin) ── */}
             <div className="md:hidden relative w-full bg-gradient-to-r from-[#D6001C] via-[#ED1C24] to-[#C00018] text-white rounded-b-[28px] pt-5 pb-16 px-4 shadow-sm overflow-hidden">
                 <div className="absolute -bottom-10 -right-10 w-44 h-44 rounded-full bg-white/10 blur-xl pointer-events-none" />
                 <div className="absolute top-0 right-1/4 w-32 h-32 rounded-full bg-black/5 blur-lg pointer-events-none" />
@@ -175,7 +168,6 @@ export function MentorDashboardShell({
                 </div>
             </div>
 
-            {/* ── MOBILE FLOATING COMMAND CARD (-mt-10) ── */}
             <div className="md:hidden relative z-10 -mt-10 px-3.5">
                 <div className="bg-white rounded-2xl border border-neutral-200/80 p-4 shadow-md space-y-3.5">
                     <div className="flex items-start justify-between gap-2">
@@ -205,7 +197,6 @@ export function MentorDashboardShell({
                         </span>
                     </div>
 
-                    {/* 3 Angka Cepat */}
                     <div className="grid grid-cols-3 divide-x divide-neutral-100 py-2.5 bg-neutral-50/80 rounded-xl border border-neutral-200/60 text-center">
                         {quickStats.map((stat) => (
                             <div key={stat.label} className="px-1.5 min-w-0">
@@ -257,9 +248,7 @@ export function MentorDashboardShell({
                 </div>
             </div>
 
-            {/* ── KONTEN UTAMA CONTAINER (Simetris dengan AdminDashboard) ── */}
             <div className="w-full max-w-[1680px] mx-auto px-3.5 sm:px-6 lg:px-7 2xl:px-8 pt-4 md:pt-5 space-y-4 sm:space-y-5 pb-24 md:pb-12">
-                {/* ── MYTELU-STYLE 4x2 APP GRID KHUSUS MOBILE ── */}
                 <section aria-label={`Menu Utama ${roleLabel}`} className="md:hidden space-y-3 pt-1">
                     <h3 className="text-sm font-extrabold text-neutral-900 tracking-tight">
                         Menu Utama
@@ -282,7 +271,6 @@ export function MentorDashboardShell({
                     </div>
                 </section>
 
-                {/* ── DESKTOP EXECUTIVE HEADER (Seragam dengan AdminDashboard) ── */}
                 <div className="hidden md:flex items-center justify-between gap-4 pb-3.5 border-b border-neutral-200/80">
                     <div className="flex items-center gap-3.5 min-w-0">
                         <div className="w-11 h-11 rounded-full bg-neutral-100 overflow-hidden relative shrink-0 border border-neutral-200 shadow-2xs">

@@ -92,7 +92,6 @@ export default function SubjectReportDetailPage() {
         );
     }
 
-    // Data per bidang
     const subjectStudents = allStudents.filter((s) => s.bidang_id === subject.id);
     const subjectMaterials = allMaterials.filter((m) => m.bidang_id === subject.id);
 
@@ -114,7 +113,6 @@ export default function SubjectReportDetailPage() {
     const middlePercent = totalStudents > 0 ? Math.round((middleCount / totalStudents) * 100) : 0;
     const slowPercent = totalStudents > 0 ? Math.round((slowCount / totalStudents) * 100) : 0;
 
-    // Indeks Kesiapan Industri (0 - 100)
     const moduleCoverage = Math.min(100, Math.round((subjectMaterials.length / 4) * 100));
     const readinessScore =
         totalStudents > 0
@@ -133,7 +131,6 @@ export default function SubjectReportDetailPage() {
             ? 'Sesuai Target'
             : 'Dalam Penguatan';
 
-    // Filter siswa di Tab Siswa
     const filteredStudents = subjectStudents.filter((st) => {
         const query = studentSearch.toLowerCase();
         const matchesQuery =
@@ -180,7 +177,6 @@ export default function SubjectReportDetailPage() {
 
     return (
         <div className="w-full space-y-4 sm:space-y-5 pb-16">
-            {/* HEADER: Title, Subject Code & Actions sejajar di Mobile & Desktop */}
             <div className="space-y-1.5 pt-0.5 md:pt-1">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div className="flex items-center gap-2 min-w-0">
@@ -241,7 +237,6 @@ export default function SubjectReportDetailPage() {
                 </div>
             </div>
 
-            {/* KPI STATS: Clean & Compact */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
                 <div className="p-2.5 sm:p-3.5 rounded-xl border border-neutral-200/90 bg-white shadow-2xs">
                     <span className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider block">Siswa</span>
@@ -277,7 +272,6 @@ export default function SubjectReportDetailPage() {
                 </div>
             </div>
 
-            {/* TABS */}
             <div className="border-b border-neutral-200 flex items-center gap-1 overflow-x-auto no-scrollbar">
                 <button
                     type="button"
@@ -317,10 +311,8 @@ export default function SubjectReportDetailPage() {
                 </button>
             </div>
 
-            {/* TAB CONTENT 1: RINGKASAN */}
             {activeTab === 'summary' && (
                 <div className="space-y-4">
-                    {/* CARD 1: KOMPOSISI TALENTA & BAR */}
                     <div className="bg-white p-4 sm:p-5 rounded-2xl border border-neutral-200/90 shadow-2xs space-y-3.5">
                         <div className="flex items-center justify-between">
                             <h2 className="text-xs font-bold text-neutral-900 uppercase tracking-wider">
@@ -331,7 +323,6 @@ export default function SubjectReportDetailPage() {
                             </span>
                         </div>
 
-                        {/* Segmented Stacked Bar */}
                         <div className="w-full h-2 rounded-full bg-neutral-100 overflow-hidden flex border border-neutral-200">
                             {fastPercent > 0 && (
                                 <div
@@ -357,7 +348,6 @@ export default function SubjectReportDetailPage() {
                             {totalStudents === 0 && <div className="w-full bg-neutral-200" />}
                         </div>
 
-                        {/* 3 Interactive Stat Buttons */}
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
                             <button
                                 type="button"
@@ -412,14 +402,12 @@ export default function SubjectReportDetailPage() {
                         </div>
                     </div>
 
-                    {/* CARD 2: STATUS & REKOMENDASI TINDAK LANJUT */}
                     <div className="bg-white p-4 sm:p-5 rounded-2xl border border-neutral-200/90 shadow-2xs space-y-3">
                         <h2 className="text-xs font-bold text-neutral-900 uppercase tracking-wider">
                             Status &amp; Tindak Lanjut
                         </h2>
 
                         <div className="divide-y divide-neutral-100 text-xs">
-                            {/* Row 1: Pendampingan / Intervensi */}
                             <div className="py-2.5 flex items-center justify-between gap-3">
                                 <span className="text-neutral-700">
                                     {slowCount > 0
@@ -431,7 +419,6 @@ export default function SubjectReportDetailPage() {
                                 </span>
                             </div>
 
-                            {/* Row 2: Penyaluran Industri */}
                             <div className="py-2.5 flex items-center justify-between gap-3">
                                 <span className="text-neutral-700">
                                     {fastCount > 0
@@ -443,7 +430,6 @@ export default function SubjectReportDetailPage() {
                                 </span>
                             </div>
 
-                            {/* Row 3: Modul Silabus */}
                             <div className="py-2.5 flex items-center justify-between gap-3">
                                 <span className="text-neutral-700">
                                     {subjectMaterials.length > 0
@@ -455,7 +441,6 @@ export default function SubjectReportDetailPage() {
                                 </span>
                             </div>
 
-                            {/* Row 4: Presensi */}
                             <div className="py-2.5 flex items-center justify-between gap-3">
                                 <span className="text-neutral-700">
                                     Tingkat kehadiran siswa
@@ -478,10 +463,8 @@ export default function SubjectReportDetailPage() {
                 </div>
             )}
 
-            {/* TAB CONTENT 2: DAFTAR SISWA */}
             {activeTab === 'students' && (
                 <div className="space-y-3">
-                    {/* Search & Filter */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <div className="relative w-full sm:w-64">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400 pointer-events-none" />
@@ -546,7 +529,6 @@ export default function SubjectReportDetailPage() {
                         </div>
                     </div>
 
-                    {/* Table Siswa */}
                     {filteredStudents.length > 0 ? (
                         <div className="bg-white rounded-xl border border-neutral-200/90 shadow-2xs divide-y divide-neutral-100 overflow-hidden">
                             {filteredStudents.map((st) => (
@@ -616,7 +598,6 @@ export default function SubjectReportDetailPage() {
                 </div>
             )}
 
-            {/* TAB CONTENT 3: MODUL */}
             {activeTab === 'materials' && (
                 <div className="space-y-3">
                     {subjectMaterials.length > 0 ? (

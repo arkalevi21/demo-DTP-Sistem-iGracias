@@ -133,7 +133,6 @@ export const InternalMentorDashboard: React.FC = () => {
         user?.bidang?.target_kompetensi ||
         '';
 
-    // Slot Rabu pada bulan aktif khusus bidang mentor ini
     const wednesdaySlots = useMemo(
         () =>
             getMonthlyWeekdaySlots({
@@ -189,7 +188,6 @@ export const InternalMentorDashboard: React.FC = () => {
         return futureSlot || wednesdaySlots[0] || null;
     }, [wednesdaySlots, todayIso]);
 
-    // Siswa strictly sesuai bidang pengajar (tanpa fallback mengambil siswa bidang lain)
     const mentorStudents = useMemo(() => {
         const scoped = students.filter((s) =>
             matchesMentorBidang(s.bidang_id, s.subject, mentorBidangId, mentorBidang)
@@ -259,7 +257,6 @@ export const InternalMentorDashboard: React.FC = () => {
     const attentionLogbookStudents = useMemo(() => {
         const mapByStudent = new Map<string, { student: Student; note: string }>();
 
-        // Sumber 1: logbook mentah dari service bila tersedia untuk role mentor
         logbooks.forEach((lb) => {
             const sid = String(lb.siswa_id || '');
             if (!sid || !mentorStudentIds.has(sid)) return;
@@ -275,7 +272,6 @@ export const InternalMentorDashboard: React.FC = () => {
             }
         });
 
-        // Sumber 2: metrik logbook.red pada DTO siswa
         mentorStudents.forEach((st) => {
             const sid = String(st.id_user || st.id);
             if ((st.logbook?.red || 0) > 0 && !mapByStudent.has(sid)) {
@@ -432,7 +428,6 @@ export const InternalMentorDashboard: React.FC = () => {
                 onConfirm={handleCheckInNow}
             />
 
-            {/* 2. AGENDA MENGAJAR UTAMA DESKTOP (disembunyikan di mobile karena sudah ada di Floating Command Card) */}
             <div className="hidden md:block">
                 <MentorHeroBanner
                     dayUpperLabel="RABU"
@@ -453,7 +448,6 @@ export const InternalMentorDashboard: React.FC = () => {
                 />
             </div>
 
-            {/* 3. RINGKASAN KELAS DESKTOP (pada mobile 3 angka kunci sudah tampil di kartu atas agar ringkas) */}
             <div className="hidden md:grid md:grid-cols-3 gap-4">
                 <div className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
@@ -547,11 +541,8 @@ export const InternalMentorDashboard: React.FC = () => {
                 </Link>
             </div>
 
-            {/* 4. DUA KOLOM TUGAS PEMBINAAN HARIAN */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
-                {/* KOLOM KIRI: KONTEKS PERTEMUAN & MATERI */}
                 <div className="lg:col-span-7 space-y-4">
-                    {/* Catatan Sesi Terakhir + Jembatan Praktisi Industri */}
                     <div className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs space-y-3.5">
                         <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
                             <h3 className="text-sm font-bold text-neutral-900">
@@ -629,7 +620,6 @@ export const InternalMentorDashboard: React.FC = () => {
                         )}
                     </div>
 
-                    {/* Daftar Materi Pembelajaran */}
                     <div className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs space-y-3">
                         <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
                             <h3 className="text-sm font-bold text-neutral-900">
@@ -694,7 +684,6 @@ export const InternalMentorDashboard: React.FC = () => {
                     </div>
                 </div>
 
-                {/* KOLOM KANAN (prioritas di mobile ketika ada siswa butuh pembinaan): SISWA PRIORITAS & LOGBOOK */}
                 <div className="lg:col-span-5 space-y-4 order-first lg:order-none">
                     <MentorPrioritizedStudentsCard
                         title="Prioritas Pendampingan"
@@ -703,7 +692,6 @@ export const InternalMentorDashboard: React.FC = () => {
                         summaryBar={{ fastCount, middleCount, attentionCount }}
                     />
 
-                    {/* Ringkasan Presensi Kelas & To Do List Pengajar */}
                     <div className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs space-y-3.5">
                         <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
                             <div>
@@ -761,7 +749,6 @@ export const InternalMentorDashboard: React.FC = () => {
                         )}
                     </div>
 
-                    {/* Logbook Siswa yang Membutuhkan Arahan */}
                     <div className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs space-y-3">
                         <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
                             <h3 className="text-sm font-bold text-neutral-900">

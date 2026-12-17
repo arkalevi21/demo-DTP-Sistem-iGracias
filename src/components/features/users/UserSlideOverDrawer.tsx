@@ -42,9 +42,6 @@ interface UserSlideOverDrawerProps {
     onSave: (e: React.FormEvent) => void;
 }
 
-/**
- * Slide-over drawer terpadu untuk detail, tambah (2 langkah), dan edit pengguna.
- */
 export function UserSlideOverDrawer({
     isOpen,
     mode,
@@ -101,7 +98,6 @@ export function UserSlideOverDrawer({
                 aria-modal="true"
                 onClick={(e) => e.stopPropagation()}
             >
-                {/* DRAWER HEADER */}
                 <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-neutral-100 bg-white shrink-0">
                     <div className="flex items-start justify-between gap-3">
                         {mode === 'detail' && activeUser ? (
@@ -200,12 +196,9 @@ export function UserSlideOverDrawer({
                     </div>
                 </div>
 
-                {/* DRAWER CONTENT */}
                 {mode === 'detail' && activeUser ? (
-                    /* --- MODE 1: DETAIL PENGGUNA --- */
                     <>
                         <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none p-4 sm:p-6 space-y-6 bg-white">
-                            {/* SECTION: INFORMASI PROFIL */}
                             <div className="space-y-4">
                                 <h3 className="text-xs font-bold text-neutral-900 border-b border-neutral-100 pb-2">
                                     Informasi Profil Pengguna
@@ -280,7 +273,6 @@ export function UserSlideOverDrawer({
                                 </div>
                             </div>
 
-                            {/* SECTION: INFORMASI SISTEM & AKUN */}
                             <div className="space-y-4">
                                 <h3 className="text-xs font-bold text-neutral-900 border-b border-neutral-100 pb-2">
                                     Informasi Sistem &amp; Akun
@@ -312,7 +304,6 @@ export function UserSlideOverDrawer({
                             </div>
                         </div>
 
-                        {/* DRAWER FOOTER DETAIL */}
                         <div className="p-3.5 sm:p-4 border-t border-neutral-100 bg-white flex items-center justify-between gap-2 shrink-0">
                             {onDelete && activeUser ? (
                                 <button
@@ -345,7 +336,6 @@ export function UserSlideOverDrawer({
                         </div>
                     </>
                 ) : mode === 'add' && addStep === 'select_role' ? (
-                    /* --- LANGKAH 1: PILIH ROLE DI AWAL --- */
                     <>
                         <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none p-4 sm:p-6 space-y-3 bg-white">
                             <div className="space-y-2.5">
@@ -382,7 +372,6 @@ export function UserSlideOverDrawer({
                         </div>
                     </>
                 ) : (
-                    /* --- FORM EDIT / TAMBAH LANGKAH 2 --- */
                     <form
                         id="drawer-user-form"
                         onSubmit={onSave}
@@ -390,20 +379,17 @@ export function UserSlideOverDrawer({
                         className="flex-1 flex flex-col min-h-0"
                     >
                         <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none p-4 sm:p-6 space-y-5 bg-white">
-                            {/* ERROR BANNER AF3.2 & AF3.3 */}
                             {formError && (
                                 <FormNotice variant="error" onClose={() => setFormError(null)}>
                                     {formError}
                                 </FormNotice>
                             )}
 
-                            {/* SECTION 1: INFORMASI PROFIL PENGGUNA */}
                             <div className="space-y-4">
                                 <h3 className="text-xs font-bold text-neutral-900 border-b border-neutral-100 pb-2">
                                     Informasi Profil Pengguna
                                 </h3>
 
-                                {/* 1. Nama Lengkap */}
                                 <div>
                                     <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
                                         Nama Lengkap <span className="text-[#D6001C]">*</span>
@@ -420,7 +406,6 @@ export function UserSlideOverDrawer({
                                     />
                                 </div>
 
-                                {/* 2. Username */}
                                 <div>
                                     <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
                                         Username <span className="text-[#D6001C]">*</span>
@@ -443,7 +428,6 @@ export function UserSlideOverDrawer({
                                     </div>
                                 </div>
 
-                                {/* 3. Nomor Induk / NIM */}
                                 <div>
                                     <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
                                         Nomor Induk / NIM / NIP / NISN <span className="text-[#D6001C]">*</span>
@@ -465,7 +449,6 @@ export function UserSlideOverDrawer({
                                     />
                                 </div>
 
-                                {/* 4. Role */}
                                 <div>
                                     <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
                                         Role Akun <span className="text-[#D6001C]">*</span>
@@ -510,10 +493,8 @@ export function UserSlideOverDrawer({
                                     )}
                                 </div>
 
-                                {/* 5. Bidang Keahlian, Mitra, Rekening, atau Tarif */}
                                 {(formData.role === 'student' || formData.role === 'internal_mentor' || formData.role === 'industry_mentor') && (
                                     <div className="space-y-3 pt-1">
-                                        {/* Mitra Industri & Rekening (Khusus Pengajar Industri) */}
                                         {formData.role === 'industry_mentor' && (
                                             <>
                                                 <div>
@@ -660,13 +641,11 @@ export function UserSlideOverDrawer({
                                 )}
                             </div>
 
-                            {/* SECTION 2: INFORMASI SISTEM & AKUN */}
                             <div className="space-y-4 pt-2">
                                 <h3 className="text-xs font-bold text-neutral-900 border-b border-neutral-100 pb-2">
                                     Informasi Sistem &amp; Akun
                                 </h3>
 
-                                {/* Email */}
                                 <div>
                                     <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
                                         Email Akun <span className="text-[#D6001C]">*</span>
@@ -689,7 +668,6 @@ export function UserSlideOverDrawer({
                                     />
                                 </div>
 
-                                {/* Kata Sandi (Wajib saat Tambah Akun, Opsional saat Edit Akun) */}
                                 <div>
                                     <div className="flex items-center justify-between gap-2 mb-1.5">
                                         <label className="block text-xs font-semibold text-neutral-700">
@@ -753,7 +731,6 @@ export function UserSlideOverDrawer({
                                     )}
                                 </div>
 
-                                {/* Status Akun */}
                                 <div>
                                     <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
                                         Status Akun
@@ -770,7 +747,6 @@ export function UserSlideOverDrawer({
                             </div>
                         </div>
 
-                        {/* DRAWER FOOTER FORM (INSIDE FORM) */}
                         <div className="p-3.5 sm:p-4 border-t border-neutral-100 bg-white flex items-center justify-between gap-2 shrink-0">
                             <div className="grid grid-cols-2 gap-2 w-full">
                                 <button

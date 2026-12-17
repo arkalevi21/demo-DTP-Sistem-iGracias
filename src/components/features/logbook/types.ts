@@ -1,9 +1,6 @@
 import { LogbookEntryDTO } from '@/services/logbookService';
 import { Material } from '@/types';
 
-/**
- * Mengembalikan daftar chip topik bantuan sesuai bidang keahlian DTP siswa.
- */
 export function getTopicChipsForBidang(bidangName?: string | null): string[] {
     const lower = (bidangName || '').toLowerCase();
 

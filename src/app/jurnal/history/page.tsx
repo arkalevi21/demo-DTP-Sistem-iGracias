@@ -103,7 +103,6 @@ export default function JurnalHistoryPage() {
         currentUser?.subject ||
         '';
 
-    // Mentor melihat semua jurnal di bidangnya (Rabu & Kamis agar berkesinambungan); Admin melihat semua bidang
     const roleFilteredEntries = useMemo(() => {
         if (isMentor) {
             const currentUserId = currentUser?.id_user || currentUser?.id;
@@ -302,7 +301,6 @@ export default function JurnalHistoryPage() {
 
     return (
         <div className="w-full max-w-[1680px] mx-auto pb-16">
-            {/* Header & Aksi (judul disembunyikan di mobile & tablet kecil Admin/Pengajar karena tampil di TopHeader app bar) */}
             <div
                 className={clsx(
                     'flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-0.5 md:pt-1',
@@ -332,7 +330,6 @@ export default function JurnalHistoryPage() {
             </div>
 
             <div className="space-y-3 sm:space-y-4">
-                {/* Strip Ringkasan Statistik Arsip */}
                 <div
                     className={clsx(
                         '-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 bg-white border-y border-neutral-200/90 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2.5 sm:py-4',
@@ -394,7 +391,6 @@ export default function JurnalHistoryPage() {
                 </div>
             </div>
 
-            {/* Filter & Toolbar Pencarian */}
             <HistoryFilterBar
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
@@ -426,7 +422,6 @@ export default function JurnalHistoryPage() {
                 onExportExcel={handleExportExcel}
             />
 
-            {/* Konten Utama */}
             {isLoading ? (
                 <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 py-20 flex flex-col items-center justify-center gap-3 bg-white border-y border-neutral-200/80">
                     <Loader2 className="w-8 h-8 text-[#D6001C] animate-spin" />
@@ -465,7 +460,6 @@ export default function JurnalHistoryPage() {
                                 >
                                     <div className="flex items-center justify-between gap-3">
                                         <div className="space-y-1 flex-1 min-w-0">
-                                            {/* Baris 1: Tanggal + Bidang (Admin) + Status */}
                                             <div className="flex items-center justify-between sm:justify-start gap-2">
                                                 <div className="flex items-center gap-1.5 min-w-0">
                                                     <span className="sm:hidden text-[11px] font-mono font-semibold text-neutral-500 truncate">
@@ -506,12 +500,10 @@ export default function JurnalHistoryPage() {
                                                 </div>
                                             </div>
 
-                                            {/* Baris 2: Topik Pembelajaran */}
                                             <h3 className="text-sm sm:text-base font-bold text-neutral-900 group-hover:text-[#D6001C] transition-colors tracking-tight truncate">
                                                 {entry.topic || 'Sesi Pembelajaran DTP'}
                                             </h3>
 
-                                            {/* Baris 3: Pengajar + Presensi + Penilaian */}
                                             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] sm:text-xs text-neutral-500">
                                                 <span className="font-medium text-neutral-700 truncate">
                                                     {entry.mentorName || 'Pengajar DTP'}
@@ -530,7 +522,6 @@ export default function JurnalHistoryPage() {
                                             </div>
                                         </div>
 
-                                        {/* Tombol Aksi */}
                                         <div
                                             className={clsx(
                                                 'shrink-0 items-center',

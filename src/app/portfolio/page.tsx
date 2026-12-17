@@ -20,7 +20,6 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import clsx from 'clsx';
-// canvas-confetti di-import secara dinamis saat dibutuhkan untuk mengurangi bundle size
 import { Toast, FormNotice } from '@/components/ui/Toast';
 import { validateUploadFile, IMAGE_UPLOAD_EXTENSIONS } from '@/utils/fileValidation';
 import { authService } from '@/services/authService';
@@ -60,10 +59,8 @@ export default function PortfolioManagerPage() {
 
     const [skills, setSkills] = useState<string[]>([]);
 
-    // Selected Project for Detail Modal
     const [selectedProject, setSelectedProject] = useState<Project | null>(null);
 
-    // Projects State
     const [projects, setProjects] = useState<Project[]>([]);
     const [showUploadModal, setShowUploadModal] = useState(false);
     const [editingProject, setEditingProject] = useState<Project | null>(null);
@@ -76,7 +73,6 @@ export default function PortfolioManagerPage() {
     const [loadError, setLoadError] = useState<string | null>(null);
     const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    // Form Upload State
     const [uploadTitle, setUploadTitle] = useState('');
     const [uploadDescription, setUploadDescription] = useState('');
     const [uploadTags, setUploadTags] = useState('');
@@ -112,7 +108,6 @@ export default function PortfolioManagerPage() {
                 });
                 setSkills(Array.isArray(user.skills) ? user.skills : []);
 
-                // Filter projects belonging to this student
                 const userProjects = (allProjects || []).filter(p =>
                     String(p.studentId) === String(user.id) ||
                     String(p.student).toLowerCase() === String(user.nama_lengkap || user.name).toLowerCase()
@@ -367,7 +362,6 @@ export default function PortfolioManagerPage() {
 
     return (
         <div className="w-full pb-16 space-y-4">
-            {/* Toast Notification */}
             <Toast
                 message={toast?.message ?? null}
                 variant={toast?.type}
@@ -392,27 +386,21 @@ export default function PortfolioManagerPage() {
                 </FormNotice>
             )}
 
-            {/* Profile Header (Desktop, Tablet & Mobile) - Full Width Edge-to-Edge */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 -mt-3.5 sm:-mt-6 lg:-mt-7 2xl:-mt-9 pt-4 sm:pt-6 pb-4 border-b border-neutral-200/80 space-y-4">
-                {/* Desktop Profile Header */}
                 <div className="hidden sm:flex items-start gap-8 md:gap-10">
-                    {/* Foto Profil Bersih Tanpa Border Warna-Warni */}
                     <div className="shrink-0 relative">
                         <div className="w-28 h-28 md:w-32 md:h-32 rounded-full overflow-hidden bg-neutral-100 border border-neutral-200/90 shadow-2xs relative">
                             <SafeAvatar src={profile.avatar} name={profile.name} sizes="128px" />
                         </div>
                     </div>
 
-                    {/* Informasi Profil & Tombol Aksi */}
                     <div className="flex-1 min-w-0 space-y-3.5">
-                        {/* Baris 1: Nama di Kiri, Tombol Aksi di Kanan */}
                         <div className="flex items-start justify-between gap-4">
                             <div className="min-w-0 flex-1">
                                 <h1 className="text-xl md:text-2xl font-bold text-neutral-900 tracking-tight truncate">
                                     {profile.name}
                                 </h1>
 
-                                {/* Teks Kelas & Bidang Keahlian di Bawah Nama (Tanpa Border & BG) */}
                                 <p className="text-xs font-medium text-neutral-600 mt-1 flex items-center gap-1.5 flex-wrap">
                                     <span>{currentUser?.class || 'XI DTP'}</span>
                                     {(currentUser?.subject || currentUser?.bidang_kompetensi?.nama_bidang || currentUser?.bidang?.nama_bidang) && (
@@ -424,7 +412,6 @@ export default function PortfolioManagerPage() {
                                 </p>
                             </div>
 
-                            {/* Tombol Tambah Karya */}
                             <div className="flex items-center gap-2 shrink-0">
                                 <button
                                     type="button"
@@ -437,7 +424,6 @@ export default function PortfolioManagerPage() {
                             </div>
                         </div>
 
-                        {/* Baris 2: Statistik Karya & Suka */}
                         <div className="flex items-center gap-8 text-sm">
                             <div>
                                 <span className="font-bold text-neutral-900 mr-1.5">{projects.length}</span>
@@ -453,13 +439,11 @@ export default function PortfolioManagerPage() {
                             </div>
                         </div>
 
-                        {/* Baris 3: Nama & Daftar Keahlian */}
                         <div className="space-y-1.5">
                             <p className="text-xs font-bold text-neutral-900">
                                 {currentUser?.nama_lengkap || profile.name}
                             </p>
 
-                            {/* Daftar Keahlian Ringkas */}
                             <div className="flex items-center gap-1.5 flex-wrap pt-1">
                                 <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 mr-1">
                                     Keahlian:
@@ -493,15 +477,12 @@ export default function PortfolioManagerPage() {
                     </div>
                 </div>
 
-                {/* Mobile Profile Header */}
                 <div className="sm:hidden space-y-3 pb-2">
                     <div className="flex items-center gap-4">
-                        {/* Foto Profil Mobile Bersih Tanpa Border Warna-Warni */}
                         <div className="w-16 h-16 rounded-full overflow-hidden bg-neutral-100 border border-neutral-200 shrink-0 relative">
                             <SafeAvatar src={profile.avatar} name={profile.name} sizes="64px" />
                         </div>
 
-                        {/* Statistik 3 Kolom */}
                         <div className="flex-1 grid grid-cols-3 text-center">
                             <div>
                                 <p className="text-base font-bold text-neutral-900 leading-tight">{projects.length}</p>
@@ -518,11 +499,9 @@ export default function PortfolioManagerPage() {
                         </div>
                     </div>
 
-                    {/* Rincian Profil Mobile */}
                     <div className="space-y-1">
                         <span className="text-xs font-bold text-neutral-900 block">{profile.name}</span>
 
-                        {/* Kelas & Bidang Keahlian di Bawah Nama (Tanpa Border & BG) */}
                         <p className="text-xs font-medium text-neutral-600 flex items-center gap-1.5 flex-wrap">
                             <span>{currentUser?.class || 'XI DTP'}</span>
                             {(currentUser?.subject || currentUser?.bidang_kompetensi?.nama_bidang || currentUser?.bidang?.nama_bidang) && (
@@ -533,7 +512,6 @@ export default function PortfolioManagerPage() {
                             )}
                         </p>
 
-                        {/* Keahlian Siswa di Mobile */}
                         <div className="flex items-center gap-1.5 flex-wrap pt-1.5">
                             {skills.map(s => (
                                 <span
@@ -561,7 +539,6 @@ export default function PortfolioManagerPage() {
                         </div>
                     </div>
 
-                    {/* Tombol Aksi Mobile */}
                     <div className="flex items-center gap-2 pt-1">
                         <button
                             type="button"
@@ -575,7 +552,6 @@ export default function PortfolioManagerPage() {
                 </div>
             </div>
 
-            {/* Header Judul Bagian Postingan */}
             <div className="flex items-center justify-between pt-1">
                 <div className="flex items-center gap-2">
                     <h2 className="text-xs sm:text-sm font-bold text-neutral-900 uppercase tracking-wider">
@@ -587,7 +563,6 @@ export default function PortfolioManagerPage() {
                 </div>
             </div>
 
-            {/* Section Card Karya: Desktop & Mobile Tanpa Jarak Kiri-Kanan (Edge-to-Edge) */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-0">
                 {projects.length === 0 ? (
                     <div className="text-center py-20 px-4 border border-dashed border-neutral-200 rounded-none bg-white space-y-3 mx-3.5 sm:mx-6 lg:mx-7 2xl:mx-9">
@@ -635,7 +610,6 @@ export default function PortfolioManagerPage() {
                                         </div>
                                     )}
 
-                                    {/* Overlay Keterangan Bawah */}
                                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent flex flex-col justify-end p-3.5 text-white">
                                         <div className="flex items-center justify-between gap-2">
                                             <h4 className="text-xs sm:text-sm font-bold truncate drop-shadow">
@@ -665,7 +639,6 @@ export default function PortfolioManagerPage() {
                                         )}
                                     </div>
 
-                                    {/* Hover Overlay di Layar Desktop */}
                                     <div className="hidden sm:flex absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-200 items-center justify-center gap-5 text-white font-bold text-sm">
                                         <div className="inline-flex items-center gap-1.5 drop-shadow">
                                             <Heart className="w-4.5 h-4.5 fill-white text-white" />
@@ -685,7 +658,6 @@ export default function PortfolioManagerPage() {
                 )}
             </div>
 
-            {/* Modal Detail Postingan */}
             {selectedProject && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-6 bg-black/80 backdrop-blur-xs animate-in fade-in duration-200"
@@ -695,7 +667,6 @@ export default function PortfolioManagerPage() {
                         className="bg-white rounded-2xl sm:rounded-3xl max-w-4xl w-full max-h-[92vh] sm:max-h-[85vh] overflow-hidden shadow-2xl flex flex-col md:flex-row border border-neutral-200/80"
                         onClick={e => e.stopPropagation()}
                     >
-                        {/* Kolom Gambar Kiri */}
                         <div className="relative md:w-3/5 bg-neutral-950 flex items-center justify-center min-h-[200px] md:min-h-[460px]">
                             {getSafeImageUrl(selectedProject.image) ? (
                                 <Image
@@ -712,10 +683,8 @@ export default function PortfolioManagerPage() {
                             )}
                         </div>
 
-                        {/* Kolom Rincian & Aksi Kanan */}
                         <div className="md:w-2/5 flex flex-col justify-between bg-white p-4 sm:p-5 overflow-y-auto">
                             <div className="space-y-4">
-                                {/* Header */}
                                 <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
                                     <div className="flex items-center gap-2.5 min-w-0">
                                         <div className="w-9 h-9 rounded-full overflow-hidden bg-neutral-100 shrink-0 relative border border-neutral-200">
@@ -735,7 +704,6 @@ export default function PortfolioManagerPage() {
                                     </button>
                                 </div>
 
-                                {/* Judul & Deskripsi */}
                                 <div className="space-y-2">
                                     <h3 className="text-sm sm:text-base font-bold text-neutral-900 leading-snug">
                                         {selectedProject.title}
@@ -747,7 +715,6 @@ export default function PortfolioManagerPage() {
                                     )}
                                 </div>
 
-                                {/* Tagar Teknologi */}
                                 {selectedProject.tags && selectedProject.tags.length > 0 && (
                                     <div>
                                         <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider mb-1.5">
@@ -766,7 +733,6 @@ export default function PortfolioManagerPage() {
                                     </div>
                                 )}
 
-                                {/* Tautan Eksternal */}
                                 <div className="space-y-2 pt-2 border-t border-neutral-100">
                                     <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">
                                         Tautan Proyek
@@ -828,7 +794,6 @@ export default function PortfolioManagerPage() {
                                 </div>
                             </div>
 
-                            {/* Tombol Kontrol Bawah */}
                             <div className="pt-4 mt-4 border-t border-neutral-100 space-y-3">
                                 <div className="flex items-center justify-between text-xs">
                                     <div className="inline-flex items-center gap-1.5 font-bold text-neutral-800">
@@ -887,7 +852,6 @@ export default function PortfolioManagerPage() {
                 </div>
             )}
 
-            {/* Modal: Tambah Karya Baru */}
             {showUploadModal && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center p-3.5 sm:p-4 bg-black/60 backdrop-blur-2xs animate-in fade-in duration-200 overflow-hidden"
@@ -925,7 +889,6 @@ export default function PortfolioManagerPage() {
                         )}
 
                         <form onSubmit={handleSubmitProject} noValidate className="space-y-3.5 text-xs">
-                            {/* Judul Project */}
                             <div>
                                 <label className="block font-semibold text-neutral-700 mb-1">
                                     Judul Karya / Proyek <span className="text-[#D6001C]">*</span>
@@ -948,7 +911,6 @@ export default function PortfolioManagerPage() {
                                 />
                             </div>
 
-                            {/* Deskripsi */}
                             <div>
                                 <label className="block font-semibold text-neutral-700 mb-1">
                                     Deskripsi Singkat Karya
@@ -963,7 +925,6 @@ export default function PortfolioManagerPage() {
                                 />
                             </div>
 
-                            {/* Upload Thumbnail File */}
                             <div>
                                 <label className="block font-semibold text-neutral-700 mb-1">
                                     Foto / Tangkapan Layar Thumbnail {editingProject ? <span className="text-neutral-400 font-normal">(Opsional)</span> : <span className="text-[#D6001C]">*</span>}
@@ -1044,7 +1005,6 @@ export default function PortfolioManagerPage() {
                                 )}
                             </div>
 
-                            {/* Tautan Karya */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                 <div>
                                     <label className="block font-semibold text-neutral-700 mb-1">
@@ -1090,7 +1050,6 @@ export default function PortfolioManagerPage() {
                                 </div>
                             </div>
 
-                            {/* Teknologi / Tag Digunakan */}
                             <div>
                                 <label className="block font-semibold text-neutral-700 mb-1">
                                     Teknologi / Peralatan Digunakan (Pisahkan dengan koma)
@@ -1113,7 +1072,6 @@ export default function PortfolioManagerPage() {
                                 />
                             </div>
 
-                            {/* Tombol Aksi */}
                             <div className="pt-2 flex items-center justify-end gap-2 border-t border-neutral-100">
                                 <button
                                     type="button"
@@ -1146,7 +1104,6 @@ export default function PortfolioManagerPage() {
                 </div>
             )}
 
-            {/* Modal: Tambah Keahlian Teknis */}
             {showSkillModal && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-2xs animate-in fade-in duration-200"
@@ -1237,7 +1194,6 @@ export default function PortfolioManagerPage() {
                 </div>
             )}
 
-            {/* Modal: Konfirmasi Hapus Karya */}
             {projectToDelete !== null && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-2xs animate-in fade-in duration-150 cursor-pointer"

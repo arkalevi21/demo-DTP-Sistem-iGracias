@@ -69,7 +69,6 @@ test('apiFetch distinguishes /login 401 from expired session 401 and dispatches 
         authStorage.setToken('token-abc.payload-123.sig-xyz', true);
         dispatchedEvents.length = 0;
 
-        // 1. 401 on /login must preserve credential message and NOT trigger session-expired redirect
         globalThis.fetch = (async () =>
             new Response(JSON.stringify({ message: 'Kredensial tidak valid' }), {
                 status: 401,
@@ -88,7 +87,6 @@ test('apiFetch distinguishes /login 401 from expired session 401 and dispatches 
         assert.equal(authStorage.getToken(), 'token-abc.payload-123.sig-xyz');
         assert.equal(dispatchedEvents.some((e) => e.type === 'dtp:auth-expired'), false);
 
-        // 2. 401 on protected endpoint clears token and dispatches cancelable dtp:auth-expired event
         globalThis.window.addEventListener('dtp:auth-expired', (ev) => {
             ev.preventDefault();
         });

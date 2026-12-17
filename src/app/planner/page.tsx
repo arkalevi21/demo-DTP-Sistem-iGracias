@@ -43,7 +43,6 @@ export default function PlannerPage() {
     const [searchQuery, setSearchQuery] = useState('');
     const [isLoading, setIsLoading] = useState(true);
 
-    // Drawer state: formulir slide-over untuk tambah dan edit bidang
     const [drawerState, setDrawerState] = useState<{
         isOpen: boolean;
         mode: 'edit' | 'add';
@@ -54,10 +53,8 @@ export default function PlannerPage() {
         subjectId: null,
     });
 
-    // Toast feedback dengan tipe success / error
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
-    // Form state: Kode, Nama, Deskripsi, Target Kompetensi, Kuota, Pengampu & Siswa
     const [formCode, setFormCode] = useState('');
     const [formName, setFormName] = useState('');
     const [formDesc, setFormDesc] = useState('');
@@ -73,16 +70,13 @@ export default function PlannerPage() {
     const [isSeedingPresets, setIsSeedingPresets] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
 
-    // Master Ekstensi: Profil Bidang
     const [profileSubjectId, setProfileSubjectId] = useState<string | null>(null);
 
-    // Fitur Pemulihan (Restore) & Keranjang Sampah Bidang Terhapus
     const [trashedSubjects, setTrashedSubjects] = useState<SubjectDTO[]>([]);
     const [isRestoreModalOpen, setIsRestoreModalOpen] = useState(false);
     const [selectedRestoreIds, setSelectedRestoreIds] = useState<string[]>([]);
     const [isRestoring, setIsRestoring] = useState(false);
 
-    // AF2.5: Modal konfirmasi hapus data
     const [deleteModal, setDeleteModal] = useState<{
         isOpen: boolean;
         subjectId: string;
@@ -98,7 +92,6 @@ export default function PlannerPage() {
         subjectName: '',
     });
 
-    // Inisialisasi data dari subjectService (mendukung backend Laravel & fallback local)
     useEffect(() => {
         const loadSubjects = async () => {
             try {
@@ -269,7 +262,6 @@ export default function PlannerPage() {
         }
     };
 
-    // Buka mode edit di form drawer (AF2.4 Langkah 1 & 2: form berisi data lama)
     const handleOpenEdit = (subject: SubjectDTO, e?: React.MouseEvent) => {
         if (e) e.stopPropagation();
         const assigned = resolveAssignedMentorIds(subject, allMentors);
@@ -294,7 +286,6 @@ export default function PlannerPage() {
         });
     };
 
-    // Buka mode tambah bidang baru di form drawer
     const handleOpenAdd = () => {
         setFormCode(`BD-${String(subjects.length + 1).padStart(2, '0')}`);
         setFormName('');
@@ -323,9 +314,6 @@ export default function PlannerPage() {
         setFormError(null);
     };
 
-    /**
-     * AF2.2, AF2.3, & AF2.4: Validasi dan Simpan Perubahan / Tambah Bidang
-     */
     const handleSaveSubject = async (e: React.FormEvent) => {
         e.preventDefault();
         setFormError(null);
@@ -342,7 +330,6 @@ export default function PlannerPage() {
             return;
         }
 
-        // AF2.2 (Form Tambah Kosong): Jika Nama Bidang kosong, sistem menampilkan "Nama Bidang wajib diisi"
         if (!trimmedName) {
             const err = 'Nama Bidang wajib diisi';
             setFormError(err);
@@ -350,7 +337,6 @@ export default function PlannerPage() {
             return;
         }
 
-        // AF2.3 (Nama Duplikat): Jika Nama Bidang sudah ada, sistem menolak dengan pesan "Nama Bidang sudah terdaftar"
         const isDuplicateName = subjects.some(
             (s) =>
                 s.name.trim().toLowerCase() === trimmedName.toLowerCase() &&
@@ -371,7 +357,6 @@ export default function PlannerPage() {
             return;
         }
 
-        // Validasi kode bidang jika ada
         if (trimmedCode) {
             const isDuplicateCode = subjects.some(
                 (s) =>
@@ -511,7 +496,6 @@ export default function PlannerPage() {
         } catch (err: unknown) {
             let msg = err instanceof Error ? err.message : 'Terjadi kesalahan saat menyimpan bidang';
             const errObj = err as { code?: string; errors?: { nama_bidang?: unknown; name?: unknown } };
-            // AF2.3 (Nama Duplikat): Normalisasi pesan error duplikasi nama bidang
             if (
                 errObj?.code === 'AF2.3' ||
                 msg.toLowerCase().includes('already been taken') ||
@@ -529,13 +513,6 @@ export default function PlannerPage() {
         }
     };
 
-    /**
-     * AF2.5 (Hapus Data - Aturan Bisnis Baru: Tetap boleh dihapus walau memiliki relasi):
-     * 1. Pada daftar bidang, Admin mengklik "Hapus".
-     * 2. Sistem menampilkan konfirmasi "Yakin ingin menghapus bidang ini?".
-     * 3. Jika "Ya" -> Data dihapus (soft-delete/arsip) -> Pesan "Data Berhasil Dihapus".
-     * 4. Jika "Tidak" -> Batal.
-     */
     const handlePromptDelete = (id: string, name: string, e?: React.MouseEvent) => {
         if (e) e.stopPropagation();
         const targetSub = subjects.find((s) => s.id === id);
@@ -599,10 +576,6 @@ export default function PlannerPage() {
         setDeleteModal({ isOpen: false, subjectId: '', subjectName: '' });
     };
 
-    /**
-     * AF2.6 (Fitur Restore / Pemulihan Data Bidang Terhapus):
-     * Admin dapat membuka daftar bidang terhapus dan memilih bidang mana yang ingin dipulihkan.
-     */
     const handleOpenRestoreModal = async () => {
         try {
             const trash = await subjectService.getTrash();
@@ -739,7 +712,6 @@ export default function PlannerPage() {
         };
     };
 
-    // Filter daftar bidang
     const filteredSubjects = subjects.filter((s) => {
         const query = searchQuery.toLowerCase();
         return (
@@ -749,14 +721,12 @@ export default function PlannerPage() {
         );
     });
 
-    // Detail Bidang Terpilih (untuk form edit & panel profil)
     const activeSubject = subjects.find((s) => s.id === drawerState.subjectId) || null;
     const profileSubject = subjects.find((s) => s.id === profileSubjectId) || null;
     const totalStudentQuota = subjects.reduce((acc, s) => acc + getSubjectQuota(s), 0);
 
     return (
         <div className="w-full space-y-4 pb-12">
-            {/* TOAST FEEDBACK (Success & Error AF2) */}
             {toast && (
                 <Toast
                     message={toast.message}
@@ -765,7 +735,6 @@ export default function PlannerPage() {
                 />
             )}
 
-            {/* TOP HEADER: Flat & Seamless (disembunyikan di mobile & tablet kecil karena judul tampil di app bar) */}
             <div className="hidden md:flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4 pt-1">
                 <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -822,7 +791,6 @@ export default function PlannerPage() {
                 )}
             </div>
 
-            {/* TOP KPI METRICS: EDGE-TO-EDGE FLAT STRIP (COMPACT HORIZONTAL 3-COL STRIP) */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 -mt-3.5 sm:-mt-6 md:mt-2 border-t-0 md:border-t border-b border-neutral-200/80 bg-white py-2.5 sm:py-4 mb-0">
                 <div className="grid grid-cols-3 divide-x divide-neutral-200">
                     <div className="px-2 sm:px-4 first:pl-0">
@@ -866,7 +834,6 @@ export default function PlannerPage() {
                 </div>
             </div>
 
-            {/* SEARCH TOOLBAR, FILTER SEMESTER, & TOMBOL MOBILE: FLUSH EDGE-TO-EDGE */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-white py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 !mt-0">
                 <div className="relative flex-1 min-w-[180px] sm:max-w-md flex items-center">
                     <Search className="h-3.5 w-3.5 text-neutral-400 shrink-0 pointer-events-none" />
@@ -921,7 +888,6 @@ export default function PlannerPage() {
                 </div>
             </div>
 
-            {/* 1. DESKTOP VIEW: SEAMLESS MASTER TABLE (Edge-to-Edge without boxed card) */}
             <div className="hidden lg:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
                 <table className="w-full min-w-[900px] text-left border-collapse text-xs">
                     <thead>
@@ -996,14 +962,12 @@ export default function PlannerPage() {
                                                     : "hover:bg-neutral-50/80"
                                             )}
                                         >
-                                            {/* Kode Bidang */}
                                             <td className="py-3.5 lg:py-4.5 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3.5 align-middle whitespace-nowrap">
                                                 <span className="inline-block whitespace-nowrap font-mono text-xs lg:text-[13px] font-bold px-2.5 py-1 rounded bg-neutral-100 text-neutral-700 border border-neutral-200">
                                                     {subject.code}
                                                 </span>
                                             </td>
 
-                                            {/* Nama Bidang, Deskripsi & Target Kompetensi */}
                                             <td className="py-3.5 lg:py-4.5 px-3 lg:px-4 align-middle">
                                                 <div className="min-w-0">
                                                     <div className="flex items-center gap-2 flex-wrap">
@@ -1022,7 +986,6 @@ export default function PlannerPage() {
                                                 </div>
                                             </td>
 
-                                            {/* Pengampu Rabu & Kamis */}
                                             <td className="py-3.5 lg:py-4.5 px-3 lg:px-4 align-middle max-w-[280px]">
                                                 <div className="space-y-1 text-xs">
                                                     <div className="flex items-center gap-1.5 min-w-0">
@@ -1044,7 +1007,6 @@ export default function PlannerPage() {
                                                 </div>
                                             </td>
 
-                                            {/* Siswa, Kuota & Modul */}
                                             <td className="py-3.5 lg:py-4.5 px-3 lg:px-4 align-middle text-center whitespace-nowrap">
                                                 <div className="inline-flex items-center justify-center gap-1.5">
                                                     <span
@@ -1063,7 +1025,6 @@ export default function PlannerPage() {
                                                 </div>
                                             </td>
 
-                                            {/* Aksi: Profil, Edit & Hapus */}
                                             <td className="py-3.5 lg:py-4.5 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3.5 align-middle text-right" onClick={(e) => e.stopPropagation()}>
                                                 <div className="flex items-center justify-end gap-1">
                                                     <button
@@ -1104,7 +1065,6 @@ export default function PlannerPage() {
                     </table>
             </div>
 
-            {/* 2. MOBILE & TABLET VIEW: COMPACT & NEAT FLAT LIST (No bulky cards) */}
             <div className="lg:hidden bg-white border-b border-neutral-200/80 divide-y divide-neutral-100 -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 !mt-0">
                 {isLoading ? (
                     <div className="p-6 text-center text-neutral-400 text-xs flex items-center justify-center gap-2">
@@ -1155,12 +1115,10 @@ export default function PlannerPage() {
                                     isSelected ? "bg-neutral-100" : "bg-white"
                                 )}
                             >
-                                {/* Left: Distinct Crisp Code Badge */}
                                 <span className="font-mono text-[10px] font-bold text-neutral-700 bg-neutral-100 border border-neutral-200/80 px-2 py-1 rounded shrink-0 min-w-[44px] text-center">
                                     {subject.code}
                                 </span>
 
-                                {/* Center: Compact Subject Info + Kuota & Pengampu */}
                                 <div className="flex-1 min-w-0">
                                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-1.5">
                                         <h3 className="text-xs font-bold text-neutral-900 truncate">
@@ -1189,7 +1147,6 @@ export default function PlannerPage() {
                                     </div>
                                 </div>
 
-                                {/* Right: Admin & Profile Actions */}
                                 <div className="flex items-center gap-0.5 shrink-0 pl-1" onClick={(e) => e.stopPropagation()}>
                                     <button
                                         type="button"
@@ -1226,7 +1183,6 @@ export default function PlannerPage() {
                 )}
             </div>
 
-            {/* FORM DRAWER (TAMBAH & EDIT BIDANG DI PANEL KANAN / BOTTOM SHEET DI MOBILE) */}
             {drawerState.isOpen && (
                 <div
                     className="fixed inset-0 z-50 flex items-center sm:items-stretch justify-center sm:justify-end p-3.5 sm:p-0 bg-black/50 backdrop-blur-2xs animate-in fade-in duration-200 overflow-hidden"
@@ -1238,7 +1194,6 @@ export default function PlannerPage() {
                         aria-modal="true"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        {/* FORM HEADER */}
                         <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-neutral-200/80 bg-white shrink-0">
                             <div className="flex items-center justify-between gap-3">
                                 <h2 className="text-sm sm:text-base font-bold text-neutral-900 tracking-tight truncate">
@@ -1256,21 +1211,18 @@ export default function PlannerPage() {
                             </div>
                         </div>
 
-                        {/* FORM BODY */}
                         <form
                             id="drawer-subject-form"
                             onSubmit={handleSaveSubject}
                             noValidate
                             className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none p-4 sm:p-6 space-y-4 bg-white"
                         >
-                            {/* AF2.2 & AF2.3 Error Alert Banner */}
                             {formError && (
                                 <FormNotice variant="error" onClose={() => setFormError(null)}>
                                     {formError}
                                 </FormNotice>
                             )}
 
-                            {/* Preset Standar 9 Bidang DTP */}
                             {drawerState.mode === 'add' && (
                                 <div>
                                     <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
@@ -1300,7 +1252,6 @@ export default function PlannerPage() {
                                 </div>
                             )}
 
-                            {/* 1. Kode Bidang & Kuota Maksimal */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
@@ -1341,7 +1292,6 @@ export default function PlannerPage() {
                                 </div>
                             </div>
 
-                            {/* 2. Nama Bidang */}
                             <div>
                                 <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
                                     Nama Bidang <span className="text-[#D6001C]">*</span>
@@ -1363,7 +1313,6 @@ export default function PlannerPage() {
                                 />
                             </div>
 
-                            {/* 3. Deskripsi */}
                             <div>
                                 <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
                                     Deskripsi
@@ -1377,7 +1326,6 @@ export default function PlannerPage() {
                                 />
                             </div>
 
-                            {/* 4. Target Kompetensi */}
                             <div>
                                 <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
                                     Target Kompetensi Umum
@@ -1391,7 +1339,6 @@ export default function PlannerPage() {
                                 />
                             </div>
 
-                            {/* 5. Pengampu Bidang */}
                             <div className="pt-2 border-t border-neutral-100 space-y-3">
                                 <div className="flex items-center justify-between gap-2">
                                     <span className="text-xs font-bold text-neutral-900">
@@ -1482,7 +1429,6 @@ export default function PlannerPage() {
                                 ))}
                             </div>
 
-                            {/* 7. Daftar Siswa & Kuota Penempatan Langsung */}
                             <div className="pt-2 border-t border-neutral-100 space-y-2.5">
                                 <div className="flex items-center justify-between gap-2">
                                     <span className="text-xs font-bold text-neutral-900">
@@ -1563,7 +1509,6 @@ export default function PlannerPage() {
                             </div>
                         </form>
 
-                        {/* FORM FOOTER: Single Primary Action Button */}
                         <div className="p-3.5 sm:p-4 border-t border-neutral-200/80 bg-white shrink-0">
                             <button
                                 type="submit"
@@ -1587,7 +1532,6 @@ export default function PlannerPage() {
                 </div>
             )}
 
-            {/* PROFIL BIDANG */}
             {profileSubject && (() => {
                 const live = resolveSubjectMetrics(profileSubject);
                 const fillPercent = live.quota > 0 ? Math.min(100, Math.round((live.studentCount / live.quota) * 100)) : 0;
@@ -1642,7 +1586,6 @@ export default function PlannerPage() {
                             </div>
 
                             <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none divide-y divide-neutral-200/70">
-                                {/* Ringkasan Profil & Target Kompetensi */}
                                 <div className="p-5 space-y-3">
                                     <p className="text-xs text-neutral-700 leading-relaxed">
                                         {profileSubject.description || 'Belum ada deskripsi bidang.'}
@@ -1674,7 +1617,6 @@ export default function PlannerPage() {
                                     )}
                                 </div>
 
-                                {/* Pengampu Rabu & Kamis */}
                                 <div className="p-5 space-y-2.5 text-xs">
                                     <h3 className="text-xs font-bold text-neutral-900 uppercase tracking-wider">
                                         Pengampu Sesi
@@ -1695,7 +1637,6 @@ export default function PlannerPage() {
                                     </div>
                                 </div>
 
-                                {/* Daftar Siswa Bidang */}
                                 <div className="p-5 space-y-2.5">
                                     <div className="flex items-center justify-between gap-2">
                                         <h3 className="text-xs font-bold text-neutral-900 uppercase tracking-wider">
@@ -1740,7 +1681,6 @@ export default function PlannerPage() {
                 );
             })()}
 
-            {/* AF2.5: MODAL KONFIRMASI HAPUS DATA BIDANG */}
             {deleteModal.isOpen && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-2xs animate-in fade-in duration-150 cursor-pointer"
@@ -1828,7 +1768,6 @@ export default function PlannerPage() {
                 </div>
             )}
 
-            {/* AF2.6: MODAL FITUR RESTORE / PEMULIHAN BIDANG TERHAPUS */}
             {isRestoreModalOpen && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-2xs animate-in fade-in duration-150 cursor-pointer"
@@ -1870,7 +1809,6 @@ export default function PlannerPage() {
                             </div>
                         ) : (
                             <div className="space-y-3">
-                                {/* Action Bar: Pilih Semua & Pulihkan Terpilih */}
                                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-neutral-50 p-2.5 rounded-xl border border-neutral-100">
                                     <label className="flex items-center gap-2 cursor-pointer select-none font-medium text-neutral-700">
                                         <input
@@ -1895,7 +1833,6 @@ export default function PlannerPage() {
                                     </button>
                                 </div>
 
-                                {/* List Bidang Terhapus */}
                                 <div className="max-h-64 overflow-y-auto divide-y divide-neutral-100 border border-neutral-200 rounded-xl">
                                     {trashedSubjects.map((sub) => {
                                         const isSelected = selectedRestoreIds.includes(sub.id);
@@ -1958,7 +1895,6 @@ export default function PlannerPage() {
                 </div>
             )}
 
-            {/* FLOATING ACTION BUTTON (FAB) TAMBAH BIDANG DI MOBILE (di atas dock bawah Admin) */}
             {isAdmin && !drawerState.isOpen && (
                 <button
                     type="button"

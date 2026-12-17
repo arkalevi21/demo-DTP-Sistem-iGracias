@@ -1,14 +1,6 @@
-/**
- * Helper ekspor & impor Excel (.xlsx / .xls / .csv) dengan dynamic import `xlsx`
- * agar bundle ~416 KB hanya diunduh saat pengguna benar-benar mengekspor/mengimpor.
- */
-
 const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
 const NUMERIC_LITERAL_RE = /^-?\d+(\.\d+)?$/;
 
-/**
- * Mengamankan sel Excel dari injeksi formula spreadsheet namun tetap mempertahankan angka/boolean asli.
- */
 export function sanitizeExcelCell(value: unknown): string | number | boolean {
     if (value === null || value === undefined) return '';
     if (typeof value === 'number') {
@@ -24,9 +16,6 @@ export function sanitizeExcelCell(value: unknown): string | number | boolean {
     return str;
 }
 
-/**
- * Memastikan nama berkas selalu memiliki ekstensi .xlsx dan bebas karakter bermasalah.
- */
 export function normalizeExcelFilename(filename: string): string {
     const cleaned = filename.trim().replace(/[^a-zA-Z0-9._-]+/g, '_') || 'export';
     return cleaned.toLowerCase().endsWith('.xlsx') ? cleaned : `${cleaned.replace(/\.csv$/i, '')}.xlsx`;
@@ -37,9 +26,6 @@ function sanitizeSheetName(sheetName: string): string {
     return cleaned.slice(0, 31);
 }
 
-/**
- * Membangun buffer workbook .xlsx dari header dan baris data lengkap dengan lebar kolom otomatis.
- */
 export async function buildExcelWorkbookBuffer(
     headers: string[],
     rows: unknown[][],
@@ -69,9 +55,6 @@ export async function buildExcelWorkbookBuffer(
     return out instanceof Uint8Array ? out : new Uint8Array(out);
 }
 
-/**
- * Memicu unduhan berkas Excel (.xlsx) langsung di browser.
- */
 export async function downloadExcel(
     filename: string,
     headers: string[],
@@ -101,9 +84,6 @@ export async function downloadExcel(
     return rows.length;
 }
 
-/**
- * Mem-parsing berkas .xlsx, .xls, atau .csv dari ArrayBuffer/Uint8Array menjadi array 2D string ter-trim.
- */
 export async function parseSpreadsheetBuffer(data: ArrayBuffer | Uint8Array): Promise<string[][]> {
     const XLSX = await import('xlsx');
     const workbook = XLSX.read(data, { type: 'array' });

@@ -57,7 +57,6 @@ function LoginFormContent() {
         setErrorMessage(null);
         setFieldErrors({});
 
-        // AF1.1 (Form Kosong)
         if (!u || !p) {
             setFieldErrors({
                 username: !u ? 'Username wajib diisi' : null,
@@ -100,11 +99,8 @@ function LoginFormContent() {
 
     return (
         <div className="flex flex-col lg:flex-row min-h-[100dvh] lg:h-screen w-full lg:overflow-hidden bg-white lg:p-4 xl:p-5">
-            {/* Mobile/Tablet Top Brand Accent Bar */}
             <div className="h-1.5 w-full bg-brand-red shrink-0 lg:hidden" />
-            {/* LEFT: Vibrant Brand Hero Banner with Cutout Students (Desktop) */}
             <div className="relative hidden lg:flex lg:w-[47%] xl:w-[48%] 2xl:w-[46%] flex-col justify-between p-8 xl:p-11 2xl:p-12 rounded-[24px] xl:rounded-[28px] bg-gradient-to-br from-[#E2001D] via-brand-red to-[#BA0018] text-white overflow-hidden select-none">
-                {/* Subtle upper wave backdrop (tidak bertabrakan dengan bingkai putus-putus pada orang-prestasi.png) */}
                 <svg
                     aria-hidden="true"
                     viewBox="0 0 600 800"
@@ -116,7 +112,6 @@ function LoginFormContent() {
                     <path d="M-80 195C95 120 235 275 405 198C525 144 600 185 680 148" stroke="white" strokeWidth="1" />
                 </svg>
 
-                {/* Top Display Headline */}
                 <div className="relative z-10 max-w-md pt-1">
                     <h2 className="text-[36px] xl:text-[44px] 2xl:text-[50px] font-extrabold tracking-tight leading-[1.06] text-white">
                         Dari Ruang Kelas
@@ -143,7 +138,6 @@ function LoginFormContent() {
                     </h2>
                 </div>
 
-                {/* Bottom Anchored Student Achievement Cutout (rata tepat di tepi bawah agar lengkung badge menyatu bersih) */}
                 <div className="pointer-events-none absolute inset-0 overflow-hidden">
                     <Image
                         src="/orang-prestasi.png"
@@ -159,9 +153,7 @@ function LoginFormContent() {
                 </div>
             </div>
 
-            {/* RIGHT: Open, Card-less Login Column */}
             <div className="flex-1 flex flex-col justify-between px-5 sm:px-10 lg:pl-7 lg:pr-4 xl:pl-9 xl:pr-5 py-5 sm:py-7 lg:py-3 lg:overflow-y-auto bg-white">
-                {/* Top Header Bar: Official DTP Brand Lockup (Desktop) */}
                 <div className="hidden lg:flex items-center">
                     <Image
                         src="/DTP_Lengkap_Login.svg"
@@ -173,9 +165,7 @@ function LoginFormContent() {
                     />
                 </div>
 
-                {/* Main Open Form Area (No Card Wrapper) */}
                 <div className="w-full max-w-[400px] mx-auto my-auto py-4 sm:py-6 lg:py-8">
-                    {/* Mobile/Tablet Centered Brand Logo (dekat dengan judul form agar menyatu) */}
                     <div className="flex justify-center mb-5 lg:hidden">
                         <Image
                             src="/DTP_Lengkap_Login.svg"
@@ -187,7 +177,6 @@ function LoginFormContent() {
                         />
                     </div>
 
-                    {/* Title */}
                     <div className="mb-6 sm:mb-7 text-center lg:text-left">
                         <h1 className="text-2xl sm:text-[30px] font-extrabold text-neutral-900 tracking-tight">
                             Selamat Datang!
@@ -197,7 +186,6 @@ function LoginFormContent() {
                         </p>
                     </div>
 
-                    {/* Error Alert Box */}
                     {errorMessage && (
                         <FormNotice
                             variant="error"
@@ -208,7 +196,6 @@ function LoginFormContent() {
                         </FormNotice>
                     )}
 
-                    {/* Info Banner (non-error helper messages such as Forgot Password) */}
                     {infoMessage && (
                         <FormNotice
                             variant="info"
@@ -219,9 +206,7 @@ function LoginFormContent() {
                         </FormNotice>
                     )}
 
-                    {/* Login Form */}
                     <form onSubmit={handleSubmit} noValidate className="space-y-4">
-                        {/* Username Input */}
                         <div className="space-y-1.5">
                             <label
                                 htmlFor="username"
@@ -267,7 +252,6 @@ function LoginFormContent() {
                             )}
                         </div>
 
-                        {/* Password Input */}
                         <div className="space-y-1.5">
                             <label
                                 htmlFor="password"
@@ -322,7 +306,6 @@ function LoginFormContent() {
                             )}
                         </div>
 
-                        {/* Forgot password */}
                         <div className="flex items-center justify-end pt-0.5 text-sm">
                             <button
                                 type="button"
@@ -337,7 +320,6 @@ function LoginFormContent() {
                             </button>
                         </div>
 
-                        {/* Submit Button */}
                         <button
                             type="submit"
                             disabled={isLoading}
@@ -358,7 +340,6 @@ function LoginFormContent() {
                     </form>
                 </div>
 
-                {/* Minimal Open Footer with Top Rule */}
                 <div
                     suppressHydrationWarning
                     className="pt-4 border-t border-neutral-200/80 flex flex-col sm:flex-row items-center sm:justify-between gap-1 sm:gap-2 text-center sm:text-left text-xs text-neutral-400"

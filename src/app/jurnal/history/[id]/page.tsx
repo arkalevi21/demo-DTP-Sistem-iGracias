@@ -249,7 +249,6 @@ export default function DetailJurnalHistoryPage() {
 
     return (
         <div className="w-full max-w-[1680px] mx-auto space-y-0 md:space-y-5 pb-16">
-            {/* ── BREADCRUMB & HEADER AKSI (Desktop; Mobile hanya breadcrumb siswa) ── */}
             <div className={clsx('items-center justify-between gap-2 pt-0.5 md:pt-1', userRole !== 'student' ? 'hidden md:flex' : 'flex mb-2 md:mb-0')}>
                 <div className="flex items-center gap-2 text-xs text-neutral-500 min-w-0">
                     <Link
@@ -283,7 +282,6 @@ export default function DetailJurnalHistoryPage() {
                 </div>
             </div>
 
-            {/* ── FLAT DOCUMENT HEADER (Tanpa Hero Card Tebal & Tanpa Middot Berlebihan) ── */}
             <div
                 className={clsx(
                     '-mx-3.5 sm:-mx-6 md:mx-0 bg-white md:bg-transparent border-b border-neutral-200/80 px-4 py-3.5 md:px-0 md:pt-0 md:pb-4 space-y-2.5',
@@ -327,7 +325,6 @@ export default function DetailJurnalHistoryPage() {
                 </div>
             </div>
 
-            {/* ── MOBILE/TABLET COMPACT KPI STRIP (1 BARIS RINGKAS) ── */}
             <div className="-mx-3.5 sm:-mx-6 md:mx-0 lg:hidden bg-white md:rounded-2xl border-b md:border border-neutral-200/80 grid grid-cols-4 divide-x divide-neutral-200 py-2.5 text-center">
                 <div className="px-1">
                     <span className="text-sm font-black font-mono text-neutral-900 block">{attStats.percentage}%</span>
@@ -347,11 +344,8 @@ export default function DetailJurnalHistoryPage() {
                 </div>
             </div>
 
-            {/* ── WORKSPACE 2 PANEL (DESKTOP & MOBILE): TAB DI KIRI + INSPECTOR STICKY DI KANAN ── */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-0 md:gap-6 items-start">
-                {/* Panel Kiri: Tabbed Content (Catatan & Foto vs Daftar Siswa Terpadu) */}
                 <div className="lg:col-span-8 -mx-3.5 sm:-mx-6 md:mx-0 bg-white md:rounded-2xl border-b md:border border-neutral-200/90 md:shadow-2xs overflow-hidden">
-                    {/* Unified Tab Switcher */}
                     <div className="flex items-center border-b border-neutral-200/80 px-2 md:px-5 bg-white">
                         {(
                             [
@@ -379,7 +373,6 @@ export default function DetailJurnalHistoryPage() {
                         })}
                     </div>
 
-                    {/* TAB 1: CATATAN, REKOMENDASI, FOTO & VALIDASI MOBILE */}
                     {activeTab === 'catatan' && (
                         <div className="px-4 py-4 md:p-6 divide-y divide-neutral-100 text-xs space-y-4">
                             {entry.materi_deskripsi && (
@@ -400,7 +393,6 @@ export default function DetailJurnalHistoryPage() {
                                 </p>
                             </div>
 
-                            {/* Rincian Aktivitas Teori & Praktik */}
                             {(entry.theoryActivities || entry.practiceActivities) && (
                                 <div className="pt-1 pb-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     <div>
@@ -422,7 +414,6 @@ export default function DetailJurnalHistoryPage() {
                                 </div>
                             )}
 
-                            {/* Kendala Pembelajaran */}
                             {entry.challenges && (
                                 <div className="pt-1 pb-4">
                                     <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 block mb-1">
@@ -432,7 +423,6 @@ export default function DetailJurnalHistoryPage() {
                                 </div>
                             )}
 
-                            {/* Rekomendasi Sesi Berikutnya */}
                             {entry.rekomendasi_berikutnya && (
                                 <div className="pt-1 pb-4">
                                     <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 block mb-1.5">
@@ -474,7 +464,6 @@ export default function DetailJurnalHistoryPage() {
                         </div>
                     )}
 
-                    {/* TAB 2: DAFTAR SISWA TERPADU (PRESENSI + EVALUASI DALAM 1 TABEL / LIST) */}
                     {activeTab === 'siswa' && (
                         <div>
                             <div className="px-4 py-3 md:px-5 border-b border-neutral-100 flex items-center justify-between gap-3">
@@ -499,7 +488,6 @@ export default function DetailJurnalHistoryPage() {
                                 </div>
                             ) : (
                                 <>
-                                    {/* Mobile Compact List */}
                                     <div className="md:hidden divide-y divide-neutral-100">
                                         {filteredStudents.map((row) => {
                                             const attPill = getAttendancePill(row.attendanceStatus);
@@ -562,7 +550,6 @@ export default function DetailJurnalHistoryPage() {
                                         })}
                                     </div>
 
-                                    {/* Desktop Unified Table */}
                                     <div className="hidden md:block overflow-x-auto">
                                         <table className="w-full text-left text-xs border-collapse">
                                             <thead>
@@ -654,9 +641,7 @@ export default function DetailJurnalHistoryPage() {
                     )}
                 </div>
 
-                {/* Panel Kanan Desktop: Sticky Inspector (Ringkasan Angka + Info + Validasi Admin) */}
                 <aside className="hidden lg:block lg:col-span-4 lg:sticky lg:top-6 bg-white rounded-2xl border border-neutral-200/90 shadow-2xs divide-y divide-neutral-100">
-                    {/* Ringkasan Angka 2x2 */}
                     <div className="grid grid-cols-2 divide-x divide-y divide-neutral-100">
                         <div className="p-4">
                             <span className="text-[11px] font-semibold text-neutral-500 block">Presensi Hadir</span>
@@ -692,7 +677,6 @@ export default function DetailJurnalHistoryPage() {
                         </div>
                     </div>
 
-                    {/* Info Pelaksanaan */}
                     <div className="p-4 space-y-2 text-xs">
                         <div className="flex items-center justify-between gap-2">
                             <span className="text-neutral-500">Durasi</span>
@@ -706,7 +690,6 @@ export default function DetailJurnalHistoryPage() {
                 </aside>
             </div>
 
-            {/* ── LIGHTBOX MODAL UNTUK PREVIEW FOTO DOKUMENTASI ── */}
             {selectedPhoto && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4 animate-in fade-in"

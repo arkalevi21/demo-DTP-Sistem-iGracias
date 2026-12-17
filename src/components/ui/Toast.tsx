@@ -52,9 +52,6 @@ export interface ToastProps {
     className?: string;
 }
 
-/**
- * Popup notifikasi mengambang (toast) dengan permukaan putih bersih dan aksen garis kiri berwarna.
- */
 export const Toast: React.FC<ToastProps> = ({
     message,
     variant = 'success',
@@ -100,9 +97,6 @@ export interface FormNoticeProps {
     className?: string;
 }
 
-/**
- * Kotak pemberitahuan / validasi form bergaya editorial putih dengan garis aksen kiri berwarna.
- */
 export const FormNotice: React.FC<FormNoticeProps> = ({
     variant = 'error',
     title,

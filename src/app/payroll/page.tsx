@@ -21,7 +21,6 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import clsx from 'clsx';
-// canvas-confetti di-import secara dinamis saat dibutuhkan untuk mengurangi bundle size
 import { payrollService } from '@/services/payrollService';
 import { userService } from '@/services/userService';
 import { authService } from '@/services/authService';
@@ -85,10 +84,8 @@ export default function PayrollPage() {
 
     const isAdmin = currentUser?.role === 'admin';
 
-    // Filter status tab
     const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
-    // Modals state
     const [activeSlip, setActiveSlip] = useState<PayrollItem | null>(null);
     const [payModal, setPayModal] = useState<PayModalState>({
         isOpen: false,
@@ -110,7 +107,6 @@ export default function PayrollPage() {
         item: null,
     });
 
-    // Modal Sanggahan untuk Pengajar Industri
     const [sanggahanModal, setSanggahanModal] = useState<SanggahanModalState>({
         isOpen: false,
         item: null,
@@ -121,7 +117,6 @@ export default function PayrollPage() {
         error: null,
     });
 
-    // Modal Respon Sanggahan untuk Admin
     const [adminSanggahanModal, setAdminSanggahanModal] = useState<AdminSanggahanModalState>({
         isOpen: false,
         item: null,
@@ -175,7 +170,6 @@ export default function PayrollPage() {
                 showToast('Gagal memuat daftar honor dari server.', 'error');
             }
 
-            // Filter ketat: HANYA pengajar industri yang boleh ada di Payroll & Konfigurasi Tarif
             const industryPayrollOnly = (data || []).filter(
                 (p) => p.role === 'Mentor Industri' || p.role === 'pengajar_industri' || p.role === 'industry_mentor'
             );
@@ -184,7 +178,6 @@ export default function PayrollPage() {
             setPayrollList(industryPayrollOnly);
             setIndustryMentors(industryMentorsOnly);
 
-            // Inisialisasi tarif lokal per mentor dari dtp_users.tarif_per_sesi
             if (userIsAdmin) {
                 const initialRates: Record<string, number> = {};
                 industryMentorsOnly.forEach((m) => {
@@ -203,7 +196,6 @@ export default function PayrollPage() {
         loadPayrollData();
     }, [loadPayrollData]);
 
-    // Simpan tarif honor spesifik untuk satu pengajar industri ke dtp_users.tarif_per_sesi
     const handleSaveMentorRate = async (mentorId: string) => {
         const rate = mentorRates[mentorId];
         if (rate === undefined || !Number.isFinite(rate) || !Number.isInteger(rate) || rate <= 0) {
@@ -227,7 +219,6 @@ export default function PayrollPage() {
         }
     };
 
-    // Generate Payroll bulanan dari sesi kelas mengajar
     const handleGeneratePayroll = async () => {
         setIsGenerating(true);
         try {
@@ -242,7 +233,6 @@ export default function PayrollPage() {
         }
     };
 
-    // Aksi 1: Setujui / Validasi Sesi (Ubah status jadi 'validated')
     const handleValidateStatus = async (payrollId: number | string) => {
         if (actioningPayrollId !== null) return;
         const targetItem = payrollList.find((p) => p.id === payrollId);
@@ -262,7 +252,6 @@ export default function PayrollPage() {
         }
     };
 
-    // Aksi 2: Tolak / Kembalikan ke Pending (Ubah status jadi 'pending')
     const handleRejectToPending = async (payrollId: number | string) => {
         if (actioningPayrollId !== null) return;
         const targetItem = payrollList.find((p) => p.id === payrollId);
@@ -282,7 +271,6 @@ export default function PayrollPage() {
         }
     };
 
-    // Buka Modal Pembayaran & Upload Bukti Transfer
     const openPayModal = (item: PayrollItem) => {
         if (isZeroPayrollItem(item)) {
             showToast('Honor dengan 0 sesi dan Rp 0 tidak memerlukan pembayaran.', 'error');
@@ -343,7 +331,6 @@ export default function PayrollPage() {
         }
     };
 
-    // Eksekusi Pembayaran dengan Lampiran Bukti Transfer ke Backend
     const handleConfirmPayment = async () => {
         if (!payModal.item) return;
 
@@ -382,7 +369,6 @@ export default function PayrollPage() {
         }
     };
 
-    // Handler Sanggahan untuk Pengajar Industri
     const handleOpenSanggahan = (item: PayrollItem) => {
         if (isZeroPayrollItem(item)) {
             showToast('Tidak ada sesi atau tagihan honor untuk ditindaklanjuti.', 'error');
@@ -424,7 +410,6 @@ export default function PayrollPage() {
         }
     };
 
-    // Handler Respon Sanggahan untuk Admin
     const handleOpenAdminSanggahan = (item: PayrollItem) => {
         if (isZeroPayrollItem(item)) return;
         setAdminSanggahanModal({
@@ -465,7 +450,6 @@ export default function PayrollPage() {
         }
     };
 
-    // Filtered Payroll Items
     const filteredPayrollList = useMemo(() => {
         if (statusFilter === 'all') return payrollList;
         return payrollList.filter(item => {
@@ -478,7 +462,6 @@ export default function PayrollPage() {
         });
     }, [payrollList, statusFilter]);
 
-    // Counters for segmented filter tabs
     const statusCounts = useMemo(() => {
         const counts = { all: payrollList.length, pending: 0, validated: 0, paid: 0 };
         payrollList.forEach(p => {
@@ -491,7 +474,6 @@ export default function PayrollPage() {
         return counts;
     }, [payrollList]);
 
-    // Perhitungan Total Honor Murni dari data database dtp_payroll_pengajar
     const totalHonor = payrollList.reduce((acc, curr) => acc + getPayrollRowTotal(curr), 0);
 
     const totalSessions = payrollList.reduce((acc, curr) => acc + curr.sessions, 0);
@@ -518,7 +500,6 @@ export default function PayrollPage() {
 
     return (
         <div className="w-full max-w-[1680px] mx-auto space-y-3 sm:space-y-4 pb-16">
-            {/* Toast Notification */}
             {toast && (
                 <Toast
                     message={toast.message}
@@ -527,7 +508,6 @@ export default function PayrollPage() {
                 />
             )}
 
-            {/* Header: Flat & Seamless (judul disembunyikan di mobile karena tampil di app bar) */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 pt-0.5 sm:pt-1">
                 <div className="hidden md:block">
                     <h1 className="text-xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
@@ -560,7 +540,6 @@ export default function PayrollPage() {
                 </div>
             </div>
 
-            {/* Month Navigation & Generate Action */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between sm:justify-center gap-2">
                 <div className="flex items-center justify-between gap-1.5 bg-white px-2.5 h-10 sm:h-9 rounded-lg border border-neutral-200/90 shadow-2xs flex-1 sm:flex-initial sm:min-w-[260px] min-w-0 relative" ref={monthDropdownRef}>
                     <button
@@ -591,7 +570,6 @@ export default function PayrollPage() {
                         <ChevronRight className="h-4 w-4" />
                     </button>
 
-                    {/* Dropdown Menu */}
                     {isMonthDropdownOpen && (
                         <div className="absolute left-0 sm:left-auto right-0 top-full mt-1.5 w-full sm:w-56 max-h-72 overflow-y-auto bg-white border border-neutral-200 rounded-lg shadow-lg py-1 z-40">
                             <div className="px-3 py-1.5 text-[11px] font-semibold text-neutral-500 uppercase tracking-wider border-b border-neutral-100">
@@ -642,10 +620,8 @@ export default function PayrollPage() {
                 )}
             </div>
 
-            {/* ── KPI METRIC STRIP: Single-Row 3-Column Compact Strip (Flush Edge-to-Edge) ── */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-3 mt-1.5 sm:mt-2 !mb-0 select-none">
                 <div className="grid grid-cols-3 divide-x divide-neutral-200 text-left">
-                    {/* Metric 1: Total Alokasi Honor */}
                     <div className="px-2 sm:px-4 first:pl-0 min-w-0">
                         <span className="text-[11px] font-bold text-neutral-700 uppercase tracking-wider block truncate">
                             Total Alokasi
@@ -657,7 +633,6 @@ export default function PayrollPage() {
                         </div>
                     </div>
 
-                    {/* Metric 2: Sesi Selesai */}
                     <div className="px-2 sm:px-4 min-w-0">
                         <span className="text-[11px] font-bold text-neutral-700 uppercase tracking-wider block truncate">
                             Sesi Selesai
@@ -670,7 +645,6 @@ export default function PayrollPage() {
                         </div>
                     </div>
 
-                    {/* Metric 3: Pengajar Aktif (Admin) / Total Sesi (Mentor) */}
                     <div className="px-2 sm:px-4 last:pr-0 min-w-0">
                         <span className="text-[11px] font-bold text-neutral-700 uppercase tracking-wider block truncate">
                             {isAdmin ? 'Pengajar Aktif' : 'Total Sesi Mengajar'}
@@ -689,7 +663,6 @@ export default function PayrollPage() {
                 </div>
             </div>
 
-            {/* ── FILTER STATUS TABS: Flush Edge-to-Edge (Menyatu Langsung dengan Kotak di Atasnya Tanpa Jarak) ── */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-0 border-b border-neutral-200/80 bg-white overflow-x-auto no-scrollbar flex items-center !mt-0">
                 <div className="flex items-center shrink-0">
                     {[
@@ -724,7 +697,6 @@ export default function PayrollPage() {
                 </div>
             </div>
 
-            {/* Payroll Table - Seamless Edge-to-Edge without boxed card */}
             {isLoading ? (
                 <div className="py-20 flex flex-col items-center justify-center gap-2">
                     <Loader2 className="w-6 h-6 text-neutral-400 animate-spin" />
@@ -750,7 +722,6 @@ export default function PayrollPage() {
                 </div>
             ) : (
                 <>
-                    {/* ── MOBILE & TABLET VIEW: Dense, Compact & Clean Fintech List (Edge-to-Edge) ── */}
                     <div className="block lg:hidden divide-y divide-neutral-100 border-b border-neutral-200/80 bg-white -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 !mt-0">
                         {filteredPayrollList.map((item) => {
                             const total = getPayrollRowTotal(item);
@@ -763,7 +734,6 @@ export default function PayrollPage() {
 
                             return (
                                 <div key={item.id} className="p-3.5 hover:bg-neutral-50/70 transition-colors space-y-2.5">
-                                    {/* Line 1: Avatar + Mentor & Bank + Netto & Status */}
                                     <div className="flex items-start justify-between gap-2.5">
                                         <div className="flex items-center gap-2.5 min-w-0">
                                             <div className="relative w-9 h-9 rounded-full overflow-hidden bg-neutral-100 shrink-0 border border-neutral-200">
@@ -782,7 +752,6 @@ export default function PayrollPage() {
                                                 <p className="text-xs text-neutral-500 font-mono truncate mt-0.5">
                                                     {item.sessions} Sesi • {item.bank || 'BCA'} {item.rekening ? `(${item.rekening})` : ''}
                                                 </p>
-                                                {/* Sanggahan Badge (Mobile) */}
                                                 {!isZero && item.status_sanggahan === 'diajukan' && (
                                                     <div className="mt-1.5">
                                                         {isAdmin ? (
@@ -850,7 +819,6 @@ export default function PayrollPage() {
                                         </div>
                                     </div>
 
-                                    {/* Line 2: Actions Strip */}
                                     <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-neutral-100">
                                         <span className="text-xs text-neutral-500 font-mono truncate">
                                             Tarif: Rp {(item.nominal_tarif_dasar || 0).toLocaleString('id-ID')}/sesi
@@ -984,7 +952,6 @@ export default function PayrollPage() {
                             );
                         })}
 
-                        {/* Mobile Grand Total Summary */}
                         <div className="p-3 bg-neutral-50 text-neutral-900 flex items-center justify-between border-t border-neutral-200">
                             <span className="text-[11px] font-bold text-neutral-600 uppercase tracking-wider">
                                 Total Keseluruhan ({filteredPayrollList.length} Pengajar)
@@ -995,7 +962,6 @@ export default function PayrollPage() {
                         </div>
                     </div>
 
-                    {/* DESKTOP MASTER TABLE VIEW (Hidden on mobile & portrait tablet) */}
                     <div className="hidden lg:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
                         <table className="w-full text-left text-xs whitespace-nowrap border-collapse">
                             <thead className="border-b border-neutral-200 text-neutral-500 uppercase text-[11px] tracking-wider font-bold bg-neutral-50/75">
@@ -1074,7 +1040,6 @@ export default function PayrollPage() {
                                                     </span>
                                                 )}
 
-                                                {/* Desktop Sanggahan Badges */}
                                                 {!isZero && item.status_sanggahan === 'diajukan' && (
                                                     <div className="mt-1">
                                                         {isAdmin ? (
@@ -1137,7 +1102,6 @@ export default function PayrollPage() {
                                                         <span className="text-xs text-neutral-400 font-mono">—</span>
                                                     ) : isAdmin ? (
                                                         <>
-                                                            {/* Workflow Actions based on status */}
                                                             {isPending && (
                                                                 <>
                                                                     <button
@@ -1198,7 +1162,6 @@ export default function PayrollPage() {
                                                                 </button>
                                                             )}
 
-                                                            {/* Slip Gaji Modal */}
                                                             <button
                                                                 type="button"
                                                                 onClick={() => setActiveSlip(item)}

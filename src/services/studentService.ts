@@ -136,9 +136,6 @@ function mapStudentWithContext(item: RawRecord, ctx: StudentAggregationContext, 
 }
 
 export const studentService = {
-    /**
-     * Mengambil daftar siswa dari backend Laravel (dtp_users dengan role siswa).
-     */
     async getAll(filters?: StudentFilterParams): Promise<Student[]> {
         if (process.env.NEXT_PUBLIC_API_URL) {
             try {
@@ -169,7 +166,6 @@ export const studentService = {
 
                 return onlyStudents.map((item) => mapStudentWithContext(item, ctx));
             } catch {
-                // fallback
             }
         }
 
@@ -212,7 +208,6 @@ export const studentService = {
                     return mapStudentWithContext(item, ctx, id);
                 }
             } catch {
-                // fallback
             }
         }
 

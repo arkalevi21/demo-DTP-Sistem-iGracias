@@ -70,7 +70,6 @@ export default function StudentMappingPage() {
             if (!isMounted) return;
             const currentUser = resolvedUser || cachedUser;
 
-            // Pastikan hanya role siswa yang masuk ke dalam pemetaan talenta
             let onlyStudents = raw.filter((s) => {
                 const roleStr = String(s.role || '').toLowerCase();
                 return roleStr === 'student' || roleStr === 'siswa';
@@ -130,7 +129,6 @@ export default function StudentMappingPage() {
         };
     }, [userRole]);
 
-    // Filter Logic
     const filteredStudents = students.filter((student) => {
         const matchesFilter =
             filter === 'All'
@@ -152,7 +150,6 @@ export default function StudentMappingPage() {
     const visibleStudents = filteredStudents.slice(0, visibleLimit);
     const remainingStudents = Math.max(0, filteredStudents.length - visibleStudents.length);
 
-    // Stats Calculation
     const counts = {
         All: students.length,
         Fast: students.filter((s) => s.category === 'Fast').length,
@@ -171,7 +168,6 @@ export default function StudentMappingPage() {
 
     return (
         <div className="w-full space-y-3 sm:space-y-4 pb-12">
-            {/* Header (disembunyikan di mobile Admin & Pengajar karena tampil di app bar) */}
             <div className={clsx('flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 pt-1', userRole !== 'student' && 'hidden md:flex')}>
                 <div>
                     <div className="flex items-center gap-2">
@@ -185,13 +181,11 @@ export default function StudentMappingPage() {
                 </div>
             </div>
 
-            {/* QUICK STATS METRIC STRIP: COMPACT 4-COL HORIZONTAL STRIP (0px gap dengan header di mobile Admin) */}
             <div className={clsx(
                 '-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-white py-2.5 sm:py-3.5 mb-0 select-none',
                 userRole !== 'student' ? '-mt-3.5 sm:-mt-6 md:mt-2 border-t-0 md:border-t' : 'mt-1.5 sm:mt-2 border-t'
             )}>
                 <div className="grid grid-cols-4 divide-x divide-neutral-200">
-                    {/* Item 1: Total Siswa */}
                     <div className="px-1.5 sm:px-4 first:pl-0 text-left min-w-0">
                         <div className="flex items-center justify-between">
                             <span className="text-[10px] sm:text-[11px] font-bold text-neutral-800 uppercase tracking-wider block truncate">
@@ -207,7 +201,6 @@ export default function StudentMappingPage() {
                         </div>
                     </div>
 
-                    {/* Item 2: Advanced */}
                     <div className="px-1.5 sm:px-4 text-left min-w-0">
                         <div className="flex items-center justify-between">
                             <span className="text-[10px] sm:text-[11px] font-bold text-neutral-800 uppercase tracking-wider block truncate">
@@ -224,7 +217,6 @@ export default function StudentMappingPage() {
                         </div>
                     </div>
 
-                    {/* Item 3: On Track */}
                     <div className="px-1.5 sm:px-4 text-left min-w-0">
                         <div className="flex items-center justify-between">
                             <span className="text-[10px] sm:text-[11px] font-bold text-neutral-800 uppercase tracking-wider block truncate">
@@ -241,7 +233,6 @@ export default function StudentMappingPage() {
                         </div>
                     </div>
 
-                    {/* Item 4: Needs Support */}
                     <div className="px-1.5 sm:px-4 last:pr-0 text-left min-w-0">
                         <div className="flex items-center justify-between">
                             <span className="text-[10px] sm:text-[11px] font-bold text-neutral-800 uppercase tracking-wider block truncate">
@@ -260,9 +251,7 @@ export default function StudentMappingPage() {
                 </div>
             </div>
 
-            {/* SEARCH & FILTER TOOLBAR: FLUSH EDGE-TO-EDGE */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-white py-2 sm:py-2.5 flex items-center justify-between gap-3 !mt-0">
-                {/* Kolom Search: Luas & Lapang (Flex-1) */}
                 <div className="relative flex-1 flex items-center min-w-0">
                     <Search className="h-3.5 w-3.5 text-neutral-400 shrink-0 pointer-events-none" />
                     <input
@@ -284,7 +273,6 @@ export default function StudentMappingPage() {
                     )}
                 </div>
 
-                {/* Filter Dropdown: Ringkas, Hemat Ruang & Modern */}
                 <div className="relative shrink-0" ref={filterDropdownRef}>
                     <button
                         type="button"
@@ -364,7 +352,6 @@ export default function StudentMappingPage() {
                 </div>
             </div>
 
-            {/* Students Content */}
             {filteredStudents.length === 0 ? (
                 <EmptyState
                     icon={Users}
@@ -373,7 +360,6 @@ export default function StudentMappingPage() {
                 />
             ) : (
                 <>
-                    {/* Mobile & Tablet Dense Single-Row List (block lg:hidden) */}
                     <div className="block lg:hidden divide-y divide-neutral-100 border-b border-neutral-200/80 bg-white -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 !mt-0">
                         {visibleStudents.map((student) => {
                             const avatarSrc = getSafeAvatarUrl(student.foto_profil || student.avatar, student.name);
@@ -384,7 +370,6 @@ export default function StudentMappingPage() {
                                 className="block py-2.5 px-3.5 sm:px-6 hover:bg-neutral-50 active:bg-neutral-100/80 transition-colors"
                             >
                                 <div className="flex items-center justify-between gap-2.5">
-                                    {/* Left: Avatar with Status Dot + Identity */}
                                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
                                     <div className="relative shrink-0">
                                         <Image
@@ -396,7 +381,6 @@ export default function StudentMappingPage() {
                                             unoptimized={shouldBypassImageOptimization(avatarSrc)}
                                             className="w-8 h-8 rounded-full object-cover border border-neutral-200"
                                         />
-                                        {/* Category dot indicator */}
                                         <span
                                             className={clsx(
                                                 "absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-white",
@@ -437,7 +421,6 @@ export default function StudentMappingPage() {
                                     </div>
                                 </div>
 
-                                {/* Right: Project Count + Arrow */}
                                 <div className="flex items-center gap-2 shrink-0 text-right">
                                     <div className="flex items-baseline gap-1 font-mono">
                                         <span className="text-xs font-black text-neutral-900">{student.projectCount || 0}</span>
@@ -447,7 +430,6 @@ export default function StudentMappingPage() {
                                 </div>
                             </div>
 
-                            {/* Mobile Dual Metrics Row: Logbook Siswa & Asesmen KBM */}
                             <div className="flex items-center gap-2 mt-2 pt-2 border-t border-neutral-100 flex-wrap">
                                 <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-neutral-50 border border-neutral-200/80 text-[10px] font-mono">
                                     <span className="text-neutral-500 font-sans font-medium text-[10px]">Logbook:</span>
@@ -471,7 +453,6 @@ export default function StudentMappingPage() {
                         })}
                     </div>
 
-                    {/* Desktop Table View (hidden lg:block) */}
                     <div className="hidden lg:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
                         <table className="w-full min-w-[960px] text-left border-collapse text-xs">
                             <thead>
@@ -547,7 +528,6 @@ export default function StudentMappingPage() {
                                                 <span className="text-neutral-500 font-normal text-xs font-mono">—</span>
                                             )}
                                         </td>
-                                        {/* 1. Logbook Mandiri Siswa (H / K / M) */}
                                         <td className="py-3.5 lg:py-4.5 px-3 lg:px-4 text-center">
                                             <div className="flex items-center justify-center gap-1.5 text-xs lg:text-sm font-mono font-semibold" title="Logbook Mandiri Siswa: Hijau / Kuning / Merah">
                                                 <span className="text-emerald-700 font-bold">{student.logbook?.green ?? student.journal?.green ?? 0}</span>
@@ -557,7 +537,6 @@ export default function StudentMappingPage() {
                                                 <span className="text-[#D6001C] font-bold">{student.logbook?.red ?? student.journal?.red ?? 0}</span>
                                             </div>
                                         </td>
-                                        {/* 2. Asesmen KBM Pengajar (T / P / P) */}
                                         <td className="py-3.5 lg:py-4.5 px-3 lg:px-4 text-center">
                                             <div className="flex items-center justify-center gap-1.5 text-xs lg:text-sm font-mono font-semibold" title="Asesmen KBM Pengajar: Tercapai / Proses / Pendampingan">
                                                 <span className="text-emerald-700 font-bold">{student.assessment?.tercapai ?? 0}</span>

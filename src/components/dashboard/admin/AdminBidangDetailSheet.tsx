@@ -46,9 +46,6 @@ const STATUS_BADGE: Record<
     },
 };
 
-/**
- * Bottom-sheet native di mobile dan dialog ringkas di desktop saat admin meninjau detail satu bidang DTP.
- */
 export function AdminBidangDetailSheet({ bidang, onClose }: AdminBidangDetailSheetProps) {
     if (!bidang) return null;
 
@@ -107,7 +104,6 @@ export function AdminBidangDetailSheet({ bidang, onClose }: AdminBidangDetailShe
                 </div>
 
                 <div className="p-4 sm:p-5 space-y-4 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none">
-                    {/* Pasangan Pengajar Rabu & Kamis */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200/80 space-y-1">
                             <div className="flex items-center gap-1.5 text-xs font-semibold text-neutral-600">
@@ -130,7 +126,6 @@ export function AdminBidangDetailSheet({ bidang, onClose }: AdminBidangDetailShe
                         </div>
                     </div>
 
-                    {/* 4 Ringkasan Angka */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                         <div className="p-3 rounded-xl border border-neutral-200 bg-white text-center">
                             <span className="text-[11px] font-semibold text-neutral-500 block">Siswa</span>
@@ -158,7 +153,6 @@ export function AdminBidangDetailSheet({ bidang, onClose }: AdminBidangDetailShe
                         </div>
                     </div>
 
-                    {/* Sebaran Pemetaan Siswa */}
                     <div className="p-4 rounded-xl border border-neutral-200 bg-neutral-50/70 space-y-2.5">
                         <div className="flex items-center justify-between">
                             <span className="text-xs font-bold text-neutral-900 flex items-center gap-1.5">
@@ -198,7 +192,6 @@ export function AdminBidangDetailSheet({ bidang, onClose }: AdminBidangDetailShe
                     </div>
                 </div>
 
-                {/* Aksi Footer */}
                 <div className="p-4 border-t border-neutral-100 bg-white grid grid-cols-1 sm:grid-cols-3 gap-2 shrink-0">
                     <Link
                         href={`/planner?subjectId=${bidang.id}`}

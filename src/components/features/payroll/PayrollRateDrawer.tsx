@@ -16,9 +16,6 @@ interface PayrollRateDrawerProps {
     onSaveRate: (mentorId: string) => void;
 }
 
-/**
- * Slide-over admin drawer to configure individual session honor rates for industry mentors.
- */
 export function PayrollRateDrawer({
     isOpen,
     industryMentors,

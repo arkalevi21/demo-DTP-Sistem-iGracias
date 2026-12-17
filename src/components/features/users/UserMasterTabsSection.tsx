@@ -133,7 +133,6 @@ export function MappingTerpaduPanel({
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 md:gap-6 text-xs">
-                                {/* Guru Internal Rabu */}
                                 <div className="space-y-1">
                                     <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block">
                                         Guru Internal (Rabu)
@@ -156,7 +155,6 @@ export function MappingTerpaduPanel({
                                     )}
                                 </div>
 
-                                {/* Mentor Industri Kamis */}
                                 <div className="space-y-1">
                                     <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block">
                                         Mentor Industri (Kamis)
@@ -184,7 +182,6 @@ export function MappingTerpaduPanel({
                                     )}
                                 </div>
 
-                                {/* Daftar Siswa */}
                                 <div className="space-y-1">
                                     <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block">
                                         Peserta ({students.length})

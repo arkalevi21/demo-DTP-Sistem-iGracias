@@ -139,7 +139,6 @@ export default function TopHeader({
                 className
             )}
         >
-            {/* Mobile Left Button: Mode Opsi B (hanya icon kembali + judul menu) atau Hamburger */}
             <div className={clsx('flex items-center lg:hidden min-w-0', useBackOnMobile && 'flex-1 md:flex-initial')}>
                 {useBackOnMobile ? (
                     <>
@@ -174,7 +173,6 @@ export default function TopHeader({
                 )}
             </div>
 
-            {/* Mobile Center Brand / Logo (disembunyikan saat mode Opsi B agar header mobile hanya icon kembali + judul menu) */}
             <div
                 className={clsx(
                     'items-center justify-center lg:hidden select-none',
@@ -205,7 +203,6 @@ export default function TopHeader({
                     </div>
                 </div>
 
-                {/* Notifications Menu Button & Dropdown */}
                 <div className="relative">
                     <button
                         onClick={() => setShowNotifications(!showNotifications)}

@@ -12,9 +12,6 @@ interface MaterialDeleteModalProps {
     onConfirm: () => void;
 }
 
-/**
- * Dialog konfirmasi penghapusan materi pembelajaran.
- */
 export function MaterialDeleteModal({
     isOpen,
     title,

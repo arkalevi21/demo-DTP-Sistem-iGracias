@@ -1,7 +1,3 @@
-/**
- * SSR-safe storage helper
- */
-
 export const safeStorage = {
     getItem<T = unknown>(key: string, fallback: T): T {
         if (typeof window === 'undefined') return fallback;

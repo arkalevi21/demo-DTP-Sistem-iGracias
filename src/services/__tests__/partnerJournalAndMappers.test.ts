@@ -24,7 +24,6 @@ function makeJournal(overrides: Partial<JournalEntry>): JournalEntry {
 
 test('findLatestPartnerJournal skips active/empty sessions and prioritizes finished partner notes', () => {
     const journals: JournalEntry[] = [
-        // Sesi baru check-in Kamis yang masih aktif dan belum diisi
         makeJournal({
             id: '10',
             date: '2026-12-10',
@@ -35,7 +34,6 @@ test('findLatestPartnerJournal skips active/empty sessions and prioritizes finis
             ringkasan_jurnal: '',
             rekomendasi_berikutnya: '',
         }),
-        // Sesi Kamis sebelumnya yang sudah selesai & ada rekomendasi
         makeJournal({
             id: '9',
             date: '2026-12-03',
@@ -62,7 +60,6 @@ test('findLatestPartnerJournal skips active/empty sessions and prioritizes finis
 
 test('findLatestPartnerJournal matches explicit partner role on replacement day and ignores same-role colleague', () => {
     const journals: JournalEntry[] = [
-        // Sesama guru internal di hari Kamis (tidak boleh dianggap partner)
         makeJournal({
             id: '20',
             date: '2026-12-10',
@@ -71,7 +68,6 @@ test('findLatestPartnerJournal matches explicit partner role on replacement day 
             status_sesi: 'selesai',
             notes: 'Kelas pengganti sesama internal',
         }),
-        // Mentor industri mengajar kelas pengganti di hari Jumat (explicit role match)
         makeJournal({
             id: '19',
             date: '2026-12-11',
@@ -92,7 +88,6 @@ test('findLatestPartnerJournal matches explicit partner role on replacement day 
     assert.ok(result);
     assert.equal(result.id, '19');
 
-    // Jika hanya ada sesama internal, return null
     const internalOnly = findLatestPartnerJournal({
         journals: [journals[0]],
         isIndustryMentor: false,

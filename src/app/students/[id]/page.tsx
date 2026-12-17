@@ -129,7 +129,6 @@ export default function StudentDetailPage() {
                 canEditCatatan ? userService.getPerkembanganRiwayat(studentId).catch(() => []) : Promise.resolve([]),
             ]).then(([sData, allProjects, allPrestasi, allJournals, rekapData, logbookData, riwayatRaw]) => {
                 if (isMounted) {
-                    // Presensi riil dari database presensi_siswa (Quick Journal)
                     const rekapList = extractArray(rekapData);
                     const pRec = rekapList.find((p) => str(p.id) === String(studentId)) || null;
 
@@ -138,7 +137,6 @@ export default function StudentDetailPage() {
                         resolvedAttendance = Number(pRec.percent);
                     }
 
-                    // Hitung tren kehadiran bulanan riil dari log sesi presensi
                     const monthGroups: Record<string, { total: number; hadir: number; name: string }> = {};
                     const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
@@ -186,7 +184,6 @@ export default function StudentDetailPage() {
                     const userPrestasi = (allPrestasi || []).filter(pr => String(pr.siswa_id) === String(studentId));
                     setStudentPrestasi(userPrestasi);
 
-                    // Ekstrak sesi & asesmen KBM spesifik untuk siswa ini
                     const matchingJournals: StudentJournalLog[] = [];
                     const sId = String(studentId);
                     (allJournals || []).forEach(j => {
@@ -251,7 +248,6 @@ export default function StudentDetailPage() {
                         }
                     });
 
-                    // Ekstrak data logbook mandiri siswa (H / K / M) tanpa tertukar dengan asesmen pengajar
                     const logbooksRaw = extractArray(logbookData);
                     const matchingLogbooks: StudentLogbookLog[] = logbooksRaw
                         .filter((lb) => str(lb.siswa_id ?? lb.student_id ?? lb.user_id) === sId)
@@ -459,7 +455,6 @@ export default function StudentDetailPage() {
 
     return (
         <div className="w-full max-w-[1680px] mx-auto space-y-3 sm:space-y-5 pb-16">
-            {/* ── BREADCRUMB & BACK ACTION (disembunyikan di mobile karena sudah ada di header) ── */}
             <div className="hidden md:flex items-center justify-between gap-2 pt-0.5 sm:pt-1">
                 <Link
                     href="/students"
@@ -475,10 +470,8 @@ export default function StudentDetailPage() {
                 </div>
             </div>
 
-            {/* ── PROFILE HEADER: Compact & Unified on Mobile ── */}
             <div className="pt-0.5 sm:pt-1 pb-2 sm:pb-3">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
-                    {/* Left: Avatar + Identity */}
                     <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0">
                         <div className="relative h-13 w-13 sm:h-16 sm:w-16 rounded-xl sm:rounded-2xl overflow-hidden bg-neutral-100 shrink-0 border border-neutral-200/90 shadow-2xs">
                             <Image
@@ -507,7 +500,6 @@ export default function StudentDetailPage() {
                                 )}
                             </div>
 
-                            {/* Metadata */}
                             <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs text-neutral-500 font-medium">
                                 <span className="font-semibold text-neutral-800">{student.class || 'XI DTP'}</span>
                                 <span className="text-neutral-300">•</span>
@@ -518,7 +510,6 @@ export default function StudentDetailPage() {
                         </div>
                     </div>
 
-                    {/* Right: Pemetaan & Asesmen Pengajar (Desktop View) */}
                     <div className="hidden lg:flex items-center gap-6 shrink-0">
                         <div className="text-right">
                             <span className="text-[10px] uppercase font-bold text-neutral-400 tracking-wider block">
@@ -552,7 +543,6 @@ export default function StudentDetailPage() {
                     </div>
                 </div>
 
-                {/* Callout Analisis Evaluasi (Compact pada Mobile/Tablet saja karena Desktop sudah tampil di header kanan) */}
                 <div className="lg:hidden mt-2.5 px-3 py-2 rounded-lg bg-neutral-50 border border-neutral-200/70 text-[11px] sm:text-xs text-neutral-600 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-start gap-2 min-w-0">
                         <span className="font-bold text-neutral-900 shrink-0">Status Pemetaan:</span>
@@ -564,10 +554,8 @@ export default function StudentDetailPage() {
                 </div>
             </div>
 
-            {/* ── 4 KPI METRICS: Compact Flush Edge-to-Edge Strip ── */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-2 sm:py-3 mt-2 sm:mt-3">
                 <div className="grid grid-cols-4 divide-x divide-neutral-200/80 text-center">
-                    {/* 1. Presensi */}
                     <div className="px-1 sm:px-3 first:pl-0 min-w-0">
                         <span className="text-[10px] sm:text-[11px] font-bold text-neutral-500 uppercase tracking-wider block truncate">
                             Presensi
@@ -584,7 +572,6 @@ export default function StudentDetailPage() {
                         </p>
                     </div>
 
-                    {/* 2. Asesmen KBM (T / P / P) */}
                     <div className="px-1 sm:px-3 min-w-0">
                         <span className="text-[10px] sm:text-[11px] font-bold text-neutral-500 uppercase tracking-wider block truncate">
                             Asesmen
@@ -604,7 +591,6 @@ export default function StudentDetailPage() {
                         </div>
                     </div>
 
-                    {/* 3. Logbook Siswa (H / K / M) */}
                     <div className="px-1 sm:px-3 min-w-0">
                         <span className="text-[10px] sm:text-[11px] font-bold text-neutral-500 uppercase tracking-wider block truncate">
                             Logbook
@@ -624,7 +610,6 @@ export default function StudentDetailPage() {
                         </div>
                     </div>
 
-                    {/* 4. Portofolio & Prestasi */}
                     <div className="px-1 sm:px-3 last:pr-0 min-w-0">
                         <span className="text-[10px] sm:text-[11px] font-bold text-neutral-500 uppercase tracking-wider block truncate">
                             Portofolio
@@ -642,7 +627,6 @@ export default function StudentDetailPage() {
                 </div>
             </div>
 
-            {/* ── TABS NAVIGATION: Flush Edge-to-Edge with Numeric Counter Chips ── */}
             <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-0 border-b border-neutral-200/80 bg-white overflow-x-auto no-scrollbar flex items-center !mt-0">
                 {tabs.map(tab => (
                     <button
@@ -668,12 +652,9 @@ export default function StudentDetailPage() {
                 ))}
             </div>
 
-            {/* ── TAB CONTENT ── */}
             {activeTab === 'overview' && (
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-1">
-                    {/* Left: Industrial Readiness Table & Academic Info (lg:col-span-7) */}
                     <div className="lg:col-span-7 space-y-5">
-                        {/* 1. Matriks Kesiapan Industri */}
                         <div className="space-y-2.5">
                             <div className="flex items-center justify-between">
                                 <h3 className="font-bold text-xs sm:text-sm text-neutral-900">
@@ -690,7 +671,6 @@ export default function StudentDetailPage() {
                                 </span>
                             </div>
 
-                            {/* Clean Divided Rows (Non-Table) */}
                             <div className="divide-y divide-neutral-200/70 border-t border-neutral-200/70">
                                 {criteriaList.map((crit, idx) => (
                                     <div key={idx} className="py-2.5 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3">
@@ -719,7 +699,6 @@ export default function StudentDetailPage() {
                             </div>
                         </div>
 
-                        {/* 2. Data Akademik Siswa (Compact Card, No Floating Double Borders) */}
                         <div className="space-y-2 pt-1">
                             <h3 className="font-bold text-xs sm:text-sm text-neutral-900">
                                 Data Akademik
@@ -744,7 +723,6 @@ export default function StudentDetailPage() {
                             </div>
                         </div>
 
-                        {/* 3. Catatan Perkembangan, Rekomendasi & Tindak Lanjut Pendampingan */}
                         <div className="space-y-2.5 pt-2">
                             <div className="flex items-center justify-between gap-2">
                                 <div>
@@ -939,9 +917,7 @@ export default function StudentDetailPage() {
                         </div>
                     </div>
 
-                    {/* Right: Charts & Breakdown (lg:col-span-5) */}
                     <div className="lg:col-span-5 space-y-5">
-                        {/* 3. Asesmen KBM Pengajar (T / Pr / Pd) */}
                         <div className="space-y-2.5">
                             <div className="flex items-center justify-between pb-0.5">
                                 <h3 className="font-bold text-xs sm:text-sm text-neutral-900">
@@ -952,7 +928,6 @@ export default function StudentDetailPage() {
                                 </span>
                             </div>
 
-                            {/* Legend Details */}
                             <div className="divide-y divide-neutral-100 border-t border-neutral-100 text-[11px] sm:text-xs">
                                 <div className="flex items-center justify-between py-1.5">
                                     <div className="flex items-center gap-2">
@@ -986,7 +961,6 @@ export default function StudentDetailPage() {
                             </div>
                         </div>
 
-                        {/* 4. Logbook Mandiri Siswa (H / K / M) */}
                         <div className="space-y-2.5 pt-4 border-t border-neutral-200/80">
                             <div className="flex items-center justify-between pb-0.5">
                                 <h3 className="font-bold text-xs sm:text-sm text-neutral-900">
@@ -997,7 +971,6 @@ export default function StudentDetailPage() {
                                 </span>
                             </div>
 
-                            {/* Legend Details */}
                             <div className="divide-y divide-neutral-100 border-t border-neutral-100 text-[11px] sm:text-xs">
                                 <div className="flex items-center justify-between py-1.5">
                                     <div className="flex items-center gap-2">
@@ -1031,7 +1004,6 @@ export default function StudentDetailPage() {
                             </div>
                         </div>
 
-                        {/* 4. Tren Kehadiran Bulanan */}
                         <div className="space-y-2.5 pt-4 border-t border-neutral-200/80">
                             <div className="flex items-center justify-between">
                                 <h3 className="font-bold text-xs sm:text-sm text-neutral-900">
@@ -1048,7 +1020,6 @@ export default function StudentDetailPage() {
                                 )}
                             </div>
 
-                            {/* Bar Chart Bars */}
                             {monthlyTrend.length > 0 ? (
                                 <div className="flex items-end justify-between gap-2 sm:gap-3 pt-2 pb-1 h-28 sm:h-32 px-1 border-b border-neutral-100">
                                     {monthlyTrend.map((m, idx) => {
@@ -1091,7 +1062,6 @@ export default function StudentDetailPage() {
                 </div>
             )}
 
-            {/* ── TAB LOGBOOK MANDIRI SISWA (H / K / M) ── */}
             {activeTab === 'logbook' && (
                 <div className="space-y-3 sm:space-y-4">
                     <div className="flex items-center justify-between pb-1">
@@ -1196,7 +1166,6 @@ export default function StudentDetailPage() {
                 </div>
             )}
 
-            {/* ── TAB JURNAL ASESMEN KBM (T / P / P) ── */}
             {activeTab === 'journal' && (
                 <div className="space-y-3 sm:space-y-4">
                     <div className="flex items-center justify-between pb-1">
@@ -1207,7 +1176,6 @@ export default function StudentDetailPage() {
 
                     {studentJournals.length > 0 ? (
                         <>
-                            {/* Mobile & Tablet Feed View (block lg:hidden, Edge-to-Edge Clean List) */}
                             <div className="block lg:hidden -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 divide-y divide-neutral-100 border-t border-b border-neutral-200/80 bg-white">
                                 {studentJournals.map((log, index) => (
                                     <div key={index} className="py-3 space-y-1.5">
@@ -1279,7 +1247,6 @@ export default function StudentDetailPage() {
                                 ))}
                             </div>
 
-                            {/* Desktop Table View (Edge-to-Edge, Flush Without Box Margins) */}
                             <div className="hidden lg:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-2">
                                 <table className="w-full text-left border-collapse text-xs">
                                     <thead className="bg-neutral-50/60 border-y border-neutral-200/80">
@@ -1376,7 +1343,6 @@ export default function StudentDetailPage() {
                 </div>
             )}
 
-            {/* ── TAB PORTOFOLIO ── */}
             {activeTab === 'portfolio' && (
                 <div className="space-y-3 sm:space-y-4">
                     <div className="flex items-center justify-between pb-1">
@@ -1387,7 +1353,6 @@ export default function StudentDetailPage() {
 
                     {studentProjects.length > 0 ? (
                         <>
-                            {/* Mobile Feed View */}
                             <div className="block md:hidden -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 divide-y divide-neutral-100 border-t border-b border-neutral-200/80 bg-white">
                                 {studentProjects.map((project) => (
                                     <div key={project.id} className="py-3 space-y-2">
@@ -1464,7 +1429,6 @@ export default function StudentDetailPage() {
                                 ))}
                             </div>
 
-                            {/* Desktop Table View (Edge-to-Edge) */}
                             <div className="hidden md:block -mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-2">
                                 <table className="w-full text-left border-collapse text-xs">
                                     <thead className="bg-neutral-50/60 border-y border-neutral-200/80">
@@ -1582,7 +1546,6 @@ export default function StudentDetailPage() {
                 </div>
             )}
 
-            {/* ── TAB PRESTASI & LOMBA ── */}
             {activeTab === 'competitions' && (
                 <div className="space-y-3 sm:space-y-4">
                     <div className="flex items-center justify-between pb-1">
@@ -1593,7 +1556,6 @@ export default function StudentDetailPage() {
 
                     {studentPrestasi.length > 0 ? (
                         <>
-                            {/* Mobile Feed View */}
                             <div className="block md:hidden -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 divide-y divide-neutral-100 border-t border-b border-neutral-200/80 bg-white">
                                 {studentPrestasi.map((comp) => (
                                     <div key={comp.id_riwayat || comp.id} className="py-3 space-y-1.5">
@@ -1630,7 +1592,6 @@ export default function StudentDetailPage() {
                                 ))}
                             </div>
 
-                            {/* Desktop Table View (Edge-to-Edge) */}
                             <div className="hidden md:block -mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-2">
                                 <table className="w-full text-left border-collapse text-xs">
                                     <thead className="bg-neutral-50/60 border-y border-neutral-200/80">

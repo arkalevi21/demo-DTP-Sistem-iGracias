@@ -21,7 +21,6 @@ function saveLocalTrash(items: SubjectDTO[]): void {
     try {
         localStorage.setItem(TRASH_STORAGE_KEY, JSON.stringify(items));
     } catch {
-        // abaikan error kuota storage
     }
 }
 
@@ -60,9 +59,6 @@ function mapSubject(item: RawRecord, fallback?: { name?: string; code?: string; 
     };
 }
 
-/**
- * Subject Service untuk Kelola Bidang DTP (dtp_bidang_kompetensi).
- */
 export const subjectService = {
     async getAll(): Promise<SubjectDTO[]> {
         const res = await apiFetch<unknown>('/bidang-kompetensi');

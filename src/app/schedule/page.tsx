@@ -101,7 +101,6 @@ export default function SchedulePage() {
     }) | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
-    // Filter Kalender
     const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
     const [selectedMonth, setSelectedMonth] = useState<number>(() => new Date().getMonth());
     const [highlightedDateIso, setHighlightedDateIso] = useState<string>('');
@@ -133,23 +132,19 @@ export default function SchedulePage() {
         };
     }, [isMonthDropdownOpen]);
 
-    // Modal & Bottom Sheet States
     const [activeDetailSlot, setActiveDetailSlot] = useState<ScheduleSessionItem | null>(null);
     const [previewMaterial, setPreviewMaterial] = useState<Material | null>(null);
     const [previewAttachmentIdx, setPreviewAttachmentIdx] = useState(0);
 
-    // Filter Hari (Semua / Rabu / Kamis) & Bidang Admin
     const [selectedDayFilter, setSelectedDayFilter] = useState<3 | 4 | 'all'>('all');
     const [adminSelectedBidang, setAdminSelectedBidang] = useState<string>('all');
 
-    // Data dari API
     const [materials, setMaterials] = useState<Material[]>([]);
     const [journals, setJournals] = useState<JournalEntry[]>([]);
     const [subjects, setSubjects] = useState<SubjectDTO[]>([]);
     const [logbooks, setLogbooks] = useState<LogbookEntryDTO[]>([]);
     const [todayStatus, setTodayStatus] = useState<SesiKelasStatus | null>(null);
 
-    // Identifikasi Peran
     const isInternalTeacher = userRole === 'internal_mentor' || currentUser?.role === 'internal_mentor';
     const isIndustryMentor = userRole === 'industry_mentor' || currentUser?.role === 'industry_mentor';
     const isAdmin = userRole === 'admin' || currentUser?.role === 'admin';
@@ -160,7 +155,6 @@ export default function SchedulePage() {
     const today = useMemo(() => new Date(), []);
     const todayIso = useMemo(() => today.toLocaleDateString('sv-SE'), [today]);
 
-    // Muat data sesuai role (menghindari endpoint 403)
     useEffect(() => {
         let isMounted = true;
         const cachedUser = authStorage.getUser();
@@ -203,14 +197,12 @@ export default function SchedulePage() {
         };
     }, [userRole]);
 
-    // Hari Aktif KBM Berdasarkan Filter (Mendukung Lintas Hari Rabu & Kamis)
     const activeDaysToInclude = useMemo((): number[] => {
         if (selectedDayFilter === 3) return [3];
         if (selectedDayFilter === 4) return [4];
         return [3, 4];
     }, [selectedDayFilter]);
 
-    // Resolusi Bidang yang Ditampilkan untuk Role Aktif
     const scopedSubjects = useMemo((): SubjectDTO[] => {
         const currentUid = String(currentUser?.id_user || currentUser?.id || '');
         const userBidangId = String(currentUser?.bidang_id || currentUser?.siswa?.bidang_id || '');
@@ -244,7 +236,6 @@ export default function SchedulePage() {
         return [];
     }, [isAdmin, adminSelectedBidang, subjects, currentUser, isInternalTeacher, isIndustryMentor, studentBidang]);
 
-    // Navigasi Bulan
     const handlePrevMonth = () => {
         setHighlightedDateIso('');
         if (selectedMonth === 0) {
@@ -289,7 +280,6 @@ export default function SchedulePage() {
         return selectedYear === today.getFullYear() && selectedMonth === today.getMonth();
     }, [selectedYear, selectedMonth, today]);
 
-    // Kompilasi Seluruh Sesi Bulanan
     const monthlySlots = useMemo((): ScheduleSessionItem[] => {
         const slots: ScheduleSessionItem[] = [];
         const totalDays = new Date(selectedYear, selectedMonth + 1, 0).getDate();
@@ -378,8 +368,6 @@ export default function SchedulePage() {
                     matchedJournal || matchedMaterial || matchedLogbook
                 );
 
-                // Jika bidang belum memiliki Mentor Industri (dan pengguna bukan Mentor Industri),
-                // jangan tampilkan slot kosong hari Kamis kecuali ada materi atau jurnal nyata.
                 if (
                     sessionType === 'Industrial' &&
                     !masterIndustryMentor &&
@@ -389,8 +377,6 @@ export default function SchedulePage() {
                     continue;
                 }
 
-                // Jika bidang sudah punya pengajar tetapi belum ada Guru Internal (Rabu),
-                // lewati slot kosong hari Rabu kecuali ada data aktivitas nyata.
                 if (
                     sessionType === 'Internal' &&
                     subjectPengajar.length > 0 &&
@@ -524,7 +510,6 @@ export default function SchedulePage() {
         currentUser,
     ]);
 
-    // Daftar tanggal unik yang memiliki KBM di bulan terpilih (untuk Mobile Pill Selector)
     const kbmDateGroups = useMemo(() => {
         const map = new Map<
             string,
@@ -556,7 +541,6 @@ export default function SchedulePage() {
         return Array.from(map.values());
     }, [monthlySlots]);
 
-    // Filter linimasa ketika pengguna mengetuk tanggal tertentu (opsional toggle)
     const hasIndustrySchedule = useMemo(() => {
         if (isIndustryMentor) return true;
         const hasAssignedIndustry = scopedSubjects.some((sub) =>
@@ -585,7 +569,6 @@ export default function SchedulePage() {
         return filtered.length > 0 ? filtered : monthlySlots;
     }, [monthlySlots, highlightedDateIso]);
 
-    // Ringkasan Bulan
     const stats = useMemo(() => {
         const total = monthlySlots.length;
         const completed = monthlySlots.filter((s) => s.hasJournal || (isStudent && s.hasStudentLogbook)).length;
@@ -598,7 +581,6 @@ export default function SchedulePage() {
         setActiveDetailSlot(slot);
     };
 
-    // Pengajar bidang aktif (untuk non-admin / single bidang)
     const activeBidangTeachers = useMemo(() => {
         if (scopedSubjects.length !== 1) return null;
         const matched = scopedSubjects[0];
@@ -702,9 +684,7 @@ export default function SchedulePage() {
 
     return (
         <div className="w-full max-w-[1680px] mx-auto space-y-4 sm:space-y-5 pb-24 sm:pb-16">
-            {/* ── 1. HEADER & NAVIGASI BULAN ── */}
             <div className="pt-1">
-                {/* Mobile Header Bar (Unified Month Stepper Dropdown) */}
                 <div className="flex sm:hidden items-center justify-between gap-2 pb-2.5 border-b border-neutral-200/80">
                     {renderMonthStepper('left', mobilePickerRef)}
 
@@ -723,7 +703,6 @@ export default function SchedulePage() {
                     )}
                 </div>
 
-                {/* Desktop & Tablet Topbar */}
                 <div className="hidden sm:flex flex-row items-center justify-between gap-4 py-2 border-b border-neutral-200/80">
                     <div className="flex items-center gap-2.5 flex-wrap min-w-0">
                         <h1 className="text-xl sm:text-2xl font-extrabold text-neutral-900 tracking-tight">
@@ -752,7 +731,6 @@ export default function SchedulePage() {
                 </div>
             </div>
 
-            {/* ── FILTER LINTAS HARI (Semua / Rabu / Kamis + Bidang Admin) ── */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pb-1">
                 <div className="inline-flex items-center bg-neutral-100 p-1 rounded-xl gap-1 overflow-x-auto no-scrollbar max-w-full">
                     {dayFilterOptions.map((item) => {
@@ -792,9 +770,7 @@ export default function SchedulePage() {
                 )}
             </div>
 
-            {/* ── 2. MOBILE & TABLET VIEW (0px–1023px): FLAT AGENDA LIST ── */}
             <div className="block lg:hidden space-y-3">
-                {/* Strip Ringkas Progres Flat */}
                 <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-neutral-50/70 border border-neutral-200/80 text-xs">
                     <div className="flex items-center gap-2 min-w-0 flex-wrap">
                         <span className="font-bold text-emerald-700 font-mono whitespace-nowrap">
@@ -825,7 +801,6 @@ export default function SchedulePage() {
                     ) : null}
                 </div>
 
-                {/* Daftar Agenda Flat */}
                 <div className="divide-y divide-neutral-200/80 border-t border-b border-neutral-200/80 bg-white">
                     {visibleSlots.length === 0 ? (
                         <div className="py-12 text-center text-sm text-neutral-500">
@@ -840,7 +815,6 @@ export default function SchedulePage() {
                                     onClick={() => handleOpenDetailSlot(slot)}
                                     className="flex items-center gap-3.5 min-h-[88px] py-4.5 sm:py-5 px-1 sm:px-2.5 transition-colors active:bg-neutral-50 hover:bg-neutral-50/60 cursor-pointer"
                                 >
-                                    {/* Kolom Tanggal */}
                                     <div className="w-11 sm:w-12 text-center shrink-0">
                                         <span
                                             className={clsx(
@@ -855,7 +829,6 @@ export default function SchedulePage() {
                                         </span>
                                     </div>
 
-                                    {/* Garis Status Vertikal */}
                                     <div
                                         className={clsx(
                                             'w-[3px] self-stretch rounded-full shrink-0 my-0.5',
@@ -869,7 +842,6 @@ export default function SchedulePage() {
                                         )}
                                     />
 
-                                    {/* Isi Agenda */}
                                     <div className="flex-1 min-w-0 space-y-1.5">
                                         <span className="text-xs font-mono text-neutral-500 block truncate">
                                             Sesi {String(slot.num).padStart(2, '0')} · {slot.timeRange}
@@ -896,7 +868,6 @@ export default function SchedulePage() {
                                         </div>
                                     </div>
 
-                                    {/* Sisi Kanan: Status sejajar horizontal dengan tombol > */}
                                     <div className="flex items-center gap-1.5 shrink-0">
                                         <span
                                             className={clsx(
@@ -915,7 +886,6 @@ export default function SchedulePage() {
                     )}
                 </div>
 
-                {/* Tim Pengajar Bidang (Tablet & Mobile Ringkas) */}
                 {activeBidangTeachers && (activeBidangTeachers.internal || activeBidangTeachers.industry) && (
                     <div className="px-3.5 py-3 rounded-xl bg-neutral-50/70 border border-neutral-200/80 space-y-1.5 text-xs">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block">
@@ -939,11 +909,8 @@ export default function SchedulePage() {
                 )}
             </div>
 
-            {/* ── 3. DESKTOP DUAL-PANE VIEW (lg+: LINIMASA 7/8 KOLOM + KALENDER 5/4 KOLOM) ── */}
             <div className="hidden lg:grid lg:grid-cols-12 gap-5 xl:gap-6 items-start">
-                {/* Sisi Kiri: Ringkasan Flat & Linimasa */}
                 <div className="col-span-7 xl:col-span-8 space-y-4">
-                    {/* Bar Ringkasan Flat Bersih */}
                     <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-neutral-50/60 border border-neutral-200/80 text-[13px]">
                         <div className="flex flex-wrap items-center gap-4">
                             <div className="flex items-center gap-1.5">
@@ -982,7 +949,6 @@ export default function SchedulePage() {
                         )}
                     </div>
 
-                    {/* Linimasa Sesi Praktikum */}
                     <div className="bg-white rounded-2xl border border-neutral-200/80 overflow-hidden">
                         <div className="px-5 py-3 border-b border-neutral-200/80 bg-neutral-50/60 flex items-center justify-between">
                             <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-700">
@@ -1009,7 +975,6 @@ export default function SchedulePage() {
                                             <span className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full bg-[#D6001C]" />
                                         )}
 
-                                        {/* Kiri: Kotak Tanggal + Judul & 1 Baris Metadata */}
                                         <div className="flex items-start gap-4 min-w-0">
                                             <div
                                                 className={clsx(
@@ -1066,7 +1031,6 @@ export default function SchedulePage() {
                                             </div>
                                         </div>
 
-                                        {/* Tengah: Kolom Status Lurus Vertikal */}
                                         <div className="flex items-center pl-16 xl:pl-0">
                                             <span className={clsx('text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap', slot.statusTextColor)}>
                                                 <span className={clsx('w-1.5 h-1.5 rounded-full shrink-0', slot.statusDotColor)} />
@@ -1074,7 +1038,6 @@ export default function SchedulePage() {
                                             </span>
                                         </div>
 
-                                        {/* Kanan: Aksi Kontekstual */}
                                         <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 pl-16 xl:pl-0">
                                             {slot.hasJournal && slot.journalId && !isStudent && (
                                                 <Link
@@ -1141,7 +1104,6 @@ export default function SchedulePage() {
                     </div>
                 </div>
 
-                {/* Sisi Kanan (Sticky): Kalender & Pengajar Bidang Terintegrasi */}
                 <div className="col-span-5 xl:col-span-4 lg:sticky lg:top-6">
                     <div className="p-3 xl:p-4 rounded-2xl bg-white border border-neutral-200/80 space-y-4">
                         <div className="space-y-3">
@@ -1228,7 +1190,6 @@ export default function SchedulePage() {
                                 })()}
                             </div>
 
-                            {/* Legenda Ringkas di Footer Kalender */}
                             <div className="pt-2.5 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-600">
                                 <span className="inline-flex items-center gap-1.5">
                                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Selesai
@@ -1245,7 +1206,6 @@ export default function SchedulePage() {
                             </div>
                         </div>
 
-                        {/* Tim Pengajar Bidang Terintegrasi */}
                         {activeBidangTeachers && (activeBidangTeachers.internal || activeBidangTeachers.industry) && (
                             <div className="pt-3.5 border-t border-neutral-100 space-y-2 text-xs">
                                 <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block">
@@ -1269,7 +1229,6 @@ export default function SchedulePage() {
                 </div>
             </div>
 
-            {/* ── MODAL: PRATINJAU MODUL PEMBELAJARAN ── */}
             {previewMaterial && (() => {
                 const attachmentList =
                     previewMaterial.lampiran && previewMaterial.lampiran.length > 0
@@ -1422,7 +1381,6 @@ export default function SchedulePage() {
                 );
             })()}
 
-            {/* ── DETAIL & PENYESUAIAN SESI (RESPONSIF MOBILE, TABLET & DESKTOP) ── */}
             {activeDetailSlot && (
                 <div
                     className="fixed inset-0 z-50 bg-black/60 backdrop-blur-2xs flex items-center justify-center p-3.5 sm:p-4 animate-in fade-in duration-200 overflow-hidden"

@@ -21,9 +21,6 @@ function getLocalSchedules(): Record<string, ScheduleItem[]> {
 }
 
 export const scheduleService = {
-    /**
-     * Mengambil daftar mentor pengajar dari dtp_users (role pengajar_internal & pengajar_industri)
-     */
     async getMentors(): Promise<Mentor[]> {
         if (process.env.NEXT_PUBLIC_API_URL) {
             try {
@@ -50,7 +47,6 @@ export const scheduleService = {
                         };
                     });
             } catch {
-                // fallback
             }
         }
         return [];
@@ -81,7 +77,6 @@ export const scheduleService = {
                     };
                 });
             } catch {
-                // fallback
             }
         }
 

@@ -1,7 +1,3 @@
-/**
- * Tabel: dtp_info_lomba
- * Kolom: id_lomba, pembuat_id, judul_lomba, tingkat_lomba, deskripsi, poster_url, tanggal_deadline, link_pendaftaran, created_at, updated_at
- */
 export interface DtpInfoLomba {
     id_lomba: string;
     id?: string;
@@ -16,10 +12,6 @@ export interface DtpInfoLomba {
     updated_at?: string;
 }
 
-/**
- * Tabel: dtp_riwayat_prestasi
- * Kolom: id_riwayat, siswa_id, lomba_id, nama_lomba_kustom, tingkat_lomba, capaian_prestasi, file_sertifikat, created_at, updated_at, deleted_at
- */
 export interface DtpRiwayatPrestasi {
     id_riwayat: string;
     id?: string;

@@ -33,9 +33,6 @@ interface MentorHeroBannerProps {
     onOpenCheckIn: () => void;
 }
 
-/**
- * Panel utama paling atas bagi pengajar pada tampilan desktop (di mobile digantikan oleh Floating Command Card agar tidak ganda).
- */
 export function MentorHeroBanner({
     dayUpperLabel,
     dayNameLabel,
@@ -187,7 +184,6 @@ export function MentorHeroBanner({
         );
     }
 
-    // Bukan hari mengajar (Senin/Selasa/dll.): fokus pada kesiapan materi pertemuan berikutnya & pantauan siswa
     const hasUpcomingMaterial = Boolean(upcomingSlot?.material);
     const materialTargetHref = upcomingSlot?.material
         ? `/materials/${upcomingSlot.material.id}`
@@ -270,7 +266,6 @@ export function MentorHeroBanner({
                 </div>
             </div>
 
-            {/* 3 Ringkasan Kesiapan Pertemuan Berikutnya (Flat Divider Strip) */}
             <div className="pt-3 border-t border-neutral-100">
                 <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-neutral-100">
                     <Link

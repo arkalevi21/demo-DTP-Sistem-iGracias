@@ -31,9 +31,6 @@ interface AttendanceDetailDrawerProps {
     onClose: () => void;
 }
 
-/**
- * Slide-over drawer rincian presensi siswa per periode bulan.
- */
 export function AttendanceDetailDrawer({
     student,
     activeMonth,
@@ -233,7 +230,6 @@ export function AttendanceDetailDrawer({
                 onClick={(e) => e.stopPropagation()}
                 className="w-full max-w-[calc(100vw-1.75rem)] sm:max-w-md bg-white rounded-2xl sm:rounded-none max-h-[86vh] sm:max-h-screen h-auto sm:h-full shadow-xl flex flex-col justify-between border sm:border-t-0 sm:border-l border-neutral-200 animate-in zoom-in-95 sm:slide-in-from-right duration-200 cursor-default overflow-hidden"
             >
-                {/* Drawer Header */}
                 <div className="px-4 sm:px-5 py-4 border-b border-neutral-200 flex items-center justify-between">
                     <div>
                         <h3 className="text-sm font-bold text-neutral-900">Detail Presensi Siswa</h3>
@@ -248,9 +244,7 @@ export function AttendanceDetailDrawer({
                     </button>
                 </div>
 
-                {/* Drawer Content */}
                 <div className="px-4 sm:px-5 py-5 sm:py-6 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none space-y-6 flex-1">
-                    {/* Profile Section */}
                     <div className="flex items-center gap-3">
                         <div className="relative h-11 w-11 rounded-full overflow-hidden shrink-0 border border-neutral-200">
                             <Image
@@ -272,7 +266,6 @@ export function AttendanceDetailDrawer({
                         </div>
                     </div>
 
-                    {/* Pending Correction Pinned at Top (Flat Editorial Section) */}
                     {canRespondCorrection && pendingCorrections.length > 0 && (
                         <div className="-mx-4 sm:-mx-5 px-4 sm:px-5 py-3.5 bg-neutral-50/70 border-y border-neutral-200 space-y-3">
                             <div className="flex items-center justify-between gap-2">
@@ -296,7 +289,6 @@ export function AttendanceDetailDrawer({
                         </div>
                     )}
 
-                    {/* Qualification Status */}
                     <div className="py-3.5 border-y border-neutral-200 flex items-center justify-between gap-3 text-xs">
                         <div className="min-w-0 flex-1">
                             <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 block">
@@ -327,7 +319,6 @@ export function AttendanceDetailDrawer({
                         </div>
                     </div>
 
-                    {/* Flat 4-Column Metric Strip */}
                     <div>
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 block mb-2">
                             Rekap Kehadiran
@@ -352,7 +343,6 @@ export function AttendanceDetailDrawer({
                         </div>
                     </div>
 
-                    {/* Session Detail List */}
                     <div>
                         <h5 className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider mb-2">
                             Agenda Sesi {activeMonth.label}
@@ -409,7 +399,6 @@ export function AttendanceDetailDrawer({
                     </div>
                 </div>
 
-                {/* Drawer Footer */}
                 <div className="px-5 py-3.5 border-t border-neutral-200 flex items-center justify-end">
                     <button
                         type="button"

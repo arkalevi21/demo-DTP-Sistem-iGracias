@@ -89,9 +89,6 @@ function mapRawAuthUser(userRaw: RawRecord, fallbackUsername = ''): AppUserDTO {
 }
 
 export const authService = {
-    /**
-     * Otentikasi login pengguna via Laravel Sanctum endpoint `POST /login` (UC001: Melakukan Login).
-     */
     async login(payload: LoginPayload): Promise<AuthResponse> {
         const u = (payload.username || payload.email || '').trim();
         const p = payload.password || '';
@@ -177,9 +174,6 @@ export const authService = {
         return this.localLogin(u, p, payload.remember ?? true);
     },
 
-    /**
-     * Mode autentikasi lokal terverifikasi (jika backend offline / saat pengujian)
-     */
     localLogin(u: string, p: string, remember: boolean): AuthResponse {
         const registeredUsers: Array<{
             id: string;
@@ -217,7 +211,6 @@ export const authService = {
                     }
                 }
             } catch {
-                // abaikan JSON parse error
             }
         }
 
@@ -294,9 +287,6 @@ export const authService = {
         return mockResponse;
     },
 
-    /**
-     * AF1.4: Helper untuk simulasi dan pengujian Token Expired / Sesi Habis
-     */
     simulateExpiredSession(): void {
         const expiredPayload = {
             sub: 'expired_user',
@@ -309,23 +299,16 @@ export const authService = {
         notifySessionExpired('/login');
     },
 
-    /**
-     * Logout pengguna via Laravel Sanctum endpoint `POST /logout`.
-     */
     async logout(): Promise<void> {
         if (process.env.NEXT_PUBLIC_API_URL) {
             try {
                 await apiClient.post('/logout');
             } catch {
-                // Ignore
             }
         }
         authStorage.clearToken();
     },
 
-    /**
-     * Mengambil data akun yang sedang login via Laravel endpoint `GET /me`.
-     */
     async getCurrentUser(): Promise<AppUserDTO | null> {
         if (!authStorage.getToken()) return null;
 
@@ -349,9 +332,6 @@ export const authService = {
         return authStorage.getUser();
     },
 
-    /**
-     * Mengambil detail profil lengkap via Laravel endpoint `GET /profil`.
-     */
     async getProfile(): Promise<UserProfileDTO | null> {
         if (process.env.NEXT_PUBLIC_API_URL) {
             try {
@@ -390,15 +370,11 @@ export const authService = {
                     bidang_kompetensi: asRecord(p.bidang ?? p.bidang_kompetensi),
                 };
             } catch {
-                // Fallback
             }
         }
         return null;
     },
 
-    /**
-     * Memperbarui profil via Laravel endpoint `POST /profil`.
-     */
     async updateProfile(payload: FormData | Partial<UserProfileDTO>): Promise<UserProfileDTO> {
         if (process.env.NEXT_PUBLIC_API_URL) {
             let body: FormData | Record<string, unknown> = payload as Record<string, unknown>;

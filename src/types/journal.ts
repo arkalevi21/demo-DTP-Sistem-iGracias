@@ -7,12 +7,6 @@ export interface JournalStructuredMeta {
     challenges?: string;
 }
 
-/**
- * Tabel: dtp_jurnal_asesmen
- * Kolom: id_asesmen, sesi_id, siswa_id, pengajar_id,
- *        capaian_kompetensi, status_portofolio, is_kandidat_lomba, is_perlu_recovery, komentar,
- *        created_at, updated_at
- */
 export interface DtpJurnalAsesmen {
     id_asesmen: string;
     id?: string;

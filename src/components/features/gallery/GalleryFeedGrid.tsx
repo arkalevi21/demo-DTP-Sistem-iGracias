@@ -35,9 +35,6 @@ interface GalleryFeedGridProps {
     onOpenLightbox: (img: { url: string; title: string }) => void;
 }
 
-/**
- * Tampilan Feed Instagram (mobile) dan Grid 3-kolom (desktop) untuk Galeri Karya Siswa.
- */
 export function GalleryFeedGrid({
     filteredProjects,
     likedProjects,
@@ -61,7 +58,6 @@ export function GalleryFeedGrid({
 
     return (
         <>
-            {/* 1. Mobile Feed (< sm): Full-Bleed Edge-to-Edge Instagram Feed */}
             <div className="sm:hidden -mx-3.5 flex flex-col gap-0 divide-y-8 divide-neutral-100">
                 {visibleProjects.map((project) => {
                     const idStr = String(project.id);
@@ -92,7 +88,6 @@ export function GalleryFeedGrid({
                             className="bg-white flex flex-col justify-between overflow-hidden pb-3"
                         >
                             <div>
-                                {/* Creator Row Header */}
                                 <div className="p-3 flex items-center justify-between gap-2.5 border-b border-neutral-100/70">
                                     {profileHref ? (
                                         <Link
@@ -148,7 +143,6 @@ export function GalleryFeedGrid({
                                     )}
                                 </div>
 
-                                {/* Media Canvas (Double Tap to Like) */}
                                 <div
                                     className="relative aspect-video w-full bg-neutral-950 flex items-center justify-center overflow-hidden cursor-pointer select-none"
                                     onClick={() => onDoubleTapLike(project.id)}
@@ -170,7 +164,6 @@ export function GalleryFeedGrid({
                                         </div>
                                     )}
 
-                                    {/* Lightbox Trigger */}
                                     {imgUrl && (
                                         <button
                                             type="button"
@@ -185,7 +178,6 @@ export function GalleryFeedGrid({
                                         </button>
                                     )}
 
-                                    {/* Double Tap Floating Heart */}
                                     {heartPopId === idStr && (
                                         <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20 animate-in zoom-in-50 fade-in duration-200">
                                             <div className="w-16 h-16 rounded-full bg-white/20 backdrop-blur-xs flex items-center justify-center shadow-lg">
@@ -195,7 +187,6 @@ export function GalleryFeedGrid({
                                     )}
                                 </div>
 
-                                {/* Action Bar (Directly below photo) */}
                                 <div className="px-3.5 pt-2.5 pb-1 flex items-center justify-between gap-2">
                                     <div className="flex items-center gap-3">
                                         <button
@@ -233,7 +224,6 @@ export function GalleryFeedGrid({
                                     </div>
                                 </div>
 
-                                {/* Likes Count */}
                                 <div className="px-3.5 pb-1 text-[13px] font-bold text-neutral-900">
                                     {currentLikes > 0 ? (
                                         <span>{currentLikes} suka</span>
@@ -242,7 +232,6 @@ export function GalleryFeedGrid({
                                     )}
                                 </div>
 
-                                {/* Caption Body: Title, Description, Tags, Links */}
                                 <div className="px-3.5 pb-2.5 space-y-1.5">
                                     <h3 className="font-bold text-neutral-900 text-[15px] sm:text-sm tracking-tight leading-snug">
                                         {project.title}
@@ -307,7 +296,6 @@ export function GalleryFeedGrid({
                                 </div>
                             </div>
 
-                            {/* Footer: Quick trigger to open Mobile Bottom Sheet Modal */}
                             <div className="px-3.5 py-2.5 border-t border-neutral-100/70 bg-white flex items-center justify-between">
                                 <button
                                     type="button"
@@ -335,7 +323,6 @@ export function GalleryFeedGrid({
                 })}
             </div>
 
-            {/* 2. Desktop Grid (>= sm): Instagram Explore / Profile 3-Column Square Grid */}
             <div className="hidden sm:grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4 lg:gap-5">
                 {visibleProjects.map((project) => {
                     const idStr = String(project.id);
@@ -356,7 +343,6 @@ export function GalleryFeedGrid({
                             onClick={() => onOpenCommentsModal(project)}
                             className="group relative aspect-square rounded-2xl overflow-hidden bg-neutral-900 cursor-pointer border border-neutral-200/80 shadow-2xs hover:shadow-md transition-all duration-200 select-none"
                         >
-                            {/* Media Image */}
                             {imgUrl ? (
                                 <Image
                                     src={imgUrl}
@@ -374,7 +360,6 @@ export function GalleryFeedGrid({
                                 </div>
                             )}
 
-                            {/* Top-Right Badge: Subject */}
                             {project.subject && (
                                 <div className="absolute top-2.5 right-2.5 z-10">
                                     <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-black/65 backdrop-blur-xs text-white border border-white/10">
@@ -383,9 +368,7 @@ export function GalleryFeedGrid({
                                 </div>
                             )}
 
-                            {/* Hover Overlay: Instagram Explore Style */}
                             <div className="absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col justify-between p-4 text-white z-20 backdrop-blur-2xs">
-                                {/* Top: Student Creator Info */}
                                 {profileHref ? (
                                     <Link
                                         href={profileHref}
@@ -412,7 +395,6 @@ export function GalleryFeedGrid({
                                     </div>
                                 )}
 
-                                {/* Center: Heart & Comment Stats */}
                                 <div className="flex items-center justify-center gap-6 py-2">
                                     <div className="flex items-center gap-1.5 font-bold text-sm text-white drop-shadow-sm">
                                         <Heart className={clsx('w-5 h-5', isLiked ? 'text-[#D6001C] fill-[#D6001C]' : 'text-white fill-white')} />
@@ -424,7 +406,6 @@ export function GalleryFeedGrid({
                                     </div>
                                 </div>
 
-                                {/* Bottom: Project Title & Tags */}
                                 <div className="space-y-0.5">
                                     <h4 className="text-[13px] font-bold text-white line-clamp-1 drop-shadow-sm">
                                         {project.title}
