@@ -5,7 +5,7 @@ import {
     ArrowUpRight,
     ChevronDown,
     ChevronUp,
-    Copy,
+    Clock,
     Download,
     Edit3,
     Eye,
@@ -18,7 +18,13 @@ import {
 import { LogbookEntryDTO } from '@/services/logbookService';
 import { getStorageUrl } from '@/services/apiClient';
 import { Material } from '@/types';
-import { UnifiedSessionItem, getArtifactMeta, parseStructuredReflection } from './types';
+import {
+    UnifiedSessionItem,
+    formatLogbookSubmitTime,
+    getArtifactMeta,
+    hasDistinctUpdatedTime,
+    parseStructuredReflection,
+} from './types';
 
 interface LogbookTimelineSectionProps {
     mobileTab: 'today' | 'archive';
@@ -36,8 +42,8 @@ interface LogbookTimelineSectionProps {
     stats: { green: number; yellow: number; red: number };
     expandedIds: Record<string | number, boolean>;
     toggleExpand: (id: string | number) => void;
-    onCopyPortfolioSummary: () => void;
-    onSelectCatchUpDate?: (dateStr: string) => void;
+    openDates?: string[];
+    onOpenActiveSession?: () => void;
     onOpenPreviewMaterial: (mat: Material) => void;
     onOpenPreviewPhoto: (url: string) => void;
 }
@@ -45,7 +51,6 @@ interface LogbookTimelineSectionProps {
 export function LogbookTimelineSection({
     mobileTab,
     unifiedSessions,
-    logbooks,
     filteredSessions,
     loading,
     searchQuery,
@@ -58,8 +63,8 @@ export function LogbookTimelineSection({
     stats,
     expandedIds,
     toggleExpand,
-    onCopyPortfolioSummary,
-    onSelectCatchUpDate,
+    openDates = [],
+    onOpenActiveSession,
     onOpenPreviewMaterial,
     onOpenPreviewPhoto,
 }: LogbookTimelineSectionProps) {
@@ -108,19 +113,6 @@ export function LogbookTimelineSection({
                                     </option>
                                 ))}
                             </select>
-                        )}
-
-                        {logbooks.length > 0 && (
-                            <button
-                                type="button"
-                                onClick={onCopyPortfolioSummary}
-                                className="h-10 md:h-8 px-3 md:px-2.5 rounded-xl md:rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer shrink-0"
-                                title="Salin rekap portofolio praktikum"
-                            >
-                                <Copy className="w-4 h-4 md:w-3.5 md:h-3.5 text-neutral-500" />
-                                <span className="sm:hidden">Salin</span>
-                                <span className="hidden sm:inline">Salin Portofolio</span>
-                            </button>
                         )}
 
                         <div className="relative flex-1 sm:w-48 min-w-[140px]">
@@ -255,47 +247,63 @@ export function LogbookTimelineSection({
 
                                                         <div className="flex items-center gap-2">
                                                             {item.logbook ? (
-                                                                <span
-                                                                    className={`text-xs md:text-[11px] font-semibold px-2.5 py-1 md:px-2 md:py-0.5 rounded-md inline-flex items-center gap-1.5 bg-white ${
-                                                                        isGreen
-                                                                            ? 'text-emerald-700 border border-emerald-300'
-                                                                            : isRed
-                                                                            ? 'text-[#D6001C] border border-red-300'
-                                                                            : 'text-amber-700 border border-amber-300'
-                                                                    }`}
-                                                                >
-                                                                    <span
-                                                                        className={`w-1.5 h-1.5 rounded-full ${
-                                                                            isGreen
-                                                                                ? 'bg-emerald-500'
-                                                                                : isRed
-                                                                                ? 'bg-[#D6001C]'
-                                                                                : 'bg-amber-500'
-                                                                        }`}
-                                                                    />
-                                                                    {isGreen ? 'Tuntas' : isRed ? 'Butuh Arahan' : 'Proses'}
-                                                                </span>
-                                                            ) : item.isFuture ? (
-                                                                <span className="text-xs md:text-[11px] font-medium text-neutral-500 bg-neutral-100 px-2.5 py-1 md:px-2 md:py-0.5 rounded">
-                                                                    Terjadwal
-                                                                </span>
-                                                            ) : (
                                                                 <>
-                                                                    <span className="text-xs md:text-[11px] font-semibold text-[#D6001C] bg-white border border-red-300 px-2.5 py-1 md:px-2 md:py-0.5 rounded-md">
-                                                                        Belum Diisi
+                                                                    <span
+                                                                        className={`text-xs md:text-[11px] font-semibold px-2.5 py-1 md:px-2 md:py-0.5 rounded-md inline-flex items-center gap-1.5 bg-white ${
+                                                                            isGreen
+                                                                                ? 'text-emerald-700 border border-emerald-300'
+                                                                                : isRed
+                                                                                ? 'text-[#D6001C] border border-red-300'
+                                                                                : 'text-amber-700 border border-amber-300'
+                                                                        }`}
+                                                                    >
+                                                                        <span
+                                                                            className={`w-1.5 h-1.5 rounded-full ${
+                                                                                isGreen
+                                                                                    ? 'bg-emerald-500'
+                                                                                    : isRed
+                                                                                    ? 'bg-[#D6001C]'
+                                                                                    : 'bg-amber-500'
+                                                                            }`}
+                                                                        />
+                                                                        {isGreen ? 'Tuntas' : isRed ? 'Butuh Arahan' : 'Proses'}
                                                                     </span>
-                                                                    {onSelectCatchUpDate && (
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => onSelectCatchUpDate(item.date)}
-                                                                            className="inline-flex items-center gap-1 text-xs md:text-[11px] font-bold text-neutral-800 hover:text-[#D6001C] underline cursor-pointer py-1"
-                                                                        >
-                                                                            <Edit3 className="w-3 h-3" />
-                                                                            <span>Isi Susulan</span>
-                                                                        </button>
-                                                                    )}
-                                                                </>
-                                                            )}
+                                                                     {openDates.includes(item.date) && onOpenActiveSession && (
+                                                                         <button
+                                                                             type="button"
+                                                                             onClick={onOpenActiveSession}
+                                                                             className="inline-flex items-center gap-1 text-xs md:text-[11px] font-bold text-neutral-700 hover:text-[#D6001C] underline cursor-pointer py-1"
+                                                                         >
+                                                                             <Edit3 className="w-3 h-3" />
+                                                                             <span>{isGreen ? 'Edit' : 'Lanjutkan'}</span>
+                                                                         </button>
+                                                                     )}
+                                                                 </>
+                                                             ) : item.isFuture ? (
+                                                                 <span className="text-xs md:text-[11px] font-medium text-neutral-500 bg-neutral-100 px-2.5 py-1 md:px-2 md:py-0.5 rounded">
+                                                                     Terjadwal
+                                                                 </span>
+                                                             ) : openDates.includes(item.date) ? (
+                                                                 <>
+                                                                     <span className="text-xs md:text-[11px] font-semibold text-emerald-700 bg-white border border-emerald-300 px-2.5 py-1 md:px-2 md:py-0.5 rounded-md">
+                                                                         Terbuka 24 Jam
+                                                                     </span>
+                                                                     {onOpenActiveSession && (
+                                                                         <button
+                                                                             type="button"
+                                                                             onClick={onOpenActiveSession}
+                                                                             className="inline-flex items-center gap-1 text-xs md:text-[11px] font-bold text-[#D6001C] hover:underline cursor-pointer py-1"
+                                                                         >
+                                                                             <Edit3 className="w-3 h-3" />
+                                                                             <span>Isi Logbook</span>
+                                                                         </button>
+                                                                     )}
+                                                                 </>
+                                                             ) : (
+                                                                 <span className="text-xs md:text-[11px] font-semibold text-neutral-600 bg-white border border-neutral-300 px-2.5 py-1 md:px-2 md:py-0.5 rounded-md">
+                                                                     Belum Diisi
+                                                                 </span>
+                                                             )}
                                                         </div>
                                                     </div>
 
@@ -340,6 +348,29 @@ export function LogbookTimelineSection({
 
                                                     {item.logbook && (
                                                         <div className="space-y-1.5 pt-0.5">
+                                                            {(() => {
+                                                                const submittedTime = formatLogbookSubmitTime(item.logbook.created_at);
+                                                                const updatedTime = hasDistinctUpdatedTime(
+                                                                    item.logbook.created_at,
+                                                                    item.logbook.updated_at
+                                                                )
+                                                                    ? formatLogbookSubmitTime(item.logbook.updated_at)
+                                                                    : null;
+                                                                if (!submittedTime) return null;
+                                                                return (
+                                                                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-mono text-neutral-500">
+                                                                        <span className="inline-flex items-center gap-1">
+                                                                            <Clock className="w-3 h-3 text-neutral-400 shrink-0" />
+                                                                            <span>Dikirim: {submittedTime}</span>
+                                                                        </span>
+                                                                        {updatedTime && (
+                                                                            <span className="text-neutral-400">
+                                                                                • Diperbarui: {updatedTime}
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                );
+                                                            })()}
                                                             <p
                                                                 className={`text-[13px] md:text-xs text-neutral-700 leading-relaxed ${
                                                                     isExpanded ? '' : 'line-clamp-2'

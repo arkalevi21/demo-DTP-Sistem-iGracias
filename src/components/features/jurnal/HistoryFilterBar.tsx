@@ -223,6 +223,7 @@ interface HistoryFilterBarProps {
     onResetAll: () => void;
     onExportCSV: () => void;
     onExportExcel?: () => void;
+    onExportDtpFormat?: () => void;
 }
 
 export function HistoryFilterBar({
@@ -245,6 +246,7 @@ export function HistoryFilterBar({
     onResetAll,
     onExportCSV,
     onExportExcel,
+    onExportDtpFormat,
 }: HistoryFilterBarProps) {
     const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false);
 
@@ -285,6 +287,18 @@ export function HistoryFilterBar({
                         </div>
 
                         <div className="sm:hidden inline-flex items-center gap-1 shrink-0">
+                            {onExportDtpFormat && (
+                                <button
+                                    type="button"
+                                    onClick={onExportDtpFormat}
+                                    disabled={filteredCount === 0}
+                                    className="inline-flex items-center justify-center gap-1 h-10 px-2.5 bg-white border border-neutral-300 hover:border-neutral-900 rounded-xl text-xs font-semibold text-neutral-900 shadow-2xs transition-colors disabled:opacity-50 cursor-pointer"
+                                    title="Unduh Format Daftar Hadir & Jurnal DTP (.DOCX)"
+                                >
+                                    <Download className="w-3.5 h-3.5 text-[#D6001C]" />
+                                    <span>.docx</span>
+                                </button>
+                            )}
                             {onExportExcel && (
                                 <button
                                     type="button"
@@ -428,6 +442,18 @@ export function HistoryFilterBar({
                         {filteredCount} / {totalCount} Sesi
                     </span>
                     <div className="flex items-center gap-2">
+                        {onExportDtpFormat && (
+                            <button
+                                type="button"
+                                onClick={onExportDtpFormat}
+                                disabled={filteredCount === 0}
+                                className="inline-flex items-center gap-1.5 h-9 px-3 bg-white border border-neutral-300 hover:border-neutral-900 rounded-xl text-xs font-semibold text-neutral-900 shadow-2xs transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                                title="Unduh Daftar Hadir & Jurnal Lengkap (.DOCX)"
+                            >
+                                <Download className="w-3.5 h-3.5 text-[#D6001C]" />
+                                <span>Jurnal &amp; Absen (.docx)</span>
+                            </button>
+                        )}
                         {onExportExcel && (
                             <button
                                 type="button"

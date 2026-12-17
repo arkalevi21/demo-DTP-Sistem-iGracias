@@ -253,3 +253,42 @@ export function getKaldikSemesterRange(
               endDate: `${startYear + 1}-06-19`,
           };
 }
+
+export function formatYearMonthLabel(code: string): string {
+    const match = /^(\d{4})-(\d{2})$/.exec(code.trim());
+    if (!match) return code;
+    const year = Number(match[1]);
+    const monthIndex = Number(match[2]) - 1;
+    const name = MONTH_NAMES_ID[monthIndex];
+    return name ? `${name} ${year}` : code;
+}
+
+export function extractMonthOptionsFromDates(rawDates: Array<string | undefined>): DynamicMonthOption[] {
+    const seen = new Set<string>();
+    for (const raw of rawDates) {
+        const ym = parseYearMonthFromRawDate(raw);
+        if (!ym) continue;
+        const code = `${ym.year}-${String(ym.month).padStart(2, '0')}`;
+        seen.add(code);
+    }
+
+    return Array.from(seen)
+        .sort((a, b) => b.localeCompare(a))
+        .map((code) => {
+            const [y, m] = code.split('-').map(Number);
+            const name = MONTH_NAMES_ID[m - 1] || code;
+            return {
+                code,
+                label: `${name} ${y}`,
+                name,
+                year: y,
+            };
+        });
+}
+
+export function matchesYearMonth(rawDate: string | undefined, yearMonth: string): boolean {
+    if (!yearMonth || yearMonth === 'all') return true;
+    const ym = parseYearMonthFromRawDate(rawDate);
+    if (!ym) return false;
+    return `${ym.year}-${String(ym.month).padStart(2, '0')}` === yearMonth;
+}

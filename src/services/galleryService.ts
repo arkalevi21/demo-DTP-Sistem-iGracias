@@ -189,7 +189,7 @@ export const galleryService = {
         if (process.env.NEXT_PUBLIC_API_URL) {
             try {
                 const query = tagFilter && tagFilter !== 'Semua' ? `?tag=${encodeURIComponent(tagFilter)}` : '';
-                const res = await apiFetch<unknown>(`/portofolio${query}`, { cache: 'no-store' });
+                const res = await apiFetch<unknown>(`/portofolio${query}`);
                 const list = extractArray(res);
                 return list.map((p) => mapPortfolioProject(p, 'Bidang Keahlian', currentUserId));
             } catch {
@@ -201,7 +201,7 @@ export const galleryService = {
     async getById(id: number | string, currentUserId?: string): Promise<Project | null> {
         if (process.env.NEXT_PUBLIC_API_URL) {
             try {
-                const res = await apiFetch<unknown>(`/portofolio/${id}`, { cache: 'no-store' });
+                const res = await apiFetch<unknown>(`/portofolio/${id}`);
                 const p = extractRecord(res);
                 if (!p) return null;
                 return mapPortfolioProject(p, 'Teknik Telekomunikasi', currentUserId);

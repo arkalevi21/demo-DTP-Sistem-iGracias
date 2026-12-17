@@ -158,3 +158,27 @@ export function buildStructuredReflection(parts: StructuredLogbookParts): string
     if (parts.refleksi.trim()) sections.push(`[Refleksi] ${parts.refleksi.trim()}`);
     return sections.join('\n\n');
 }
+
+export function formatLogbookSubmitTime(iso?: string | null): string | null {
+    if (!iso) return null;
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return null;
+    const datePart = d.toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+    });
+    const timePart = d.toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+    });
+    return `${datePart}, ${timePart} WIB`;
+}
+
+export function hasDistinctUpdatedTime(createdAt?: string | null, updatedAt?: string | null): boolean {
+    if (!createdAt || !updatedAt) return false;
+    const c = Date.parse(createdAt);
+    const u = Date.parse(updatedAt);
+    if (Number.isNaN(c) || Number.isNaN(u)) return false;
+    return Math.abs(u - c) >= 60_000;
+}

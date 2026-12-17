@@ -27,6 +27,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { getSafeAvatarUrl, shouldBypassImageOptimization } from '@/utils/imageHelper';
 import { authService, authStorage } from '@/services/authService';
 import { useSidebar } from '@/components/SidebarContext';
+import { getCurrentSemesterLabel } from '@/utils/dateHelpers';
 
 const STUDENTS_PAGE_SIZE = 24;
 
@@ -178,6 +179,9 @@ export default function StudentMappingPage() {
                             {counts.All} Siswa
                         </span>
                     </div>
+                    <p className="text-xs text-neutral-500 mt-0.5">
+                        Akumulasi Semester Berjalan • {getCurrentSemesterLabel()}
+                    </p>
                 </div>
             </div>
 
@@ -363,92 +367,71 @@ export default function StudentMappingPage() {
                     <div className="block lg:hidden divide-y divide-neutral-100 border-b border-neutral-200/80 bg-white -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 !mt-0">
                         {visibleStudents.map((student) => {
                             const avatarSrc = getSafeAvatarUrl(student.foto_profil || student.avatar, student.name);
+                            const lbGreen = student.logbook?.green ?? student.journal?.green ?? 0;
+                            const lbYellow = student.logbook?.yellow ?? student.journal?.yellow ?? 0;
+                            const lbRed = student.logbook?.red ?? student.journal?.red ?? 0;
+                            const lbTotal = lbGreen + lbYellow + lbRed;
+
+                            const asmTercapai = student.assessment?.tercapai ?? 0;
+                            const asmProses = student.assessment?.proses ?? 0;
+                            const asmPendampingan = student.assessment?.pendampingan ?? 0;
+                            const asmTotal = asmTercapai + asmProses + asmPendampingan;
+
+                            const categoryText =
+                                student.category === 'Fast'
+                                    ? { label: 'Melampaui', cls: 'text-emerald-700' }
+                                    : student.category === 'Middle'
+                                    ? { label: 'Sesuai', cls: 'text-neutral-700' }
+                                    : student.category === 'Slow'
+                                    ? { label: 'Damping', cls: 'text-[#D6001C]' }
+                                    : { label: 'Belum Dinilai', cls: 'text-neutral-400' };
+
+                            const attendanceLabel =
+                                student.attendance !== null && student.attendance !== undefined
+                                    ? `Hadir ${student.attendance}%`
+                                    : 'Presensi —';
+
                             return (
                             <Link
                                 key={student.id}
                                 href={`/students/${student.id}`}
-                                className="block py-2.5 px-3.5 sm:px-6 hover:bg-neutral-50 active:bg-neutral-100/80 transition-colors"
+                                className="block py-3 px-3.5 sm:px-6 hover:bg-neutral-50 active:bg-neutral-100/80 transition-colors"
                             >
-                                <div className="flex items-center justify-between gap-2.5">
-                                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                                    <div className="relative shrink-0">
+                                <div className="flex items-start justify-between gap-2.5">
+                                    <div className="flex items-center gap-3 min-w-0 flex-1">
                                         <Image
                                             src={avatarSrc}
                                             alt={student.name}
-                                            width={32}
-                                            height={32}
+                                            width={36}
+                                            height={36}
                                             loading="lazy"
                                             unoptimized={shouldBypassImageOptimization(avatarSrc)}
-                                            className="w-8 h-8 rounded-full object-cover border border-neutral-200"
+                                            className="w-9 h-9 rounded-full shrink-0 object-cover border border-neutral-200"
                                         />
-                                        <span
-                                            className={clsx(
-                                                "absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-white",
-                                                student.category === 'Fast'
-                                                    ? "bg-emerald-600"
-                                                    : student.category === 'Middle'
-                                                    ? "bg-neutral-800"
-                                                    : student.category === 'Slow'
-                                                    ? "bg-[#D6001C]"
-                                                    : "bg-neutral-400"
-                                            )}
-                                            title={
-                                                student.category === 'Fast'
-                                                    ? 'Melampaui Target'
-                                                    : student.category === 'Middle'
-                                                    ? 'Sesuai Target'
-                                                    : student.category === 'Slow'
-                                                    ? 'Perlu Pendampingan'
-                                                    : 'Belum Dinilai'
-                                            }
-                                        />
-                                    </div>
 
-                                    <div className="min-w-0 flex-1">
-                                        <div className="flex items-center gap-1.5 min-w-0">
-                                            <p className="font-bold text-neutral-900 text-xs sm:text-sm truncate min-w-0">
+                                        <div className="min-w-0 flex-1 space-y-0.5">
+                                            <p className="font-bold text-neutral-900 text-sm truncate">
                                                 {student.name}
                                             </p>
-                                            {student.isReadyToHire && (
-                                                <span className="text-[10px] font-semibold text-emerald-700 bg-white border border-emerald-300 px-1.5 py-0.5 rounded shrink-0">
-                                                    Siap
-                                                </span>
-                                            )}
+                                            <p className="text-[11px] text-neutral-500 truncate">
+                                                {student.class || 'XI DTP'} · {attendanceLabel} · {student.projectCount || 0} Karya
+                                            </p>
+                                            <p className="text-[11px] text-neutral-500 truncate">
+                                                Logbook <span className="font-semibold text-neutral-700">{lbTotal > 0 ? `${lbGreen}/${lbTotal} tuntas` : '—'}</span>
+                                                {' · '}
+                                                Asesmen <span className="font-semibold text-neutral-700">{asmTotal > 0 ? `${asmTercapai}/${asmTotal} tercapai` : '—'}</span>
+                                            </p>
                                         </div>
-                                        <p className="text-[10px] text-neutral-500 font-mono truncate mt-0.5">
-                                            {student.class || 'XI DTP'} • {student.subject || 'DTP'} • Hadir {student.attendance !== null && student.attendance !== undefined ? `${student.attendance}%` : '—'}
-                                        </p>
+                                    </div>
+
+                                    <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                                        <span className={clsx('text-[11px] font-semibold', categoryText.cls)}>
+                                            {categoryText.label}
+                                        </span>
+                                        <ChevronRight className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
                                     </div>
                                 </div>
-
-                                <div className="flex items-center gap-2 shrink-0 text-right">
-                                    <div className="flex items-baseline gap-1 font-mono">
-                                        <span className="text-xs font-black text-neutral-900">{student.projectCount || 0}</span>
-                                        <span className="text-[10px] text-neutral-400">Karya</span>
-                                    </div>
-                                    <ChevronRight className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
-                                </div>
-                            </div>
-
-                            <div className="flex items-center gap-2 mt-2 pt-2 border-t border-neutral-100 flex-wrap">
-                                <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-neutral-50 border border-neutral-200/80 text-[10px] font-mono">
-                                    <span className="text-neutral-500 font-sans font-medium text-[10px]">Logbook:</span>
-                                    <span className="text-emerald-700 font-bold">{student.logbook?.green ?? student.journal?.green ?? 0}H</span>
-                                    <span className="text-neutral-300">/</span>
-                                    <span className="text-amber-600 font-bold">{student.logbook?.yellow ?? student.journal?.yellow ?? 0}K</span>
-                                    <span className="text-neutral-300">/</span>
-                                    <span className="text-[#D6001C] font-bold">{student.logbook?.red ?? student.journal?.red ?? 0}M</span>
-                                </div>
-                                <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-neutral-50 border border-neutral-200/80 text-[10px] font-mono">
-                                    <span className="text-neutral-500 font-sans font-medium text-[10px]">Asesmen:</span>
-                                    <span className="text-emerald-700 font-bold">{student.assessment?.tercapai ?? 0}T</span>
-                                    <span className="text-neutral-300">/</span>
-                                    <span className="text-neutral-600 font-bold">{student.assessment?.proses ?? 0}Pr</span>
-                                    <span className="text-neutral-300">/</span>
-                                    <span className="text-[#D6001C] font-bold">{student.assessment?.pendampingan ?? 0}Pd</span>
-                                </div>
-                            </div>
-                        </Link>
+                            </Link>
                             );
                         })}
                     </div>
@@ -460,8 +443,8 @@ export default function StudentMappingPage() {
                                     <th className="py-3.5 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3.5 min-w-[210px] align-middle leading-none">Siswa</th>
                                     <th className="py-3.5 px-3 lg:px-4 align-middle leading-none">Kategori Talenta</th>
                                     <th className="py-3.5 px-3 lg:px-4 text-center align-middle leading-none">Presensi</th>
-                                    <th className="py-3.5 px-3 lg:px-4 text-center align-middle leading-none">Logbook (H/K/M)</th>
-                                    <th className="py-3.5 px-3 lg:px-4 text-center align-middle leading-none">Asesmen (T/Pr/Pd)</th>
+                                    <th className="py-3.5 px-3 lg:px-4 text-center align-middle leading-none">Logbook</th>
+                                    <th className="py-3.5 px-3 lg:px-4 text-center align-middle leading-none">Asesmen</th>
                                     <th className="py-3.5 px-3 lg:px-4 text-center align-middle leading-none">Project</th>
                                     <th className="py-3.5 px-3 lg:px-4 text-center align-middle leading-none">Kesiapan</th>
                                     <th className="py-3.5 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3.5 text-right align-middle leading-none">Aksi</th>
@@ -470,6 +453,16 @@ export default function StudentMappingPage() {
                             <tbody className="divide-y divide-neutral-200/70">
                                 {visibleStudents.map((student) => {
                                     const avatarSrc = getSafeAvatarUrl(student.foto_profil || student.avatar, student.name);
+                                    const lbGreen = student.logbook?.green ?? student.journal?.green ?? 0;
+                                    const lbYellow = student.logbook?.yellow ?? student.journal?.yellow ?? 0;
+                                    const lbRed = student.logbook?.red ?? student.journal?.red ?? 0;
+                                    const lbTotal = lbGreen + lbYellow + lbRed;
+
+                                    const asmTercapai = student.assessment?.tercapai ?? 0;
+                                    const asmProses = student.assessment?.proses ?? 0;
+                                    const asmPendampingan = student.assessment?.pendampingan ?? 0;
+                                    const asmTotal = asmTercapai + asmProses + asmPendampingan;
+
                                     return (
                                     <tr key={student.id} className="hover:bg-neutral-50/80 transition-colors">
                                         <td className="py-3.5 lg:py-4.5 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3.5">
@@ -529,22 +522,44 @@ export default function StudentMappingPage() {
                                             )}
                                         </td>
                                         <td className="py-3.5 lg:py-4.5 px-3 lg:px-4 text-center">
-                                            <div className="flex items-center justify-center gap-1.5 text-xs lg:text-sm font-mono font-semibold" title="Logbook Mandiri Siswa: Hijau / Kuning / Merah">
-                                                <span className="text-emerald-700 font-bold">{student.logbook?.green ?? student.journal?.green ?? 0}</span>
-                                                <span className="text-neutral-300">/</span>
-                                                <span className="text-amber-600 font-bold">{student.logbook?.yellow ?? student.journal?.yellow ?? 0}</span>
-                                                <span className="text-neutral-300">/</span>
-                                                <span className="text-[#D6001C] font-bold">{student.logbook?.red ?? student.journal?.red ?? 0}</span>
-                                            </div>
+                                            {lbTotal > 0 ? (
+                                                <div className="space-y-0.5" title={`Tuntas: ${lbGreen} · Proses: ${lbYellow} · Kendala: ${lbRed}`}>
+                                                    <div className="text-xs lg:text-sm font-mono">
+                                                        <span className="font-bold text-neutral-900">{lbGreen}/{lbTotal}</span>
+                                                        <span className="text-neutral-500 font-sans ml-1 text-xs">Tuntas</span>
+                                                    </div>
+                                                    {(lbYellow > 0 || lbRed > 0) && (
+                                                        <p className="text-[11px] text-neutral-500">
+                                                            {[
+                                                                lbYellow > 0 ? `${lbYellow} Proses` : '',
+                                                                lbRed > 0 ? `${lbRed} Kendala` : '',
+                                                            ].filter(Boolean).join(' · ')}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            ) : (
+                                                <span className="text-neutral-400 font-mono text-xs">—</span>
+                                            )}
                                         </td>
                                         <td className="py-3.5 lg:py-4.5 px-3 lg:px-4 text-center">
-                                            <div className="flex items-center justify-center gap-1.5 text-xs lg:text-sm font-mono font-semibold" title="Asesmen KBM Pengajar: Tercapai / Proses / Pendampingan">
-                                                <span className="text-emerald-700 font-bold">{student.assessment?.tercapai ?? 0}</span>
-                                                <span className="text-neutral-300">/</span>
-                                                <span className="text-neutral-600 font-bold">{student.assessment?.proses ?? 0}</span>
-                                                <span className="text-neutral-300">/</span>
-                                                <span className="text-[#D6001C] font-bold">{student.assessment?.pendampingan ?? 0}</span>
-                                            </div>
+                                            {asmTotal > 0 ? (
+                                                <div className="space-y-0.5" title={`Tercapai: ${asmTercapai} · Proses: ${asmProses} · Pendampingan: ${asmPendampingan}`}>
+                                                    <div className="text-xs lg:text-sm font-mono">
+                                                        <span className="font-bold text-neutral-900">{asmTercapai}/{asmTotal}</span>
+                                                        <span className="text-neutral-500 font-sans ml-1 text-xs">Tercapai</span>
+                                                    </div>
+                                                    {(asmProses > 0 || asmPendampingan > 0) && (
+                                                        <p className="text-[11px] text-neutral-500">
+                                                            {[
+                                                                asmProses > 0 ? `${asmProses} Proses` : '',
+                                                                asmPendampingan > 0 ? `${asmPendampingan} Pendampingan` : '',
+                                                            ].filter(Boolean).join(' · ')}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            ) : (
+                                                <span className="text-neutral-400 font-mono text-xs">—</span>
+                                            )}
                                         </td>
                                         <td className="py-3.5 lg:py-4.5 px-3 lg:px-4 text-center font-mono font-bold text-sm lg:text-base text-neutral-800">
                                             {student.projectCount || 0}

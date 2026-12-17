@@ -282,7 +282,7 @@ export const journalService = {
             }
 
             if (payload.evaluations.length > 0) {
-                await sesiBelajarService.simpanJurnalAsesmen(sesiId, {
+                await sesiBelajarService.simpanJurnalAsesmenBatch(sesiId, {
                     siswa: payload.evaluations.map((ev) => ({
                         siswa_id: ev.studentId || ev.siswa_id || '',
                         capaian_kompetensi: ev.capaian_kompetensi,

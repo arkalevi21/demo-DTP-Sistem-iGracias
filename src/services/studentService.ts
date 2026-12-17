@@ -1,7 +1,8 @@
-import { KategoriMapping, Student, StudentAnalysis, StudentFilterParams } from '@/types';
+import { KategoriMapping, Student, StudentAnalysis, StudentAssessmentSummary, StudentFilterParams } from '@/types';
 import { apiClient } from './apiClient';
 import { analyzeStudent } from '@/utils/studentLogic';
 import { asRecord, extractArray, extractRecord, optStr, RawRecord, str } from '@/utils/apiHelpers';
+import { computeStudentAssessmentSummary } from '@/utils/assessmentAccumulation';
 
 const STUDENTS_STORAGE_KEY = 'dtp_students_data';
 const DEFAULT_STUDENTS: Student[] = [];
@@ -28,10 +29,11 @@ function getLocalStudents(): Student[] {
     }
 }
 
-async function fetchAggregationContext(): Promise<StudentAggregationContext> {
+async function fetchAggregationContext(bulan?: string): Promise<StudentAggregationContext> {
+    const monthQuery = bulan && bulan !== 'all' ? `?bulan=${encodeURIComponent(bulan)}` : '';
     const [rekapRes, riwayatRes, projectRes, logbookRes] = await Promise.all([
-        apiClient.get<unknown>('/presensi').catch(() => null),
-        apiClient.get<unknown>('/sesi-kelas/riwayat').catch(() => []),
+        apiClient.get<unknown>(`/presensi${monthQuery}`).catch(() => null),
+        apiClient.get<unknown>(`/sesi-kelas/riwayat${monthQuery}`).catch(() => []),
         apiClient.get<unknown>('/portofolio').catch(() => apiClient.get<unknown>('/portofolio-karya').catch(() => [])),
         apiClient.get<unknown>('/jurnal-asesmen').catch(() => null),
     ]);
@@ -40,9 +42,17 @@ async function fetchAggregationContext(): Promise<StudentAggregationContext> {
     const riwayatList = extractArray(riwayatRes);
     const allAssessments: RawRecord[] = [];
     riwayatList.forEach((ses) => {
+        const pengajar = asRecord(ses.pengajar);
+        const pengajarRole = optStr(pengajar.role) || optStr(ses.mentorRole);
         const assessments = ses.jurnal_asesmen;
         if (Array.isArray(assessments)) {
-            assessments.forEach((ja) => allAssessments.push(asRecord(ja)));
+            assessments.forEach((ja) => {
+                const rec = asRecord(ja);
+                if (pengajarRole && !rec.pengajar_role) {
+                    rec.pengajar_role = pengajarRole;
+                }
+                allAssessments.push(rec);
+            });
         }
     });
 
@@ -82,6 +92,7 @@ function mapStudentWithContext(item: RawRecord, ctx: StudentAggregationContext, 
     let asTercapai = 0;
     let asProses = 0;
     let asPendampingan = 0;
+    const studentAssessmentRows: Array<{ capaian_kompetensi?: string; status_portofolio?: string; pengajar_role?: string }> = [];
     ctx.allAssessments.forEach((j) => {
         const targetId = str(j.siswa_id ?? j.studentId);
         if (targetId === sId) {
@@ -89,6 +100,11 @@ function mapStudentWithContext(item: RawRecord, ctx: StudentAggregationContext, 
             if (c === 'tercapai') asTercapai++;
             else if (c === 'pendampingan' || Boolean(j.is_perlu_recovery)) asPendampingan++;
             else asProses++;
+            studentAssessmentRows.push({
+                capaian_kompetensi: optStr(j.capaian_kompetensi) || undefined,
+                status_portofolio: optStr(j.status_portofolio) || undefined,
+                pengajar_role: optStr(j.pengajar_role) || undefined,
+            });
         }
     });
     const realAssessment = {
@@ -96,6 +112,35 @@ function mapStudentWithContext(item: RawRecord, ctx: StudentAggregationContext, 
         proses: asProses,
         pendampingan: asPendampingan,
     };
+
+    const rawBackendSummary = asRecord(item.assessment_summary);
+    let assessmentSummary: StudentAssessmentSummary;
+    if (rawBackendSummary && rawBackendSummary.combined) {
+        const intRec = asRecord(rawBackendSummary.internal);
+        const indRec = asRecord(rawBackendSummary.industry);
+        const combRec = asRecord(rawBackendSummary.combined);
+        assessmentSummary = {
+            internal: {
+                count: Number(intRec.count ?? 0),
+                average_score: intRec.average_score !== null && intRec.average_score !== undefined ? Number(intRec.average_score) : null,
+                category: (optStr(intRec.category) || 'belum_dipetakan') as KategoriMapping,
+            },
+            industry: {
+                count: Number(indRec.count ?? 0),
+                average_score: indRec.average_score !== null && indRec.average_score !== undefined ? Number(indRec.average_score) : null,
+                category: (optStr(indRec.category) || 'belum_dipetakan') as KategoriMapping,
+            },
+            combined: {
+                score: combRec.score !== null && combRec.score !== undefined ? Number(combRec.score) : null,
+                category: (optStr(combRec.category) || 'belum_dipetakan') as KategoriMapping,
+                weight_internal: Number(combRec.weight_internal ?? 50),
+                weight_industry: Number(combRec.weight_industry ?? 50),
+                mode: (optStr(combRec.mode) || 'unassessed') as StudentAssessmentSummary['combined']['mode'],
+            },
+        };
+    } else {
+        assessmentSummary = computeStudentAssessmentSummary(studentAssessmentRows);
+    }
 
     const userProjects = ctx.projects.filter((p) => str(p.siswa_id ?? p.studentId) === sId);
     const realProjectsCount = userProjects.length > 0 ? userProjects.length : Number(item.projectCount ?? 0);
@@ -128,6 +173,7 @@ function mapStudentWithContext(item: RawRecord, ctx: StudentAggregationContext, 
         attendance: realAttendance,
         logbook: realLogbook,
         assessment: realAssessment,
+        assessment_summary: assessmentSummary,
         journal: realLogbook,
         avgScore: item.avgScore !== undefined && item.avgScore !== null ? Number(item.avgScore) : null,
         projectCount: realProjectsCount,
@@ -143,12 +189,13 @@ export const studentService = {
                 params.append('role', 'siswa');
                 if (filters?.class && filters.class !== 'Semua Kelas') params.append('class', filters.class);
                 if (filters?.search) params.append('search', filters.search);
+                if (filters?.bulan && filters.bulan !== 'all') params.append('bulan', filters.bulan);
 
                 const [res, ctx] = await Promise.all([
                     apiClient.get<unknown>(`/users?${params.toString()}`).catch(async () => {
                         return apiClient.get<unknown>('/sesi-kelas/daftar-siswa').catch(() => []);
                     }),
-                    fetchAggregationContext(),
+                    fetchAggregationContext(filters?.bulan),
                 ]);
 
                 let list = extractArray(res, 'users');
@@ -195,12 +242,19 @@ export const studentService = {
         return students;
     },
 
-    async getById(id: string): Promise<Student | null> {
+    async getById(id: string, options?: { includeContext?: boolean }): Promise<Student | null> {
+        const includeContext = options?.includeContext ?? true;
         if (process.env.NEXT_PUBLIC_API_URL) {
             try {
+                const emptyCtx: StudentAggregationContext = {
+                    presensiList: [],
+                    allAssessments: [],
+                    logbookList: [],
+                    projects: [],
+                };
                 const [res, ctx] = await Promise.all([
                     apiClient.get<unknown>(`/users/${id}/show`).catch(() => apiClient.get<unknown>(`/users/${id}`)),
-                    fetchAggregationContext(),
+                    includeContext ? fetchAggregationContext() : Promise.resolve(emptyCtx),
                 ]);
 
                 const item = extractRecord(res);

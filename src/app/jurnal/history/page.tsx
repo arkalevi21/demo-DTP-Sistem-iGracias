@@ -20,6 +20,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { HistoryFilterBar, FilterOptionItem } from '@/components/features/jurnal/HistoryFilterBar';
 import { downloadCsv } from '@/utils/csvExport';
 import { downloadExcel } from '@/utils/excelExport';
+import { groupBidangExportSections } from '@/utils/dtpDocxExports';
+import { downloadJurnalDocx } from '@/utils/dtpWordExport';
 import {
     getJournalWeekday,
     matchesMentorBidang,
@@ -299,6 +301,24 @@ export default function JurnalHistoryPage() {
         await downloadExcel('riwayat_jurnal_mengajar_dtp.xlsx', headers, rows, 'Riwayat Jurnal');
     };
 
+    const handleExportDtpFormat = async () => {
+        if (filteredEntries.length === 0) return;
+
+        const sections = groupBidangExportSections({
+            subjects,
+            journals: filteredEntries,
+            fallbackBidangName: mentorBidangName || 'Bidang DTP',
+        });
+        if (sections.length === 0) return;
+
+        const filename =
+            sections.length === 1
+                ? `jurnal_hadir_dtp_${sections[0].bidangName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.docx`
+                : 'jurnal_hadir_dtp_lengkap.docx';
+
+        await downloadJurnalDocx(filename, { sections });
+    };
+
     return (
         <div className="w-full max-w-[1680px] mx-auto pb-16">
             <div
@@ -420,6 +440,7 @@ export default function JurnalHistoryPage() {
                 }}
                 onExportCSV={handleExportCSV}
                 onExportExcel={handleExportExcel}
+                onExportDtpFormat={handleExportDtpFormat}
             />
 
             {isLoading ? (

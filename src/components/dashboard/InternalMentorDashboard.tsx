@@ -24,6 +24,7 @@ import { subjectService } from '@/services/subjectService';
 import { logbookService, LogbookEntryDTO } from '@/services/logbookService';
 import { sesiBelajarService, SesiKelasStatus } from '@/services/sesiBelajarService';
 import { AppUserDTO, JournalEntry, Material, Student, SubjectDTO } from '@/types';
+import { useDemoSchedule } from '@/hooks/useDemoSchedule';
 import {
     MONTH_NAMES_ID,
     buildMentorTodoItems,
@@ -64,17 +65,15 @@ export const InternalMentorDashboard: React.FC = () => {
     const [checkInError, setCheckInError] = useState<string | null>(null);
     const [selectedMaterialId, setSelectedMaterialId] = useState<string>('');
 
-    const now = useMemo(() => new Date(), []);
+    const {
+        simulatedDay,
+        effectiveDate: now,
+        effectiveDayOfWeek,
+        effectiveDateIso: todayIso,
+    } = useDemoSchedule();
     const currentYear = now.getFullYear();
     const currentMonth = now.getMonth();
-    const isWednesday = now.getDay() === 3;
-
-    const todayIso = useMemo(() => {
-        const y = now.getFullYear();
-        const m = String(now.getMonth() + 1).padStart(2, '0');
-        const d = String(now.getDate()).padStart(2, '0');
-        return `${y}-${m}-${d}`;
-    }, [now]);
+    const isWednesday = effectiveDayOfWeek === 3;
 
     useEffect(() => {
         let isMounted = true;
@@ -116,6 +115,19 @@ export const InternalMentorDashboard: React.FC = () => {
             isMounted = false;
         };
     }, []);
+
+    useEffect(() => {
+        let isMounted = true;
+        sesiBelajarService
+            .statusHariIni()
+            .then((sStatus) => {
+                if (isMounted && sStatus) setSesiStatus(sStatus);
+            })
+            .catch(() => {});
+        return () => {
+            isMounted = false;
+        };
+    }, [simulatedDay]);
 
     const mentorName = user?.nama_lengkap || user?.name || 'Guru Internal';
     const rawUserBidangName =
@@ -298,7 +310,7 @@ export const InternalMentorDashboard: React.FC = () => {
             await sesiBelajarService.checkIn({
                 bidang_id: mentorBidangId ?? undefined,
                 materi_id: chosenMaterialId,
-                force: true,
+                force: simulatedDay !== 'auto',
             });
             const updated = await sesiBelajarService.statusHariIni();
             setSesiStatus({

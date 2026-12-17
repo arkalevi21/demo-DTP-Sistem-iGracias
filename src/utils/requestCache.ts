@@ -71,10 +71,27 @@ export class RequestCache {
         return promise;
     }
 
-    invalidate(): void {
-        this.generation += 1;
-        this.cache.clear();
-        this.inflight.clear();
+    invalidate(prefixes?: string | string[]): void {
+        if (!prefixes) {
+            this.generation += 1;
+            this.cache.clear();
+            this.inflight.clear();
+            return;
+        }
+
+        const list = (Array.isArray(prefixes) ? prefixes : [prefixes]).filter(Boolean);
+        if (list.length === 0) return;
+
+        for (const key of Array.from(this.cache.keys())) {
+            if (list.some((prefix) => key.includes(prefix))) {
+                this.cache.delete(key);
+            }
+        }
+        for (const key of Array.from(this.inflight.keys())) {
+            if (list.some((prefix) => key.includes(prefix))) {
+                this.inflight.delete(key);
+            }
+        }
     }
 
     size(): number {

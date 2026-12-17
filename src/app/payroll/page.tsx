@@ -155,7 +155,7 @@ export default function PayrollPage() {
     const loadPayrollData = useCallback(async () => {
         setIsLoading(true);
         try {
-            const activeUser = currentUser || authStorage.getUser();
+            const activeUser = authStorage.getUser();
             const userIsAdmin = activeUser?.role === 'admin' || isAdmin;
 
             let payrollLoadError = false;
@@ -190,7 +190,7 @@ export default function PayrollPage() {
         } finally {
             setIsLoading(false);
         }
-    }, [selectedMonthObj.code, currentUser, isAdmin]);
+    }, [selectedMonthObj.code, isAdmin]);
 
     useEffect(() => {
         loadPayrollData();
@@ -223,7 +223,6 @@ export default function PayrollPage() {
         setIsGenerating(true);
         try {
             await payrollService.generatePayroll(selectedMonthObj.code);
-            (async () => { const { default: confetti } = await import('canvas-confetti'); confetti({ particleCount: 70, spread: 60, origin: { y: 0.6 } }); })();
             showToast(`Payroll periode ${selectedMonth} berhasil di-generate dari sesi mengajar.`);
             await loadPayrollData();
         } catch (err: unknown) {
@@ -358,7 +357,6 @@ export default function PayrollPage() {
                 catatan_pembayaran: payModal.paymentNotes.trim() || undefined,
                 hasExistingProof: Boolean(payModal.item.bukti_transfer_url),
             });
-            (async () => { const { default: confetti } = await import('canvas-confetti'); confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } }); })();
             showToast(`Honorarium ${payModal.item.mentor} berhasil ditandai Dibayar dengan bukti transfer.`);
             setPayModal({ isOpen: false, item: null, file: null, filePreview: null, refNo: '', transferDate: '', paymentNotes: '', isSubmitting: false, error: null });
             await loadPayrollData();

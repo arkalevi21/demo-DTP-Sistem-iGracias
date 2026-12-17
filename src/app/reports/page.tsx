@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
     BookOpen,
@@ -16,20 +16,32 @@ import Link from 'next/link';
 import { studentService } from '@/services/studentService';
 import { subjectService } from '@/services/subjectService';
 import { materialService } from '@/services/materialService';
-import { Student, SubjectDTO, Material } from '@/types';
+import { journalService } from '@/services/journalService';
+import { Student, SubjectDTO, Material, JournalEntry } from '@/types';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { Button } from '@/components/ui/Button';
 import { downloadCsv } from '@/utils/csvExport';
 import { downloadExcel } from '@/utils/excelExport';
+import { groupBidangExportSections } from '@/utils/dtpDocxExports';
+import { downloadNilaiDocx } from '@/utils/dtpWordExport';
+import {
+    extractMonthOptionsFromDates,
+    formatYearMonthLabel,
+    getCurrentSemesterLabel,
+    matchesYearMonth,
+} from '@/utils/dateHelpers';
 
 export default function ReportsPage() {
     const router = useRouter();
     const [subjects, setSubjects] = useState<SubjectDTO[]>([]);
     const [students, setStudents] = useState<Student[]>([]);
     const [materials, setMaterials] = useState<Material[]>([]);
+    const [journals, setJournals] = useState<JournalEntry[]>([]);
+    const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
     const [searchTerm, setSearchTerm] = useState('');
     const [isLoading, setIsLoading] = useState(true);
+    const skipInitialPeriodFetchRef = useRef(true);
 
     useEffect(() => {
         let isMounted = true;
@@ -37,7 +49,8 @@ export default function ReportsPage() {
             subjectService.getAll().catch(() => []),
             studentService.getAll().catch(() => []),
             materialService.getAll().catch(() => []),
-        ]).then(([sbList, stList, matList]) => {
+            journalService.getAll().catch(() => []),
+        ]).then(([sbList, stList, matList, journalList]) => {
             if (isMounted) {
                 setSubjects(sbList);
                 const onlyStudents = stList.filter(
@@ -45,6 +58,7 @@ export default function ReportsPage() {
                 );
                 setStudents(onlyStudents);
                 setMaterials(matList);
+                setJournals(journalList || []);
                 setIsLoading(false);
             }
         });
@@ -52,6 +66,41 @@ export default function ReportsPage() {
             isMounted = false;
         };
     }, []);
+
+    useEffect(() => {
+        if (isLoading) return;
+        if (skipInitialPeriodFetchRef.current) {
+            skipInitialPeriodFetchRef.current = false;
+            return;
+        }
+        let isMounted = true;
+        studentService
+            .getAll({ bulan: selectedPeriod !== 'all' ? selectedPeriod : undefined })
+            .then((stList) => {
+                if (!isMounted) return;
+                const onlyStudents = stList.filter(
+                    (s) => !s.role || s.role === 'student' || (s.role as string) === 'siswa'
+                );
+                setStudents(onlyStudents);
+            })
+            .catch(() => {});
+        return () => {
+            isMounted = false;
+        };
+    }, [selectedPeriod, isLoading]);
+
+    const periodOptions = useMemo(() => {
+        const dates = [
+            ...journals.map((j) => j.waktu_mulai || j.date),
+            ...materials.map((m) => m.tanggal_sesi || m.date),
+        ];
+        return extractMonthOptionsFromDates(dates);
+    }, [journals, materials]);
+
+    const filteredMaterialsByPeriod = useMemo(() => {
+        if (selectedPeriod === 'all') return materials;
+        return materials.filter((m) => matchesYearMonth(m.tanggal_sesi || m.date, selectedPeriod));
+    }, [materials, selectedPeriod]);
 
     const filteredSubjects = subjects.filter((sub) => {
         const query = searchTerm.toLowerCase();
@@ -72,14 +121,14 @@ export default function ReportsPage() {
                       studentsWithAtt.length
               )
             : null;
-    const totalMaterials = materials.length;
+    const totalMaterials = filteredMaterialsByPeriod.length;
 
     const getSubjectStudents = (subjectId: string) => {
         return students.filter((s) => s.bidang_id === subjectId);
     };
 
     const getSubjectMaterials = (subjectId: string) => {
-        return materials.filter((m) => m.bidang_id === subjectId);
+        return filteredMaterialsByPeriod.filter((m) => m.bidang_id === subjectId);
     };
 
     const handleNavigateDetail = (subjectId: string) => {
@@ -141,6 +190,31 @@ export default function ReportsPage() {
         await downloadExcel('rekap_laporan_bidang_dtp.xlsx', headers, rows, 'Laporan Bidang');
     };
 
+    const handleExportNilaiDocx = async () => {
+        const filteredJournals =
+            selectedPeriod === 'all'
+                ? journals
+                : journals.filter((j) => matchesYearMonth(j.waktu_mulai || j.date, selectedPeriod));
+
+        const sections = groupBidangExportSections({
+            subjects: filteredSubjects,
+            students,
+            journals: filteredJournals,
+        });
+        if (sections.length === 0) return;
+
+        const periodSuffix = selectedPeriod !== 'all' ? `_${selectedPeriod}` : '_lengkap';
+        const periodeLabel =
+            selectedPeriod === 'all'
+                ? `Akumulasi Semua Bulan (${getCurrentSemesterLabel()})`
+                : `Periode: ${formatYearMonthLabel(selectedPeriod)}`;
+
+        await downloadNilaiDocx(`daftar_nilai_dtp${periodSuffix}.docx`, {
+            sections,
+            periodeLabel,
+        });
+    };
+
     if (isLoading) {
         return (
             <div className="max-w-6xl mx-auto py-12">
@@ -156,10 +230,28 @@ export default function ReportsPage() {
                     <h1 className="text-xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
                         Laporan Bidang
                     </h1>
+                    <p className="text-xs text-neutral-500 mt-0.5">
+                        {selectedPeriod === 'all'
+                            ? `Akumulasi Semua Bulan • ${getCurrentSemesterLabel()}`
+                            : `Periode: ${formatYearMonthLabel(selectedPeriod)}`}
+                    </p>
                 </div>
 
-                <div className="flex items-center gap-2 w-full sm:w-auto">
-                    <div className="relative flex-1 sm:w-64">
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                    <select
+                        value={selectedPeriod}
+                        onChange={(e) => setSelectedPeriod(e.target.value)}
+                        aria-label="Pilih periode laporan"
+                        className="h-9 sm:h-8.5 px-2.5 bg-white border border-neutral-200/90 hover:border-neutral-400 rounded-xl text-xs font-semibold text-neutral-800 shadow-2xs focus:outline-none focus:border-neutral-900 cursor-pointer"
+                    >
+                        <option value="all">Semua Bulan (Akumulasi)</option>
+                        {periodOptions.map((opt) => (
+                            <option key={opt.code} value={opt.code}>
+                                {opt.label}
+                            </option>
+                        ))}
+                    </select>
+                    <div className="relative flex-1 sm:w-56">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400 pointer-events-none" />
                         <input
                             type="text"
@@ -169,6 +261,16 @@ export default function ReportsPage() {
                             className="w-full h-9 sm:h-8.5 pl-8.5 pr-3 bg-white border border-neutral-200/90 rounded-xl text-base sm:text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-neutral-900 transition-colors shadow-2xs"
                         />
                     </div>
+                    <button
+                        type="button"
+                        onClick={handleExportNilaiDocx}
+                        disabled={filteredSubjects.length === 0}
+                        className="inline-flex items-center gap-1.5 h-8.5 px-3 bg-white border border-neutral-300 hover:border-neutral-900 rounded-xl text-xs font-semibold text-neutral-900 shadow-2xs transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                        title="Unduh Daftar Nilai Lengkap Semua Bidang (.DOCX)"
+                    >
+                        <FileText className="h-3.5 w-3.5 text-[#D6001C]" />
+                        <span>Daftar Nilai (.docx)</span>
+                    </button>
                     <button
                         type="button"
                         onClick={handleExportExcel}

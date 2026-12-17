@@ -90,7 +90,9 @@ export default function PortfolioPublicPage() {
             authService.getCurrentUser().catch(() => cachedViewer),
             galleryService.getAll(undefined, cachedUid),
             subjectService.getAll().catch(() => [] as SubjectDTO[]),
-            canFetchUsersEndpoint ? studentService.getById(id).catch(() => null) : Promise.resolve(null),
+            canFetchUsersEndpoint
+                ? studentService.getById(id, { includeContext: false }).catch(() => null)
+                : Promise.resolve(null),
         ])
             .then(([viewer, allProjects, subjects, sData]) => {
                 if (!isMounted) return;

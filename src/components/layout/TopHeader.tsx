@@ -10,6 +10,7 @@ import { useSidebar } from '@/components/SidebarContext';
 import { authStorage } from '@/services/apiClient';
 import { isOwnPortfolioPath } from '@/components/layout/navigationConfig';
 import { getCurrentSemesterLabel } from '@/utils/dateHelpers';
+import { useDemoSchedule } from '@/hooks/useDemoSchedule';
 import {
     DtpNotificationItem,
     NOTIFICATIONS_UPDATED_EVENT,
@@ -77,16 +78,7 @@ export default function TopHeader({
     const [notifications, setNotifications] = useState<DtpNotificationItem[]>([]);
     const [filterTab, setFilterTab] = useState<'all' | 'unread'>('all');
     const semesterLabel = useMemo(() => getCurrentSemesterLabel(), []);
-    const todayLabel = useMemo(
-        () =>
-            new Date().toLocaleDateString('id-ID', {
-                weekday: 'long',
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric',
-            }),
-        []
-    );
+    const { formattedDateLong: todayLabel } = useDemoSchedule();
 
     const currentRole = userRole || 'admin';
 

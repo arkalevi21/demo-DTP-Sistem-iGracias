@@ -51,6 +51,7 @@ import {
 } from './admin/adminDashboardHelpers';
 import { buildMentorAttendanceRecords } from '@/components/features/attendance/mentorAttendanceHelpers';
 import { AdminBidangDetailSheet } from './admin/AdminBidangDetailSheet';
+import { useDemoSchedule } from '@/hooks/useDemoSchedule';
 
 const MOBILE_APP_MENU = [
     { href: '/users', label: 'Akun', icon: UserCog },
@@ -111,11 +112,13 @@ export const AdminDashboard: React.FC = () => {
     const [selectedBidang, setSelectedBidang] = useState<string>('all');
     const [selectedBidangSheet, setSelectedBidangSheet] = useState<AdminBidangRow | null>(null);
 
-    const now = useMemo(() => new Date(), []);
-    const dayOfWeek = now.getDay();
+    const {
+        effectiveDate: now,
+        effectiveDayOfWeek: dayOfWeek,
+        effectiveDateIso: todayIso,
+    } = useDemoSchedule();
     const isWednesday = dayOfWeek === 3;
     const isThursday = dayOfWeek === 4;
-    const todayIso = useMemo(() => now.toLocaleDateString('sv-SE'), [now]);
     const monthPrefix = useMemo(() => todayIso.slice(0, 7), [todayIso]);
 
     const compactMobileDate = useMemo(

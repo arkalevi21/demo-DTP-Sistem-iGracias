@@ -1,11 +1,12 @@
 'use client';
 
-import React, { RefObject, useMemo, useState } from 'react';
+import React, { RefObject, useState } from 'react';
 import Image from 'next/image';
 import {
     ArrowUpRight,
     CalendarClock,
     Check,
+    Clock,
     Download,
     Edit3,
     Eye,
@@ -19,25 +20,39 @@ import {
     Camera,
     Trash2,
     UploadCloud,
-    X,
 } from 'lucide-react';
 import { LogbookEntryDTO } from '@/services/logbookService';
 import { getStorageUrl } from '@/services/apiClient';
 import { AppUserDTO, Material } from '@/types';
-import { getArtifactMeta, getTopicChipsForBidang, parseStructuredReflection } from './types';
+import {
+    formatLogbookSubmitTime,
+    getArtifactMeta,
+    hasDistinctUpdatedTime,
+    parseStructuredReflection,
+} from './types';
+
+interface SessionWindowMeta {
+    reasonCode: 'OPEN' | 'WINDOW_EXPIRED' | 'NO_SESSION';
+    teacherName?: string | null;
+    startedLabel?: string | null;
+    deadlineLabel?: string | null;
+    remainingLabel?: string | null;
+    urgencyLevel?: 'green' | 'yellow' | 'red';
+}
 
 interface LogbookActiveSessionProps {
     mobileTab: 'today' | 'archive';
-    isTodayActiveSession: boolean;
-    isCatchUpMode: boolean;
+    isWindowOpen: boolean;
+    sessionWindowMeta?: SessionWindowMeta;
     formattedActiveSessionDate: string;
-    onExitCatchUpMode?: () => void;
-    onStartManualTodaySession?: () => void;
     todayLogbook: LogbookEntryDTO | null;
     isEditing: boolean;
     startEditing: () => void;
     cancelEditing: () => void;
     todayMaterial: Material | null;
+    availableMaterials?: Material[];
+    selectedMateriId?: string;
+    onSelectMateriId?: (id: string) => void;
     referenceMaterial: { material: Material; formattedDate: string } | null;
     bidangName?: string | null;
     user: (AppUserDTO & { siswa?: { bidang_id?: string | null }; bidang?: { nama_bidang?: string; nama_guru?: string } }) | null;
@@ -58,7 +73,6 @@ interface LogbookActiveSessionProps {
     speechError?: string | null;
     speechInterimText?: string;
     toggleSpeechRecognition: () => void;
-    handleAddTopic: (chip: string) => void;
     buktiType: 'url' | 'photo' | 'file';
     setBuktiType: (value: 'url' | 'photo' | 'file') => void;
     cameraInputRef: RefObject<HTMLInputElement | null>;
@@ -91,16 +105,17 @@ interface LogbookActiveSessionProps {
 
 export function LogbookActiveSession({
     mobileTab,
-    isTodayActiveSession,
-    isCatchUpMode,
+    isWindowOpen,
+    sessionWindowMeta,
     formattedActiveSessionDate,
-    onExitCatchUpMode,
-    onStartManualTodaySession,
     todayLogbook,
     isEditing,
     startEditing,
     cancelEditing,
     todayMaterial,
+    availableMaterials = [],
+    selectedMateriId = '',
+    onSelectMateriId,
     referenceMaterial,
     bidangName,
     user,
@@ -121,7 +136,6 @@ export function LogbookActiveSession({
     speechError,
     speechInterimText,
     toggleSpeechRecognition,
-    handleAddTopic,
     buktiType,
     setBuktiType,
     cameraInputRef,
@@ -152,9 +166,6 @@ export function LogbookActiveSession({
     onOpenResetConfirm,
 }: LogbookActiveSessionProps) {
     const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
-    const topicChips = useMemo(() => getTopicChipsForBidang(bidangName), [bidangName]);
-
-    const canFillSession = isTodayActiveSession || isCatchUpMode;
 
     const handleFormPaste = (e: React.ClipboardEvent) => {
         const items = e.clipboardData?.items;
@@ -184,37 +195,36 @@ export function LogbookActiveSession({
 
     return (
         <div className={`${mobileTab === 'archive' ? 'hidden md:block' : 'block'}`}>
-            {canFillSession ? (
+            {isWindowOpen ? (
                 <div className="bg-transparent md:bg-white rounded-none md:rounded-2xl border-0 md:border md:border-neutral-200/90 shadow-none md:shadow-xs">
                     <div className="bg-transparent md:bg-neutral-50/80 md:rounded-t-2xl px-0 md:px-6 py-2.5 md:py-3 border-b border-neutral-200/80 flex items-center justify-between gap-2 flex-wrap">
-                        <div className="flex items-center gap-2 min-w-0">
-                            <span
-                                className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                                    isCatchUpMode ? 'bg-amber-500' : 'bg-emerald-500 animate-pulse'
-                                }`}
-                            />
+                        <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="w-2.5 h-2.5 rounded-full shrink-0 bg-emerald-500 animate-pulse" />
                             <div className="min-w-0">
                                 <h2 className="text-sm font-bold text-neutral-900 tracking-tight truncate">
-                                    {isCatchUpMode ? 'Pengisian Logbook Susulan / Mandiri' : 'Sesi Praktikum Hari Ini'}
+                                    Sesi Logbook Terbuka (24 Jam)
                                 </h2>
-                                {isCatchUpMode && (
-                                    <p className="text-xs text-neutral-500 truncate">
-                                        Tanggal sesi: <span className="font-semibold text-neutral-800">{formattedActiveSessionDate}</span>
-                                    </p>
-                                )}
+                                <p className="text-xs text-neutral-500 truncate">
+                                    {sessionWindowMeta?.teacherName ? `Dimulai oleh ${sessionWindowMeta.teacherName}` : `Sesi ${formattedActiveSessionDate}`}
+                                    {sessionWindowMeta?.deadlineLabel ? ` • Batas: ${sessionWindowMeta.deadlineLabel}` : ''}
+                                </p>
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
-                            {isCatchUpMode && onExitCatchUpMode && (
-                                <button
-                                    type="button"
-                                    onClick={onExitCatchUpMode}
-                                    className="inline-flex items-center gap-1 min-h-[36px] md:min-h-0 px-3 py-1.5 md:py-1 rounded-lg text-xs font-semibold bg-white border border-neutral-200 hover:bg-neutral-50 text-neutral-700 transition-colors cursor-pointer"
+                        <div className="flex items-center gap-3 shrink-0 flex-wrap">
+                            {sessionWindowMeta?.remainingLabel && (
+                                <span
+                                    className={`inline-flex items-center gap-1.5 text-xs font-mono font-semibold ${
+                                        sessionWindowMeta.urgencyLevel === 'red'
+                                            ? 'text-[#D6001C]'
+                                            : sessionWindowMeta.urgencyLevel === 'yellow'
+                                            ? 'text-amber-600'
+                                            : 'text-emerald-700'
+                                    }`}
                                 >
-                                    <X className="w-3.5 h-3.5" />
-                                    <span>Kembali ke Jadwal</span>
-                                </button>
+                                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                                    <span>Sisa {sessionWindowMeta.remainingLabel}</span>
+                                </span>
                             )}
 
                             {todayLogbook && !isEditing && (
@@ -232,6 +242,36 @@ export function LogbookActiveSession({
 
                     <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-neutral-200/80">
                         <div className="lg:col-span-5 py-4 px-0 md:p-6 space-y-4 bg-transparent md:bg-neutral-50/20 md:rounded-bl-2xl lg:sticky lg:top-20 lg:self-start">
+                            {availableMaterials.length > 0 && onSelectMateriId && (!todayLogbook || isEditing) && (
+                                <div className="space-y-1.5 pb-3 border-b border-neutral-200/70">
+                                    <label
+                                        htmlFor="logbook-materi-select"
+                                        className="block text-[11px] font-bold uppercase tracking-wider text-neutral-500"
+                                    >
+                                        Modul / Materi Praktikum Terkait
+                                    </label>
+                                    <select
+                                        id="logbook-materi-select"
+                                        value={selectedMateriId}
+                                        onChange={(e) => onSelectMateriId(e.target.value)}
+                                        className="w-full h-10 md:h-9 px-3 rounded-xl md:rounded-lg border border-neutral-300 bg-white text-xs font-semibold text-neutral-900 focus:border-[#D6001C] focus:outline-hidden cursor-pointer"
+                                    >
+                                        <option value="">Sesuai Sesi Pengajar</option>
+                                        {availableMaterials.map((mat) => {
+                                            const mid = String(mat.id_materi || mat.id);
+                                            const rawDate = (mat.date || mat.tanggal_sesi || '').split('T')[0];
+                                            const dayLabel = mat.dayOfWeek ? `${mat.dayOfWeek}` : '';
+                                            const meta = [dayLabel, rawDate].filter(Boolean).join(' · ');
+                                            return (
+                                                <option key={mid} value={mid}>
+                                                    {meta ? `[${meta}] ${mat.title}` : mat.title}
+                                                </option>
+                                            );
+                                        })}
+                                    </select>
+                                </div>
+                            )}
+
                             {todayMaterial ? (
                                 <>
                                     <div className="space-y-1">
@@ -352,30 +392,56 @@ export function LogbookActiveSession({
                         <div className="lg:col-span-7 py-4 px-0 md:p-6 space-y-4 bg-transparent md:bg-white md:rounded-br-2xl">
                             {todayLogbook && !isEditing ? (
                                 <div className="space-y-4">
-                                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100 flex-wrap">
-                                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-white text-emerald-700 border border-emerald-300">
-                                            <Check className="w-3.5 h-3.5 text-emerald-700" />
-                                            Logbook Terkirim
-                                        </span>
-
-                                        <div className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border border-neutral-200 bg-white">
-                                            <span
-                                                className={`w-2 h-2 rounded-full ${
-                                                    (todayLogbook.status_capaian || '').toLowerCase().includes('merah')
-                                                        ? 'bg-[#D6001C]'
-                                                        : (todayLogbook.status_capaian || '').toLowerCase().includes('kuning')
-                                                        ? 'bg-amber-600'
-                                                        : 'bg-emerald-600'
-                                                }`}
-                                            />
-                                            <span className="text-neutral-800">
-                                                {(todayLogbook.status_capaian || '').toLowerCase().includes('merah')
-                                                    ? 'Butuh Arahan'
-                                                    : (todayLogbook.status_capaian || '').toLowerCase().includes('kuning')
-                                                    ? 'Dalam Proses'
-                                                    : 'Tuntas Mandiri'}
+                                    <div className="space-y-2 pb-2.5 border-b border-neutral-100">
+                                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-white text-emerald-700 border border-emerald-300">
+                                                <Check className="w-3.5 h-3.5 text-emerald-700" />
+                                                Logbook Terkirim
                                             </span>
+
+                                            <div className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border border-neutral-200 bg-white">
+                                                <span
+                                                    className={`w-2 h-2 rounded-full ${
+                                                        (todayLogbook.status_capaian || '').toLowerCase().includes('merah')
+                                                            ? 'bg-[#D6001C]'
+                                                            : (todayLogbook.status_capaian || '').toLowerCase().includes('kuning')
+                                                            ? 'bg-amber-600'
+                                                            : 'bg-emerald-600'
+                                                    }`}
+                                                />
+                                                <span className="text-neutral-800">
+                                                    {(todayLogbook.status_capaian || '').toLowerCase().includes('merah')
+                                                        ? 'Butuh Arahan'
+                                                        : (todayLogbook.status_capaian || '').toLowerCase().includes('kuning')
+                                                        ? 'Dalam Proses'
+                                                        : 'Tuntas Mandiri'}
+                                                </span>
+                                            </div>
                                         </div>
+
+                                        {(() => {
+                                            const submittedLabel = formatLogbookSubmitTime(todayLogbook.created_at);
+                                            const updatedLabel = hasDistinctUpdatedTime(
+                                                todayLogbook.created_at,
+                                                todayLogbook.updated_at
+                                            )
+                                                ? formatLogbookSubmitTime(todayLogbook.updated_at)
+                                                : null;
+                                            if (!submittedLabel) return null;
+                                            return (
+                                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-neutral-500">
+                                                    <span className="inline-flex items-center gap-1.5">
+                                                        <Clock className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                                                        <span>Dikirim: {submittedLabel}</span>
+                                                    </span>
+                                                    {updatedLabel && (
+                                                        <span className="text-neutral-400">
+                                                            • Diperbarui: {updatedLabel}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            );
+                                        })()}
                                     </div>
 
                                     <div className="divide-y divide-neutral-100">
@@ -472,11 +538,7 @@ export function LogbookActiveSession({
                                 <form onSubmit={handleSubmit} onPaste={handleFormPaste} noValidate className="space-y-5 md:space-y-4">
                                     <div className="flex items-center justify-between pb-1.5 border-b border-neutral-100">
                                         <h3 className="text-sm font-bold text-neutral-900">
-                                            {isEditing
-                                                ? 'Perbarui Logbook'
-                                                : isCatchUpMode
-                                                ? `Catatan Sesi (${formattedActiveSessionDate})`
-                                                : 'Catatan Logbook Hari Ini'}
+                                            {isEditing ? 'Perbarui Logbook' : `Catatan Logbook (${formattedActiveSessionDate})`}
                                         </h3>
 
                                         {(!todayLogbook && !isEditing) && (
@@ -565,20 +627,6 @@ export function LogbookActiveSession({
                                                     {capaianPraktik.length} karakter
                                                 </span>
                                             </div>
-                                        </div>
-
-                                        <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                                            <span className="text-xs md:text-[10px] text-neutral-400 font-medium">Topik:</span>
-                                            {topicChips.map((chip) => (
-                                                <button
-                                                    key={chip}
-                                                    type="button"
-                                                    onClick={() => handleAddTopic(chip)}
-                                                    className="text-xs md:text-[11px] px-2.5 py-1.5 md:px-2 md:py-0.5 rounded-lg md:rounded-md bg-neutral-100 hover:bg-neutral-200 text-neutral-700 transition-colors cursor-pointer"
-                                                >
-                                                    +{chip}
-                                                </button>
-                                            ))}
                                         </div>
 
                                         <textarea
@@ -928,9 +976,14 @@ export function LogbookActiveSession({
                             </div>
                             <div className="space-y-0.5">
                                 <h2 className="text-[15px] sm:text-base font-bold text-neutral-900 tracking-tight">
-                                    Tidak Ada Sesi Praktikum Hari Ini
+                                    {sessionWindowMeta?.reasonCode === 'WINDOW_EXPIRED'
+                                        ? 'Batas Pengisian Logbook Berakhir (24 Jam)'
+                                        : 'Menunggu Pengajar Memulai Sesi Kelas'}
                                 </h2>
                                 <p className="text-[13px] md:text-xs text-neutral-500 leading-relaxed">
+                                    {sessionWindowMeta?.reasonCode === 'WINDOW_EXPIRED' && sessionWindowMeta.deadlineLabel
+                                        ? `Sesi terakhir${sessionWindowMeta.teacherName ? ` (${sessionWindowMeta.teacherName})` : ''} ditutup pada ${sessionWindowMeta.deadlineLabel}. `
+                                        : 'Logbook otomatis terbuka selama 24 jam sejak Guru Internal (Rabu) atau Mentor Industri (Kamis) memulai kelas. '}
                                     Sesi berikutnya: <span className="font-semibold text-neutral-800">{nextSessionInfo.label} ({nextSessionInfo.formatted})</span> • 13:00 - 15:30 WIB
                                 </p>
                             </div>
@@ -940,15 +993,6 @@ export function LogbookActiveSession({
                             <span className="text-xs font-mono font-semibold px-3 py-1.5 rounded-lg bg-neutral-100 md:bg-neutral-50 border-0 md:border md:border-neutral-200 text-neutral-700">
                                 Jadwal: Setiap {scheduleDay}
                             </span>
-                            {onStartManualTodaySession && (
-                                <button
-                                    type="button"
-                                    onClick={onStartManualTodaySession}
-                                    className="min-h-[38px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-xl md:rounded-lg bg-white border border-neutral-300 hover:border-neutral-400 hover:bg-neutral-50 text-xs font-bold text-neutral-900 transition-colors cursor-pointer"
-                                >
-                                    Catat Praktik Mandiri
-                                </button>
-                            )}
                         </div>
                     </div>
 

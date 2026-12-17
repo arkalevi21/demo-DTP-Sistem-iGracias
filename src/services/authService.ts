@@ -2,6 +2,7 @@ import { AppUserDTO, AuthResponse, LoginPayload, toFrontendRole } from '@/types'
 import { apiClient, authStorage, ApiValidationError, notifySessionExpired } from './apiClient';
 import { asRecord, extractRecord, optStr, RawRecord, str } from '@/utils/apiHelpers';
 import { DEMO_USERS } from '@/lib/demoUsers';
+import { setDemoModeFlag } from '@/utils/demoSchedule';
 
 export { authStorage };
 
@@ -132,6 +133,9 @@ export const authService = {
 
                 authStorage.setToken(token, payload.remember ?? true);
                 authStorage.setUser(user, payload.remember ?? true);
+                if (resData.is_demo_mode !== undefined || resObj.is_demo_mode !== undefined) {
+                    setDemoModeFlag(Boolean(resData.is_demo_mode ?? resObj.is_demo_mode));
+                }
                 return authResponse;
             } catch (err: unknown) {
                 if (err instanceof ApiValidationError) {
@@ -315,6 +319,10 @@ export const authService = {
         if (process.env.NEXT_PUBLIC_API_URL) {
             try {
                 const res = await apiClient.get<RawRecord>('/me');
+                const resRecord = asRecord(res);
+                if (resRecord.is_demo_mode !== undefined) {
+                    setDemoModeFlag(Boolean(resRecord.is_demo_mode));
+                }
                 const raw = extractRecord(res);
                 if (!raw) return null;
 

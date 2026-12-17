@@ -22,13 +22,15 @@ import { authStorage } from '@/services/apiClient';
 import { galleryService } from '@/services/galleryService';
 import { materialService } from '@/services/materialService';
 import { competitionService, KlaimPrestasiDTO } from '@/services/competitionService';
-import { logbookService } from '@/services/logbookService';
+import { logbookService, LogbookSessionStatusDTO } from '@/services/logbookService';
 import { subjectService } from '@/services/subjectService';
 import { fetchRoleNotifications, NOTIFICATIONS_UPDATED_EVENT } from '@/services/notificationService';
 import { Project, Competition, AppUserDTO, Material, SubjectDTO } from '@/types';
 import { getSafeImageUrl, getSafeAvatarUrl } from '@/utils/imageHelper';
 import { prioritizeCompetitionsByBidang } from '@/utils/competitionHelpers';
 import { Modal } from '@/components/ui/Modal';
+import { useDemoSchedule } from '@/hooks/useDemoSchedule';
+import type { LogbookEntryDTO } from '@/services/logbookService';
 
 interface StudentTeacherInfo {
     id_user?: string;
@@ -102,21 +104,26 @@ export const StudentDashboard: React.FC = () => {
     const [thursdayMaterial, setThursdayMaterial] = useState<Material | null>(null);
     const [competitions, setCompetitions] = useState<Array<Competition & { isRelevantBidang?: boolean }>>([]);
     const [unreadNotificationsCount, setUnreadNotificationsCount] = useState<number>(0);
-    const [isTodayLogbookFilled, setIsTodayLogbookFilled] = useState<boolean>(false);
+    const [studentLogbooks, setStudentLogbooks] = useState<LogbookEntryDTO[]>([]);
+    const [logbookWindow, setLogbookWindow] = useState<LogbookSessionStatusDTO | null>(null);
 
-    const today = useMemo(() => new Date(), []);
-    const dayOfWeek = today.getDay();
+    const {
+        effectiveDayOfWeek: dayOfWeek,
+        effectiveDateIso: todayIso,
+        formattedDateLong: formattedDate,
+    } = useDemoSchedule();
     const isWednesday = dayOfWeek === 3;
     const isThursday = dayOfWeek === 4;
 
-    const formattedDate = useMemo(() => {
-        return today.toLocaleDateString('id-ID', {
-            weekday: 'long',
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
+    const isLogbookOpen = Boolean(logbookWindow?.is_open);
+    const targetLogbookDate = (logbookWindow?.is_open && logbookWindow.session_date) ? logbookWindow.session_date : todayIso;
+
+    const isTodayLogbookFilled = useMemo(() => {
+        return studentLogbooks.some((lb) => {
+            const rawDate = lb.tanggal_kegiatan || lb.tanggal || lb.created_at || '';
+            return rawDate.startsWith(targetLogbookDate);
         });
-    }, [today]);
+    }, [studentLogbooks, targetLogbookDate]);
 
     useEffect(() => {
         let isMounted = true;
@@ -150,17 +157,19 @@ export const StudentDashboard: React.FC = () => {
                     setAssignedTeachers(teachersList);
                 }
 
-                const [galleryList, prestasiList, materials, compList, logbooks, notifList] = await Promise.all([
+                const [galleryList, prestasiList, materials, compList, logbooks, winStatus, notifList] = await Promise.all([
                     galleryService.getAll().catch(() => []),
                     competitionService.getPrestasiList().catch(() => [] as KlaimPrestasiDTO[]),
                     materialService.getAll().catch(() => []),
                     competitionService.getAll().catch(() => []),
                     logbookService.getAll().catch(() => []),
+                    logbookService.getSessionStatus().catch(() => null),
                     fetchRoleNotifications('student').catch(() => []),
                 ]);
 
                 if (!isMounted) return;
                 setUnreadNotificationsCount(notifList.filter((n) => !n.read).length);
+                setLogbookWindow(winStatus);
 
                 const studentProjects = galleryList.filter((p) => {
                     const ext = p as Project & { author_id?: string; siswa_id?: string };
@@ -230,12 +239,7 @@ export const StudentDashboard: React.FC = () => {
                 const bidangMatchedComps = prioritizedComps.filter((c) => c.isRelevantBidang);
                 setCompetitions((bidangMatchedComps.length > 0 ? bidangMatchedComps : prioritizedComps).slice(0, 2));
 
-                const todayIso = today.toLocaleDateString('sv-SE');
-                const hasFilledToday = logbooks.some((lb) => {
-                    const rawDate = lb.tanggal_kegiatan || lb.tanggal || lb.created_at || '';
-                    return rawDate.startsWith(todayIso);
-                });
-                setIsTodayLogbookFilled(hasFilledToday);
+                setStudentLogbooks(Array.isArray(logbooks) ? logbooks : []);
             } catch {
             }
         }
@@ -253,7 +257,7 @@ export const StudentDashboard: React.FC = () => {
             isMounted = false;
             window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, refreshNotif);
         };
-    }, [today]);
+    }, []);
 
     const studentName = user?.nama_lengkap || user?.name || 'Siswa DTP';
     const studentClass = user?.kelas || user?.class || 'Kelas DTP';
@@ -538,11 +542,13 @@ export const StudentDashboard: React.FC = () => {
                         <div className="relative z-10 flex items-start justify-between gap-3 pb-3 sm:pb-4 border-b border-neutral-100">
                             <div className="space-y-1 min-w-0 flex-1">
                                 <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-neutral-100 text-neutral-800 uppercase">
-                                        {studentBidangCode}
-                                    </span>
-                                    {kbmFocus.isToday ? (
-                                        <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold text-emerald-700 bg-white border border-emerald-300 px-2 py-0.5 rounded">
+                                    {isLogbookOpen ? (
+                                        <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold text-emerald-700">
+                                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                            LOGBOOK TERBUKA 24 JAM
+                                        </span>
+                                    ) : kbmFocus.isToday ? (
+                                        <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold text-emerald-700">
                                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                                             SESI HARI INI
                                         </span>
@@ -572,7 +578,7 @@ export const StudentDashboard: React.FC = () => {
                                         <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                                     </Link>
                                 )}
-                                {kbmFocus.isToday ? (
+                                {isLogbookOpen ? (
                                     <Link
                                         href="/logbook"
                                         className={
@@ -630,7 +636,7 @@ export const StudentDashboard: React.FC = () => {
                             <Link
                                 href="/logbook"
                                 className={`flex-1 h-8 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1 shadow-xs transition-colors ${
-                                    kbmFocus.isToday
+                                    isLogbookOpen
                                         ? isTodayLogbookFilled
                                             ? 'bg-white text-emerald-700 border border-emerald-300'
                                             : 'bg-[#D6001C] text-white'
@@ -639,7 +645,7 @@ export const StudentDashboard: React.FC = () => {
                             >
                                 <BookOpen className="w-3 h-3" aria-hidden="true" />
                                 <span>
-                                    {kbmFocus.isToday
+                                    {isLogbookOpen
                                         ? (isTodayLogbookFilled ? 'Logbook Tuntas' : 'Isi Logbook')
                                         : 'Riwayat Logbook'}
                                 </span>

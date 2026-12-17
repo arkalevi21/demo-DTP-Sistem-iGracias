@@ -153,6 +153,44 @@ export class ApiValidationError extends Error {
     }
 }
 
+function resolveInvalidationPrefixes(endpoint: string): string[] | undefined {
+    const clean = endpoint.split('?')[0].toLowerCase();
+    if (clean.startsWith('/portofolio') || clean.startsWith('/komentar')) {
+        return ['/portofolio'];
+    }
+    if (clean.startsWith('/bidang-kompetensi')) {
+        return ['/bidang-kompetensi', '/users'];
+    }
+    if (clean.startsWith('/users')) {
+        return ['/users', '/bidang-kompetensi', '/presensi', '/sesi-kelas/daftar-siswa'];
+    }
+    if (clean.startsWith('/sesi-kelas')) {
+        return ['/sesi-kelas', '/presensi', '/payroll', '/users', '/logbook/status-sesi'];
+    }
+    if (clean.startsWith('/presensi')) {
+        return ['/presensi', '/sesi-kelas'];
+    }
+    if (clean.startsWith('/logbook')) {
+        return ['/logbook', '/jurnal-asesmen'];
+    }
+    if (clean.startsWith('/payroll')) {
+        return ['/payroll'];
+    }
+    if (clean.startsWith('/materi-pembelajaran')) {
+        return ['/materi-pembelajaran', '/sesi-kelas/opsi-materi'];
+    }
+    if (clean.startsWith('/info-lomba')) {
+        return ['/info-lomba'];
+    }
+    if (clean.startsWith('/klaim-prestasi')) {
+        return ['/klaim-prestasi'];
+    }
+    if (clean.startsWith('/profil')) {
+        return ['/me', '/profil', '/users'];
+    }
+    return undefined;
+}
+
 export async function apiFetch<T = unknown>(
     endpoint: string,
     options: RequestInit = {}
@@ -255,11 +293,12 @@ export async function apiFetch<T = unknown>(
     };
 
     if (method !== 'GET' && method !== 'HEAD') {
-        apiRequestCache.invalidate();
+        const prefixes = resolveInvalidationPrefixes(endpoint);
+        apiRequestCache.invalidate(prefixes);
         try {
             return await executeFetch();
         } finally {
-            apiRequestCache.invalidate();
+            apiRequestCache.invalidate(prefixes);
         }
     }
 
@@ -272,13 +311,14 @@ export async function apiFetch<T = unknown>(
         ? `${rawToken.slice(Math.floor(rawToken.length / 2), Math.floor(rawToken.length / 2) + 12)}:${rawToken.slice(-12)}`
         : 'anon';
     const isRealtimeEndpoint =
-        endpoint.includes('/me') ||
         endpoint.includes('/check-session') ||
-        endpoint.includes('/sesi-kelas/status-hari-ini');
+        endpoint.includes('/sesi-kelas/status-hari-ini') ||
+        endpoint.includes('/logbook/status-sesi');
+    const isProfileEndpoint = endpoint.includes('/me') || endpoint.includes('/profil');
 
     return apiRequestCache.run({
         key: `${tokenScope}:${url}`,
-        ttlMs: isRealtimeEndpoint ? 0 : 25_000,
+        ttlMs: isRealtimeEndpoint ? 0 : isProfileEndpoint ? 12_000 : 25_000,
         loader: executeFetch,
     });
 }

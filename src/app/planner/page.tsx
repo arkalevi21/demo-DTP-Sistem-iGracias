@@ -410,25 +410,17 @@ export default function PlannerPage() {
             const removed = initialFormStudentIds.filter((id) => !formStudentIds.includes(id));
             if (added.length === 0 && removed.length === 0) return 0;
 
-            const succeededAdded = new Set<string>();
-            const succeededRemoved = new Set<string>();
             let failedCount = 0;
+            let succeededAdded = new Set<string>();
+            let succeededRemoved = new Set<string>();
 
-            for (const sid of added) {
-                try {
-                    await userService.update(sid, { bidang_id: bidangId });
-                    succeededAdded.add(sid);
-                } catch {
-                    failedCount++;
-                }
-            }
-            for (const sid of removed) {
-                try {
-                    await userService.update(sid, { bidang_id: null });
-                    succeededRemoved.add(sid);
-                } catch {
-                    failedCount++;
-                }
+            try {
+                const res = await userService.bulkAssignBidang(bidangId, added, removed);
+                succeededAdded = new Set(res.assigned);
+                succeededRemoved = new Set(res.unassigned);
+                failedCount = res.failedCount;
+            } catch {
+                failedCount = added.length + removed.length;
             }
 
             if (succeededAdded.size > 0 || succeededRemoved.size > 0) {

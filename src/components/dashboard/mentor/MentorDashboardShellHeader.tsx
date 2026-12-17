@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import clsx from 'clsx';
@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { SesiKelasStatus } from '@/services/sesiBelajarService';
 import { getSafeAvatarUrl } from '@/utils/imageHelper';
+import { useDemoSchedule } from '@/hooks/useDemoSchedule';
 
 export interface MentorQuickMenuItem {
     href: string;
@@ -90,16 +91,7 @@ export function MentorDashboardShell({
     onOpenCheckIn,
     children,
 }: MentorDashboardShellProps) {
-    const now = useMemo(() => new Date(), []);
-    const compactDate = useMemo(
-        () =>
-            now.toLocaleDateString('id-ID', {
-                weekday: 'short',
-                day: 'numeric',
-                month: 'short',
-            }),
-        [now]
-    );
+    const { formattedDateCompact: compactDate } = useDemoSchedule();
 
     const roleLabel = variant === 'industry' ? 'Mentor Industri' : 'Guru Internal';
     const mobileMenu = variant === 'industry' ? INDUSTRY_MOBILE_MENU : INTERNAL_MOBILE_MENU;

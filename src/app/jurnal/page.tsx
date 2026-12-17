@@ -15,12 +15,15 @@ import { validateUploadFile, IMAGE_UPLOAD_EXTENSIONS } from '@/utils/fileValidat
 import { sesiBelajarService, SesiKelasStatus, SiswaSesiItem, OpsiMateriItem } from '@/services/sesiBelajarService';
 import { materialService } from '@/services/materialService';
 import { journalService } from '@/services/journalService';
+import { logbookService, type LogbookEntryDTO } from '@/services/logbookService';
 import { authStorage } from '@/services/apiClient';
 import { useSidebar } from '@/components/SidebarContext';
-import { AppUserDTO, JournalEntry } from '@/types';
+import { AppUserDTO, JournalEntry, StudentAssessmentSummary } from '@/types';
+import { computeStudentAssessmentSummary } from '@/utils/assessmentAccumulation';
 import { asRecord, optStr } from '@/utils/apiHelpers';
 import { getCurrentSemesterLabel } from '@/utils/dateHelpers';
 import { findLatestPartnerJournal } from '@/components/dashboard/mentor/mentorDashboardHelpers';
+import { useDemoSchedule } from '@/hooks/useDemoSchedule';
 import { CompletedSessionSummary, JurnalTab } from '@/components/features/jurnal/types';
 import { JurnalQuickFormTab } from '@/components/features/jurnal/JurnalQuickFormTab';
 import { JurnalAsesmenTab } from '@/components/features/jurnal/JurnalAsesmenTab';
@@ -47,6 +50,12 @@ export default function JurnalPage() {
     const [students, setStudents] = useState<SiswaSesiItem[]>([]);
     const [materiList, setMateriList] = useState<OpsiMateriItem[]>([]);
     const [allJournals, setAllJournals] = useState<JournalEntry[]>([]);
+    const [studentLogbooks, setStudentLogbooks] = useState<LogbookEntryDTO[]>([]);
+    const { simulatedDay, effectiveDateIso: demoTodayIso } = useDemoSchedule();
+    const demoTodayIsoRef = useRef(demoTodayIso);
+    useEffect(() => {
+        demoTodayIsoRef.current = demoTodayIso;
+    }, [demoTodayIso]);
     const [sessionDate, setSessionDate] = useState<string>(() => new Date().toLocaleDateString('sv-SE'));
 
     const [selectedMateriId, setSelectedMateriId] = useState<string>('');
@@ -129,11 +138,12 @@ export default function JurnalPage() {
                 });
 
                 const targetSesiId = sStatus.id_sesi || sStatus.id;
-                const [stRes, mRes, allMatsRes, jRes] = await Promise.allSettled([
+                const [stRes, mRes, allMatsRes, jRes, lbRes] = await Promise.allSettled([
                     sesiBelajarService.getDaftarSiswa(targetSesiId),
                     sesiBelajarService.getOpsiMateri(),
                     materialService.getAll(),
                     journalService.getAll(),
+                    logbookService.getAll(),
                 ]);
 
                 if (!isMounted) return;
@@ -145,6 +155,8 @@ export default function JurnalPage() {
                 const mList = mRes.status === 'fulfilled' ? mRes.value : [];
                 const allMats = allMatsRes.status === 'fulfilled' ? allMatsRes.value : [];
                 const jList = jRes.status === 'fulfilled' ? jRes.value : [];
+                const lbList = lbRes.status === 'fulfilled' ? lbRes.value : [];
+                setStudentLogbooks(lbList || []);
 
                 if (statusFailed || listFailed || materiFailed) {
                     const failedParts: string[] = [];
@@ -191,13 +203,12 @@ export default function JurnalPage() {
                         : null;
                 const urlDateParam = urlParams?.get('date') || null;
 
-                const todayIso = new Date().toLocaleDateString('sv-SE');
                 const initialSessionDate =
                     urlDateParam && /^\d{4}-\d{2}-\d{2}$/.test(urlDateParam)
                         ? urlDateParam
                         : sStatus.waktu_mulai
                         ? sStatus.waktu_mulai.split('T')[0]
-                        : todayIso;
+                        : demoTodayIsoRef.current;
                 setSessionDate(initialSessionDate);
 
                 const matchedOnDate = combinedMaterials.find((m) => {
@@ -352,6 +363,23 @@ export default function JurnalPage() {
         };
     }, [userRole]);
 
+    useEffect(() => {
+        let isMounted = true;
+        sesiBelajarService
+            .statusHariIni()
+            .then((sStatus) => {
+                if (!isMounted || !sStatus) return;
+                setSesiStatus(sStatus);
+                if (!sStatus.waktu_mulai) {
+                    setSessionDate(demoTodayIso);
+                }
+            })
+            .catch(() => {});
+        return () => {
+            isMounted = false;
+        };
+    }, [simulatedDay, demoTodayIso]);
+
     const computeMappingCategory = useCallback((sid: string) => {
         const c = competency[sid];
         const p = portfolio[sid];
@@ -441,14 +469,15 @@ export default function JurnalPage() {
         const targetSesiId = sesiStatus.id_sesi || sesiStatus.id;
         if (targetSesiId && sesiStatus.is_active) {
             try {
-                await Promise.all(
+                await sesiBelajarService.simpanPresensiBatch(
+                    targetSesiId,
                     students.map((s) => {
                         const sid = String(s.id_user || s.id);
-                        return sesiBelajarService.simpanPresensiItem(targetSesiId, {
+                        return {
                             siswa_id: sid,
-                            status_kehadiran: 'hadir',
+                            status_kehadiran: 'hadir' as const,
                             catatan: attendanceNotes[sid] || undefined,
-                        });
+                        };
                     })
                 );
                 showStatusMessage('success', 'Semua siswa ditandai Hadir dan tersimpan di database.', 3000);
@@ -1007,7 +1036,7 @@ export default function JurnalPage() {
                 };
             });
 
-            await sesiBelajarService.simpanJurnalAsesmen(targetSesiId, {
+            await sesiBelajarService.simpanJurnalAsesmenBatch(targetSesiId, {
                 siswa: assessmentPayload,
             });
 
@@ -1071,6 +1100,40 @@ export default function JurnalPage() {
             currentUserId: currentUser?.id_user || currentUser?.id,
         });
     }, [allJournals, isIndustryMentor, currentUser, mentorBidangName]);
+
+    const studentSummariesById = useMemo(() => {
+        const result: Record<string, StudentAssessmentSummary> = {};
+        const selectedSesiId = String(selectedAsesmenSesiId || '');
+        const ownRole = isIndustryMentor ? 'pengajar_industri' : 'pengajar_internal';
+
+        for (const s of students) {
+            const sid = String(s.id_user || s.id);
+            const items: Array<{ capaian_kompetensi?: string; status_portofolio?: string; pengajar_role?: string }> = [];
+
+            for (const j of allJournals) {
+                if (selectedSesiId && String(j.id) === selectedSesiId) continue;
+                const ev = (j.evaluations || []).find((e) => String(e.studentId || e.siswa_id || '') === sid);
+                if (!ev) continue;
+                items.push({
+                    capaian_kompetensi: ev.capaian_kompetensi,
+                    status_portofolio: ev.status_portofolio,
+                    pengajar_role: j.mentorRole || (j.sessionType === 'review' ? 'pengajar_industri' : 'pengajar_internal'),
+                });
+            }
+
+            if (competency[sid] && portfolio[sid]) {
+                items.push({
+                    capaian_kompetensi: competency[sid],
+                    status_portofolio: portfolio[sid],
+                    pengajar_role: ownRole,
+                });
+            }
+
+            result[sid] = computeStudentAssessmentSummary(items);
+        }
+
+        return result;
+    }, [students, allJournals, selectedAsesmenSesiId, isIndustryMentor, competency, portfolio]);
 
     const matchedMaterialToday = useMemo(() => {
         return (
@@ -1335,6 +1398,19 @@ export default function JurnalPage() {
                     }}
                     savedHistoryUrl={savedAsesmenHistoryUrl}
                     isSavingAsesmen={isSavingAsesmen}
+                    studentSummariesById={studentSummariesById}
+                    logbooksByStudent={studentLogbooks.reduce<Record<string, LogbookEntryDTO[]>>((acc, entry) => {
+                        const sid = String(entry.siswa_id || '');
+                        if (!sid) return acc;
+                        if (!acc[sid]) acc[sid] = [];
+                        acc[sid].push(entry);
+                        acc[sid].sort((a, b) => {
+                            const da = a.tanggal_kegiatan || a.tanggal || a.created_at || '';
+                            const db = b.tanggal_kegiatan || b.tanggal || b.created_at || '';
+                            return db.localeCompare(da);
+                        });
+                        return acc;
+                    }, {})}
                     computeMappingCategory={computeMappingCategory}
                     onSaveAsesmen={handleSaveAsesmen}
                 />

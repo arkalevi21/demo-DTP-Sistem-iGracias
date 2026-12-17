@@ -14,6 +14,24 @@ export interface StudentAssessmentMetric {
     pendampingan: number; // Pendampingan
 }
 
+export interface StudentAssessmentSideSummary {
+    count: number;
+    average_score: number | null;
+    category: KategoriMapping;
+}
+
+export interface StudentAssessmentSummary {
+    internal: StudentAssessmentSideSummary;
+    industry: StudentAssessmentSideSummary;
+    combined: {
+        score: number | null;
+        category: KategoriMapping;
+        weight_internal: number;
+        weight_industry: number;
+        mode: 'combined_50_50' | 'internal_only' | 'industry_only' | 'fallback_only' | 'unassessed';
+    };
+}
+
 export interface StudentJournalMetric {
     green: number;
     yellow: number;
@@ -44,6 +62,7 @@ export interface Student {
     attendance?: number | null; // Percentage (0-100) or null if no session
     logbook?: StudentLogbookMetric; // Logbook Mandiri Siswa (H/K/M)
     assessment?: StudentAssessmentMetric; // Asesmen KBM Pengajar (T/P/P)
+    assessment_summary?: StudentAssessmentSummary;
     journal: StudentJournalMetric;
     avgScore?: number | null;
     projectCount: number;
@@ -63,4 +82,5 @@ export interface StudentFilterParams {
     readiness?: 'ready' | 'not_ready' | 'all';
     category?: LearnerCategory | 'all';
     search?: string;
+    bulan?: string;
 }

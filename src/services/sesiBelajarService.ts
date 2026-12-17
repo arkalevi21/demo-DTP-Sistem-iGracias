@@ -1,5 +1,23 @@
 import { apiClient } from './apiClient';
 import { asRecord, extractArray, optStr, type RawRecord, str } from '@/utils/apiHelpers';
+import { getDemoSimulatedDay, isDemoModeFlag } from '@/utils/demoSchedule';
+
+const BACKEND_DAY_NAMES = ['minggu', 'senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu'] as const;
+
+function resolveBackendSimParams(): { simulasi_hari: string; simulasi_jam: string } | null {
+    if (!isDemoModeFlag()) return null;
+    const simDay = getDemoSimulatedDay();
+    if (simDay === 'rabu' || simDay === 'kamis') {
+        return { simulasi_hari: simDay, simulasi_jam: '13:30' };
+    }
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    return {
+        simulasi_hari: BACKEND_DAY_NAMES[now.getDay()] ?? 'senin',
+        simulasi_jam: `${hh}:${mm}`,
+    };
+}
 
 export interface SesiMateriSummary {
     id_materi?: string;
@@ -94,7 +112,11 @@ export const sesiBelajarService = {
         const isRealTeachingDay = realDay === 3 || realDay === 4;
 
         if (process.env.NEXT_PUBLIC_API_URL) {
-            const res = asRecord(await apiClient.get<RawRecord>('/sesi-kelas/status-hari-ini'));
+            const simParams = resolveBackendSimParams();
+            const simQuery = simParams
+                ? `?simulasi_hari=${encodeURIComponent(simParams.simulasi_hari)}&simulasi_jam=${encodeURIComponent(simParams.simulasi_jam)}`
+                : '';
+            const res = asRecord(await apiClient.get<RawRecord>(`/sesi-kelas/status-hari-ini${simQuery}`));
             const inner = res.data ? asRecord(res.data) : res;
             const hasActive = Boolean(
                 res.has_active_session ||
@@ -183,7 +205,16 @@ export const sesiBelajarService = {
 
     async checkIn(payload?: { bidang_id?: number | string; materi_id?: number | string; force?: boolean }): Promise<RawRecord | unknown> {
         if (process.env.NEXT_PUBLIC_API_URL) {
-            const res = await apiClient.post('/sesi-kelas/check-in', payload || {});
+            const simDay = getDemoSimulatedDay();
+            const simParams = resolveBackendSimParams();
+            const query = simParams
+                ? `?simulasi_hari=${encodeURIComponent(simParams.simulasi_hari)}&simulasi_jam=${encodeURIComponent(simParams.simulasi_jam)}`
+                : '';
+            const body = {
+                ...(payload || {}),
+                force: simDay !== 'auto' ? Boolean(payload?.force) : false,
+            };
+            const res = await apiClient.post(`/sesi-kelas/check-in${query}`, body);
             return res.data || res;
         }
         return { success: true, message: 'Check-in sesi kelas berhasil diproses' };
@@ -375,6 +406,31 @@ export const sesiBelajarService = {
         return { success: true };
     },
 
+    async simpanPresensiBatch(
+        id_sesi: number | string,
+        items: Array<{
+            siswa_id: number | string;
+            status_kehadiran: 'hadir' | 'izin' | 'sakit' | 'alfa';
+            catatan?: string;
+        }>
+    ): Promise<RawRecord | unknown> {
+        if (process.env.NEXT_PUBLIC_API_URL) {
+            if (items.length === 0) return { success: true };
+            try {
+                return await apiClient.post(`/sesi-kelas/${id_sesi}/presensi-siswa/batch`, { items });
+            } catch (err) {
+                const status = (err as { status?: number })?.status;
+                if (status === 404 || status === 405) {
+                    return Promise.all(
+                        items.map((item) => sesiBelajarService.simpanPresensiItem(id_sesi, item))
+                    );
+                }
+                throw err;
+            }
+        }
+        return { success: true };
+    },
+
     async getJurnalAsesmen(): Promise<RawRecord[]> {
         if (process.env.NEXT_PUBLIC_API_URL) {
             const res = await apiClient.get<unknown>('/jurnal-asesmen');
@@ -463,5 +519,66 @@ export const sesiBelajarService = {
             return { success: true, total: payload.siswa.length, saved: payload.siswa.length };
         }
         return { success: true };
-    }
+    },
+
+    async simpanJurnalAsesmenBatch(
+        id_sesi: number | string,
+        payload: {
+            siswa: Array<{
+                siswa_id: number | string;
+                status_kehadiran?: string;
+                capaian_kompetensi?: string;
+                status_portofolio?: string;
+                is_kandidat_lomba?: boolean | number;
+                is_perlu_recovery?: boolean | number;
+                flag?: 'green' | 'yellow' | 'red';
+                catatan?: string;
+                komentar?: string;
+            }>;
+        }
+    ): Promise<RawRecord | unknown> {
+        if (process.env.NEXT_PUBLIC_API_URL) {
+            if (payload.siswa.length === 0) {
+                return { success: true, total: 0, saved: 0 };
+            }
+
+            const items = payload.siswa.map((item) => {
+                const rawCapaian = (item.capaian_kompetensi || '').toLowerCase();
+                const capaianBackend =
+                    rawCapaian.includes('tercapai') || rawCapaian.includes('kompeten') || item.flag === 'green'
+                        ? 'tercapai'
+                        : rawCapaian.includes('pendampingan') || rawCapaian.includes('bimbingan') || item.flag === 'red'
+                        ? 'pendampingan'
+                        : 'proses';
+
+                const rawPorto = (item.status_portofolio || '').toLowerCase();
+                const portoBackend =
+                    rawPorto.includes('selesai') || rawPorto.includes('completed')
+                        ? 'selesai'
+                        : rawPorto.includes('belum') || rawPorto.includes('not')
+                        ? 'belum'
+                        : 'proses';
+
+                return {
+                    siswa_id: item.siswa_id,
+                    capaian_kompetensi: capaianBackend,
+                    status_portofolio: portoBackend,
+                    is_kandidat_lomba: Boolean(item.is_kandidat_lomba ?? item.flag === 'green'),
+                    is_perlu_recovery: Boolean(item.is_perlu_recovery ?? item.flag === 'red'),
+                    komentar: item.komentar || item.catatan || '',
+                };
+            });
+
+            try {
+                return await apiClient.post(`/sesi-kelas/${id_sesi}/jurnal-asesmen/batch`, { items });
+            } catch (err) {
+                const status = (err as { status?: number })?.status;
+                if (status === 404 || status === 405) {
+                    return sesiBelajarService.simpanJurnalAsesmen(id_sesi, payload);
+                }
+                throw err;
+            }
+        }
+        return { success: true };
+    },
 };

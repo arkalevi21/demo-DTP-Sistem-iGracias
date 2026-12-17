@@ -8,6 +8,7 @@ import { Settings, LogOut } from 'lucide-react';
 import { UserRole } from '@/types';
 import { authService } from '@/services/authService';
 import { getSafeAvatarUrl } from '@/utils/imageHelper';
+import { openDemoPresenterSwitcher } from '@/utils/demoSchedule';
 
 interface SidebarProfileProps {
     user: { name: string; role: string; avatar: string };
@@ -112,7 +113,14 @@ export default function SidebarProfile({ user }: SidebarProfileProps) {
                 </div>
             </div>
 
-            <div className="flex items-center justify-center px-2 pt-2 text-[10px] text-neutral-400 font-mono">
+            <div
+                onClick={(e) => {
+                    if (e.detail >= 3) {
+                        openDemoPresenterSwitcher();
+                    }
+                }}
+                className="flex items-center justify-center px-2 pt-2 text-[10px] text-neutral-400 font-mono select-none"
+            >
                 <span className="flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#D6001C]" />
                     SMK Telkom Sidoarjo

@@ -280,49 +280,51 @@ export default function UserManagementPage() {
         return Array.from(set).sort();
     }, [users]);
 
-    const filteredUsers = users.filter((u) => {
+    const filteredUsers = useMemo(() => {
         const query = searchQuery.toLowerCase();
-        const matchSearch =
-            (u.name || '').toLowerCase().includes(query) ||
-            (u.username || '').toLowerCase().includes(query) ||
-            (u.identifier || '').toLowerCase().includes(query) ||
-            (u.email || '').toLowerCase().includes(query) ||
-            (u.mitra || '').toLowerCase().includes(query) ||
-            ((u.subject || '').toLowerCase().includes(query)) ||
-            ((u.class || u.kelas || '').toLowerCase().includes(query)) ||
-            ((u.angkatan || '').toLowerCase().includes(query));
+        return users.filter((u) => {
+            const matchSearch =
+                (u.name || '').toLowerCase().includes(query) ||
+                (u.username || '').toLowerCase().includes(query) ||
+                (u.identifier || '').toLowerCase().includes(query) ||
+                (u.email || '').toLowerCase().includes(query) ||
+                (u.mitra || '').toLowerCase().includes(query) ||
+                ((u.subject || '').toLowerCase().includes(query)) ||
+                ((u.class || u.kelas || '').toLowerCase().includes(query)) ||
+                ((u.angkatan || '').toLowerCase().includes(query));
 
-        const matchRole = roleFilter === 'all' || u.role === roleFilter;
+            const matchRole = roleFilter === 'all' || u.role === roleFilter;
 
-        const matchStatus =
-            statusFilter === 'all'
-                ? true
-                : statusFilter === 'active'
-                ? u.status === 'active'
-                : u.status !== 'active';
+            const matchStatus =
+                statusFilter === 'all'
+                    ? true
+                    : statusFilter === 'active'
+                    ? u.status === 'active'
+                    : u.status !== 'active';
 
-        let matchMitra = true;
-        if (roleFilter === 'industry_mentor' && mitraFilter !== 'all') {
-            matchMitra = (u.mitra || '').trim().toLowerCase() === mitraFilter.toLowerCase();
-        }
-
-        let matchBidang = true;
-        let matchClass = true;
-
-        if (roleFilter === 'student') {
-            if (selectedBidang !== 'all') {
-                const uBidangName = (u.subject || subjects.find((s) => s.id === u.bidang_id)?.name || '').toLowerCase();
-                const targetBidang = selectedBidang.toLowerCase();
-                matchBidang = u.bidang_id === selectedBidang || uBidangName === targetBidang;
+            let matchMitra = true;
+            if (roleFilter === 'industry_mentor' && mitraFilter !== 'all') {
+                matchMitra = (u.mitra || '').trim().toLowerCase() === mitraFilter.toLowerCase();
             }
-            if (selectedClass !== 'all') {
-                const uClass = (u.class || u.kelas || '').toLowerCase();
-                matchClass = uClass === selectedClass.toLowerCase();
-            }
-        }
 
-        return matchSearch && matchRole && matchStatus && matchMitra && matchBidang && matchClass;
-    });
+            let matchBidang = true;
+            let matchClass = true;
+
+            if (roleFilter === 'student') {
+                if (selectedBidang !== 'all') {
+                    const uBidangName = (u.subject || subjects.find((s) => s.id === u.bidang_id)?.name || '').toLowerCase();
+                    const targetBidang = selectedBidang.toLowerCase();
+                    matchBidang = u.bidang_id === selectedBidang || uBidangName === targetBidang;
+                }
+                if (selectedClass !== 'all') {
+                    const uClass = (u.class || u.kelas || '').toLowerCase();
+                    matchClass = uClass === selectedClass.toLowerCase();
+                }
+            }
+
+            return matchSearch && matchRole && matchStatus && matchMitra && matchBidang && matchClass;
+        });
+    }, [users, searchQuery, roleFilter, statusFilter, mitraFilter, selectedBidang, selectedClass, subjects]);
 
     const availableMitras = Array.from(
         new Set(
@@ -994,13 +996,22 @@ export default function UserManagementPage() {
         showToast(`Berhasil meng-export ${filteredUsers.length} pengguna (.xlsx)`, 'success');
     };
 
-    const roleCounts = {
-        all: users.length,
-        admin: users.filter((u) => u.role === 'admin').length,
-        internal_mentor: users.filter((u) => u.role === 'internal_mentor').length,
-        industry_mentor: users.filter((u) => u.role === 'industry_mentor').length,
-        student: users.filter((u) => u.role === 'student').length,
-    };
+    const roleCounts = useMemo(() => {
+        const counts = {
+            all: users.length,
+            admin: 0,
+            internal_mentor: 0,
+            industry_mentor: 0,
+            student: 0,
+        };
+        for (const u of users) {
+            if (u.role === 'admin') counts.admin += 1;
+            else if (u.role === 'internal_mentor') counts.internal_mentor += 1;
+            else if (u.role === 'industry_mentor') counts.industry_mentor += 1;
+            else if (u.role === 'student') counts.student += 1;
+        }
+        return counts;
+    }, [users]);
 
     return (
         <div className="w-full space-y-3 sm:space-y-4 pb-12">

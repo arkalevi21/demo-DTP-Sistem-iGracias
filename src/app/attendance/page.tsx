@@ -32,6 +32,8 @@ import { asRecord, extractArray, optStr, str } from '@/utils/apiHelpers';
 import { getCurrentSemesterLabel } from '@/utils/dateHelpers';
 import { downloadCsv } from '@/utils/csvExport';
 import { downloadExcel } from '@/utils/excelExport';
+import { groupBidangExportSections } from '@/utils/dtpDocxExports';
+import { downloadJurnalDocx } from '@/utils/dtpWordExport';
 import {
     ACADEMIC_MONTHS,
     AttendanceStatus,
@@ -708,6 +710,42 @@ export default function AttendancePage() {
         showToast(`Rekap absensi ${periodText} berhasil diunduh (.XLSX)`);
     };
 
+    const handleExportJurnalDocx = async () => {
+        const isSemester = rekapPeriod === 'semester';
+        const periodJournals = isSemester
+            ? allJournals
+            : allJournals.filter((j) => {
+                  const raw = String(j.waktu_mulai || j.date || '');
+                  return raw.startsWith(activeMonth.key);
+              });
+
+        const scopedJournals =
+            selectedBidang === 'Semua Bidang'
+                ? periodJournals
+                : periodJournals.filter(
+                      (j) => (j.subject || '').toLowerCase() === selectedBidang.toLowerCase()
+                  );
+
+        const scopedSubjects =
+            selectedBidang === 'Semua Bidang'
+                ? subjects
+                : subjects.filter((s) => s.name.toLowerCase() === selectedBidang.toLowerCase());
+
+        const sections = groupBidangExportSections({
+            subjects: scopedSubjects,
+            journals: scopedJournals.length > 0 ? scopedJournals : allJournals,
+        });
+        if (sections.length === 0) {
+            showToast('Belum ada data sesi untuk diunduh ke format Word', 'error');
+            return;
+        }
+
+        const baseName = isSemester ? 'jurnal_hadir_dtp_semester' : `jurnal_hadir_dtp_${activeMonth.key}`;
+        const periodeLabel = isSemester ? semesterLabel : activeMonth.label;
+        await downloadJurnalDocx(`${baseName}.docx`, { sections, periodeLabel });
+        showToast(`Daftar Hadir & Jurnal ${periodeLabel} berhasil diunduh (.DOCX)`);
+    };
+
     if (isLoading) {
         return (
             <div className="w-full py-24 flex flex-col items-center justify-center gap-3">
@@ -916,15 +954,15 @@ export default function AttendancePage() {
                 </FormNotice>
             )}
 
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-4 pt-0 sm:pt-1">
-                <div className="hidden md:block">
-                    <h1 className="text-xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 xl:gap-4 pt-0 sm:pt-1">
+                <div className="hidden md:block shrink-0">
+                    <h1 className="text-xl sm:text-2xl xl:text-[26px] font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
                         Rekap Presensi DTP
                     </h1>
                 </div>
 
-                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
-                    <div className="flex items-center justify-between gap-2 w-full sm:w-auto">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center xl:flex-nowrap xl:justify-end gap-2 w-full xl:w-auto">
+                    <div className="flex items-center justify-between gap-2 w-full sm:w-auto shrink-0">
                         <div className="inline-flex items-center p-0.5 bg-neutral-100 border border-neutral-200 rounded-lg">
                             <button
                                 type="button"
@@ -941,6 +979,7 @@ export default function AttendancePage() {
                             <button
                                 type="button"
                                 onClick={() => setRekapPeriod('semester')}
+                                title="Kumulatif Semester"
                                 className={clsx(
                                     'px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer whitespace-nowrap',
                                     rekapPeriod === 'semester'
@@ -948,11 +987,20 @@ export default function AttendancePage() {
                                         : 'text-neutral-500 hover:text-neutral-900'
                                 )}
                             >
-                                Kumulatif Semester
+                                Semester
                             </button>
                         </div>
 
                         <div className="sm:hidden inline-flex items-center gap-1 shrink-0">
+                            <button
+                                type="button"
+                                onClick={handleExportJurnalDocx}
+                                className="inline-flex items-center gap-1 h-8 px-2.5 bg-white border border-neutral-300 hover:bg-neutral-50 text-xs font-semibold text-neutral-900 rounded-lg transition-colors cursor-pointer"
+                                title="Unduh Daftar Hadir & Jurnal (.DOCX)"
+                            >
+                                <Download className="h-3.5 w-3.5 text-[#D6001C]" />
+                                <span>.docx</span>
+                            </button>
                             <button
                                 type="button"
                                 onClick={handleExportExcel}
@@ -973,7 +1021,7 @@ export default function AttendancePage() {
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                    <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
                         {rekapPeriod === 'monthly' ? (
                             <div className="relative min-w-0 flex-1 sm:flex-initial" ref={monthDropdownRef}>
                                 <div className="flex items-center justify-between border border-neutral-200 rounded-lg p-0.5 bg-neutral-50/50">
@@ -1060,18 +1108,28 @@ export default function AttendancePage() {
 
                         <button
                             type="button"
+                            onClick={handleExportJurnalDocx}
+                            className="hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 border border-neutral-300 bg-white hover:border-neutral-900 text-xs font-semibold text-neutral-900 rounded-lg transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                            title="Unduh Daftar Hadir & Jurnal Format Word (.DOCX)"
+                        >
+                            <Download className="h-3.5 w-3.5 text-[#D6001C]" />
+                            <span>Unduh .docx</span>
+                        </button>
+
+                        <button
+                            type="button"
                             onClick={handleExportExcel}
-                            className="hidden sm:inline-flex items-center gap-1.5 h-8 px-3 border border-neutral-200 hover:bg-neutral-50 text-xs font-semibold text-neutral-800 rounded-lg transition-colors cursor-pointer shrink-0"
+                            className="hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 border border-neutral-200 hover:bg-neutral-50 text-xs font-semibold text-neutral-800 rounded-lg transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                             title="Unduh Rekapitulasi Presensi (.XLSX)"
                         >
                             <Download className="h-3.5 w-3.5 text-neutral-600" />
-                            <span>Ekspor .xlsx</span>
+                            <span>.xlsx</span>
                         </button>
 
                         <button
                             type="button"
                             onClick={handleExportCSV}
-                            className="hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 border border-neutral-200 hover:bg-neutral-50 text-xs font-semibold text-neutral-600 rounded-lg transition-colors cursor-pointer shrink-0"
+                            className="hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 border border-neutral-200 hover:bg-neutral-50 text-xs font-semibold text-neutral-600 rounded-lg transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                             title="Unduh Rekapitulasi Presensi (.CSV)"
                         >
                             <span>.csv</span>

@@ -447,7 +447,7 @@ export default function StudentDetailPage() {
 
     const tabs = [
         { key: 'overview' as const, label: 'Kualifikasi & Profil', count: null },
-        { key: 'logbook' as const, label: 'Logbook Siswa (H/K/M)', count: studentLogbooks.length },
+        { key: 'logbook' as const, label: 'Logbook Siswa', count: studentLogbooks.length },
         { key: 'journal' as const, label: 'Asesmen KBM (T/P/P)', count: studentJournals.length },
         { key: 'portfolio' as const, label: 'Karya Portofolio', count: studentProjects.length },
         { key: 'competitions' as const, label: 'Prestasi & Lomba', count: studentPrestasi.length },
@@ -975,7 +975,7 @@ export default function StudentDetailPage() {
                                 <div className="flex items-center justify-between py-1.5">
                                     <div className="flex items-center gap-2">
                                         <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
-                                        <span className="text-neutral-800 font-medium">Hijau (Tuntas &amp; Paham Mandiri)</span>
+                                        <span className="text-neutral-800 font-medium">Tuntas &amp; Paham Mandiri</span>
                                     </div>
                                     <span className="font-mono font-bold text-neutral-900 shrink-0">
                                         {logbookStats.green} Logbook
@@ -985,7 +985,7 @@ export default function StudentDetailPage() {
                                 <div className="flex items-center justify-between py-1.5">
                                     <div className="flex items-center gap-2">
                                         <span className="h-2 w-2 rounded-full bg-amber-400 shrink-0" />
-                                        <span className="text-neutral-800 font-medium">Kuning (Butuh Bimbingan/Tinjau Ulang)</span>
+                                        <span className="text-neutral-800 font-medium">Butuh Bimbingan / Tinjau Ulang</span>
                                     </div>
                                     <span className="font-mono font-bold text-neutral-900 shrink-0">
                                         {logbookStats.yellow} Logbook
@@ -995,7 +995,7 @@ export default function StudentDetailPage() {
                                 <div className="flex items-center justify-between py-1.5">
                                     <div className="flex items-center gap-2">
                                         <span className="h-2 w-2 rounded-full bg-[#D6001C] shrink-0" />
-                                        <span className="text-neutral-800 font-medium">Merah (Kendala Berat)</span>
+                                        <span className="text-neutral-800 font-medium">Kendala Berat</span>
                                     </div>
                                     <span className="font-mono font-bold text-[#D6001C] shrink-0">
                                         {logbookStats.red} Logbook
@@ -1082,16 +1082,12 @@ export default function StudentDetailPage() {
                                         <div className="flex items-center justify-between gap-2 flex-wrap">
                                             <span className="font-mono text-xs font-bold text-neutral-700">{lb.date || '-'}</span>
                                             <span className={clsx(
-                                                "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold font-mono uppercase tracking-wider bg-white border",
-                                                isGreen ? "text-emerald-700 border-emerald-300" :
-                                                isRed ? "text-[#D6001C] border-red-300" :
-                                                "text-amber-700 border-amber-300"
+                                                "inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold",
+                                                isGreen ? "bg-emerald-600 text-white" :
+                                                isRed ? "bg-[#D6001C] text-white" :
+                                                "bg-amber-600 text-white"
                                             )}>
-                                                <span className={clsx(
-                                                    "w-1.5 h-1.5 rounded-full",
-                                                    isGreen ? "bg-emerald-600" : isRed ? "bg-[#D6001C]" : "bg-amber-600"
-                                                )} />
-                                                {isGreen ? 'Hijau (Tuntas Mandiri)' : isRed ? 'Merah (Kendala Berat)' : 'Kuning (Butuh Bimbingan)'}
+                                                {isGreen ? 'Tuntas Mandiri' : isRed ? 'Kendala Berat' : 'Butuh Bimbingan'}
                                             </span>
                                         </div>
                                         <p className="text-xs sm:text-sm text-neutral-800 leading-relaxed font-normal whitespace-pre-line">

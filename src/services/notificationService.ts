@@ -85,15 +85,38 @@ function resolveDateGroup(rawDate?: string | null): { dateGroup: string; timeLab
     return { dateGroup: 'Terbaru', timeLabel: isoDate };
 }
 
+const NOTIFICATION_CACHE_TTL_MS = 30_000;
+const notificationCache = new Map<string, { items: DtpNotificationItem[]; expiresAt: number }>();
+const inflightNotifications = new Map<string, Promise<DtpNotificationItem[]>>();
+
+export function invalidateNotificationCache(): void {
+    notificationCache.clear();
+    inflightNotifications.clear();
+}
+
 export async function fetchRoleNotifications(role: UserRole): Promise<DtpNotificationItem[]> {
     if (typeof window === 'undefined' || !authStorage.getToken()) {
         return [];
     }
 
-    const readIds = getReadIds();
-    const currentUser = authStorage.getUser();
-    const items: Omit<DtpNotificationItem, 'read'>[] = [];
-    const todayIso = new Date().toLocaleDateString('sv-SE');
+    const uid = String(authStorage.getUser()?.id_user || authStorage.getUser()?.id || 'anon');
+    const cacheKey = `${uid}:${role}`;
+    const cached = notificationCache.get(cacheKey);
+    if (cached && Date.now() < cached.expiresAt) {
+        const readIds = getReadIds();
+        return cached.items.map((item) => ({ ...item, read: readIds.has(item.id) }));
+    }
+
+    const existingInflight = inflightNotifications.get(cacheKey);
+    if (existingInflight) {
+        return existingInflight;
+    }
+
+    const loadPromise = (async (): Promise<DtpNotificationItem[]> => {
+        const readIds = getReadIds();
+        const currentUser = authStorage.getUser();
+        const items: Omit<DtpNotificationItem, 'read'>[] = [];
+        const todayIso = new Date().toLocaleDateString('sv-SE');
 
     const [journals, payrolls, competitions, materials, logbooks] = await Promise.all([
         role === 'admin' || role === 'internal_mentor' || role === 'industry_mentor'
@@ -254,5 +277,17 @@ export async function fetchRoleNotifications(role: UserRole): Promise<DtpNotific
             });
         }
     }
+    notificationCache.set(cacheKey, {
+        items: uniqueItems,
+        expiresAt: Date.now() + NOTIFICATION_CACHE_TTL_MS,
+    });
     return uniqueItems;
+    })().finally(() => {
+        if (inflightNotifications.get(cacheKey) === loadPromise) {
+            inflightNotifications.delete(cacheKey);
+        }
+    });
+
+    inflightNotifications.set(cacheKey, loadPromise);
+    return loadPromise;
 }

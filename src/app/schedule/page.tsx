@@ -29,6 +29,7 @@ import { authStorage, getStorageUrl } from '@/services/apiClient';
 import { generateMonthOptions } from '@/utils/dateHelpers';
 import { isInlineImageUrl, isInlinePdfUrl } from '@/utils/urlHelper';
 import { Material, JournalEntry, SubjectDTO } from '@/types';
+import { useDemoSchedule } from '@/hooks/useDemoSchedule';
 
 const MONTH_NAMES_ID = [
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -152,8 +153,7 @@ export default function SchedulePage() {
 
     const studentBidang = currentUser?.subject || currentUser?.bidang_kompetensi?.nama_bidang || currentUser?.bidang?.nama_bidang || '';
 
-    const today = useMemo(() => new Date(), []);
-    const todayIso = useMemo(() => today.toLocaleDateString('sv-SE'), [today]);
+    const { effectiveDate: today, effectiveDateIso: todayIso } = useDemoSchedule();
 
     useEffect(() => {
         let isMounted = true;
@@ -257,9 +257,8 @@ export default function SchedulePage() {
     };
 
     const handleResetCurrentMonth = () => {
-        const now = new Date();
-        setSelectedYear(now.getFullYear());
-        setSelectedMonth(now.getMonth());
+        setSelectedYear(today.getFullYear());
+        setSelectedMonth(today.getMonth());
         setHighlightedDateIso('');
         setIsMonthDropdownOpen(false);
     };

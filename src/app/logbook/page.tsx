@@ -8,7 +8,8 @@ import {
     PRACTICE_FILE_EXTENSIONS,
 } from '@/utils/fileValidation';
 import { normalizeHttpUrlInput } from '@/utils/urlHelper';
-import { logbookService, LogbookEntryDTO } from '@/services/logbookService';
+import { useDemoSchedule } from '@/hooks/useDemoSchedule';
+import { logbookService, LogbookEntryDTO, LogbookSessionStatusDTO } from '@/services/logbookService';
 import { materialService } from '@/services/materialService';
 import { ApiValidationError, authStorage } from '@/services/apiClient';
 import { Material, AppUserDTO } from '@/types';
@@ -119,6 +120,8 @@ export default function DailyWorkbenchPage() {
     const [user, setUser] = useState<(AppUserDTO & { siswa?: { bidang_id?: string | null }; bidang?: { nama_bidang?: string } }) | null>(null);
     const [logbooks, setLogbooks] = useState<LogbookEntryDTO[]>([]);
     const [materials, setMaterials] = useState<Material[]>([]);
+    const [sessionStatus, setSessionStatus] = useState<LogbookSessionStatusDTO | null>(null);
+    const [nowTickMs, setNowTickMs] = useState<number>(() => Date.now());
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
@@ -128,7 +131,7 @@ export default function DailyWorkbenchPage() {
     const [mobileTab, setMobileTab] = useState<'today' | 'archive'>('today');
 
     const [isEditing, setIsEditing] = useState(false);
-    const [selectedCatchUpDate, setSelectedCatchUpDate] = useState<string | null>(null);
+    const [manualMateriId, setManualMateriId] = useState<string | null>(null);
 
     const [statusCapaian, setStatusCapaian] = useState<'hijau' | 'kuning' | 'merah'>('hijau');
     const [capaianPraktik, setCapaianPraktik] = useState('');
@@ -171,29 +174,86 @@ export default function DailyWorkbenchPage() {
     const practiceFileInputRef = useRef<HTMLInputElement>(null);
     const capaianTextareaRef = useRef<HTMLTextAreaElement>(null);
 
-    const today = useMemo(() => new Date(), []);
-    const dayOfWeek = today.getDay();
-    const todayDateString = today.toLocaleDateString('sv-SE');
-    const formattedToday = today.toLocaleDateString('id-ID', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-    });
+    const {
+        effectiveDate: today,
+        effectiveDayOfWeek: dayOfWeek,
+        effectiveDateIso: todayDateString,
+        formattedDateLong: formattedToday,
+    } = useDemoSchedule();
+    const realTodayIso = useMemo(() => new Date().toLocaleDateString('sv-SE'), []);
 
     const targetDayNumber = scheduleDay === 'Rabu' ? 3 : 4;
-    const isTodayActiveSession = dayOfWeek === targetDayNumber;
-    const isCatchUpMode = Boolean(selectedCatchUpDate);
-    const activeSessionDate = selectedCatchUpDate || todayDateString;
+    const deadlineMs = useMemo(() => {
+        if (!sessionStatus?.deadline_at) return null;
+        const parsed = Date.parse(sessionStatus.deadline_at);
+        return Number.isNaN(parsed) ? null : parsed;
+    }, [sessionStatus?.deadline_at]);
+
+    const remainingMs = useMemo(() => {
+        if (!sessionStatus?.is_open || deadlineMs === null) return 0;
+        return Math.max(0, deadlineMs - nowTickMs);
+    }, [sessionStatus?.is_open, deadlineMs, nowTickMs]);
+
+    const isWindowOpen = Boolean(sessionStatus?.is_open && sessionStatus.session_date && remainingMs > 0);
+    const activeSessionDate = isWindowOpen && sessionStatus?.session_date
+        ? sessionStatus.session_date
+        : todayDateString;
+
     const formattedActiveSessionDate = useMemo(() => {
-        if (!selectedCatchUpDate) return formattedToday;
-        return parseIsoDateLocal(selectedCatchUpDate).toLocaleDateString('id-ID', {
+        if (!isWindowOpen || !sessionStatus?.session_date) return formattedToday;
+        return parseIsoDateLocal(sessionStatus.session_date).toLocaleDateString('id-ID', {
             weekday: 'long',
             day: 'numeric',
             month: 'long',
             year: 'numeric',
         });
-    }, [selectedCatchUpDate, formattedToday]);
+    }, [isWindowOpen, sessionStatus?.session_date, formattedToday]);
+
+    const sessionWindowMeta = useMemo(() => {
+        const reasonCode: 'OPEN' | 'WINDOW_EXPIRED' | 'NO_SESSION' = isWindowOpen
+            ? 'OPEN'
+            : sessionStatus?.reason_code === 'OPEN'
+            ? 'WINDOW_EXPIRED'
+            : sessionStatus?.reason_code || 'NO_SESSION';
+
+        const formatStamp = (iso?: string | null) => {
+            if (!iso) return null;
+            const d = new Date(iso);
+            if (Number.isNaN(d.getTime())) return null;
+            return `${d.toLocaleDateString('id-ID', {
+                weekday: 'short',
+                day: 'numeric',
+                month: 'short',
+            })}, ${d.toLocaleTimeString('id-ID', {
+                hour: '2-digit',
+                minute: '2-digit',
+            })} WIB`;
+        };
+
+        const totalMins = Math.floor(remainingMs / 60_000);
+        const hrs = Math.floor(totalMins / 60);
+        const mins = totalMins % 60;
+        const remainingLabel = isWindowOpen
+            ? hrs > 0
+                ? `${hrs}j ${mins}m`
+                : `${Math.max(1, mins)}m`
+            : null;
+        const urgencyLevel: 'green' | 'yellow' | 'red' =
+            remainingMs <= 2 * 3_600_000
+                ? 'red'
+                : remainingMs <= 6 * 3_600_000
+                ? 'yellow'
+                : 'green';
+
+        return {
+            reasonCode,
+            teacherName: sessionStatus?.sesi?.pengajar?.nama_lengkap || null,
+            startedLabel: formatStamp(sessionStatus?.started_at),
+            deadlineLabel: formatStamp(sessionStatus?.deadline_at),
+            remainingLabel,
+            urgencyLevel,
+        };
+    }, [isWindowOpen, remainingMs, sessionStatus]);
 
     const draftKey = `dtp_logbook_draft_${activeSessionDate}`;
     const offlinePendingKey = 'dtp_logbook_offline_pending';
@@ -226,17 +286,28 @@ export default function DailyWorkbenchPage() {
 
     const fetchData = async () => {
         try {
-            const [lbData, matData] = await Promise.all([
+            const [lbData, matData, winStatus] = await Promise.all([
                 logbookService.getAll().catch(() => []),
                 materialService.getAll().catch(() => []),
+                logbookService.getSessionStatus().catch(() => null),
             ]);
             setLogbooks(Array.isArray(lbData) ? lbData : []);
             setMaterials(Array.isArray(matData) ? matData : []);
+            setSessionStatus(winStatus);
+            setNowTickMs(Date.now());
         } catch {
             setLogbooks([]);
             setMaterials([]);
         }
     };
+
+    useEffect(() => {
+        if (!sessionStatus?.is_open) return;
+        const id = setInterval(() => {
+            setNowTickMs(Date.now());
+        }, 30_000);
+        return () => clearInterval(id);
+    }, [sessionStatus?.is_open]);
 
     useEffect(() => {
         if (typeof window !== 'undefined') {
@@ -296,16 +367,19 @@ export default function DailyWorkbenchPage() {
 
             try {
                 let loadFailed = false;
-                const [lbData, matData] = await Promise.all([
+                const [lbData, matData, winStatus] = await Promise.all([
                     logbookService.getAll().catch(() => {
                         loadFailed = true;
                         return [];
                     }),
                     materialService.getAll().catch(() => []),
+                    logbookService.getSessionStatus().catch(() => null),
                 ]);
                 if (isMounted) {
                     setLogbooks(Array.isArray(lbData) ? lbData : []);
                     setMaterials(Array.isArray(matData) ? matData : []);
+                    setSessionStatus(winStatus);
+                    setNowTickMs(Date.now());
                     if (loadFailed) {
                         setStatusMessage({
                             type: 'error',
@@ -369,13 +443,62 @@ export default function DailyWorkbenchPage() {
         });
     }, [studentMaterials, scheduleDay]);
 
-    const todayMaterial = useMemo(() => {
-        if (!isTodayActiveSession && !isCatchUpMode) return null;
-        return trackMaterials.find((m) => {
-            const mDate = m.date || m.tanggal_sesi || '';
-            return mDate.startsWith(activeSessionDate);
+    const todayLogbook = useMemo(() => {
+        return logbooks.find((lb) => {
+            const rawDate = lb.tanggal_kegiatan || lb.tanggal || '';
+            return rawDate.startsWith(activeSessionDate);
         }) || null;
-    }, [trackMaterials, isTodayActiveSession, isCatchUpMode, activeSessionDate]);
+    }, [logbooks, activeSessionDate]);
+
+    const scheduledMaterialForDate = useMemo(() => {
+        return (
+            studentMaterials.find((m) => {
+                const mDate = m.date || m.tanggal_sesi || '';
+                return mDate.startsWith(activeSessionDate);
+            }) || null
+        );
+    }, [studentMaterials, activeSessionDate]);
+
+    const todayMaterial = useMemo(() => {
+        if (!isWindowOpen) return null;
+        if (manualMateriId !== null) {
+            if (!manualMateriId) return null;
+            return (
+                studentMaterials.find(
+                    (m) => String(m.id_materi || m.id) === String(manualMateriId)
+                ) || null
+            );
+        }
+        if (todayLogbook?.materi_id) {
+            const linked = studentMaterials.find(
+                (m) => String(m.id_materi || m.id) === String(todayLogbook.materi_id)
+            );
+            if (linked) return linked;
+        }
+        if (sessionStatus?.sesi?.materi_id) {
+            const sesiLinked = studentMaterials.find(
+                (m) => String(m.id_materi || m.id) === String(sessionStatus.sesi?.materi_id)
+            );
+            if (sesiLinked) return sesiLinked;
+        }
+        if (scheduledMaterialForDate) return scheduledMaterialForDate;
+        return trackMaterials[0] || studentMaterials[0] || null;
+    }, [
+        isWindowOpen,
+        manualMateriId,
+        studentMaterials,
+        todayLogbook,
+        sessionStatus?.sesi?.materi_id,
+        scheduledMaterialForDate,
+        trackMaterials,
+    ]);
+
+    const effectiveSelectedMateriId =
+        manualMateriId !== null
+            ? manualMateriId
+            : todayMaterial
+            ? String(todayMaterial.id_materi || todayMaterial.id)
+            : '';
 
     const referenceMaterial = useMemo(() => {
         if (todayMaterial || trackMaterials.length === 0) return null;
@@ -407,13 +530,6 @@ export default function DailyWorkbenchPage() {
         if (futureMaterials.length > 0) return futureMaterials[0];
         return trackMaterials[0] || null;
     }, [trackMaterials, todayDateString]);
-
-    const todayLogbook = useMemo(() => {
-        return logbooks.find((lb) => {
-            const rawDate = lb.tanggal_kegiatan || lb.tanggal || '';
-            return rawDate.startsWith(activeSessionDate);
-        }) || null;
-    }, [logbooks, activeSessionDate]);
 
     useEffect(() => {
         if (!todayLogbook && typeof window !== 'undefined') {
@@ -533,13 +649,6 @@ export default function DailyWorkbenchPage() {
                 type: 'error',
                 text: 'Format tautan tidak valid. Masukkan URL web yang benar (misal: https://github.com/username/repo).',
             });
-        }
-    };
-
-    const handleAddTopic = (topic: string) => {
-        const prefix = `[${topic}] `;
-        if (!capaianPraktik.includes(prefix)) {
-            setCapaianPraktik((prev) => (prev ? `${prefix}${prev}` : prefix));
         }
     };
 
@@ -746,62 +855,6 @@ export default function DailyWorkbenchPage() {
         setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
     };
 
-    const handleCopyPortfolioSummary = () => {
-        if (logbooks.length === 0) return;
-
-        const studentName = user?.nama_lengkap || user?.name || 'Siswa DTP';
-        const studentClass = user?.kelas || 'XI DTP';
-        let text = `RINGKASAN PORTOFOLIO PRAKTIKUM DTP TELKOM\n`;
-        text += `Nama Siswa: ${studentName} (${studentClass})\n`;
-        text += `Jadwal: Setiap ${scheduleDay}\n`;
-        text += `Bidang: ${user?.bidang?.nama_bidang || user?.subject || studentMaterials[0]?.subject || 'Bidang Keahlian DTP'}\n`;
-        text += `Total Sesi Tuntas: ${stats.green} dari ${logbooks.length} pertemuan\n`;
-        text += `--------------------------------------------------\n\n`;
-
-        unifiedSessions.forEach((item, idx) => {
-            text += `SESI ${String(idx + 1).padStart(2, '0')} - ${item.formattedDate}\n`;
-            if (item.material) {
-                text += `Modul: ${item.material.title} (${item.material.teacherName})\n`;
-            }
-            if (item.logbook) {
-                const { capaian, kendala } = parseStructuredReflection(item.logbook.ringkasan_aktivitas || item.logbook.kegiatan);
-                text += `Hasil Praktik: ${capaian}\n`;
-                if (kendala) text += `Kendala: ${kendala}\n`;
-                if (item.logbook.link_bukti_karya && !item.logbook.link_bukti_karya.startsWith('data:image/')) {
-                    text += `Tautan Bukti: ${item.logbook.link_bukti_karya}\n`;
-                }
-            } else {
-                text += `Logbook: Belum diisi\n`;
-            }
-            text += `\n`;
-        });
-
-        if (navigator.clipboard?.writeText) {
-            navigator.clipboard
-                .writeText(text)
-                .then(() => {
-                    setStatusMessage({
-                        type: 'success',
-                        text: 'Ringkasan portofolio berhasil disalin.',
-                    });
-                    setTimeout(() => setStatusMessage(null), 3000);
-                })
-                .catch(() => {
-                    setStatusMessage({
-                        type: 'error',
-                        text: 'Gagal menyalin teks ke clipboard. Periksa izin browser Anda.',
-                    });
-                    setTimeout(() => setStatusMessage(null), 3500);
-                });
-        } else {
-            setStatusMessage({
-                type: 'error',
-                text: 'Fitur salin otomatis tidak didukung pada browser ini.',
-            });
-            setTimeout(() => setStatusMessage(null), 3500);
-        }
-    };
-
     const startEditing = () => {
         if (!todayLogbook) return;
         const rawStatus = (todayLogbook.status_capaian || '').toLowerCase();
@@ -879,24 +932,11 @@ export default function DailyWorkbenchPage() {
         }
     };
 
-    const handleSelectCatchUpDate = (dateStr: string) => {
-        setSelectedCatchUpDate(dateStr);
-        setIsEditing(false);
-        setCapaianError(null);
-        setStatusMessage(null);
-        setCapaianPraktik('');
-        setKendalaPraktik('');
-        setSolusiPraktik('');
-        setRefleksiPraktik('');
-        setLinkBuktiKarya('');
-        setPhotoDataUrl(null);
-        setPhotoFile(null);
-        setPhotoFileName('');
-        setPracticeFileDataUrl(null);
-        setPracticeFile(null);
-        setPracticeFileName('');
-        setStatusCapaian('hijau');
+    const handleOpenActiveSession = () => {
         setMobileTab('today');
+        if (todayLogbook) {
+            startEditing();
+        }
         if (typeof window !== 'undefined') {
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
@@ -905,10 +945,10 @@ export default function DailyWorkbenchPage() {
     const handleSubmit = async (e?: React.FormEvent) => {
         if (e) e.preventDefault();
 
-        if (!isTodayActiveSession && !isCatchUpMode) {
+        if (!isWindowOpen) {
             setStatusMessage({
                 type: 'error',
-                text: `Pilih sesi susulan atau catat praktik mandiri terlebih dahulu sebelum mengirim logbook.`,
+                text: 'Sesi pengisian logbook sedang tertutup. Logbook dibuka selama 24 jam sejak pengajar memulai kelas.',
             });
             return;
         }
@@ -963,7 +1003,7 @@ export default function DailyWorkbenchPage() {
         setStatusMessage(null);
 
         const payloadData = {
-            ...(todayMaterial?.id ? { materi_id: String(todayMaterial.id) } : {}),
+            ...(effectiveSelectedMateriId ? { materi_id: effectiveSelectedMateriId } : {}),
             tanggal_kegiatan: activeSessionDate,
             ringkasan_aktivitas: fullSummary,
             kendala: kendalaPraktik.trim() || undefined,
@@ -986,9 +1026,7 @@ export default function DailyWorkbenchPage() {
                 await logbookService.store(payloadData);
                 setStatusMessage({
                     type: 'success',
-                    text: isCatchUpMode
-                        ? `Logbook sesi ${formattedActiveSessionDate} berhasil disimpan.`
-                        : 'Logbook hari ini berhasil disimpan.',
+                    text: 'Logbook berhasil disimpan.',
                 });
             }
 
@@ -998,9 +1036,6 @@ export default function DailyWorkbenchPage() {
             }
             setIsEditing(false);
             setDraftRestored(false);
-            if (isCatchUpMode && selectedCatchUpDate !== todayDateString) {
-                setSelectedCatchUpDate(null);
-            }
             fetchData();
         } catch (err: unknown) {
             if (err instanceof ApiValidationError) {
@@ -1070,7 +1105,7 @@ export default function DailyWorkbenchPage() {
     const unifiedSessions = useMemo(() => {
         const dateSet = new Set<string>();
 
-        trackMaterials.forEach(m => {
+        studentMaterials.forEach(m => {
             const d = (m.date || m.tanggal_sesi || '').split('T')[0];
             if (d) dateSet.add(d);
         });
@@ -1083,8 +1118,13 @@ export default function DailyWorkbenchPage() {
         const sortedDates = Array.from(dateSet).sort((a, b) => b.localeCompare(a));
 
         return sortedDates.map((dateStr) => {
-            const matchedMat = trackMaterials.find(m => (m.date || m.tanggal_sesi || '').startsWith(dateStr)) || null;
             const matchedLb = logbooks.find(lb => (lb.tanggal_kegiatan || lb.tanggal || '').startsWith(dateStr)) || null;
+            const matchedMat =
+                (matchedLb?.materi_id
+                    ? studentMaterials.find((m) => String(m.id_materi || m.id) === String(matchedLb.materi_id))
+                    : null) ||
+                studentMaterials.find(m => (m.date || m.tanggal_sesi || '').startsWith(dateStr)) ||
+                null;
             const dateObj = parseIsoDateLocal(dateStr);
             const formattedDate = dateObj.toLocaleDateString('id-ID', {
                 weekday: 'long',
@@ -1107,10 +1147,10 @@ export default function DailyWorkbenchPage() {
                 material: matchedMat,
                 logbook: matchedLb,
                 isToday: dateStr === todayDateString,
-                isFuture: dateStr > todayDateString,
+                isFuture: dateStr > realTodayIso,
             };
         });
-    }, [trackMaterials, logbooks, todayDateString]);
+    }, [studentMaterials, logbooks, todayDateString, realTodayIso]);
 
     const monthOptions = useMemo(() => {
         const map = new Map<string, string>();
@@ -1250,16 +1290,17 @@ export default function DailyWorkbenchPage() {
 
             <LogbookActiveSession
                 mobileTab={mobileTab}
-                isTodayActiveSession={isTodayActiveSession}
-                isCatchUpMode={isCatchUpMode}
+                isWindowOpen={isWindowOpen}
+                sessionWindowMeta={sessionWindowMeta}
                 formattedActiveSessionDate={formattedActiveSessionDate}
-                onExitCatchUpMode={() => setSelectedCatchUpDate(null)}
-                onStartManualTodaySession={() => handleSelectCatchUpDate(todayDateString)}
                 todayLogbook={todayLogbook}
                 isEditing={isEditing}
                 startEditing={startEditing}
                 cancelEditing={cancelEditing}
                 todayMaterial={todayMaterial}
+                availableMaterials={studentMaterials}
+                selectedMateriId={effectiveSelectedMateriId}
+                onSelectMateriId={(id) => setManualMateriId(id)}
                 referenceMaterial={referenceMaterial}
                 bidangName={bidangName}
                 user={user}
@@ -1283,7 +1324,6 @@ export default function DailyWorkbenchPage() {
                 speechError={speechError}
                 speechInterimText={speechInterimText}
                 toggleSpeechRecognition={toggleSpeechRecognition}
-                handleAddTopic={handleAddTopic}
                 buktiType={buktiType}
                 setBuktiType={setBuktiType}
                 cameraInputRef={cameraInputRef}
@@ -1330,8 +1370,8 @@ export default function DailyWorkbenchPage() {
                 stats={stats}
                 expandedIds={expandedIds}
                 toggleExpand={toggleExpand}
-                onCopyPortfolioSummary={handleCopyPortfolioSummary}
-                onSelectCatchUpDate={handleSelectCatchUpDate}
+                openDates={isWindowOpen ? (sessionStatus?.open_dates?.length ? sessionStatus.open_dates : [activeSessionDate]) : []}
+                onOpenActiveSession={handleOpenActiveSession}
                 onOpenPreviewMaterial={setPreviewMaterialModal}
                 onOpenPreviewPhoto={setPreviewPhotoModal}
             />

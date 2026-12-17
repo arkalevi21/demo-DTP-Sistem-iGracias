@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -17,13 +17,22 @@ import clsx from 'clsx';
 import { studentService } from '@/services/studentService';
 import { subjectService } from '@/services/subjectService';
 import { materialService } from '@/services/materialService';
-import { Student, SubjectDTO, Material } from '@/types';
+import { journalService } from '@/services/journalService';
+import { Student, SubjectDTO, Material, JournalEntry } from '@/types';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Button } from '@/components/ui/Button';
 import { getSafeAvatarUrl } from '@/utils/imageHelper';
 import { getStorageUrl } from '@/services/apiClient';
 import { downloadCsv } from '@/utils/csvExport';
 import { downloadExcel } from '@/utils/excelExport';
+import { downloadNilaiDocx } from '@/utils/dtpWordExport';
+import { formatMappingCategoryLabel } from '@/utils/assessmentAccumulation';
+import {
+    extractMonthOptionsFromDates,
+    formatYearMonthLabel,
+    getCurrentSemesterLabel,
+    matchesYearMonth,
+} from '@/utils/dateHelpers';
 
 export default function SubjectReportDetailPage() {
     const params = useParams();
@@ -33,11 +42,14 @@ export default function SubjectReportDetailPage() {
     const [subject, setSubject] = useState<SubjectDTO | null>(null);
     const [allStudents, setAllStudents] = useState<Student[]>([]);
     const [allMaterials, setAllMaterials] = useState<Material[]>([]);
+    const [allJournals, setAllJournals] = useState<JournalEntry[]>([]);
+    const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
     const [isLoading, setIsLoading] = useState(true);
 
     const [activeTab, setActiveTab] = useState<'summary' | 'students' | 'materials'>('summary');
     const [studentSearch, setStudentSearch] = useState('');
     const [studentFilter, setStudentFilter] = useState<'all' | 'fast' | 'middle' | 'slow'>('all');
+    const skipInitialPeriodFetchRef = useRef(true);
 
     useEffect(() => {
         let isMounted = true;
@@ -45,25 +57,69 @@ export default function SubjectReportDetailPage() {
             subjectService.getById(subjectId).catch(() => null),
             studentService.getAll().catch(() => []),
             materialService.getAll().catch(() => []),
-            subjectService.getAll().catch(() => [])
-        ]).then(([sbDetail, stList, matList, allSb]) => {
-            if (isMounted) {
-                const foundSubject = sbDetail || allSb.find((s) => s.id === subjectId) || null;
-                setSubject(foundSubject);
-
-                const onlyStudents = stList.filter(
-                    (s) => !s.role || s.role === 'student' || (s.role as string) === 'siswa'
-                );
-                setAllStudents(onlyStudents);
-                setAllMaterials(matList);
-                setIsLoading(false);
+            journalService.getAll().catch(() => []),
+        ]).then(async ([sbDetail, stList, matList, journalList]) => {
+            if (!isMounted) return;
+            let foundSubject = sbDetail;
+            if (!foundSubject) {
+                const allSb = await subjectService.getAll().catch(() => []);
+                if (!isMounted) return;
+                foundSubject = allSb.find((s) => s.id === subjectId) || null;
             }
+            setSubject(foundSubject);
+
+            const onlyStudents = stList.filter(
+                (s) => !s.role || s.role === 'student' || (s.role as string) === 'siswa'
+            );
+            setAllStudents(onlyStudents);
+            setAllMaterials(matList);
+            setAllJournals(journalList || []);
+            setIsLoading(false);
         });
 
         return () => {
             isMounted = false;
         };
     }, [subjectId]);
+
+    useEffect(() => {
+        if (isLoading) return;
+        if (skipInitialPeriodFetchRef.current) {
+            skipInitialPeriodFetchRef.current = false;
+            return;
+        }
+        let isMounted = true;
+        studentService
+            .getAll({ bulan: selectedPeriod !== 'all' ? selectedPeriod : undefined })
+            .then((stList) => {
+                if (!isMounted) return;
+                const onlyStudents = stList.filter(
+                    (s) => !s.role || s.role === 'student' || (s.role as string) === 'siswa'
+                );
+                setAllStudents(onlyStudents);
+            })
+            .catch(() => {});
+        return () => {
+            isMounted = false;
+        };
+    }, [selectedPeriod, isLoading]);
+
+    const subjectName = subject?.name || '';
+    const periodOptions = useMemo(() => {
+        const subjectMatch = (bidangId?: string, subjName?: string) =>
+            (bidangId && String(bidangId) === String(subjectId)) ||
+            (subjName && subjectName && subjName.toLowerCase() === subjectName.toLowerCase());
+
+        const dates = [
+            ...allJournals
+                .filter((j) => subjectMatch(j.subjectId, j.subject))
+                .map((j) => j.waktu_mulai || j.date),
+            ...allMaterials
+                .filter((m) => subjectMatch(m.bidang_id, m.subject))
+                .map((m) => m.tanggal_sesi || m.date),
+        ];
+        return extractMonthOptionsFromDates(dates);
+    }, [allJournals, allMaterials, subjectId, subjectName]);
 
     if (isLoading) {
         return (
@@ -93,7 +149,9 @@ export default function SubjectReportDetailPage() {
     }
 
     const subjectStudents = allStudents.filter((s) => s.bidang_id === subject.id);
-    const subjectMaterials = allMaterials.filter((m) => m.bidang_id === subject.id);
+    const subjectMaterials = allMaterials.filter(
+        (m) => m.bidang_id === subject.id && matchesYearMonth(m.tanggal_sesi || m.date, selectedPeriod)
+    );
 
     const totalStudents = subjectStudents.length;
     const subjectStudentsWithAtt = subjectStudents.filter((s) => s.attendance !== null && s.attendance !== undefined);
@@ -175,29 +233,84 @@ export default function SubjectReportDetailPage() {
         await downloadExcel(`laporan_bidang_${slug}.xlsx`, headers, rows, subject.name || 'Detail Bidang');
     };
 
+    const handleExportNilaiDocx = async () => {
+        const subjectJournals = allJournals.filter(
+            (j) =>
+                ((j.subjectId && String(j.subjectId) === String(subject.id)) ||
+                    (j.subject && subject.name && j.subject.toLowerCase() === subject.name.toLowerCase())) &&
+                matchesYearMonth(j.waktu_mulai || j.date, selectedPeriod)
+        );
+        const slug = (subject.code || subject.name || 'bidang').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+        const periodSuffix = selectedPeriod !== 'all' ? `_${selectedPeriod}` : '';
+        const periodeLabel =
+            selectedPeriod === 'all'
+                ? `Akumulasi Semua Bulan (${getCurrentSemesterLabel()})`
+                : `Periode: ${formatYearMonthLabel(selectedPeriod)}`;
+        await downloadNilaiDocx(`daftar_nilai_dtp_${slug}${periodSuffix}.docx`, {
+            sections: [
+                {
+                    bidangName: subject.name,
+                    students: subjectStudents,
+                    journals: subjectJournals,
+                },
+            ],
+            periodeLabel,
+        });
+    };
+
     return (
         <div className="w-full space-y-4 sm:space-y-5 pb-16">
             <div className="space-y-1.5 pt-0.5 md:pt-1">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                    <div className="flex items-center gap-2 min-w-0">
-                        <Link
-                            href="/reports"
-                            className="hidden md:inline-flex items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-neutral-900 transition-colors shrink-0"
-                            title="Kembali ke Laporan Bidang"
-                        >
-                            <ArrowLeft className="h-3.5 w-3.5" />
-                            <span>Laporan</span>
-                        </Link>
-                        <span className="hidden md:inline text-neutral-300 shrink-0">/</span>
-                        <span className="font-mono text-xs font-bold text-neutral-700 bg-neutral-100 px-2 sm:px-2.5 py-1 rounded border border-neutral-200 shrink-0">
-                            {subject.code || 'BD'}
-                        </span>
-                        <h1 className="text-lg sm:text-2xl font-black text-neutral-900 tracking-tight truncate">
-                            {subject.name}
-                        </h1>
+                    <div className="min-w-0">
+                        <div className="flex items-center gap-2 min-w-0">
+                            <Link
+                                href="/reports"
+                                className="hidden md:inline-flex items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-neutral-900 transition-colors shrink-0"
+                                title="Kembali ke Laporan Bidang"
+                            >
+                                <ArrowLeft className="h-3.5 w-3.5" />
+                                <span>Laporan</span>
+                            </Link>
+                            <span className="hidden md:inline text-neutral-300 shrink-0">/</span>
+                            <span className="font-mono text-xs font-bold text-neutral-700 bg-neutral-100 px-2 sm:px-2.5 py-1 rounded border border-neutral-200 shrink-0">
+                                {subject.code || 'BD'}
+                            </span>
+                            <h1 className="text-lg sm:text-2xl font-black text-neutral-900 tracking-tight truncate">
+                                {subject.name}
+                            </h1>
+                        </div>
+                        <p className="text-xs text-neutral-500 mt-0.5">
+                            {selectedPeriod === 'all'
+                                ? `Akumulasi Semua Bulan • ${getCurrentSemesterLabel()}`
+                                : `Periode Laporan: ${formatYearMonthLabel(selectedPeriod)}`}
+                        </p>
                     </div>
 
-                    <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+                        <select
+                            value={selectedPeriod}
+                            onChange={(e) => setSelectedPeriod(e.target.value)}
+                            aria-label="Pilih periode laporan bidang"
+                            className="h-8 px-2.5 rounded-lg border border-neutral-200 bg-white hover:border-neutral-400 text-xs font-semibold text-neutral-800 focus:outline-none focus:border-neutral-900 cursor-pointer"
+                        >
+                            <option value="all">Semua Bulan</option>
+                            {periodOptions.map((opt) => (
+                                <option key={opt.code} value={opt.code}>
+                                    {opt.label}
+                                </option>
+                            ))}
+                        </select>
+                        <button
+                            type="button"
+                            onClick={handleExportNilaiDocx}
+                            disabled={subjectStudents.length === 0}
+                            className="px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white hover:border-neutral-900 text-xs font-semibold text-neutral-900 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+                            title="Unduh Daftar Nilai Format Word (.DOCX)"
+                        >
+                            <Download className="h-3.5 w-3.5 text-[#D6001C]" />
+                            <span>Daftar Nilai (.docx)</span>
+                        </button>
                         <button
                             type="button"
                             onClick={handleExportExcel}
@@ -555,16 +668,41 @@ export default function SubjectReportDetailPage() {
                                         </div>
                                     </div>
 
-                                    <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pl-11 sm:pl-0">
-                                        <span className="text-xs font-medium text-neutral-600">
-                                            {st.kategori_mapping === 'fast'
-                                                ? 'Melampaui Target'
-                                                : st.kategori_mapping === 'middle'
-                                                ? 'Sesuai Target'
-                                                : st.kategori_mapping === 'slow'
-                                                ? 'Perlu Pendampingan'
-                                                : '-'}
-                                        </span>
+                                    <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 sm:gap-3 shrink-0 pl-11 sm:pl-0">
+                                        <div className="text-left sm:text-right space-y-1">
+                                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-neutral-200 bg-white text-[11px] font-bold text-neutral-900">
+                                                <span
+                                                    className={clsx(
+                                                        'w-1.5 h-1.5 rounded-full shrink-0',
+                                                        st.kategori_mapping === 'fast'
+                                                            ? 'bg-emerald-500'
+                                                            : st.kategori_mapping === 'middle'
+                                                            ? 'bg-blue-500'
+                                                            : st.kategori_mapping === 'slow'
+                                                            ? 'bg-[#D6001C]'
+                                                            : 'bg-neutral-400'
+                                                    )}
+                                                />
+                                                <span>{formatMappingCategoryLabel(st.kategori_mapping)}</span>
+                                            </span>
+                                            {st.assessment_summary && st.assessment_summary.combined.mode !== 'unassessed' && (
+                                                <div className="flex flex-wrap sm:justify-end items-center gap-x-2 gap-y-0.5 text-[11px] text-neutral-500">
+                                                    <span>
+                                                        Guru Internal:{' '}
+                                                        <strong className="font-semibold text-neutral-700">
+                                                            {formatMappingCategoryLabel(st.assessment_summary.internal.category)}
+                                                        </strong>
+                                                    </span>
+                                                    <span className="text-neutral-300">•</span>
+                                                    <span>
+                                                        Mentor Industri:{' '}
+                                                        <strong className="font-semibold text-neutral-700">
+                                                            {formatMappingCategoryLabel(st.assessment_summary.industry.category)}
+                                                        </strong>
+                                                    </span>
+                                                </div>
+                                            )}
+                                        </div>
 
                                         <span className={clsx(
                                             "font-mono text-xs font-semibold px-2 py-0.5 rounded border",

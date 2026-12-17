@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Material } from '@/types';
 import { getStorageUrl } from '@/services/apiClient';
+import { useDemoSchedule } from '@/hooks/useDemoSchedule';
 
 export interface MaterialSessionSlot {
     num: number;
@@ -173,6 +174,13 @@ function MaterialItemContent({
     return (
         <div className="flex items-center justify-between gap-2.5 sm:gap-3.5 py-0.5">
             <Link href={`/materials/${mat.id}`} className="min-w-0 flex-1 group space-y-1">
+                {showSubject && mat.subject && (
+                    <div>
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md border border-neutral-300 bg-white text-[11px] font-bold text-neutral-800">
+                            {mat.subject}
+                        </span>
+                    </div>
+                )}
                 <div className="flex items-baseline justify-between gap-2">
                     <p className="text-base sm:text-[17px] font-bold text-neutral-900 group-hover:text-[#D6001C] transition-colors leading-snug line-clamp-2 sm:truncate">
                         {mat.title}
@@ -199,12 +207,6 @@ function MaterialItemContent({
                     )}
                     <span className="hidden sm:inline">{isIndustry ? 'Kamis' : 'Rabu'} ·</span>
                     <span className="truncate max-w-[180px] sm:max-w-none">{mat.teacherName || 'Pengajar DTP'}</span>
-                    {showSubject && mat.subject && (
-                        <>
-                            <span className="text-neutral-300">·</span>
-                            <span>{mat.subject}</span>
-                        </>
-                    )}
                     {typeLabel && (
                         <>
                             <span className="text-neutral-300">·</span>
@@ -299,7 +301,7 @@ export function MaterialTimelineView({
     onOpenDelete,
 }: MaterialTimelineViewProps) {
     const canManage = isAdmin || isTeacher;
-    const todayIso = new Date().toLocaleDateString('sv-SE');
+    const { effectiveDateIso: todayIso } = useDemoSchedule();
     const subjectPreset = selectedFilterSubject !== 'all' ? selectedFilterSubject : undefined;
 
     if (isLoading) {

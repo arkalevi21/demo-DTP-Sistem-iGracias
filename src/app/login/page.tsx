@@ -140,10 +140,10 @@ function LoginFormContent() {
 
                 <div className="pointer-events-none absolute inset-0 overflow-hidden">
                     <Image
-                        src="/orang-prestasi.png"
+                        src="/orang-prestasi.webp"
                         alt="Siswa Berprestasi Digital Talent Program SMK Telkom Sidoarjo"
-                        width={1712}
-                        height={1748}
+                        width={960}
+                        height={980}
                         priority
                         quality={90}
                         sizes="(min-width: 1280px) 600px, 480px"

@@ -869,18 +869,6 @@ export default function MaterialsPage() {
                 onClose={() => setDeleteModal({ isOpen: false, id: null, title: '' })}
                 onConfirm={handleDelete}
             />
-
-            {isTeacher && !isDrawerOpen && (
-                <button
-                    type="button"
-                    onClick={() => handleOpenAdd()}
-                    aria-label="Tambah Materi Baru"
-                    className="md:hidden fixed bottom-22 right-4 z-30 flex items-center gap-2 h-12 px-4.5 rounded-full bg-[#D6001C] hover:bg-[#B50018] active:scale-95 text-white shadow-xl shadow-red-600/25 transition-all cursor-pointer font-bold text-[13px]"
-                >
-                    <Plus className="h-4.5 w-4.5 stroke-[2.5]" />
-                    <span>Tambah Materi</span>
-                </button>
-            )}
         </div>
     );
 }

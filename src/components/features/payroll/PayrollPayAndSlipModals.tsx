@@ -421,17 +421,7 @@ export function PayrollSlipModal({
                         </button>
                         <button
                             type="button"
-                            onClick={() => {
-                                void (async () => {
-                                    const { default: confetti } = await import('canvas-confetti');
-                                    confetti({
-                                        particleCount: 50,
-                                        spread: 50,
-                                        origin: { y: 0.7 },
-                                    });
-                                })();
-                                window.print();
-                            }}
+                            onClick={() => window.print()}
                             className="flex-1 h-10 sm:h-9 bg-neutral-900 text-white font-semibold rounded-xl text-xs hover:bg-neutral-800 flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
                         >
                             <Printer className="h-3.5 w-3.5" />

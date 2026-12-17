@@ -1,12 +1,17 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import clsx from 'clsx';
-import { AlertCircle, ArrowUpRight, Loader2, Save, Search, Trophy } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, BookOpen, ExternalLink, Eye, Loader2, Save, Search, Trophy, X } from 'lucide-react';
 import { SiswaSesiItem } from '@/services/sesiBelajarService';
+import type { LogbookEntryDTO } from '@/services/logbookService';
+import { getStorageUrl } from '@/services/apiClient';
+import type { StudentAssessmentSummary } from '@/types';
+import { formatMappingCategoryLabel } from '@/utils/assessmentAccumulation';
 import { getSafeAvatarUrl } from '@/utils/imageHelper';
+import { parseStructuredReflection } from '@/components/features/logbook/types';
 
 interface MappingCategoryResult {
     key: string;
@@ -46,6 +51,8 @@ interface JurnalAsesmenTabProps {
     clearRowError: (sid: string) => void;
     savedHistoryUrl: string | null;
     isSavingAsesmen: boolean;
+    studentSummariesById?: Record<string, StudentAssessmentSummary>;
+    logbooksByStudent?: Record<string, LogbookEntryDTO[]>;
     computeMappingCategory: (sid: string) => MappingCategoryResult;
     onSaveAsesmen: () => void;
 }
@@ -75,9 +82,17 @@ export function JurnalAsesmenTab({
     clearRowError,
     savedHistoryUrl,
     isSavingAsesmen,
+    studentSummariesById = {},
+    logbooksByStudent = {},
     computeMappingCategory,
     onSaveAsesmen,
 }: JurnalAsesmenTabProps) {
+    const [previewStudentLogbooks, setPreviewStudentLogbooks] = useState<{
+        studentId: string;
+        studentName: string;
+        entries: LogbookEntryDTO[];
+    } | null>(null);
+
     return (
         <div className="space-y-4">
             <div className="bg-white rounded-xl border border-neutral-200/90 shadow-2xs p-4 sm:p-5 space-y-4">
@@ -261,12 +276,34 @@ export function JurnalAsesmenTab({
                                                     />
                                                 </div>
                                                 <div className="min-w-0">
-                                                    <p className="font-bold text-neutral-900 truncate">
-                                                        {s.name || s.nama_lengkap}
-                                                    </p>
+                                                    <div className="flex items-center gap-1.5">
+                                                        <p className="font-bold text-neutral-900 truncate">
+                                                            {s.name || s.nama_lengkap}
+                                                        </p>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setPreviewStudentLogbooks({
+                                                                    studentId: sid,
+                                                                    studentName: s.name || s.nama_lengkap || 'Siswa DTP',
+                                                                    entries: logbooksByStudent[sid] || [],
+                                                                })
+                                                            }
+                                                            title="Lihat logbook siswa"
+                                                            aria-label={`Lihat logbook ${s.name || s.nama_lengkap || 'siswa'}`}
+                                                            className="p-1 rounded-md text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100 transition-colors shrink-0 cursor-pointer"
+                                                        >
+                                                            <Eye className="w-3.5 h-3.5" />
+                                                        </button>
+                                                    </div>
                                                     <p className="text-[11px] text-neutral-500 font-mono truncate">
                                                         {s.identifier || s.username || '-'} • {s.class || s.kelas || 'XI DTP'}
                                                     </p>
+                                                    {studentSummariesById[sid] && studentSummariesById[sid].combined.mode !== 'unassessed' && (
+                                                        <p className="text-[10px] text-neutral-500 truncate mt-0.5">
+                                                            Internal: {formatMappingCategoryLabel(studentSummariesById[sid].internal.category)} • Industri: {formatMappingCategoryLabel(studentSummariesById[sid].industry.category)} • Akhir: <strong className="text-neutral-700">{formatMappingCategoryLabel(studentSummariesById[sid].combined.category)}</strong>
+                                                        </p>
+                                                    )}
                                                 </div>
                                             </div>
                                         </td>
@@ -436,12 +473,34 @@ export function JurnalAsesmenTab({
                                             />
                                         </div>
                                         <div className="min-w-0">
-                                            <p className="font-bold text-[13px] text-neutral-900 truncate">
-                                                {s.name || s.nama_lengkap}
-                                            </p>
+                                            <div className="flex items-center gap-1.5">
+                                                <p className="font-bold text-[13px] text-neutral-900 truncate">
+                                                    {s.name || s.nama_lengkap}
+                                                </p>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setPreviewStudentLogbooks({
+                                                            studentId: sid,
+                                                            studentName: s.name || s.nama_lengkap || 'Siswa DTP',
+                                                            entries: logbooksByStudent[sid] || [],
+                                                        })
+                                                    }
+                                                    title="Lihat logbook siswa"
+                                                    aria-label={`Lihat logbook ${s.name || s.nama_lengkap || 'siswa'}`}
+                                                    className="p-1 rounded-md text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100 transition-colors shrink-0 cursor-pointer"
+                                                >
+                                                    <Eye className="w-3.5 h-3.5" />
+                                                </button>
+                                            </div>
                                             <p className="text-xs text-neutral-500 font-mono">
                                                 {s.identifier || s.username || '-'}
                                             </p>
+                                            {studentSummariesById[sid] && studentSummariesById[sid].combined.mode !== 'unassessed' && (
+                                                <p className="text-[11px] text-neutral-500 mt-0.5">
+                                                    Internal: {formatMappingCategoryLabel(studentSummariesById[sid].internal.category)} • Industri: {formatMappingCategoryLabel(studentSummariesById[sid].industry.category)} • Akhir: <strong className="text-neutral-700">{formatMappingCategoryLabel(studentSummariesById[sid].combined.category)}</strong>
+                                                </p>
+                                            )}
                                         </div>
                                     </div>
 
@@ -569,6 +628,123 @@ export function JurnalAsesmenTab({
                     </button>
                 </div>
             </div>
+
+            {previewStudentLogbooks && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+                    role="dialog"
+                    aria-modal="true"
+                    onClick={() => setPreviewStudentLogbooks(null)}
+                >
+                    <div
+                        className="w-full max-w-lg rounded-2xl bg-white border border-neutral-200 shadow-2xl overflow-hidden"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-neutral-100">
+                            <div className="min-w-0">
+                                <p className="text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-400">
+                                    Riwayat Logbook Siswa
+                                </p>
+                                <h3 className="text-sm font-bold text-neutral-900 truncate">
+                                    {previewStudentLogbooks.studentName}
+                                </h3>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                                <Link
+                                    href={`/students/${previewStudentLogbooks.studentId}`}
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-700 hover:text-[#D6001C] px-2.5 py-1.5 rounded-lg border border-neutral-200 hover:border-neutral-300"
+                                >
+                                    <span>Profil Siswa</span>
+                                    <ArrowUpRight className="w-3 h-3" />
+                                </Link>
+                                <button
+                                    type="button"
+                                    onClick={() => setPreviewStudentLogbooks(null)}
+                                    className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-800 hover:bg-neutral-100 cursor-pointer"
+                                    aria-label="Tutup logbook"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="p-5 space-y-3 text-xs text-neutral-800 max-h-[65vh] overflow-y-auto">
+                            {previewStudentLogbooks.entries.length === 0 ? (
+                                <div className="py-8 text-center space-y-1.5 text-neutral-500">
+                                    <BookOpen className="w-6 h-6 mx-auto text-neutral-300" />
+                                    <p className="font-semibold text-neutral-700">Belum ada catatan logbook</p>
+                                    <p className="text-[11px]">Siswa ini belum mengirim laporan logbook.</p>
+                                </div>
+                            ) : (
+                                previewStudentLogbooks.entries.map((entry, idx) => {
+                                    const { capaian, kendala, solusi, refleksi } = parseStructuredReflection(
+                                        entry.ringkasan_aktivitas || entry.kegiatan
+                                    );
+                                    const lbDate = (entry.tanggal_kegiatan || entry.tanggal || '').split('T')[0];
+                                    const rawProof = entry.link_bukti_karya || '';
+                                    const proofUrl = rawProof ? getStorageUrl(rawProof) : '';
+                                    const rawStatus = (entry.status_capaian || '').toLowerCase();
+                                    const statusLabel = rawStatus.includes('merah')
+                                        ? 'Kendala Berat'
+                                        : rawStatus.includes('kuning')
+                                        ? 'Butuh Bimbingan'
+                                        : 'Tuntas Mandiri';
+                                    const dotColor = rawStatus.includes('merah')
+                                        ? 'bg-[#D6001C]'
+                                        : rawStatus.includes('kuning')
+                                        ? 'bg-amber-500'
+                                        : 'bg-emerald-600';
+
+                                    return (
+                                        <div
+                                            key={String(entry.id_logbook || entry.id || idx)}
+                                            className="p-3.5 rounded-xl border border-neutral-200/80 bg-neutral-50/40 space-y-2"
+                                        >
+                                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                                                <span className="font-mono font-bold text-[11px] text-neutral-700">
+                                                    {lbDate || '-'}
+                                                </span>
+                                                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-neutral-200 bg-white text-[10px] font-semibold text-neutral-800">
+                                                    <span className={clsx('w-1.5 h-1.5 rounded-full', dotColor)} />
+                                                    {statusLabel}
+                                                </span>
+                                            </div>
+                                            {entry.materi_judul && (
+                                                <p className="text-[11px] font-semibold text-neutral-700">
+                                                    Materi: {entry.materi_judul}
+                                                </p>
+                                            )}
+                                            <p className="whitespace-pre-line leading-relaxed text-neutral-900">
+                                                {capaian || '-'}
+                                            </p>
+                                            {(kendala || solusi || refleksi) && (
+                                                <div className="pt-1.5 border-t border-neutral-200/70 space-y-1 text-[11px] text-neutral-600">
+                                                    {kendala && <p><strong className="text-neutral-700">Kendala:</strong> {kendala}</p>}
+                                                    {solusi && <p><strong className="text-neutral-700">Solusi:</strong> {solusi}</p>}
+                                                    {refleksi && <p><strong className="text-neutral-700">Refleksi:</strong> {refleksi}</p>}
+                                                </div>
+                                            )}
+                                            {proofUrl && (
+                                                <div className="pt-1">
+                                                    <a
+                                                        href={proofUrl}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="inline-flex items-center gap-1 font-semibold text-[#D6001C] hover:underline text-[11px]"
+                                                    >
+                                                        <ExternalLink className="w-3 h-3" />
+                                                        <span>Buka Bukti Karya</span>
+                                                    </a>
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                })
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

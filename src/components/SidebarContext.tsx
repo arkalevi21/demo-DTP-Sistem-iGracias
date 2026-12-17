@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useSyncExternalStore } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useState, useSyncExternalStore } from 'react';
 import { usePathname } from 'next/navigation';
 import { authStorage } from '@/services/apiClient';
 import { toFrontendRole } from '@/types/api';
@@ -55,7 +55,7 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 
     const isOpen = openForPath === pathname;
 
-    const setUserRole = (role: UserRole) => {
+    const setUserRole = useCallback((role: UserRole) => {
         if (typeof window !== 'undefined') {
             localStorage.removeItem('dtp_user_role');
             sessionStorage.removeItem('dtp_user_role');
@@ -66,13 +66,18 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
             }
             window.dispatchEvent(new Event(ROLE_CHANGE_EVENT));
         }
-    };
+    }, []);
 
-    const toggleSidebar = () => setOpenForPath((prev) => (prev === pathname ? null : pathname));
-    const closeSidebar = () => setOpenForPath(null);
+    const toggleSidebar = useCallback(() => setOpenForPath((prev) => (prev === pathname ? null : pathname)), [pathname]);
+    const closeSidebar = useCallback(() => setOpenForPath(null), []);
+
+    const contextValue = useMemo(
+        () => ({ isOpen, toggleSidebar, closeSidebar, userRole, setUserRole }),
+        [isOpen, toggleSidebar, closeSidebar, userRole, setUserRole]
+    );
 
     return (
-        <SidebarContext.Provider value={{ isOpen, toggleSidebar, closeSidebar, userRole, setUserRole }}>
+        <SidebarContext.Provider value={contextValue}>
             {children}
         </SidebarContext.Provider>
     );

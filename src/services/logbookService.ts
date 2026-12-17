@@ -1,11 +1,40 @@
 import { apiClient, authStorage } from './apiClient';
-import { extractArray, extractRecord, optStr, RawRecord, str } from '@/utils/apiHelpers';
+import { asRecord, extractArray, extractRecord, optStr, RawRecord, str } from '@/utils/apiHelpers';
+
+export interface LogbookSessionStatusDTO {
+    is_open: boolean;
+    reason_code: 'OPEN' | 'WINDOW_EXPIRED' | 'NO_SESSION';
+    window_hours: number;
+    session_date: string | null;
+    started_at: string | null;
+    deadline_at: string | null;
+    remaining_seconds: number;
+    open_dates: string[];
+    sesi: {
+        id_sesi: string;
+        status_sesi: string;
+        waktu_mulai: string;
+        waktu_selesai?: string | null;
+        materi_id?: string | null;
+        materi?: {
+            id_materi?: string;
+            judul_materi?: string;
+            tanggal_sesi?: string;
+        } | null;
+        pengajar?: {
+            id_user?: string;
+            nama_lengkap?: string;
+            role?: string;
+        } | null;
+    } | null;
+}
 
 export interface LogbookEntryDTO {
     id: number | string;
     id_logbook?: string;
     siswa_id?: string;
     materi_id?: string;
+    materi_judul?: string;
     tanggal: string;
     tanggal_kegiatan?: string;
     kegiatan: string;
@@ -19,17 +48,20 @@ export interface LogbookEntryDTO {
     link_bukti_karya?: string | null;
     catatan_mentor?: string;
     created_at?: string;
+    updated_at?: string;
 }
 
 function mapLogbookItem(item: RawRecord): LogbookEntryDTO {
     const idStr = str(item.id_logbook ?? item.id);
     const tanggal = optStr(item.tanggal_kegiatan) || optStr(item.tanggal) || '';
     const kegiatan = optStr(item.ringkasan_aktivitas) || optStr(item.kegiatan) || '';
+    const nestedMateri = asRecord(item.materi);
     return {
         id: idStr,
         id_logbook: idStr,
         siswa_id: optStr(item.siswa_id),
-        materi_id: optStr(item.materi_id),
+        materi_id: optStr(item.materi_id) || optStr(nestedMateri.id_materi),
+        materi_judul: optStr(nestedMateri.judul_materi) || optStr(item.materi_judul),
         tanggal,
         tanggal_kegiatan: tanggal,
         kegiatan,
@@ -41,6 +73,7 @@ function mapLogbookItem(item: RawRecord): LogbookEntryDTO {
         status_verifikasi: optStr(item.status_capaian) || optStr(item.status_verifikasi) || 'menunggu',
         link_bukti_karya: optStr(item.link_bukti_karya) || optStr(item.link) || '',
         created_at: optStr(item.created_at),
+        updated_at: optStr(item.updated_at),
     };
 }
 
@@ -52,6 +85,72 @@ function normalizeStatusCapaian(raw?: string): 'hijau' | 'kuning' | 'merah' {
 }
 
 export const logbookService = {
+    async getSessionStatus(): Promise<LogbookSessionStatusDTO> {
+        const emptyStatus: LogbookSessionStatusDTO = {
+            is_open: false,
+            reason_code: 'NO_SESSION',
+            window_hours: 24,
+            session_date: null,
+            started_at: null,
+            deadline_at: null,
+            remaining_seconds: 0,
+            open_dates: [],
+            sesi: null,
+        };
+        if (process.env.NEXT_PUBLIC_API_URL) {
+            try {
+                const res = await apiClient.get<unknown>('/logbook/status-sesi');
+                const data = extractRecord(res);
+                if (data) {
+                    const sesiRec = asRecord(data.sesi);
+                    const hasSesi = Object.keys(sesiRec).length > 0;
+                    const pengajarRec = asRecord(sesiRec.pengajar);
+                    const materiRec = asRecord(sesiRec.materi);
+                    return {
+                        is_open: Boolean(data.is_open),
+                        reason_code:
+                            data.reason_code === 'OPEN' || data.reason_code === 'WINDOW_EXPIRED'
+                                ? data.reason_code
+                                : 'NO_SESSION',
+                        window_hours: typeof data.window_hours === 'number' ? data.window_hours : 24,
+                        session_date: optStr(data.session_date) || null,
+                        started_at: optStr(data.started_at) || null,
+                        deadline_at: optStr(data.deadline_at) || null,
+                        remaining_seconds: typeof data.remaining_seconds === 'number' ? data.remaining_seconds : 0,
+                        open_dates: Array.isArray(data.open_dates)
+                            ? data.open_dates.filter((d): d is string => typeof d === 'string')
+                            : [],
+                        sesi: hasSesi
+                            ? {
+                                  id_sesi: str(sesiRec.id_sesi),
+                                  status_sesi: optStr(sesiRec.status_sesi) || 'aktif',
+                                  waktu_mulai: optStr(sesiRec.waktu_mulai) || '',
+                                  waktu_selesai: optStr(sesiRec.waktu_selesai) || null,
+                                  materi_id: optStr(sesiRec.materi_id) || null,
+                                  materi: Object.keys(materiRec).length > 0
+                                      ? {
+                                            id_materi: optStr(materiRec.id_materi),
+                                            judul_materi: optStr(materiRec.judul_materi),
+                                            tanggal_sesi: optStr(materiRec.tanggal_sesi),
+                                        }
+                                      : null,
+                                  pengajar: Object.keys(pengajarRec).length > 0
+                                      ? {
+                                            id_user: optStr(pengajarRec.id_user),
+                                            nama_lengkap: optStr(pengajarRec.nama_lengkap),
+                                            role: optStr(pengajarRec.role),
+                                        }
+                                      : null,
+                              }
+                            : null,
+                    };
+                }
+            } catch {
+            }
+        }
+        return emptyStatus;
+    },
+
     async getAll(): Promise<LogbookEntryDTO[]> {
         if (process.env.NEXT_PUBLIC_API_URL) {
             const role = String(authStorage.getUser()?.role || '').toLowerCase();
@@ -139,6 +238,7 @@ export const logbookService = {
             refleksi: payloadData.refleksi ?? undefined,
             status_verifikasi: 'menunggu',
             created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
         };
     },
 
@@ -199,7 +299,7 @@ export const logbookService = {
             tanggal: payloadData.tanggal_kegiatan,
             kegiatan: payloadData.ringkasan_aktivitas,
             status_verifikasi: 'menunggu',
-            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
         };
     }
 };

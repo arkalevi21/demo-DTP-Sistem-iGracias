@@ -337,6 +337,56 @@ export const userService = {
         saveLocalUsers(updatedList);
     },
 
+    async bulkAssignBidang(
+        bidangId: string,
+        assignIds: string[],
+        unassignIds: string[]
+    ): Promise<{ assigned: string[]; unassigned: string[]; failedCount: number }> {
+        if (assignIds.length === 0 && unassignIds.length === 0) {
+            return { assigned: [], unassigned: [], failedCount: 0 };
+        }
+
+        if (process.env.NEXT_PUBLIC_API_URL) {
+            try {
+                await apiFetch('/users/bulk-bidang', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        bidang_id: bidangId,
+                        assign_ids: assignIds,
+                        unassign_ids: unassignIds,
+                    }),
+                });
+                return { assigned: assignIds, unassigned: unassignIds, failedCount: 0 };
+            } catch (err) {
+                const status = (err as { status?: number })?.status;
+                if (status !== 404 && status !== 405) {
+                    throw err;
+                }
+            }
+        }
+
+        const assigned: string[] = [];
+        const unassigned: string[] = [];
+        let failedCount = 0;
+        for (const sid of assignIds) {
+            try {
+                await userService.update(sid, { bidang_id: bidangId });
+                assigned.push(sid);
+            } catch {
+                failedCount++;
+            }
+        }
+        for (const sid of unassignIds) {
+            try {
+                await userService.update(sid, { bidang_id: null });
+                unassigned.push(sid);
+            } catch {
+                failedCount++;
+            }
+        }
+        return { assigned, unassigned, failedCount };
+    },
+
     async importCsv(csvContent: string): Promise<BulkImportResult> {
         const localData = getLocalUsers();
 
