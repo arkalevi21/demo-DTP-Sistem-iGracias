@@ -126,7 +126,7 @@ export default function UserManagementPage() {
         bidang_id: '',
         class: '',
         angkatan: '',
-        tarif_per_sesi: 0,
+        tarif_per_sesi: '',
         mitra: '',
         bank: '',
         no_rekening: '',
@@ -365,7 +365,7 @@ export default function UserManagementPage() {
             bidang_id: validBidangId,
             class: user.class || user.kelas || '',
             angkatan: user.angkatan || '',
-            tarif_per_sesi: user.tarif_per_sesi ?? 0,
+            tarif_per_sesi: user.tarif_per_sesi ? Number(user.tarif_per_sesi) : '',
             mitra: user.mitra || '',
             bank: user.bank || '',
             no_rekening: user.no_rekening || '',
@@ -400,7 +400,7 @@ export default function UserManagementPage() {
             bidang_id: validBidangId,
             class: activeUser.class || activeUser.kelas || '',
             angkatan: activeUser.angkatan || '',
-            tarif_per_sesi: activeUser.tarif_per_sesi ?? 0,
+            tarif_per_sesi: activeUser.tarif_per_sesi ? Number(activeUser.tarif_per_sesi) : '',
             mitra: activeUser.mitra || '',
             bank: activeUser.bank || '',
             no_rekening: activeUser.no_rekening || '',
@@ -431,7 +431,7 @@ export default function UserManagementPage() {
             bidang_id: subjects[0]?.id || '',
             class: '',
             angkatan: String(new Date().getFullYear()),
-            tarif_per_sesi: 0,
+            tarif_per_sesi: '',
             mitra: '',
             bank: '',
             no_rekening: '',
@@ -452,7 +452,7 @@ export default function UserManagementPage() {
             role: chosenRole,
             class: chosenRole === 'student' ? prev.class : '',
             bidang_id: chosenRole === 'student' ? (prev.bidang_id || subjects[0]?.id || '') : prev.bidang_id,
-            tarif_per_sesi: chosenRole === 'industry_mentor' ? (prev.tarif_per_sesi ?? 0) : prev.tarif_per_sesi,
+            tarif_per_sesi: chosenRole === 'industry_mentor' ? prev.tarif_per_sesi : '',
             mitra: chosenRole === 'industry_mentor' ? prev.mitra : '',
             bank: chosenRole === 'industry_mentor' ? prev.bank : '',
             no_rekening: chosenRole === 'industry_mentor' ? prev.no_rekening : '',
@@ -529,9 +529,8 @@ export default function UserManagementPage() {
                 showToast(err, 'error');
                 return;
             }
-            const parsedTarif = Number(formData.tarif_per_sesi);
-            if (!Number.isFinite(parsedTarif) || parsedTarif <= 0) {
-                const err = 'Tarif honor per sesi harus berupa angka lebih dari Rp 0';
+            if (formData.tarif_per_sesi === '' || !Number.isFinite(Number(formData.tarif_per_sesi)) || Number(formData.tarif_per_sesi) <= 0) {
+                const err = 'Tarif honor per sesi wajib diisi lebih dari Rp 0';
                 setFormError(err);
                 showToast(err, 'error');
                 return;

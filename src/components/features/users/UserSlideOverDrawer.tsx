@@ -479,7 +479,7 @@ export function UserSlideOverDrawer({
                                                     role: newRole,
                                                     class: newRole === 'student' ? prev.class : prev.class,
                                                     bidang_id: newRole === 'student' ? (prev.bidang_id || subjects[0]?.id || '') : prev.bidang_id,
-                                                    tarif_per_sesi: newRole === 'industry_mentor' ? (prev.tarif_per_sesi ?? 0) : prev.tarif_per_sesi,
+                                                    tarif_per_sesi: newRole === 'industry_mentor' ? prev.tarif_per_sesi : '',
                                                 }));
                                                 setFormError(null);
                                             }}
@@ -551,18 +551,33 @@ export function UserSlideOverDrawer({
 
                                                 <div>
                                                     <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                                                        Tarif Honor per Sesi (Rp) <span className="text-[#D6001C]">*</span>
+                                                        Tarif Honor per Sesi <span className="text-[#D6001C]">*</span>
                                                     </label>
                                                     <div className="relative">
-                                                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-neutral-400">Rp</span>
+                                                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-neutral-500">
+                                                            Rp
+                                                        </span>
                                                         <input
-                                                            type="number"
-                                                            min={0}
-                                                            placeholder="0"
-                                                            value={formData.tarif_per_sesi}
-                                                            onChange={(e) => setFormData({ ...formData, tarif_per_sesi: Number(e.target.value) })}
-                                                            className="w-full h-9 pl-9 pr-3 rounded-xl border border-neutral-200 bg-white text-xs font-semibold text-neutral-900 focus:border-[#D6001C] focus:outline-none font-mono"
+                                                            type="text"
+                                                            inputMode="numeric"
+                                                            placeholder="Contoh: 150.000"
+                                                            value={
+                                                                formData.tarif_per_sesi === ''
+                                                                    ? ''
+                                                                    : Number(formData.tarif_per_sesi).toLocaleString('id-ID')
+                                                            }
+                                                            onChange={(e) => {
+                                                                const digits = e.target.value.replace(/\D/g, '');
+                                                                setFormData({
+                                                                    ...formData,
+                                                                    tarif_per_sesi: digits === '' ? '' : Number(digits),
+                                                                });
+                                                            }}
+                                                            className="w-full h-9.5 pl-9 pr-14 rounded-xl border border-neutral-200 bg-white text-xs sm:text-sm font-semibold text-neutral-900 placeholder:font-normal placeholder:text-neutral-400 focus:border-[#D6001C] focus:outline-none font-mono transition-colors"
                                                         />
+                                                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-medium text-neutral-400 pointer-events-none">
+                                                            / sesi
+                                                        </span>
                                                     </div>
                                                 </div>
                                             </>

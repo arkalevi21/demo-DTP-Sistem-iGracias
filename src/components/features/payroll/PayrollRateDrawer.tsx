@@ -102,23 +102,22 @@ export function PayrollRateDrawer({
                                             Rp
                                         </span>
                                         <input
-                                            type="number"
-                                            value={
-                                                (mentorRates[mentor.id] ??
-                                                    Number(mentor.tarif_per_sesi ?? 0)) ||
-                                                ''
-                                            }
-                                            onChange={(e) =>
-                                                onRateChange(
-                                                    mentor.id,
-                                                    e.target.value === '' ? 0 : Math.max(0, Number(e.target.value))
-                                                )
-                                            }
-                                            placeholder="0"
-                                            step="10000"
-                                            min="0"
-                                            className="w-full h-8.5 pl-9 pr-3 rounded-lg border border-neutral-300 bg-white text-xs font-mono font-semibold text-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900 focus:border-neutral-900"
+                                            type="text"
+                                            inputMode="numeric"
+                                            value={(() => {
+                                                const currentVal = mentorRates[mentor.id] ?? Number(mentor.tarif_per_sesi ?? 0);
+                                                return currentVal > 0 ? currentVal.toLocaleString('id-ID') : '';
+                                            })()}
+                                            onChange={(e) => {
+                                                const digits = e.target.value.replace(/\D/g, '');
+                                                onRateChange(mentor.id, digits === '' ? 0 : Number(digits));
+                                            }}
+                                            placeholder="150.000"
+                                            className="w-full h-8.5 pl-9 pr-12 rounded-lg border border-neutral-300 bg-white text-xs font-mono font-semibold text-neutral-900 placeholder:font-normal placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-neutral-900 focus:border-neutral-900"
                                         />
+                                        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-medium text-neutral-400 pointer-events-none">
+                                            / sesi
+                                        </span>
                                     </div>
                                     <button
                                         type="button"

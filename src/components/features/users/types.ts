@@ -10,7 +10,7 @@ export interface UserFormData {
     bidang_id: string;
     class: string;
     angkatan: string;
-    tarif_per_sesi: number;
+    tarif_per_sesi: number | '';
     mitra: string;
     bank: string;
     no_rekening: string;
