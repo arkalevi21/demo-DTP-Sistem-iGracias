@@ -1748,6 +1748,9 @@ export default function PlannerPage() {
                                                 </li>
                                             )}
                                         </ul>
+                                        <p className="text-[11px] font-semibold text-[#D6001C] pt-1">
+                                            Pindahkan pengguna atau hapus materi terhubung terlebih dahulu sebelum menghapus bidang ini.
+                                        </p>
                                     </div>
                                 )}
                         </div>
@@ -1763,7 +1766,15 @@ export default function PlannerPage() {
                             </button>
                             <button
                                 type="button"
-                                disabled={isDeleting}
+                                disabled={
+                                    isDeleting ||
+                                    Boolean(
+                                        deleteModal.linkedCounts &&
+                                            (deleteModal.linkedCounts.students > 0 ||
+                                                deleteModal.linkedCounts.mentors > 0 ||
+                                                deleteModal.linkedCounts.materials > 0)
+                                    )
+                                }
                                 onClick={handleConfirmDelete}
                                 className="inline-flex items-center gap-1.5 h-9 px-4 rounded-xl text-xs font-bold text-white bg-[#D6001C] hover:bg-[#A30015] active:scale-[0.98] transition-all cursor-pointer shadow-2xs disabled:opacity-50"
                             >
