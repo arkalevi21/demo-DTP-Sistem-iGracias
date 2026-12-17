@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { createPortal } from 'react-dom';
 import {
     Plus,
     X,
@@ -199,7 +200,7 @@ export default function PlannerPage() {
 
     const toggleMentorId = (id: string, group: 'internal' | 'industry') => {
         const setter = group === 'internal' ? setFormInternalMentorIds : setFormIndustryMentorIds;
-        setter((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+        setter((prev) => (prev.includes(id) ? [] : [id]));
     };
 
     const toggleStudentId = (studentId: string) => {
@@ -1183,7 +1184,7 @@ export default function PlannerPage() {
                 )}
             </div>
 
-            {drawerState.isOpen && (
+            {drawerState.isOpen && createPortal(
                 <div
                     className="fixed inset-0 z-50 flex items-center sm:items-stretch justify-center sm:justify-end p-3.5 sm:p-0 bg-black/50 backdrop-blur-2xs animate-in fade-in duration-200 overflow-hidden"
                     onClick={handleCloseDrawer}
@@ -1359,7 +1360,10 @@ export default function PlannerPage() {
                                             key: 'internal' as const,
                                             label: 'Guru Internal (Rabu)',
                                             mentors: allMentors.filter(
-                                                (m) => m.type !== 'industry' && !String(m.role).toLowerCase().includes('industri')
+                                                (m) =>
+                                                    m.type !== 'industry' &&
+                                                    !String(m.role).toLowerCase().includes('industri') &&
+                                                    (!m.bidang_id || m.bidang_id === drawerState.subjectId)
                                             ),
                                             selectedIds: formInternalMentorIds,
                                         },
@@ -1367,7 +1371,9 @@ export default function PlannerPage() {
                                             key: 'industry' as const,
                                             label: 'Mentor Industri (Kamis)',
                                             mentors: allMentors.filter(
-                                                (m) => m.type === 'industry' || String(m.role).toLowerCase().includes('industri')
+                                                (m) =>
+                                                    (m.type === 'industry' || String(m.role).toLowerCase().includes('industri')) &&
+                                                    (!m.bidang_id || m.bidang_id === drawerState.subjectId)
                                             ),
                                             selectedIds: formIndustryMentorIds,
                                         },
@@ -1377,7 +1383,7 @@ export default function PlannerPage() {
                                         <div className="flex items-center justify-between text-[11px]">
                                             <span className="font-semibold text-neutral-700">{group.label}</span>
                                             <span className="font-mono text-neutral-400">
-                                                {group.selectedIds.length} dipilih
+                                                {group.selectedIds.length}/1 dipilih
                                             </span>
                                         </div>
 
@@ -1462,6 +1468,7 @@ export default function PlannerPage() {
                                     <div className="max-h-44 overflow-y-auto divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white">
                                         {allStudents
                                             .filter((st) => {
+                                                if (st.bidang_id && st.bidang_id !== drawerState.subjectId) return false;
                                                 const q = studentSearchInDrawer.trim().toLowerCase();
                                                 if (!q) return true;
                                                 return (
@@ -1530,13 +1537,13 @@ export default function PlannerPage() {
                         </div>
                     </div>
                 </div>
-            )}
+            , document.body)}
 
             {profileSubject && (() => {
                 const live = resolveSubjectMetrics(profileSubject);
                 const fillPercent = live.quota > 0 ? Math.min(100, Math.round((live.studentCount / live.quota) * 100)) : 0;
 
-                return (
+                return createPortal(
                     <div
                         className="fixed inset-0 z-50 flex items-center sm:items-stretch justify-center sm:justify-end p-3.5 sm:p-0 bg-black/50 backdrop-blur-2xs animate-in fade-in duration-200 overflow-hidden"
                         onClick={() => setProfileSubjectId(null)}
@@ -1678,10 +1685,10 @@ export default function PlannerPage() {
                             </div>
                         </div>
                     </div>
-                );
+                , document.body);
             })()}
 
-            {deleteModal.isOpen && (
+            {deleteModal.isOpen && createPortal(
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-2xs animate-in fade-in duration-150 cursor-pointer"
                     onClick={() => !isDeleting && handleCancelDelete()}
@@ -1766,9 +1773,9 @@ export default function PlannerPage() {
                         </div>
                     </div>
                 </div>
-            )}
+            , document.body)}
 
-            {isRestoreModalOpen && (
+            {isRestoreModalOpen && createPortal(
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-2xs animate-in fade-in duration-150 cursor-pointer"
                     onClick={() => !isRestoring && setIsRestoreModalOpen(false)}
@@ -1893,7 +1900,7 @@ export default function PlannerPage() {
                         </div>
                     </div>
                 </div>
-            )}
+            , document.body)}
 
             {isAdmin && !drawerState.isOpen && (
                 <button

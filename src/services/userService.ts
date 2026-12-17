@@ -423,6 +423,7 @@ export const userService = {
         subjects: Array<{ id: string; name: string }> = [],
         options?: {
             defaultRole?: 'auto' | 'student' | 'internal_mentor' | 'industry_mentor';
+            selectedRows?: string[][];
         }
     ): Promise<BulkImportResult> {
         const localData = getLocalUsers();
@@ -438,11 +439,20 @@ export const userService = {
             const formData = new FormData();
             formData.append('default_role', defaultRoleParam);
             const lowerName = file.name.toLowerCase();
-            if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) {
-                const { parseSpreadsheetBuffer } = await import('@/utils/excelExport');
+            if (options?.selectedRows && options.selectedRows.length > 1) {
+                const { buildCsvContent } = await import('@/utils/csvExport');
+                const [firstRow, ...restRows] = options.selectedRows;
+                const csvPayload = buildCsvContent(firstRow, restRows, false, false);
+                const csvBlob = new Blob([csvPayload], { type: 'text/csv;charset=utf-8;' });
+                formData.append('file', csvBlob, 'import_users.csv');
+            } else if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) {
+                const { parseSpreadsheetWorkbook } = await import('@/utils/excelExport');
+                const { pickBestSheetIndex } = await import('@/utils/userImportPreview');
                 const { buildCsvContent } = await import('@/utils/csvExport');
                 const buffer = new Uint8Array(await file.arrayBuffer());
-                const rows = await parseSpreadsheetBuffer(buffer);
+                const sheets = await parseSpreadsheetWorkbook(buffer);
+                const bestSheet = sheets[pickBestSheetIndex(sheets)];
+                const rows = bestSheet?.rows ?? [];
                 if (rows.length <= 1) {
                     throw new ApiValidationError(
                         'Berkas Excel kosong atau tidak memiliki baris data.',
@@ -463,6 +473,7 @@ export const userService = {
                 imported_count: number;
                 skipped_count?: number;
                 detected_role?: string;
+                role_counts?: Record<string, number>;
                 auto_created_bidangs?: string[];
                 users: AppUserDTO[];
                 errors?: string[];
@@ -477,6 +488,11 @@ export const userService = {
             const count = Number(dataObj?.imported_count ?? res.data?.imported_count ?? 0);
             const skippedCount = Number(dataObj?.skipped_count ?? res.data?.skipped_count ?? 0);
             const detectedRole = optStr(dataObj?.detected_role ?? res.data?.detected_role);
+            const roleCountsRaw = asRecord(dataObj?.role_counts ?? res.data?.role_counts);
+            const roleCounts: Record<string, number> = {};
+            for (const [k, v] of Object.entries(roleCountsRaw)) {
+                if (typeof v === 'number' && v > 0) roleCounts[k] = v;
+            }
             const autoCreatedBidangs = Array.isArray(dataObj?.auto_created_bidangs)
                 ? (dataObj.auto_created_bidangs as string[])
                 : Array.isArray(res.data?.auto_created_bidangs)
@@ -487,85 +503,111 @@ export const userService = {
                 : Array.isArray(res.data?.errors)
                 ? res.data.errors
                 : [];
-            const users = Array.isArray(dataObj?.users)
-                ? (dataObj.users as AppUserDTO[])
+            const rawUsersList = Array.isArray(dataObj?.users)
+                ? dataObj.users
                 : Array.isArray(res.data?.users)
                 ? res.data.users
                 : [];
+            const users = rawUsersList.map((u) => mapBackendUser(asRecord(u)));
             return {
                 importedCount: count,
                 skippedCount,
                 detectedRole,
+                roleCounts,
                 autoCreatedBidangs,
                 users,
                 errors,
             };
         }
 
-        const { parseSpreadsheetBuffer } = await import('@/utils/excelExport');
-        const buffer = new Uint8Array(await file.arrayBuffer());
-        const rows = await parseSpreadsheetBuffer(buffer);
+        const { parseSpreadsheetWorkbook } = await import('@/utils/excelExport');
+        const { analyzeSpreadsheetRows, pickBestSheetIndex } = await import('@/utils/userImportPreview');
+        let rows = options?.selectedRows;
+        if (!rows) {
+            const buffer = new Uint8Array(await file.arrayBuffer());
+            const sheets = await parseSpreadsheetWorkbook(buffer);
+            rows = sheets[pickBestSheetIndex(sheets)]?.rows ?? [];
+        }
 
         if (rows.length <= 1) {
             throw new ApiValidationError(
-                'Berkas Excel/CSV kosong atau tidak memiliki baris data siswa.',
+                'Berkas Excel/CSV kosong atau tidak memiliki baris data.',
                 { file: ['Berkas tidak memuat baris data valid'] },
                 422,
                 'AF3.6_EMPTY'
             );
         }
 
-        const dataRows = rows.slice(1);
-        const newUsers: AppUserDTO[] = [];
-
-        dataRows.forEach((cols, idx) => {
-            const nama_lengkap = (cols[0] || '').trim();
-            if (!nama_lengkap) return;
-            const username = (cols[1] || '').trim() || `user_${Date.now()}_${idx}`;
-            const email = (cols[2] || '').trim() || `${username}@student.smktelkom-sda.sch.id`;
-            const kelas = (cols[3] || '').trim() || 'XI DTP 1';
-            const rawSubject = (cols[4] || '').trim();
-            const matchedSubject = subjects.find(
-                (s) => s.name.trim().toLowerCase() === rawSubject.toLowerCase()
-            );
-
-            newUsers.push({
-                id: `local-import-${Date.now()}-${idx}`,
-                id_user: `local-import-${Date.now()}-${idx}`,
-                name: nama_lengkap,
-                nama_lengkap,
-                username,
-                identifier: username,
-                email,
-                avatar: '',
-                role: 'student',
-                bidang_id: matchedSubject?.id || null,
-                class: kelas,
-                kelas,
-                subject: matchedSubject?.name || rawSubject || '-',
-                status: 'active',
-                created_at: new Date().toISOString(),
-            });
+        const analysis = analyzeSpreadsheetRows(rows, options?.defaultRole || 'auto', localData);
+        const errors: string[] = [];
+        const skippedRows = analysis.allRows.filter((item) => item.isDuplicate);
+        skippedRows.forEach((item) => {
+            errors.push(`Baris ${item.rowNumber}: ${item.nama} (${item.duplicateReason || 'sudah terdaftar'}).`);
         });
 
-        if (newUsers.length === 0) {
+        const freshRows = analysis.allRows.filter((item) => !item.isDuplicate);
+        const newUsers: AppUserDTO[] = freshRows.map((item, idx) => {
+            const matchedSubject = subjects.find(
+                (s) => s.name.trim().toLowerCase() === item.bidang.trim().toLowerCase()
+            );
+            const mappedRole =
+                item.role === 'pengajar_internal'
+                    ? 'internal_mentor'
+                    : item.role === 'pengajar_industri'
+                    ? 'industry_mentor'
+                    : 'student';
+
+            return {
+                id: `local-import-${Date.now()}-${idx}`,
+                id_user: `local-import-${Date.now()}-${idx}`,
+                name: item.nama,
+                nama_lengkap: item.nama,
+                username: item.username,
+                identifier: item.nomorInduk || item.username,
+                nomor_induk: item.nomorInduk || undefined,
+                email: item.email || `${item.username}@smktelkom-sda.sch.id`,
+                avatar: '',
+                role: mappedRole,
+                bidang_id: matchedSubject?.id || null,
+                class: item.kelas || (mappedRole === 'student' ? 'XI DTP 1' : ''),
+                kelas: item.kelas || undefined,
+                angkatan: item.angkatan || undefined,
+                subject: matchedSubject?.name || item.bidang || '-',
+                status: 'active',
+                created_at: new Date().toISOString(),
+            };
+        });
+
+        if (analysis.totalValidRows === 0) {
             throw new ApiValidationError(
-                'Tidak ditemukan baris siswa dengan kolom Nama Lengkap yang valid.',
+                'Tidak ditemukan baris dengan kolom Nama Lengkap yang valid.',
                 { file: ['Data nama lengkap kosong'] },
                 422,
                 'AF3.6_EMPTY'
             );
         }
 
-        saveLocalUsers([...localData, ...newUsers]);
+        if (newUsers.length > 0) {
+            saveLocalUsers([...localData, ...newUsers]);
+        }
 
         return {
             importedCount: newUsers.length,
+            skippedCount: skippedRows.length,
+            detectedRole: analysis.detectedRole,
+            roleCounts: analysis.roleCounts as Record<string, number>,
             users: newUsers,
+            errors,
         };
     },
 
-    generateCsvTemplate(): string {
+    generateCsvTemplate(role: 'auto' | 'student' | 'internal_mentor' | 'industry_mentor' = 'student'): string {
+        if (role === 'internal_mentor') {
+            return 'NIP,Nama Guru,Bidang DTP,Email\nGURU-DEV-01,"Putri Ayu Zartika, S.Tr.T., M.T.",Software Developer,putri_ayu@smktelkom-sda.sch.id\nGURU-CLD-01,"Novra Edi Pratama, S.ST.",Cloud Engineer,novra_edi@smktelkom-sda.sch.id';
+        }
+        if (role === 'industry_mentor') {
+            return 'No,Bidang DTP,Nama Mentor,Mitra,Nama Bank,No Rekening,Harga\n1,Cloud Engineer,Jose Bagus Ramadhan,Google Cloud Community,BNI,1341694118,400000\n2,Software Developer,Muhamad Iqbal Permana,PT Floo Integra Digital,BCA,4700232536,350000';
+        }
         return 'NOMOR INDUK,KELAS,BIDANG DTP,NAMA\n1445/202.065,XI SIJA 1,Software Developer,Budi Santoso\n1518/1152.067,XI TJAT 2,Artificial Intelligence (AI) Specialist,Siti Rahma';
     },
 };

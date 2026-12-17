@@ -143,6 +143,7 @@ export interface BulkImportResult {
     importedCount: number;
     skippedCount?: number;
     detectedRole?: string;
+    roleCounts?: Record<string, number>;
     autoCreatedBidangs?: string[];
     users: AppUserDTO[];
     errors?: string[];

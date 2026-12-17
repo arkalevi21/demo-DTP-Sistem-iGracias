@@ -84,15 +84,12 @@ export async function downloadExcel(
     return rows.length;
 }
 
-export async function parseSpreadsheetBuffer(data: ArrayBuffer | Uint8Array): Promise<string[][]> {
-    const XLSX = await import('xlsx');
-    const workbook = XLSX.read(data, { type: 'array' });
-    const firstSheetName = workbook.SheetNames[0];
-    if (!firstSheetName) return [];
+export interface SpreadsheetSheetData {
+    name: string;
+    rows: string[][];
+}
 
-    const worksheet = workbook.Sheets[firstSheetName];
-    if (!worksheet) return [];
-
+function sheetToMatrix(XLSX: typeof import('xlsx'), worksheet: import('xlsx').WorkSheet): string[][] {
     const matrix = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
         header: 1,
         defval: '',
@@ -102,4 +99,25 @@ export async function parseSpreadsheetBuffer(data: ArrayBuffer | Uint8Array): Pr
     return matrix
         .map((row) => (Array.isArray(row) ? row.map((cell) => String(cell ?? '').trim()) : []))
         .filter((row) => row.some((cell) => cell.length > 0));
+}
+
+export async function parseSpreadsheetWorkbook(data: ArrayBuffer | Uint8Array): Promise<SpreadsheetSheetData[]> {
+    const XLSX = await import('xlsx');
+    const workbook = XLSX.read(data, { type: 'array' });
+
+    const sheets: SpreadsheetSheetData[] = [];
+    for (const name of workbook.SheetNames) {
+        const worksheet = workbook.Sheets[name];
+        if (!worksheet) continue;
+        const rows = sheetToMatrix(XLSX, worksheet);
+        if (rows.length > 0) {
+            sheets.push({ name, rows });
+        }
+    }
+    return sheets;
+}
+
+export async function parseSpreadsheetBuffer(data: ArrayBuffer | Uint8Array): Promise<string[][]> {
+    const sheets = await parseSpreadsheetWorkbook(data);
+    return sheets[0]?.rows ?? [];
 }

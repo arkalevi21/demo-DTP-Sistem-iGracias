@@ -23,7 +23,12 @@ import {
 import clsx from 'clsx';
 import { getSafeAvatarUrl } from '@/utils/imageHelper';
 import { downloadCsv } from '@/utils/csvExport';
-import { downloadExcel } from '@/utils/excelExport';
+import { downloadExcel, parseSpreadsheetWorkbook, type SpreadsheetSheetData } from '@/utils/excelExport';
+import {
+    analyzeSpreadsheetRows,
+    parseCsvText,
+    pickBestSheetIndex,
+} from '@/utils/userImportPreview';
 import { FormNotice, Toast } from '@/components/ui/Toast';
 import {
     SPREADSHEET_UPLOAD_EXTENSIONS,
@@ -39,7 +44,7 @@ import { ROLE_LABELS, UserFormData } from '@/components/features/users/types';
 import { userService } from '@/services/userService';
 import { subjectService } from '@/services/subjectService';
 import { ApiValidationError } from '@/services/apiClient';
-import { AppUserDTO, UserRole, SubjectDTO } from '@/types/api';
+import { AppUserDTO, BulkImportResult, UserRole, SubjectDTO } from '@/types/api';
 
 export default function UserManagementPage() {
     const [activeMasterTab, setActiveMasterTab] = useState<'users' | 'mapping'>('users');
@@ -154,10 +159,20 @@ export default function UserManagementPage() {
 
     const [isImportModalOpen, setIsImportModalOpen] = useState(false);
     const [importFile, setImportFile] = useState<File | null>(null);
+    const [importSheets, setImportSheets] = useState<SpreadsheetSheetData[]>([]);
+    const [selectedSheetIdx, setSelectedSheetIdx] = useState(0);
     const [importDefaultRole, setImportDefaultRole] = useState<ImportTargetRole>('auto');
     const [isInitializingBidang, setIsInitializingBidang] = useState(false);
     const [isImporting, setIsImporting] = useState(false);
     const [importError, setImportError] = useState<string | null>(null);
+    const [importResult, setImportResult] = useState<BulkImportResult | null>(null);
+    const [copiedCredentials, setCopiedCredentials] = useState(false);
+
+    const importPreview = useMemo(() => {
+        const sheet = importSheets[selectedSheetIdx];
+        if (!sheet) return null;
+        return analyzeSpreadsheetRows(sheet.rows, importDefaultRole, users);
+    }, [importSheets, selectedSheetIdx, importDefaultRole, users]);
 
     const [authError, setAuthError] = useState<{
         status: number;
@@ -699,9 +714,41 @@ export default function UserManagementPage() {
     };
 
     const handleDownloadTemplate = async (format: 'xlsx' | 'csv' = 'xlsx') => {
+        const roleForTemplate = importDefaultRole === 'auto' ? 'student' : importDefaultRole;
+        const filenameBase =
+            roleForTemplate === 'internal_mentor'
+                ? 'template_import_guru_dtp'
+                : roleForTemplate === 'industry_mentor'
+                ? 'template_import_mentor_dtp'
+                : 'template_import_siswa_dtp';
+
         if (format === 'xlsx') {
+            if (roleForTemplate === 'internal_mentor') {
+                await downloadExcel(
+                    `${filenameBase}.xlsx`,
+                    ['NIP', 'Nama Guru', 'Bidang DTP', 'Email'],
+                    [
+                        ['GURU-DEV-01', 'Putri Ayu Zartika, S.Tr.T., M.T.', 'Software Developer', 'putri_ayu@smktelkom-sda.sch.id'],
+                        ['GURU-CLD-01', 'Novra Edi Pratama, S.ST.', 'Cloud Engineer', 'novra_edi@smktelkom-sda.sch.id'],
+                    ],
+                    'Template Guru'
+                );
+                return;
+            }
+            if (roleForTemplate === 'industry_mentor') {
+                await downloadExcel(
+                    `${filenameBase}.xlsx`,
+                    ['No', 'Bidang DTP', 'Nama Mentor', 'Mitra', 'Nama Bank', 'No Rekening', 'Harga'],
+                    [
+                        ['1', 'Cloud Engineer', 'Jose Bagus Ramadhan', 'Google Cloud Community', 'BNI', '1341694118', '400000'],
+                        ['2', 'Software Developer', 'Muhamad Iqbal Permana', 'PT Floo Integra Digital', 'BCA', '4700232536', '350000'],
+                    ],
+                    'Template Mentor'
+                );
+                return;
+            }
             await downloadExcel(
-                'template_import_siswa_dtp.xlsx',
+                `${filenameBase}.xlsx`,
                 ['NOMOR INDUK', 'KELAS', 'BIDANG DTP', 'NAMA'],
                 [
                     ['1445/202.065', 'XI SIJA 1', 'Software Developer', 'Budi Santoso'],
@@ -711,20 +758,36 @@ export default function UserManagementPage() {
             );
             return;
         }
-        const csvContent = userService.generateCsvTemplate();
+        const csvContent = userService.generateCsvTemplate(roleForTemplate);
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.setAttribute('download', 'template_import_siswa_dtp.csv');
+        link.setAttribute('download', `${filenameBase}.csv`);
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
     };
 
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const resetImportState = () => {
+        setImportFile(null);
+        setImportSheets([]);
+        setSelectedSheetIdx(0);
         setImportError(null);
+        setImportResult(null);
+        setCopiedCredentials(false);
+    };
+
+    const handleCloseImportModal = () => {
+        resetImportState();
+        setIsImportModalOpen(false);
+    };
+
+    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        setImportError(null);
+        setImportResult(null);
+        setCopiedCredentials(false);
         const file = e.target.files?.[0];
         if (!file) return;
         const fileErr = validateUploadFile(file, {
@@ -734,11 +797,42 @@ export default function UserManagementPage() {
         });
         if (fileErr) {
             setImportFile(null);
+            setImportSheets([]);
             setImportError(fileErr);
             e.target.value = '';
             return;
         }
-        setImportFile(file);
+
+        try {
+            let parsedSheets: SpreadsheetSheetData[] = [];
+            if (file.name.toLowerCase().endsWith('.csv')) {
+                const text = await file.text();
+                const rows = parseCsvText(text);
+                if (rows.length > 0) {
+                    parsedSheets = [{ name: 'CSV', rows }];
+                }
+            } else {
+                const buffer = new Uint8Array(await file.arrayBuffer());
+                parsedSheets = await parseSpreadsheetWorkbook(buffer);
+            }
+
+            if (parsedSheets.length === 0) {
+                setImportFile(null);
+                setImportSheets([]);
+                setImportError('Berkas tidak memiliki baris data yang dapat dibaca.');
+                e.target.value = '';
+                return;
+            }
+
+            const bestIdx = pickBestSheetIndex(parsedSheets);
+            setImportSheets(parsedSheets);
+            setSelectedSheetIdx(bestIdx);
+            setImportFile(file);
+        } catch {
+            setImportFile(null);
+            setImportSheets([]);
+            setImportError('Gagal membaca berkas Excel/CSV. Pastikan berkas tidak rusak.');
+        }
     };
 
     const handleInitOfficialBidangs = async () => {
@@ -767,10 +861,14 @@ export default function UserManagementPage() {
             setIsImporting(true);
             setImportError(null);
 
+            const selectedRows = importSheets[selectedSheetIdx]?.rows;
             const result = await userService.importSpreadsheetFile(
                 importFile,
                 subjects.map((s) => ({ id: s.id, name: s.name })),
-                { defaultRole: importDefaultRole }
+                {
+                    defaultRole: importDefaultRole,
+                    selectedRows,
+                }
             );
 
             const [freshUsers, freshSubjects] = await Promise.all([
@@ -780,8 +878,9 @@ export default function UserManagementPage() {
             setUsers(freshUsers);
             if (freshSubjects) setSubjects(freshSubjects);
 
-            setIsImportModalOpen(false);
+            setImportResult(result);
             setImportFile(null);
+            setImportSheets([]);
             const extraBidang =
                 result.autoCreatedBidangs && result.autoCreatedBidangs.length > 0
                     ? ` • ${result.autoCreatedBidangs.length} bidang resmi dibuat otomatis`
@@ -799,6 +898,47 @@ export default function UserManagementPage() {
         } finally {
             setIsImporting(false);
         }
+    };
+
+    const handleCopyCredentials = async () => {
+        if (!importResult || importResult.users.length === 0) return;
+        const lines = [
+            ['Nama Lengkap', 'Username', 'Password Default', 'Peran', 'Bidang'].join('\t'),
+            ...importResult.users.map((u) =>
+                [
+                    u.name || u.nama_lengkap || '-',
+                    u.username,
+                    'password123',
+                    ROLE_LABELS[u.role] || u.role,
+                    u.subject || '-',
+                ].join('\t')
+            ),
+        ];
+        try {
+            await navigator.clipboard.writeText(lines.join('\n'));
+            setCopiedCredentials(true);
+            showToast('Daftar username & password berhasil disalin', 'success');
+            setTimeout(() => setCopiedCredentials(false), 2500);
+        } catch {
+            showToast('Gagal menyalin ke clipboard', 'error');
+        }
+    };
+
+    const handleDownloadCredentials = async () => {
+        if (!importResult || importResult.users.length === 0) return;
+        await downloadExcel(
+            `kredensial_akun_dtp_${new Date().toISOString().slice(0, 10)}.xlsx`,
+            ['Nama Lengkap', 'Username Login', 'Password Default', 'Peran', 'Bidang', 'NIS / NIP'],
+            importResult.users.map((u) => [
+                u.name || u.nama_lengkap || '-',
+                u.username,
+                'password123',
+                ROLE_LABELS[u.role] || u.role,
+                u.subject || '-',
+                u.identifier || '-',
+            ]),
+            'Kredensial Akun'
+        );
     };
 
     const buildUserExportPayload = () => {
@@ -1746,10 +1886,19 @@ export default function UserManagementPage() {
                 importError={importError}
                 defaultRole={importDefaultRole}
                 onDefaultRoleChange={setImportDefaultRole}
+                sheetNames={importSheets.map((s) => s.name)}
+                selectedSheetIdx={selectedSheetIdx}
+                onSelectSheet={setSelectedSheetIdx}
+                preview={importPreview}
+                importResult={importResult}
+                copiedCredentials={copiedCredentials}
+                onCopyCredentials={handleCopyCredentials}
+                onDownloadCredentials={handleDownloadCredentials}
+                onResetImport={resetImportState}
                 hasSubjects={subjects.length > 0}
                 isInitializingBidang={isInitializingBidang}
                 onInitOfficialBidangs={handleInitOfficialBidangs}
-                onClose={() => setIsImportModalOpen(false)}
+                onClose={handleCloseImportModal}
                 onDownloadTemplate={handleDownloadTemplate}
                 onFileChange={handleFileChange}
                 onExecuteImport={handleExecuteImport}
