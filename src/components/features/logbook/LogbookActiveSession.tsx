@@ -50,9 +50,6 @@ interface LogbookActiveSessionProps {
     startEditing: () => void;
     cancelEditing: () => void;
     todayMaterial: Material | null;
-    availableMaterials?: Material[];
-    selectedMateriId?: string;
-    onSelectMateriId?: (id: string) => void;
     referenceMaterial: { material: Material; formattedDate: string } | null;
     bidangName?: string | null;
     user: (AppUserDTO & { siswa?: { bidang_id?: string | null }; bidang?: { nama_bidang?: string; nama_guru?: string } }) | null;
@@ -113,9 +110,6 @@ export function LogbookActiveSession({
     startEditing,
     cancelEditing,
     todayMaterial,
-    availableMaterials = [],
-    selectedMateriId = '',
-    onSelectMateriId,
     referenceMaterial,
     bidangName,
     user,
@@ -242,36 +236,6 @@ export function LogbookActiveSession({
 
                     <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-neutral-200/80">
                         <div className="lg:col-span-5 py-4 px-0 md:p-6 space-y-4 bg-transparent md:bg-neutral-50/20 md:rounded-bl-2xl lg:sticky lg:top-20 lg:self-start">
-                            {availableMaterials.length > 0 && onSelectMateriId && (!todayLogbook || isEditing) && (
-                                <div className="space-y-1.5 pb-3 border-b border-neutral-200/70">
-                                    <label
-                                        htmlFor="logbook-materi-select"
-                                        className="block text-[11px] font-bold uppercase tracking-wider text-neutral-500"
-                                    >
-                                        Modul / Materi Praktikum Terkait
-                                    </label>
-                                    <select
-                                        id="logbook-materi-select"
-                                        value={selectedMateriId}
-                                        onChange={(e) => onSelectMateriId(e.target.value)}
-                                        className="w-full h-10 md:h-9 px-3 rounded-xl md:rounded-lg border border-neutral-300 bg-white text-xs font-semibold text-neutral-900 focus:border-[#D6001C] focus:outline-hidden cursor-pointer"
-                                    >
-                                        <option value="">Sesuai Sesi Pengajar</option>
-                                        {availableMaterials.map((mat) => {
-                                            const mid = String(mat.id_materi || mat.id);
-                                            const rawDate = (mat.date || mat.tanggal_sesi || '').split('T')[0];
-                                            const dayLabel = mat.dayOfWeek ? `${mat.dayOfWeek}` : '';
-                                            const meta = [dayLabel, rawDate].filter(Boolean).join(' · ');
-                                            return (
-                                                <option key={mid} value={mid}>
-                                                    {meta ? `[${meta}] ${mat.title}` : mat.title}
-                                                </option>
-                                            );
-                                        })}
-                                    </select>
-                                </div>
-                            )}
-
                             {todayMaterial ? (
                                 <>
                                     <div className="space-y-1">
@@ -292,7 +256,7 @@ export function LogbookActiveSession({
                                         <div className="flex items-center justify-between gap-2 py-1.5 min-w-0">
                                             <span className="text-neutral-500 shrink-0">Pengajar</span>
                                             <span className="font-semibold text-neutral-900 truncate text-right">
-                                                {todayMaterial.teacherName || user?.bidang?.nama_guru || 'Instruktur DTP'}
+                                                {sessionWindowMeta?.teacherName || todayMaterial.teacherName || user?.bidang?.nama_guru || 'Instruktur DTP'}
                                             </span>
                                         </div>
                                         <div className="flex items-center justify-between gap-2 py-1.5 min-w-0">
@@ -349,7 +313,7 @@ export function LogbookActiveSession({
                                         <div className="flex items-center justify-between gap-2 py-1.5 min-w-0">
                                             <span className="text-neutral-500 shrink-0">Pengajar</span>
                                             <span className="font-semibold text-neutral-900 truncate text-right">
-                                                {user?.bidang?.nama_guru || referenceMaterial?.material.teacherName || 'Instruktur DTP'}
+                                                {sessionWindowMeta?.teacherName || user?.bidang?.nama_guru || referenceMaterial?.material.teacherName || 'Instruktur DTP'}
                                             </span>
                                         </div>
                                         <div className="flex items-center justify-between gap-2 py-1.5 min-w-0">

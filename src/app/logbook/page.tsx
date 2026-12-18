@@ -131,7 +131,6 @@ export default function DailyWorkbenchPage() {
     const [mobileTab, setMobileTab] = useState<'today' | 'archive'>('today');
 
     const [isEditing, setIsEditing] = useState(false);
-    const [manualMateriId, setManualMateriId] = useState<string | null>(null);
 
     const [statusCapaian, setStatusCapaian] = useState<'hijau' | 'kuning' | 'merah'>('hijau');
     const [capaianPraktik, setCapaianPraktik] = useState('');
@@ -461,13 +460,32 @@ export default function DailyWorkbenchPage() {
 
     const todayMaterial = useMemo(() => {
         if (!isWindowOpen) return null;
-        if (manualMateriId !== null) {
-            if (!manualMateriId) return null;
-            return (
-                studentMaterials.find(
-                    (m) => String(m.id_materi || m.id) === String(manualMateriId)
-                ) || null
+        if (sessionStatus?.sesi?.materi_id) {
+            const sesiLinked = studentMaterials.find(
+                (m) => String(m.id_materi || m.id) === String(sessionStatus.sesi?.materi_id)
             );
+            if (sesiLinked) return sesiLinked;
+            if (sessionStatus.sesi.materi?.judul_materi) {
+                const isIndustry = String(sessionStatus.sesi.pengajar?.role || '').includes('industri');
+                const materiDate = sessionStatus.sesi.materi.tanggal_sesi || activeSessionDate;
+                return {
+                    id: String(sessionStatus.sesi.materi.id_materi || sessionStatus.sesi.materi_id),
+                    id_materi: String(sessionStatus.sesi.materi.id_materi || sessionStatus.sesi.materi_id),
+                    title: sessionStatus.sesi.materi.judul_materi,
+                    judul_materi: sessionStatus.sesi.materi.judul_materi,
+                    description: '',
+                    dayOfWeek: scheduleDay,
+                    type: isIndustry ? 'Industrial' : 'Internal',
+                    teacherName: sessionStatus.sesi.pengajar?.nama_lengkap || '',
+                    teacherRole: isIndustry ? 'Mentor Industri' : 'Guru Internal',
+                    subject: user?.bidang?.nama_bidang || user?.subject || '',
+                    date: materiDate,
+                    tanggal_sesi: materiDate,
+                    contentUrl: '',
+                    contentType: 'pdf',
+                    createdAt: materiDate,
+                } satisfies Material;
+            }
         }
         if (todayLogbook?.materi_id) {
             const linked = studentMaterials.find(
@@ -475,30 +493,25 @@ export default function DailyWorkbenchPage() {
             );
             if (linked) return linked;
         }
-        if (sessionStatus?.sesi?.materi_id) {
-            const sesiLinked = studentMaterials.find(
-                (m) => String(m.id_materi || m.id) === String(sessionStatus.sesi?.materi_id)
-            );
-            if (sesiLinked) return sesiLinked;
-        }
         if (scheduledMaterialForDate) return scheduledMaterialForDate;
-        return trackMaterials[0] || studentMaterials[0] || null;
+        return null;
     }, [
         isWindowOpen,
-        manualMateriId,
+        sessionStatus?.sesi,
         studentMaterials,
         todayLogbook,
-        sessionStatus?.sesi?.materi_id,
         scheduledMaterialForDate,
-        trackMaterials,
+        activeSessionDate,
+        scheduleDay,
+        user?.bidang?.nama_bidang,
+        user?.subject,
     ]);
 
-    const effectiveSelectedMateriId =
-        manualMateriId !== null
-            ? manualMateriId
-            : todayMaterial
-            ? String(todayMaterial.id_materi || todayMaterial.id)
-            : '';
+    const effectiveSelectedMateriId = todayMaterial
+        ? String(todayMaterial.id_materi || todayMaterial.id)
+        : sessionStatus?.sesi?.materi_id
+        ? String(sessionStatus.sesi.materi_id)
+        : '';
 
     const referenceMaterial = useMemo(() => {
         if (todayMaterial || trackMaterials.length === 0) return null;
@@ -1298,9 +1311,6 @@ export default function DailyWorkbenchPage() {
                 startEditing={startEditing}
                 cancelEditing={cancelEditing}
                 todayMaterial={todayMaterial}
-                availableMaterials={studentMaterials}
-                selectedMateriId={effectiveSelectedMateriId}
-                onSelectMateriId={(id) => setManualMateriId(id)}
                 referenceMaterial={referenceMaterial}
                 bidangName={bidangName}
                 user={user}

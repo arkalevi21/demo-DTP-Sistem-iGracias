@@ -90,7 +90,6 @@ export default function JurnalPage() {
     const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [showEndClassConfirm, setShowEndClassConfirm] = useState(false);
-    const [submittingTarget, setSubmittingTarget] = useState<'dashboard' | 'asesmen' | null>(null);
     const [validationError, setValidationError] = useState<string | null>(null);
     const [quickFieldErrors, setQuickFieldErrors] = useState<{
         materi?: string;
@@ -804,29 +803,19 @@ export default function JurnalPage() {
         }
     };
 
-    const handleOpenEndClassModal = () => {
-        if (!validateQuickJournalBeforeEnd()) {
-            return;
-        }
-        setShowEndClassConfirm(true);
-    };
-
-    const handleConfirmEndClass = async (target: 'dashboard' | 'asesmen' = 'dashboard') => {
+    const handleOpenEndClassModal = async () => {
         const targetSesiId = sesiStatus.id_sesi || sesiStatus.id;
         if (!targetSesiId) {
             showStatusMessage('error', 'Sesi kelas tidak ditemukan.', 3500);
-            setShowEndClassConfirm(false);
             return;
         }
 
         if (!validateQuickJournalBeforeEnd()) {
-            setShowEndClassConfirm(false);
             return;
         }
 
         try {
             setSubmitting(true);
-            setSubmittingTarget(target);
             setValidationError(null);
 
             const presensiPayload = students.map((s) => {
@@ -853,7 +842,6 @@ export default function JurnalPage() {
                 finalisasi: true,
             });
 
-            setShowEndClassConfirm(false);
             setSelectedAsesmenSesiId(String(targetSesiId));
             setSesiStatus((prev) => ({
                 ...prev,
@@ -873,22 +861,12 @@ export default function JurnalPage() {
                 stats: attendanceStats,
             });
 
-            if (target === 'asesmen') {
-                setActiveTab('asesmen');
-                showStatusMessage(
-                    'success',
-                    'Jurnal KBM berhasil disimpan. Silakan lanjutkan pengisian asesmen.',
-                    4000
-                );
-            } else {
-                router.push('/jurnal/history');
-            }
+            showStatusMessage('success', 'Jurnal & kehadiran kelas berhasil disimpan.', 4000);
+            setShowEndClassConfirm(true);
         } catch (err: unknown) {
-            showStatusMessage('error', (err instanceof Error ? err.message : '') || 'Gagal mengakhiri kelas.', 4000);
-            setShowEndClassConfirm(false);
+            showStatusMessage('error', (err instanceof Error ? err.message : '') || 'Gagal menyimpan dan mengakhiri kelas.', 4000);
         } finally {
             setSubmitting(false);
-            setSubmittingTarget(null);
         }
     };
 
@@ -1421,10 +1399,11 @@ export default function JurnalPage() {
                 materiList={materiList}
                 selectedMateriId={selectedMateriId}
                 attendanceStats={attendanceStats}
-                submitting={submitting}
-                submittingTarget={submittingTarget}
-                onClose={() => setShowEndClassConfirm(false)}
-                onConfirm={handleConfirmEndClass}
+                onDecline={() => setShowEndClassConfirm(false)}
+                onProceedAsesmen={() => {
+                    setShowEndClassConfirm(false);
+                    setActiveTab('asesmen');
+                }}
             />
             </div>
         </div>

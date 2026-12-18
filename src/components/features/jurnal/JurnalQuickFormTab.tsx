@@ -415,10 +415,14 @@ export function JurnalQuickFormTab({
                                 type="button"
                                 onClick={onOpenEndClassModal}
                                 disabled={submitting}
-                                className="h-9 sm:h-8 px-3.5 text-xs font-bold text-white bg-[#D6001C] hover:bg-[#B50017] rounded-lg transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                className="h-9 sm:h-8 px-3.5 text-xs font-bold text-white bg-[#D6001C] hover:bg-[#B50017] rounded-lg transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                             >
-                                <CheckCheck className="w-3.5 h-3.5" />
-                                <span>Akhiri</span>
+                                {submitting ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                    <CheckCheck className="w-3.5 h-3.5" />
+                                )}
+                                <span>{submitting ? 'Menyimpan...' : 'Simpan & Akhiri'}</span>
                             </button>
                         </div>
                     </div>
@@ -929,10 +933,14 @@ export function JurnalQuickFormTab({
                                 type="button"
                                 onClick={onOpenEndClassModal}
                                 disabled={submitting}
-                                className="h-11 sm:h-9 px-4 bg-[#D6001C] hover:bg-[#B50017] text-white text-[13px] sm:text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                className="h-11 sm:h-9 px-4 bg-[#D6001C] hover:bg-[#B50017] text-white text-[13px] sm:text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                             >
-                                <CheckCheck className="w-3.5 h-3.5" />
-                                <span>Akhiri Kelas</span>
+                                {submitting ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                    <CheckCheck className="w-3.5 h-3.5" />
+                                )}
+                                <span>{submitting ? 'Menyimpan...' : 'Simpan & Akhiri Kelas'}</span>
                             </button>
                         </div>
                     </div>
