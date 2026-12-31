@@ -42,7 +42,7 @@ interface ScheduleSessionItem {
     id: string;
     num: number;
     isoDate: string;
-    dayOfWeek: number; // 3 = Rabu, 4 = Kamis
+    dayOfWeek: number;
     dayName: 'Rabu' | 'Kamis';
     formattedDate: string;
     timeRange: string;
@@ -704,18 +704,53 @@ export default function SchedulePage() {
 
                 <div className="hidden sm:flex flex-row items-center justify-between gap-4 py-2 border-b border-neutral-200/80">
                     <div className="flex items-center gap-2.5 min-w-0">
-                        <h1 className="text-xl sm:text-2xl font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
+                        <h1 className="lg:hidden text-xl sm:text-2xl font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
                             {isStudent ? 'Jadwal Saya' : 'Jadwal Mengajar & KBM'}
                         </h1>
+                        <div className="hidden lg:inline-flex items-center bg-neutral-100 p-1 rounded-xl gap-1 overflow-x-auto no-scrollbar max-w-full">
+                            {dayFilterOptions.map((item) => {
+                                const isSelected = !hasIndustrySchedule ? item.key === 3 : selectedDayFilter === item.key;
+                                return (
+                                    <button
+                                        key={`lg-${String(item.key)}`}
+                                        type="button"
+                                        onClick={() => setSelectedDayFilter(item.key)}
+                                        className={clsx(
+                                            'min-h-[32px] px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap',
+                                            isSelected
+                                                ? 'bg-neutral-900 text-white shadow-2xs'
+                                                : 'text-neutral-600 hover:text-neutral-900'
+                                        )}
+                                    >
+                                        {item.label}
+                                    </button>
+                                );
+                            })}
+                        </div>
                         {!isStudent && !isAdmin && (
-                            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-neutral-100 text-neutral-700 shrink-0 whitespace-nowrap">
+                            <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-neutral-100 text-neutral-700 shrink-0 whitespace-nowrap">
                                 {isInternalTeacher && 'Guru Internal (Rabu)'}
                                 {isIndustryMentor && 'Mentor Industri (Kamis)'}
                             </span>
                         )}
                     </div>
 
-                    <div className="flex items-center gap-2.5 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0">
+                        {isAdmin && subjects.length > 0 && (
+                            <select
+                                value={adminSelectedBidang}
+                                onChange={(e) => setAdminSelectedBidang(e.target.value)}
+                                aria-label="Filter Bidang Kompetensi"
+                                className="hidden lg:block max-w-[220px] h-9 px-3 rounded-xl border border-neutral-200 bg-white text-xs font-semibold text-neutral-800 focus:outline-none focus:border-neutral-900 cursor-pointer"
+                            >
+                                <option value="all">Semua Bidang ({subjects.length})</option>
+                                {subjects.map((sub) => (
+                                    <option key={sub.id} value={String(sub.id)}>
+                                        {sub.name}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
                         {!isCurrentMonthActive && (
                             <button
                                 type="button"
@@ -730,7 +765,7 @@ export default function SchedulePage() {
                 </div>
             </div>
 
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pb-1">
+            <div className="flex lg:hidden flex-col md:flex-row md:items-center justify-between gap-2.5 pb-1">
                 <div className="inline-flex items-center bg-neutral-100 p-1 rounded-xl gap-1 overflow-x-auto no-scrollbar max-w-full">
                     {dayFilterOptions.map((item) => {
                         const isSelected = !hasIndustrySchedule ? item.key === 3 : selectedDayFilter === item.key;
@@ -1344,7 +1379,7 @@ export default function SchedulePage() {
                                         <p className="text-sm text-neutral-600">Dokumen modul belum terlampir.</p>
                                     </div>
                                 ) : previewKind === 'image' ? (
-                                    // eslint-disable-next-line @next/next/no-img-element
+                                    /* eslint-disable-next-line @next/next/no-img-element */
                                     <img
                                         src={resolvedUrl}
                                         alt={previewMaterial.title}

@@ -20,7 +20,9 @@ function isTokenExpired(token: string | null): boolean {
     try {
         const parts = token.split('.');
         if (parts[1]) {
-            const payload = JSON.parse(atob(parts[1])) as { exp?: number };
+            const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+            const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+            const payload = JSON.parse(atob(padded)) as { exp?: number };
             if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) {
                 return true;
             }
@@ -138,10 +140,14 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
     if (!isMounted || !authState.authenticated || !accessCheck.allowed) {
         return (
-            <div className="min-h-screen bg-neutral-50 flex flex-col items-center justify-center gap-2.5">
-                <Loader2 className="w-6 h-6 text-[#D6001C] animate-spin" />
+            <div
+                role="status"
+                aria-live="polite"
+                className="min-h-screen bg-neutral-50 flex flex-col items-center justify-center gap-2.5"
+            >
+                <Loader2 className="w-6 h-6 text-[#D6001C] animate-spin" aria-hidden="true" />
                 <p className="text-xs text-neutral-500 font-medium">
-                    {authState.authenticated && !accessCheck.allowed ? 'Mengalihkan sesuai hak akses...' : 'Memuat sistem...'}
+                    {authState.authenticated && !accessCheck.allowed ? 'Mengalihkan sesuai hak akses…' : 'Memuat sistem…'}
                 </p>
             </div>
         );
@@ -149,15 +155,23 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
     return (
         <div className="min-h-screen bg-neutral-50/50">
+            <a
+                href="#main-content"
+                className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[120] focus:px-3.5 focus:py-2 focus:rounded-lg focus:bg-neutral-900 focus:text-white focus:text-xs focus:font-semibold"
+            >
+                Lewati ke konten utama
+            </a>
             <Sidebar />
-            <div className="lg:pl-64 transition-all duration-300 flex flex-col min-h-screen">
+            <div className="lg:pl-64 transition-[padding] duration-300 flex flex-col min-h-screen">
                 <TopHeader
                     hideOnDesktop={isStudent && isDashboard}
                     hideOnMobile={isDashboard}
                     useBackOnMobile={!isDashboard}
                 />
                 <main
-                    className={`flex-1 ${
+                    id="main-content"
+                    tabIndex={-1}
+                    className={`flex-1 focus:outline-none ${
                         isDashboard
                             ? 'p-0'
                             : 'p-3.5 sm:p-6 pb-24 md:pb-6 lg:p-7 2xl:p-9'

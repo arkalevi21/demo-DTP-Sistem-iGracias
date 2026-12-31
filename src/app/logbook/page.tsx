@@ -273,7 +273,7 @@ export default function DailyWorkbenchPage() {
             year: 'numeric',
         });
 
-        const label = diff === 1 ? `Besok (${dayName})` : `${dayName} (${diff} hari lagi)`;
+        const label = diff === 1 ? 'Besok' : `${diff} hari lagi`;
         return {
             dateIso,
             formatted,
@@ -1230,13 +1230,13 @@ export default function DailyWorkbenchPage() {
     return (
         <div className="w-full max-w-[1680px] mx-auto space-y-4 sm:space-y-5 pb-20 sm:pb-16">
             <div className="pt-1 space-y-3">
-                <div className="hidden md:flex flex-row items-end justify-between gap-4 pb-3 border-b border-neutral-200/80">
-                    <div className="min-w-0">
-                        <h1 className="text-2xl lg:text-3xl font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
+                <div className="hidden md:flex flex-row items-center justify-between lg:justify-end gap-4 pb-3 border-b border-neutral-200/80">
+                    <div className="min-w-0 lg:hidden">
+                        <h1 className="text-2xl font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
                             Sesi &amp; Logbook Praktikum
                         </h1>
-                        <p className="text-xs text-neutral-500 mt-0.5">
-                            {formattedToday} · Jadwal rutin setiap {scheduleDay}
+                        <p className="text-xs text-neutral-500 mt-0.5 font-medium">
+                            {formattedToday} · Jadwal rutin Rabu &amp; Kamis
                         </p>
                     </div>
 

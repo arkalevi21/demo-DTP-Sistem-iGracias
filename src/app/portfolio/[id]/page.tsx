@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { Toast } from '@/components/ui/Toast';
 import clsx from 'clsx';
+import { formatRelativeUploadTime } from '@/utils/dateHelpers';
 import { authService, authStorage } from '@/services/authService';
 import { studentService } from '@/services/studentService';
 import { galleryService } from '@/services/galleryService';
@@ -32,6 +33,7 @@ import {
 } from '@/utils/imageHelper';
 import { getSafeExternalUrl } from '@/utils/urlHelper';
 import { SafeAvatar } from '@/components/ui/SafeAvatar';
+import { MediaCarousel } from '@/components/features/gallery/MediaCarousel';
 
 interface ViewedProfile {
     id: string;
@@ -103,8 +105,16 @@ export default function PortfolioPublicPage() {
                     if (sub.id && sub.name) subjectMap.set(String(sub.id), sub.name);
                 });
 
+                const viewerUid = String(viewer?.id_user || viewer?.id || cachedUid);
+                const viewerIsAdmin = String(viewer?.role || cachedRole).toLowerCase() === 'admin';
+                const viewerIsSelf = viewerUid === id;
+
                 const userProjects = (allProjects || [])
-                    .filter((p) => String(p.studentId) === id)
+                    .filter((p) => {
+                        if (String(p.studentId) !== id) return false;
+                        if (viewerIsAdmin || viewerIsSelf) return true;
+                        return !p.status || p.status === 'approved';
+                    })
                     .map((p) => {
                         if (p.studentBidangId && (!p.subject || p.subject === 'Bidang Keahlian')) {
                             const matched = subjectMap.get(String(p.studentBidangId));
@@ -125,8 +135,7 @@ export default function PortfolioPublicPage() {
                 setProjects(userProjects);
 
                 const firstProj = userProjects[0];
-                const viewerUid = String(viewer?.id_user || viewer?.id || cachedUid);
-                const isViewingSelf = viewerUid && viewerUid === id;
+                const isViewingSelf = Boolean(viewerUid && viewerIsSelf);
 
                 if (sData || firstProj || isViewingSelf) {
                     const resolvedSubject =
@@ -258,7 +267,7 @@ export default function PortfolioPublicPage() {
     const isOwnStudentProfile = Boolean(viewerId && viewerId === id && (viewerRole === 'student' || viewerRole === 'siswa'));
 
     return (
-        <div className="w-full pb-16 space-y-4">
+        <div className="w-full max-w-[1680px] mx-auto pb-16 space-y-4">
             <Toast
                 message={toast?.message ?? null}
                 variant={toast?.type}
@@ -275,7 +284,7 @@ export default function PortfolioPublicPage() {
                 </Link>
             </div>
 
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 -mt-3.5 sm:-mt-6 md:mt-0 pt-4 sm:pt-6 md:pt-4 pb-4 border-b border-neutral-200/80 space-y-4">
+            <div className="-mx-3.5 sm:-mx-6 md:mx-0 px-3.5 sm:px-6 -mt-3.5 sm:-mt-6 md:mt-0 pt-4 sm:pt-6 pb-5 border-b md:border border-neutral-200/90 bg-white md:rounded-2xl md:shadow-2xs space-y-4">
                 <div className="hidden sm:flex items-start gap-8 md:gap-10">
                     <div className="shrink-0 relative">
                         <div className="w-28 h-28 md:w-32 md:h-32 rounded-full overflow-hidden bg-neutral-100 border border-neutral-200/90 shadow-2xs relative">
@@ -439,9 +448,9 @@ export default function PortfolioPublicPage() {
                 </div>
             </div>
 
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-0">
+            <div className="-mx-3.5 sm:-mx-6 md:mx-0 px-0">
                 {projects.length === 0 ? (
-                    <div className="text-center py-20 px-4 border border-dashed border-neutral-200 rounded-none bg-white space-y-3 mx-3.5 sm:mx-6 lg:mx-7 2xl:mx-9">
+                    <div className="text-center py-20 px-4 border border-dashed border-neutral-200 rounded-none md:rounded-2xl bg-white space-y-3 mx-3.5 sm:mx-6 md:mx-0">
                         <div className="w-12 h-12 rounded-none bg-neutral-100 flex items-center justify-center mx-auto text-neutral-400">
                             <Camera className="w-6 h-6 stroke-1" />
                         </div>
@@ -450,7 +459,7 @@ export default function PortfolioPublicPage() {
                         </h3>
                     </div>
                 ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-0">
+                    <div className="grid grid-cols-3 md:grid-cols-2 lg:grid-cols-3 gap-0.5 md:gap-4">
                         {projects.map((project) => {
                             const imgUrl = getSafeImageUrl(project.image);
                             const hasImage = !!imgUrl && imgUrl.trim().length > 0;
@@ -460,7 +469,7 @@ export default function PortfolioPublicPage() {
                                 <div
                                     key={project.id}
                                     onClick={() => setSelectedProject(project)}
-                                    className="group relative aspect-video w-full bg-neutral-100 overflow-hidden cursor-pointer rounded-none border border-neutral-200/90 transition-all hover:z-10 hover:border-neutral-400"
+                                    className="group relative aspect-square md:aspect-video w-full bg-neutral-100 overflow-hidden cursor-pointer rounded-none md:rounded-2xl md:border md:border-neutral-200/90 md:shadow-2xs transition-all hover:z-10 md:hover:border-neutral-400"
                                 >
                                     {hasImage ? (
                                         <Image
@@ -468,7 +477,7 @@ export default function PortfolioPublicPage() {
                                             alt={project.title}
                                             fill
                                             unoptimized={shouldBypassImageOptimization(imgUrl)}
-                                            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                                            sizes="(max-width: 768px) 33vw, (max-width: 1024px) 50vw, 33vw"
                                             className="object-cover group-hover:scale-105 transition-transform duration-300"
                                         />
                                     ) : (
@@ -480,7 +489,7 @@ export default function PortfolioPublicPage() {
                                         </div>
                                     )}
 
-                                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent flex flex-col justify-end p-3.5 text-white">
+                                    <div className="hidden md:flex absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent flex-col justify-end p-3.5 text-white">
                                         <div className="flex items-center justify-between gap-2">
                                             <h4 className="text-xs sm:text-sm font-bold truncate drop-shadow">
                                                 {project.title}
@@ -537,21 +546,19 @@ export default function PortfolioPublicPage() {
                         className="bg-white rounded-2xl sm:rounded-3xl max-w-4xl w-full max-h-[92vh] sm:max-h-[85vh] overflow-hidden shadow-2xl flex flex-col md:flex-row border border-neutral-200/80"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="relative md:w-3/5 bg-neutral-950 flex items-center justify-center min-h-[200px] md:min-h-[460px]">
-                            {getSafeImageUrl(selectedProject.image) ? (
-                                <Image
-                                    src={getSafeImageUrl(selectedProject.image)}
-                                    alt={selectedProject.title}
-                                    fill
-                                    unoptimized={shouldBypassImageOptimization(getSafeImageUrl(selectedProject.image))}
-                                    className="object-contain"
-                                />
-                            ) : (
-                                <div className="flex flex-col items-center justify-center text-neutral-500 gap-2 p-6">
-                                    <ImageIcon className="w-12 h-12 stroke-1" />
-                                    <p className="text-xs font-mono">Dokumentasi Karya</p>
-                                </div>
-                            )}
+                        <div className="relative md:w-3/5 bg-neutral-950 flex items-center justify-center min-h-[240px] md:min-h-[460px]">
+                            <MediaCarousel
+                                items={
+                                    selectedProject.media && selectedProject.media.length > 0
+                                        ? selectedProject.media
+                                        : getSafeImageUrl(selectedProject.image)
+                                        ? [{ type: 'image', url: getSafeImageUrl(selectedProject.image) }]
+                                        : []
+                                }
+                                title={selectedProject.title}
+                                aspectClass="w-full h-full min-h-[240px] md:min-h-[460px]"
+                                objectFit="contain"
+                            />
                         </div>
 
                         <div className="md:w-2/5 flex flex-col justify-between bg-white p-4 sm:p-5 overflow-y-auto">
@@ -563,7 +570,12 @@ export default function PortfolioPublicPage() {
                                         </div>
                                         <div className="min-w-0">
                                             <p className="text-xs font-bold text-neutral-900 truncate">{profile.name}</p>
-                                            <p className="text-[10px] text-neutral-500 font-mono">{profile.className}</p>
+                                            <p className="text-[11px] text-neutral-500 truncate">
+                                                {profile.className}
+                                                {formatRelativeUploadTime(selectedProject.createdAt)
+                                                    ? ` · ${formatRelativeUploadTime(selectedProject.createdAt)}`
+                                                    : ''}
+                                            </p>
                                         </div>
                                     </div>
                                     <button

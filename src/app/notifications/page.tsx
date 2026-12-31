@@ -13,6 +13,11 @@ import {
     BellOff,
     CheckCircle2,
     ArrowUpRight,
+    Heart,
+    MessageCircle,
+    CornerDownRight,
+    Layers,
+    Megaphone,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { useSidebar } from '@/components/SidebarContext';
@@ -28,19 +33,26 @@ import {
 } from '@/services/notificationService';
 
 const TYPE_CONFIG: Record<NotificationCategory, { icon: typeof BookOpen; color: string; bg: string }> = {
+    announcement: { icon: Megaphone, color: 'text-[#D6001C]', bg: 'bg-red-50 border border-red-200' },
     jurnal: { icon: BookOpen, color: 'text-blue-700', bg: 'bg-white border border-blue-200' },
     competition: { icon: Trophy, color: 'text-amber-700', bg: 'bg-white border border-amber-200' },
     logbook: { icon: ClipboardList, color: 'text-[#D6001C]', bg: 'bg-white border border-red-200' },
     payroll: { icon: DollarSign, color: 'text-emerald-700', bg: 'bg-white border border-emerald-200' },
     material: { icon: BookOpen, color: 'text-[#A30015]', bg: 'bg-white border border-red-200' },
+    portfolio: { icon: Layers, color: 'text-neutral-900', bg: 'bg-neutral-100 border border-neutral-200' },
+    like: { icon: Heart, color: 'text-[#D6001C]', bg: 'bg-red-50 border border-red-200' },
+    comment: { icon: MessageCircle, color: 'text-neutral-800', bg: 'bg-neutral-100 border border-neutral-200' },
+    reply: { icon: CornerDownRight, color: 'text-blue-700', bg: 'bg-blue-50 border border-blue-200' },
     info: { icon: Info, color: 'text-neutral-600', bg: 'bg-neutral-100' },
 };
+
+type NotifFilterTab = 'all' | 'penting' | 'interaksi' | 'unread';
 
 export default function NotificationsPage() {
     const { userRole } = useSidebar();
     const [notifications, setNotifications] = useState<DtpNotificationItem[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-    const [filter, setFilter] = useState<'all' | 'unread'>('all');
+    const [filter, setFilter] = useState<NotifFilterTab>('all');
 
     const loadData = useCallback(async () => {
         const list = await fetchRoleNotifications(userRole || 'student');
@@ -65,8 +77,18 @@ export default function NotificationsPage() {
         };
     }, [userRole]);
 
-    const displayed = filter === 'unread' ? notifications.filter((n) => !n.read) : notifications;
+    const importantCount = notifications.filter((n) => n.group === 'penting').length;
+    const interactionCount = notifications.filter((n) => n.group === 'interaksi').length;
     const unreadCount = notifications.filter((n) => !n.read).length;
+
+    const displayed =
+        filter === 'unread'
+            ? notifications.filter((n) => !n.read)
+            : filter === 'penting'
+            ? notifications.filter((n) => n.group === 'penting')
+            : filter === 'interaksi'
+            ? notifications.filter((n) => n.group === 'interaksi')
+            : notifications;
 
     const handleMarkAllRead = () => {
         markAllNotificationsRead(notifications.map((n) => n.id));
@@ -88,8 +110,8 @@ export default function NotificationsPage() {
     }
 
     return (
-        <div className="w-full pb-20">
-            <div className={clsx('flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6', !unreadCount && 'hidden md:flex')}>
+        <div className="w-full max-w-[1680px] mx-auto pb-20">
+            <div className={clsx('flex lg:hidden flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4', !unreadCount && 'hidden md:flex lg:hidden')}>
                 <div className="hidden md:block">
                     <h1 className="text-2xl font-bold text-neutral-900 flex items-center gap-2">
                         <Bell className="h-6 w-6 text-brand-red" />
@@ -100,7 +122,44 @@ export default function NotificationsPage() {
                     <button
                         type="button"
                         onClick={handleMarkAllRead}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-[#D6001C] bg-white border border-red-300 hover:bg-neutral-50 transition-colors self-start sm:self-auto cursor-pointer"
+                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-[#D6001C] bg-white border border-red-300 hover:bg-neutral-50 transition-colors cursor-pointer"
+                    >
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>Tandai Semua Dibaca</span>
+                    </button>
+                )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                    {(
+                        [
+                            { key: 'all' as const, label: `Semua (${notifications.length})` },
+                            { key: 'penting' as const, label: `Penting (${importantCount})` },
+                            { key: 'interaksi' as const, label: `Interaksi (${interactionCount})` },
+                            { key: 'unread' as const, label: `Belum Dibaca (${unreadCount})` },
+                        ] as const
+                    ).map((tab) => (
+                        <button
+                            key={tab.key}
+                            type="button"
+                            onClick={() => setFilter(tab.key)}
+                            className={clsx(
+                                'px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all border cursor-pointer shrink-0',
+                                filter === tab.key
+                                    ? 'bg-neutral-900 text-white border-neutral-900 shadow-sm'
+                                    : 'bg-white text-neutral-600 border-neutral-200 hover:border-neutral-300'
+                            )}
+                        >
+                            {tab.label}
+                        </button>
+                    ))}
+                </div>
+                {unreadCount > 0 && (
+                    <button
+                        type="button"
+                        onClick={handleMarkAllRead}
+                        className="hidden lg:inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-[#D6001C] bg-white border border-red-300 hover:bg-neutral-50 transition-colors cursor-pointer"
                     >
                         <CheckCircle2 className="h-4 w-4" />
                         Tandai Semua Dibaca
@@ -108,38 +167,17 @@ export default function NotificationsPage() {
                 )}
             </div>
 
-            <div className="flex gap-2 mb-6">
-                <button
-                    type="button"
-                    onClick={() => setFilter('all')}
-                    className={clsx(
-                        'px-4 py-2 rounded-xl text-xs font-bold transition-all border cursor-pointer',
-                        filter === 'all'
-                            ? 'bg-neutral-900 text-white border-neutral-900 shadow-sm'
-                            : 'bg-white text-neutral-600 border-neutral-200 hover:border-neutral-300'
-                    )}
-                >
-                    Semua ({notifications.length})
-                </button>
-                <button
-                    type="button"
-                    onClick={() => setFilter('unread')}
-                    className={clsx(
-                        'px-4 py-2 rounded-xl text-xs font-bold transition-all border cursor-pointer',
-                        filter === 'unread'
-                            ? 'bg-neutral-900 text-white border-neutral-900 shadow-sm'
-                            : 'bg-white text-neutral-600 border-neutral-200 hover:border-neutral-300'
-                    )}
-                >
-                    Belum Dibaca ({unreadCount})
-                </button>
-            </div>
-
             {displayed.length === 0 ? (
                 <EmptyState
                     icon={BellOff}
                     title="Belum Ada Notifikasi"
-                    description="Semua pemberitahuan sudah dibaca."
+                    description={
+                        filter === 'interaksi'
+                            ? 'Belum ada notifikasi like, komentar, atau balasan pada karya.'
+                            : filter === 'unread'
+                            ? 'Semua pemberitahuan sudah dibaca.'
+                            : 'Belum ada pemberitahuan pada kategori ini.'
+                    }
                 />
             ) : (
                 <div className="space-y-6">
@@ -148,7 +186,7 @@ export default function NotificationsPage() {
                             <h2 className="text-xs font-bold text-neutral-600 uppercase tracking-wider mb-2.5 px-1">
                                 {dateGroup}
                             </h2>
-                            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 bg-white border-y border-neutral-200/80 overflow-hidden divide-y divide-neutral-100">
+                            <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white border-y md:border border-neutral-200/90 md:rounded-2xl md:shadow-2xs overflow-hidden divide-y divide-neutral-100">
                                 {notifs.map((notif) => {
                                     const cfg = TYPE_CONFIG[notif.type] || TYPE_CONFIG.info;
                                     const Icon = cfg.icon;
@@ -158,8 +196,8 @@ export default function NotificationsPage() {
                                             href={notif.href}
                                             onClick={() => markNotificationRead(notif.id)}
                                             className={clsx(
-                                                'px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-4 sm:py-5 flex items-start gap-4 hover:bg-neutral-50 transition-colors',
-                                                !notif.read && 'bg-red-50/20'
+                                                'px-3.5 sm:px-5 py-4 sm:py-5 flex items-start gap-4 hover:bg-neutral-50 transition-colors',
+                                                !notif.read && 'bg-neutral-50/60 border-l-2 border-l-[#D6001C]'
                                             )}
                                         >
                                             <div className={clsx('p-2.5 rounded-xl shrink-0 mt-0.5', cfg.bg)}>
@@ -168,6 +206,12 @@ export default function NotificationsPage() {
                                             <div className="flex-1 min-w-0">
                                                 <div className="flex items-center justify-between gap-2 mb-1">
                                                     <div className="flex items-center gap-2 min-w-0">
+                                                        {notif.type === 'announcement' && (
+                                                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#D6001C] shrink-0">
+                                                                <span className="w-1.5 h-1.5 rounded-full bg-[#D6001C]" />
+                                                                Pengumuman
+                                                            </span>
+                                                        )}
                                                         <h3
                                                             className={clsx(
                                                                 'text-sm font-bold truncate',
@@ -182,11 +226,11 @@ export default function NotificationsPage() {
                                                     </div>
                                                     <ArrowUpRight className="w-4 h-4 text-neutral-400 shrink-0" />
                                                 </div>
-                                                <p className="text-xs text-neutral-500 leading-relaxed mb-2">
+                                                <p className="text-xs text-neutral-500 leading-relaxed mb-2 whitespace-pre-line">
                                                     {notif.message}
                                                 </p>
-                                                <div className="flex items-center gap-1.5 text-[11px] text-neutral-500 font-mono">
-                                                    <Clock className="h-3 w-3" />
+                                                <div className="flex items-center gap-2 text-[11px] text-neutral-500 font-mono">
+                                                    <Clock className="h-3 w-3 shrink-0" />
                                                     <span>{notif.time}</span>
                                                 </div>
                                             </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import clsx from 'clsx';
@@ -17,8 +17,6 @@ import {
     LogOut,
     LucideIcon,
     User,
-    UserCog,
-    Users,
     X,
 } from 'lucide-react';
 import { NAVIGATION_MENUS, isMenuItemActive, isOwnPortfolioPath } from '@/components/layout/navigationConfig';
@@ -49,27 +47,27 @@ interface DockTabItem {
 const ROLE_DOCK_TABS: Record<UserRole, DockTabItem[]> = {
     admin: [
         { href: '/', label: 'Beranda', icon: Home, matchExact: true },
-        { href: '/users', label: 'Akun', icon: UserCog },
-        { href: '/planner', label: 'Bidang', icon: Layers, isCenterPrimary: true },
-        { href: '/jurnal/history', label: 'Jurnal', icon: History },
+        { href: '/attendance', label: 'Presensi', icon: CheckSquare },
+        { href: '/jurnal/history', label: 'Jurnal', icon: History, isCenterPrimary: true },
+        { href: '/payroll', label: 'Honor', icon: DollarSign },
     ],
     internal_mentor: [
         { href: '/', label: 'Beranda', icon: Home, matchExact: true },
+        { href: '/materials', label: 'Materi', icon: BookOpen },
+        { href: '/jurnal', label: 'Jurnal', icon: Layers, isCenterPrimary: true, matchExact: true },
         { href: '/attendance', label: 'Presensi', icon: CheckSquare },
-        { href: '/jurnal', label: 'Jurnal', icon: BookOpen, isCenterPrimary: true, matchExact: true },
-        { href: '/students', label: 'Siswa', icon: Users },
     ],
     industry_mentor: [
         { href: '/', label: 'Beranda', icon: Home, matchExact: true },
-        { href: '/students', label: 'Siswa', icon: Users },
-        { href: '/jurnal', label: 'Jurnal', icon: BookOpen, isCenterPrimary: true, matchExact: true },
+        { href: '/materials', label: 'Materi', icon: BookOpen },
+        { href: '/jurnal', label: 'Jurnal', icon: Layers, isCenterPrimary: true, matchExact: true },
         { href: '/payroll', label: 'Honor', icon: DollarSign },
     ],
     student: [
         { href: '/', label: 'Beranda', icon: Home, matchExact: true },
         { href: '/materials', label: 'Materi', icon: BookOpen },
         { href: '/logbook', label: 'Logbook', icon: Layers, isCenterPrimary: true },
-        { href: '/portfolio', label: 'Karya', icon: ImageIcon, matchExact: true },
+        { href: '/gallery', label: 'Galeri', icon: ImageIcon },
     ],
 };
 
@@ -121,6 +119,18 @@ export function AdminMobileBottomDock({ role }: { role?: UserRole }) {
         setConfirmLogout(false);
     };
 
+    useEffect(() => {
+        if (!isSheetOpen) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape' && !isLoggingOut) {
+                setIsSheetOpen(false);
+                setConfirmLogout(false);
+            }
+        };
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, [isSheetOpen, isLoggingOut]);
+
     const handleConfirmLogout = async () => {
         setIsLoggingOut(true);
         try {
@@ -146,7 +156,7 @@ export function AdminMobileBottomDock({ role }: { role?: UserRole }) {
                         role="dialog"
                         aria-modal="true"
                         aria-label={roleDisplayTitle}
-                        className="w-full max-w-md bg-white rounded-2xl border border-neutral-200 shadow-2xl p-4 pb-5 space-y-4 max-h-[82vh] overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none animate-in slide-in-from-bottom duration-200"
+                        className="w-full max-w-md bg-white rounded-2xl border border-neutral-200 shadow-2xl p-4 pb-5 space-y-4 max-h-[82vh] overflow-y-auto overflow-x-hidden touch-pan-y overscroll-contain animate-in slide-in-from-bottom duration-200"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="flex items-center justify-between gap-2 pb-2 border-b border-neutral-100">
@@ -224,7 +234,7 @@ export function AdminMobileBottomDock({ role }: { role?: UserRole }) {
                                         ) : (
                                             <LogOut className="w-4 h-4" />
                                         )}
-                                        <span>{isLoggingOut ? 'Keluar...' : 'Ya, Keluar'}</span>
+                                        <span>{isLoggingOut ? 'Keluar…' : 'Ya, Keluar'}</span>
                                     </button>
                                 </div>
                             </div>
@@ -241,7 +251,7 @@ export function AdminMobileBottomDock({ role }: { role?: UserRole }) {
                                 <button
                                     type="button"
                                     onClick={() => setConfirmLogout(true)}
-                                    className="h-10 px-3 rounded-xl border border-red-200 bg-red-50/70 hover:bg-red-100/80 text-[#D6001C] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                                    className="h-10 px-3 rounded-xl border border-red-300 bg-white hover:bg-neutral-50 text-[#D6001C] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                                 >
                                     <LogOut className="w-4 h-4" />
                                     <span>Keluar</span>
@@ -267,13 +277,16 @@ export function AdminMobileBottomDock({ role }: { role?: UserRole }) {
                                     key={tab.href}
                                     href={tab.href}
                                     onClick={closeSheet}
+                                    aria-current={active ? 'page' : undefined}
                                     className={clsx(
-                                        'flex flex-col items-center justify-center py-1.5 rounded-xl shadow-xs active:scale-95 transition-transform',
-                                        active ? 'bg-[#B50018] text-white' : 'bg-[#D6001C] text-white'
+                                        'flex flex-col items-center justify-center py-1.5 rounded-xl active:scale-95 transition-[transform,colors]',
+                                        active
+                                            ? 'bg-[#D6001C] text-white font-bold shadow-xs'
+                                            : 'text-neutral-600 hover:text-neutral-900 font-semibold'
                                     )}
                                 >
-                                    <Icon className="w-4 h-4" />
-                                    <span className="text-[10px] font-bold mt-0.5 leading-none">{tab.label}</span>
+                                    <Icon className={clsx('w-4 h-4', active && 'stroke-[2.2]')} aria-hidden="true" />
+                                    <span className="text-[10px] mt-0.5 leading-none">{tab.label}</span>
                                 </Link>
                             );
                         }
@@ -283,14 +296,15 @@ export function AdminMobileBottomDock({ role }: { role?: UserRole }) {
                                 key={tab.href}
                                 href={tab.href}
                                 onClick={closeSheet}
+                                aria-current={active ? 'page' : undefined}
                                 className={clsx(
-                                    'flex flex-col items-center justify-center py-1 rounded-xl transition-colors',
+                                    'flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors',
                                     active
-                                        ? 'text-[#D6001C] bg-red-50/70 font-bold'
+                                        ? 'text-[#D6001C] bg-neutral-100 font-bold'
                                         : 'text-neutral-600 hover:text-neutral-900 font-semibold'
                                 )}
                             >
-                                <Icon className={clsx('w-4 h-4', active && 'stroke-[2.2]')} />
+                                <Icon className={clsx('w-4 h-4', active && 'stroke-[2.2]')} aria-hidden="true" />
                                 <span className="text-[10px] mt-0.5 leading-none">{tab.label}</span>
                             </Link>
                         );
@@ -303,9 +317,9 @@ export function AdminMobileBottomDock({ role }: { role?: UserRole }) {
                             setIsSheetOpen((prev) => !prev);
                         }}
                         className={clsx(
-                            'flex flex-col items-center justify-center py-1 rounded-xl transition-colors cursor-pointer',
+                            'flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors cursor-pointer',
                             isSheetOpen || isOtherActive
-                                ? 'text-[#D6001C] bg-red-50/70 font-bold'
+                                ? 'text-[#D6001C] bg-neutral-100 font-bold'
                                 : 'text-neutral-600 hover:text-neutral-900 font-semibold'
                         )}
                         aria-expanded={isSheetOpen}

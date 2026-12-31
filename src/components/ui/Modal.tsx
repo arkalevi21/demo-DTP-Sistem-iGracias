@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useId } from 'react';
 import clsx from 'clsx';
 import { X } from 'lucide-react';
 
@@ -23,9 +23,13 @@ export const Modal: React.FC<ModalProps> = ({
     footer,
     size = 'md',
 }) => {
+    const titleId = useId();
+    const descId = useId();
+
     useEffect(() => {
+        if (!isOpen) return;
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape' && isOpen) {
+            if (e.key === 'Escape') {
                 onClose();
             }
         };
@@ -47,6 +51,8 @@ export const Modal: React.FC<ModalProps> = ({
             className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto overflow-x-hidden"
             role="dialog"
             aria-modal="true"
+            aria-labelledby={titleId}
+            aria-describedby={description ? descId : undefined}
         >
             <div
                 className="fixed inset-0 bg-black/50 backdrop-blur-xs transition-opacity duration-200"
@@ -63,21 +69,22 @@ export const Modal: React.FC<ModalProps> = ({
             >
                 <div className="flex items-start justify-between border-b border-neutral-100 p-4 sm:p-6 bg-neutral-50/50">
                     <div className="min-w-0 pr-2">
-                        <h3 className="text-base sm:text-lg font-bold text-neutral-900">{title}</h3>
+                        <h3 id={titleId} className="text-base sm:text-lg font-bold text-neutral-900">{title}</h3>
                         {description && (
-                            <p className="text-xs text-neutral-500 mt-0.5">{description}</p>
+                            <p id={descId} className="text-xs text-neutral-500 mt-0.5">{description}</p>
                         )}
                     </div>
                     <button
+                        type="button"
                         onClick={onClose}
-                        className="rounded-lg p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 transition-colors shrink-0"
+                        className="rounded-lg p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D6001C]/40"
                         aria-label="Tutup dialog"
                     >
-                        <X className="h-5 w-5" />
+                        <X className="h-5 w-5" aria-hidden="true" />
                     </button>
                 </div>
 
-                <div className="p-4 sm:p-6 max-h-[calc(80vh-130px)] overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-none">
+                <div className="p-4 sm:p-6 max-h-[calc(80vh-130px)] overflow-y-auto overflow-x-hidden touch-pan-y overscroll-contain">
                     {children}
                 </div>
 

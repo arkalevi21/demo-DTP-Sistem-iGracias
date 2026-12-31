@@ -6,9 +6,7 @@ import Link from 'next/link';
 import clsx from 'clsx';
 import {
     ArrowRight,
-    Award,
     Bell,
-    BookOpen,
     Calendar,
     CheckSquare,
     DollarSign,
@@ -35,25 +33,17 @@ export interface MentorQuickStatItem {
 }
 
 const INTERNAL_MOBILE_MENU: MentorQuickMenuItem[] = [
-    { href: '/jurnal', label: 'Jurnal', icon: BookOpen },
-    { href: '/attendance', label: 'Presensi', icon: CheckSquare },
     { href: '/students', label: 'Siswa', icon: Users },
-    { href: '/materials', label: 'Materi', icon: FileEdit },
     { href: '/schedule', label: 'Jadwal', icon: Calendar },
     { href: '/jurnal/history', label: 'Riwayat', icon: History },
-    { href: '/competition', label: 'Lomba', icon: Award },
     { href: '/gallery', label: 'Galeri', icon: ImageIcon },
 ];
 
 const INDUSTRY_MOBILE_MENU: MentorQuickMenuItem[] = [
-    { href: '/jurnal', label: 'Jurnal', icon: BookOpen },
     { href: '/students', label: 'Siswa', icon: Users },
-    { href: '/payroll', label: 'Honor', icon: DollarSign },
-    { href: '/gallery', label: 'Galeri', icon: ImageIcon },
     { href: '/attendance', label: 'Presensi', icon: CheckSquare },
-    { href: '/materials', label: 'Materi', icon: FileEdit },
-    { href: '/competition', label: 'Lomba', icon: Award },
     { href: '/jurnal/history', label: 'Riwayat', icon: History },
+    { href: '/gallery', label: 'Galeri', icon: ImageIcon },
 ];
 
 interface MentorDashboardShellProps {
@@ -116,7 +106,7 @@ export function MentorDashboardShell({
 
     return (
         <div className="w-full text-neutral-900">
-            <div className="md:hidden relative w-full bg-gradient-to-r from-[#D6001C] via-[#ED1C24] to-[#C00018] text-white rounded-b-[28px] pt-5 pb-16 px-4 shadow-sm overflow-hidden">
+            <div className="md:hidden relative w-full bg-gradient-to-r from-[#D6001C] via-[#ED1C24] to-[#C00018] text-white rounded-b-[28px] pt-3.5 pb-12 px-4 shadow-sm overflow-hidden">
                 <div className="absolute -bottom-10 -right-10 w-44 h-44 rounded-full bg-white/10 blur-xl pointer-events-none" />
                 <div className="absolute top-0 right-1/4 w-32 h-32 rounded-full bg-black/5 blur-lg pointer-events-none" />
 
@@ -160,8 +150,8 @@ export function MentorDashboardShell({
                 </div>
             </div>
 
-            <div className="md:hidden relative z-10 -mt-10 px-3.5">
-                <div className="bg-white rounded-2xl border border-neutral-200/80 p-4 shadow-md space-y-3.5">
+            <div className="md:hidden relative z-10 -mt-8 px-3.5">
+                <div className="bg-white rounded-2xl border border-neutral-200/80 p-3.5 shadow-md space-y-3">
                     <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                             <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block">
@@ -240,22 +230,22 @@ export function MentorDashboardShell({
                 </div>
             </div>
 
-            <div className="w-full max-w-[1680px] mx-auto px-3.5 sm:px-6 lg:px-7 2xl:px-8 pt-4 md:pt-5 space-y-4 sm:space-y-5 pb-24 md:pb-12">
-                <section aria-label={`Menu Utama ${roleLabel}`} className="md:hidden space-y-3 pt-1">
-                    <h3 className="text-sm font-extrabold text-neutral-900 tracking-tight">
-                        Menu Utama
+            <div className="w-full max-w-[1680px] mx-auto px-3.5 sm:px-6 lg:px-7 2xl:px-8 pt-3 md:pt-5 space-y-0 md:space-y-5 pb-24 md:pb-12">
+                <section aria-label={`Pintasan Cepat ${roleLabel}`} className="md:hidden -mx-3.5 sm:-mx-6 px-3.5 sm:px-6 py-3.5 bg-white border-y border-neutral-200/80 space-y-2.5">
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-neutral-700">
+                        Pintasan Cepat
                     </h3>
-                    <div className="grid grid-cols-4 gap-x-2 gap-y-3.5">
+                    <div className="grid grid-cols-4 gap-2">
                         {mobileMenu.map(({ href, label, icon: Icon }) => (
                             <Link
                                 key={href}
                                 href={href}
                                 className="flex flex-col items-center gap-1.5 group active:scale-95 transition-transform"
                             >
-                                <div className="w-13 h-13 rounded-2xl bg-white border border-neutral-200/80 shadow-xs flex items-center justify-center text-[#D6001C] group-hover:border-[#D6001C]/40 transition-colors">
+                                <div className="w-11 h-11 rounded-2xl bg-neutral-100/80 flex items-center justify-center text-[#D6001C] group-hover:bg-neutral-200/70 transition-colors">
                                     <Icon className="w-5 h-5 stroke-[1.9]" />
                                 </div>
-                                <span className="text-xs font-semibold text-neutral-800 text-center leading-tight">
+                                <span className="text-[11px] font-semibold text-neutral-800 text-center leading-tight">
                                     {label}
                                 </span>
                             </Link>
@@ -286,11 +276,11 @@ export function MentorDashboardShell({
                 </div>
 
                 {targetKompetensi && (
-                    <div className="bg-white rounded-xl border border-neutral-200 border-l-4 border-l-neutral-800 px-3.5 py-2.5 sm:px-4 sm:py-3">
+                    <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white rounded-none md:rounded-xl border-x-0 border-t-0 border-b md:border border-neutral-200 md:border-l-4 md:border-l-neutral-800 px-4 py-3 md:px-4 md:py-3">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 block">
                             Target Kompetensi {mentorBidang}
                         </span>
-                        <p className="text-xs sm:text-[13px] text-neutral-800 mt-0.5 leading-relaxed">
+                        <p className="text-xs sm:text-[13px] text-neutral-800 mt-0.5 leading-relaxed line-clamp-2 md:line-clamp-none">
                             {targetKompetensi}
                         </p>
                     </div>

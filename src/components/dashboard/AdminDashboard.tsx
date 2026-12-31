@@ -7,20 +7,14 @@ import clsx from 'clsx';
 import {
     AlertCircle,
     ArrowRight,
-    Award,
     Banknote,
     BarChart3,
     Bell,
-    BookOpen,
-    Calendar,
     CheckCircle2,
-    CheckSquare,
     ChevronRight,
     ClipboardCheck,
     Clock,
-    DollarSign,
     GraduationCap,
-    History,
     Layers,
     Loader2,
     Search,
@@ -37,13 +31,14 @@ import { materialService } from '@/services/materialService';
 import { payrollService } from '@/services/payrollService';
 import { journalService } from '@/services/journalService';
 import { competitionService, KlaimPrestasiDTO } from '@/services/competitionService';
+import { galleryService } from '@/services/galleryService';
+import { announcementService, type AnnouncementDTO } from '@/services/announcementService';
 import { formatRupiah } from '@/utils/formatters';
 import { getSafeAvatarUrl } from '@/utils/imageHelper';
-import type { AppUserDTO, Competition, JournalEntry, Material, PayrollItem, Student, SubjectDTO } from '@/types';
+import type { AppUserDTO, Competition, JournalEntry, Material, PayrollItem, Project, Student, SubjectDTO } from '@/types';
 import {
     AdminBidangRow,
     buildAdminBidangMatrix,
-    buildAdminNearestAgendas,
     buildAdminTodoList,
     computeJournalMonthSummary,
     getJournalWeekdayFromEntry,
@@ -51,16 +46,13 @@ import {
 } from './admin/adminDashboardHelpers';
 import { buildMentorAttendanceRecords } from '@/components/features/attendance/mentorAttendanceHelpers';
 import { AdminBidangDetailSheet } from './admin/AdminBidangDetailSheet';
+import { AdminProgramTimeline } from './admin/AdminProgramTimeline';
 import { useDemoSchedule } from '@/hooks/useDemoSchedule';
 
 const MOBILE_APP_MENU = [
     { href: '/users', label: 'Akun', icon: UserCog },
     { href: '/planner', label: 'Bidang', icon: Layers },
-    { href: '/payroll', label: 'Honor', icon: DollarSign },
-    { href: '/jurnal/history', label: 'Jurnal', icon: History },
-    { href: '/attendance', label: 'Presensi', icon: CheckSquare },
     { href: '/students', label: 'Siswa', icon: Users },
-    { href: '/materials', label: 'Materi', icon: BookOpen },
     { href: '/reports', label: 'Laporan', icon: BarChart3 },
 ];
 
@@ -106,6 +98,8 @@ export const AdminDashboard: React.FC = () => {
     const [journals, setJournals] = useState<JournalEntry[]>([]);
     const [competitions, setCompetitions] = useState<Competition[]>([]);
     const [prestasiList, setPrestasiList] = useState<KlaimPrestasiDTO[]>([]);
+    const [projects, setProjects] = useState<Project[]>([]);
+    const [announcements, setAnnouncements] = useState<AnnouncementDTO[]>([]);
 
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedTab, setSelectedTab] = useState<'all' | 'ready' | 'attention'>('all');
@@ -148,6 +142,8 @@ export const AdminDashboard: React.FC = () => {
                     jList,
                     compList,
                     presList,
+                    projList,
+                    annList,
                     liveUser,
                 ] = await Promise.all([
                     studentService.getAll().catch(() => [] as Student[]),
@@ -158,6 +154,8 @@ export const AdminDashboard: React.FC = () => {
                     journalService.getAll().catch(() => [] as JournalEntry[]),
                     competitionService.getAll().catch(() => [] as Competition[]),
                     competitionService.getPrestasiList().catch(() => [] as KlaimPrestasiDTO[]),
+                    galleryService.getAll(undefined, String(localUser?.id_user || localUser?.id || ''), { scope: 'all' }).catch(() => [] as Project[]),
+                    announcementService.getAll().catch(() => [] as AnnouncementDTO[]),
                     authService.getCurrentUser().catch(() => null),
                 ]);
 
@@ -190,6 +188,8 @@ export const AdminDashboard: React.FC = () => {
                 setJournals(jList || []);
                 setCompetitions(compList || []);
                 setPrestasiList(presList || []);
+                setProjects(projList || []);
+                setAnnouncements(annList || []);
             } finally {
                 if (isMounted) setLoading(false);
             }
@@ -315,31 +315,47 @@ export const AdminDashboard: React.FC = () => {
         [bidangMatrix]
     );
 
+    const scopedPayrolls = useMemo(() => {
+        if (!selectedBidangSubject) return payrolls;
+        const scopedMentorIds = new Set(scopedUsers.map((u) => String(u.id_user || u.id)));
+        return payrolls.filter((p) => {
+            if (p.mentorId && scopedMentorIds.has(String(p.mentorId))) return true;
+            if (p.subject && matchesSubjectRecord(undefined, p.subject, selectedBidangSubject)) return true;
+            return false;
+        });
+    }, [payrolls, selectedBidangSubject, scopedUsers]);
+
     const todoList = useMemo(() => {
-        return buildAdminTodoList({
+        const base = buildAdminTodoList({
             matrix: bidangMatrix,
-            payrolls,
+            payrolls: scopedPayrolls,
             students: scopedStudents,
             prestasiList,
             materials: scopedMaterials,
             journals: scopedJournals,
             todayIso,
         });
-    }, [bidangMatrix, payrolls, scopedStudents, prestasiList, scopedMaterials, scopedJournals, todayIso]);
+        const pendingWorks = projects.filter((p) => p.status === 'pending');
+        if (pendingWorks.length > 0) {
+            return [
+                {
+                    id: 'pending-portfolio-approval',
+                    title: `${pendingWorks.length} Karya Siswa Menunggu Persetujuan`,
+                    description: 'Tinjau sebelum karya tampil di Galeri Sekolah agar tetap aman dan sesuai.',
+                    count: pendingWorks.length,
+                    severity: 'warning' as const,
+                    href: '/gallery',
+                    ctaLabel: 'Moderasi Karya',
+                },
+                ...base,
+            ];
+        }
+        return base;
+    }, [bidangMatrix, scopedPayrolls, scopedStudents, prestasiList, scopedMaterials, scopedJournals, todayIso, projects]);
 
     const urgentTodosCount = useMemo(
         () => todoList.filter((t) => t.severity === 'urgent' || t.severity === 'warning').length,
         [todoList]
-    );
-
-    const nearestAgendas = useMemo(
-        () =>
-            buildAdminNearestAgendas({
-                materials: scopedMaterials,
-                competitions,
-                todayIso,
-            }),
-        [scopedMaterials, competitions, todayIso]
     );
 
     const journalSummary = useMemo(
@@ -361,19 +377,19 @@ export const AdminDashboard: React.FC = () => {
     );
 
     const payrollStats = useMemo(() => {
-        const totalAmount = payrolls.reduce(
+        const totalAmount = scopedPayrolls.reduce(
             (acc, p) => acc + (Number(p.total_honor) || Number(p.total) || Number(p.honor) || 0),
             0
         );
-        const pendingCount = payrolls.filter(
+        const pendingCount = scopedPayrolls.filter(
             (p) => (p.status || 'pending').toLowerCase() === 'pending'
         ).length;
-        const paidCount = payrolls.filter((p) => {
+        const paidCount = scopedPayrolls.filter((p) => {
             const s = (p.status || '').toLowerCase();
             return s === 'paid' || s === 'dibayar';
         }).length;
         return { totalAmount, pendingCount, paidCount };
-    }, [payrolls]);
+    }, [scopedPayrolls]);
 
     const filteredMatrix = useMemo(() => {
         const q = searchQuery.toLowerCase().trim();
@@ -420,7 +436,7 @@ export const AdminDashboard: React.FC = () => {
                 onClose={() => setSelectedBidangSheet(null)}
             />
 
-            <div className="md:hidden relative w-full bg-gradient-to-r from-[#D6001C] via-[#ED1C24] to-[#C00018] text-white rounded-b-[28px] pt-5 pb-16 px-4 shadow-sm overflow-hidden">
+            <div className="md:hidden relative w-full bg-gradient-to-r from-[#D6001C] via-[#ED1C24] to-[#C00018] text-white rounded-b-[28px] pt-3.5 pb-12 px-4 shadow-sm overflow-hidden">
                 <div className="absolute -bottom-10 -right-10 w-44 h-44 rounded-full bg-white/10 blur-xl pointer-events-none" />
                 <div className="absolute top-0 right-1/4 w-32 h-32 rounded-full bg-black/5 blur-lg pointer-events-none" />
 
@@ -465,8 +481,8 @@ export const AdminDashboard: React.FC = () => {
                 </div>
             </div>
 
-            <div className="md:hidden relative z-10 -mt-10 px-3.5">
-                <div className="bg-white rounded-2xl border border-neutral-200/80 p-4 shadow-md space-y-3.5">
+            <div className="md:hidden relative z-10 -mt-8 px-3.5">
+                <div className="bg-white rounded-2xl border border-neutral-200/80 p-3.5 shadow-md space-y-3">
                     <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                             <h2 className="text-sm font-extrabold text-neutral-900 leading-snug">
@@ -479,36 +495,55 @@ export const AdminDashboard: React.FC = () => {
                         </div>
                         <span
                             className={clsx(
-                                'shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap',
+                                'shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap',
                                 urgentTodosCount > 0
                                     ? 'bg-[#D6001C] text-white'
                                     : 'bg-neutral-100 text-neutral-800'
                             )}
                         >
-                            {urgentTodosCount > 0 ? `${urgentTodosCount} Perlu Aksi` : 'Semua Aman'}
+                            {todoList.length > 0
+                                ? urgentTodosCount > 0 && urgentTodosCount < todoList.length
+                                    ? `${urgentTodosCount} Mendesak`
+                                    : `${todoList.length} Perlu Aksi`
+                                : 'Semua Aman'}
                         </span>
                     </div>
 
-                    <div className="grid grid-cols-3 divide-x divide-neutral-100 py-2 bg-neutral-50/80 rounded-xl border border-neutral-200/60 text-center">
-                        <div className="px-1">
+                    <div className="grid grid-cols-3 divide-x divide-neutral-100 bg-neutral-50/80 rounded-xl border border-neutral-200/60 text-center overflow-hidden">
+                        <Link href="/students" className="py-2 px-1 hover:bg-neutral-100/80 transition-colors">
                             <span className="text-[11px] text-neutral-500 font-medium block">Siswa</span>
                             <span className="text-base font-extrabold font-mono text-neutral-900">
                                 {studentMapping.total}
                             </span>
-                        </div>
-                        <div className="px-1">
+                        </Link>
+                        <Link href="/planner" className="py-2 px-1 hover:bg-neutral-100/80 transition-colors">
                             <span className="text-[11px] text-neutral-500 font-medium block">Bidang Siap</span>
                             <span className="text-base font-extrabold font-mono text-neutral-900">
                                 {readyBidangCount}/{bidangMatrix.length}
                             </span>
-                        </div>
-                        <div className="px-1">
+                        </Link>
+                        <Link href="/jurnal/history" className="py-2 px-1 hover:bg-neutral-100/80 transition-colors">
                             <span className="text-[11px] text-neutral-500 font-medium block">Jurnal Bln</span>
                             <span className="text-base font-extrabold font-mono text-neutral-900">
                                 {journalSummary.totalMonth}
                             </span>
-                        </div>
+                        </Link>
                     </div>
+
+                    {todoList[0] && (
+                        <Link
+                            href={todoList[0].href}
+                            className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-neutral-50 hover:bg-neutral-100 border border-neutral-200/80 border-l-3 border-l-[#D6001C] text-xs transition-colors"
+                        >
+                            <span className="font-semibold text-neutral-900 truncate">
+                                {todoList[0].title}
+                            </span>
+                            <span className="text-[11px] font-bold text-[#D6001C] shrink-0 inline-flex items-center gap-0.5">
+                                <span>{todoList[0].ctaLabel}</span>
+                                <ChevronRight className="w-3 h-3" />
+                            </span>
+                        </Link>
+                    )}
 
                     <div className="flex items-center gap-2">
                         <Link
@@ -529,24 +564,24 @@ export const AdminDashboard: React.FC = () => {
                 </div>
             </div>
 
-            <div className="w-full max-w-[1680px] mx-auto px-3.5 sm:px-6 lg:px-7 2xl:px-8 pt-4 md:pt-5 space-y-4 sm:space-y-5 pb-24 md:pb-12">
-                <section aria-label="Menu Utama Admin" className="md:hidden space-y-3 pt-1">
+            <div className="w-full max-w-[1680px] mx-auto px-3.5 sm:px-6 lg:px-7 2xl:px-8 pt-3 md:pt-5 space-y-0 md:space-y-5 pb-24 md:pb-12">
+                <section aria-label="Pintasan Menu Admin" className="md:hidden -mx-3.5 sm:-mx-6 px-3.5 sm:px-6 py-3.5 bg-white border-y border-neutral-200/80 space-y-2.5">
                     <div className="flex items-center justify-between">
-                        <h3 className="text-sm font-extrabold text-neutral-900 tracking-tight">
-                            Menu Utama
+                        <h3 className="text-xs font-extrabold uppercase tracking-wider text-neutral-700">
+                            Pintasan Cepat
                         </h3>
-                        <span className="text-xs font-medium text-neutral-500">
+                        <span className="text-[11px] font-medium text-neutral-500">
                             {scopedSubjects.length} Bidang • {internalMentorsCount + industryMentorsCount} Pengajar
                         </span>
                     </div>
-                    <div className="grid grid-cols-4 gap-x-2 gap-y-3.5">
+                    <div className="grid grid-cols-4 gap-2">
                         {MOBILE_APP_MENU.map(({ href, label, icon: Icon }) => (
                             <Link
                                 key={href}
                                 href={href}
                                 className="flex flex-col items-center gap-1.5 group active:scale-95 transition-transform"
                             >
-                                <div className="w-13 h-13 rounded-2xl bg-white border border-neutral-200/80 shadow-xs flex items-center justify-center text-[#D6001C] group-hover:border-[#D6001C]/40 transition-colors">
+                                <div className="w-11 h-11 rounded-2xl bg-neutral-100/80 flex items-center justify-center text-[#D6001C] group-hover:bg-neutral-200/70 transition-colors">
                                     <Icon className="w-5 h-5 stroke-[1.9]" />
                                 </div>
                                 <span className="text-[11px] font-semibold text-neutral-800 text-center leading-tight">
@@ -621,7 +656,7 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                 </div>
 
-                <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xs grid grid-cols-2 lg:grid-cols-4 overflow-hidden">
+                <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white rounded-none md:rounded-2xl border-x-0 border-t-0 border-b md:border border-neutral-200 shadow-none md:shadow-2xs grid grid-cols-2 lg:grid-cols-4 overflow-hidden">
                     <Link
                         href="/students"
                         className="p-4 hover:bg-neutral-50/80 transition-colors flex flex-col justify-between space-y-2 border-r border-b lg:border-b-0 border-neutral-100 group"
@@ -718,8 +753,8 @@ export const AdminDashboard: React.FC = () => {
                     </Link>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
-                    <div className="lg:col-span-7 bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-0 md:gap-4 lg:gap-5 items-stretch">
+                    <div className="lg:col-span-7 -mx-3.5 sm:-mx-6 md:mx-0 bg-white rounded-none md:rounded-2xl border-x-0 border-t-0 border-b md:border border-neutral-200 p-4 sm:p-5 shadow-none md:shadow-2xs flex flex-col justify-between gap-3">
                         <div className="space-y-3">
                             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
                                 <h2 className="text-sm sm:text-base font-bold text-neutral-900">
@@ -745,13 +780,13 @@ export const AdminDashboard: React.FC = () => {
                                     </p>
                                 </div>
                             ) : (
-                                <div className="space-y-2">
+                                <div className="divide-y divide-neutral-100 md:divide-y-0 md:space-y-2">
                                     {todoList.slice(0, 5).map((todo) => (
                                         <Link
                                             key={todo.id}
                                             href={todo.href}
                                             className={clsx(
-                                                'p-3 rounded-xl border border-neutral-200 hover:border-neutral-300 bg-white hover:bg-neutral-50/70 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-l-4',
+                                                'py-2.5 md:p-3 rounded-none md:rounded-xl border-0 md:border md:border-neutral-200 md:hover:border-neutral-300 bg-white md:hover:bg-neutral-50/70 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2 md:gap-2.5 pl-3 md:pl-3 border-l-3 md:border-l-4',
                                                 todo.severity === 'urgent'
                                                     ? 'border-l-[#D6001C]'
                                                     : todo.severity === 'warning'
@@ -791,93 +826,19 @@ export const AdminDashboard: React.FC = () => {
                         </div>
                     </div>
 
-                    <div className="lg:col-span-5 bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3">
-                        <div className="space-y-3">
-                            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
-                                <h2 className="text-sm sm:text-base font-bold text-neutral-900">
-                                    Agenda DTP Terdekat
-                                </h2>
-                                <Link
-                                    href="/competition"
-                                    className="text-xs font-semibold text-[#D6001C] hover:text-[#B50018] inline-flex items-center gap-0.5 shrink-0"
-                                >
-                                    <span>Lomba</span>
-                                    <ChevronRight className="w-3.5 h-3.5" />
-                                </Link>
-                            </div>
-
-                            {nearestAgendas.length === 0 ? (
-                                <div className="py-8 text-center space-y-1.5">
-                                    <Calendar className="w-6 h-6 text-neutral-300 mx-auto" />
-                                    <p className="text-xs text-neutral-600">
-                                        Belum ada agenda mendatang.
-                                    </p>
-                                </div>
-                            ) : (
-                                <div className="space-y-2.5">
-                                    {nearestAgendas.map((agenda) => (
-                                        <Link
-                                            key={agenda.id}
-                                            href={agenda.href}
-                                            className="p-3 rounded-xl border border-neutral-200 hover:border-neutral-400 hover:bg-neutral-50 transition-all flex items-center justify-between gap-3 group"
-                                        >
-                                            <div className="flex items-start gap-2.5 min-w-0">
-                                                {agenda.kind === 'competition' ? (
-                                                    <Award className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                                                ) : (
-                                                    <Calendar className="w-4 h-4 text-[#D6001C] shrink-0 mt-0.5" />
-                                                )}
-                                                <div className="min-w-0">
-                                                    <div className="flex items-center gap-1.5 flex-wrap">
-                                                        <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-neutral-100 text-neutral-800">
-                                                            {agenda.badge}
-                                                        </span>
-                                                        <span className="text-[11px] font-mono text-neutral-500">
-                                                            {agenda.dateLabel}
-                                                        </span>
-                                                    </div>
-                                                    <p className="text-xs sm:text-sm font-bold text-neutral-900 group-hover:text-[#D6001C] truncate mt-1">
-                                                        {agenda.title}
-                                                    </p>
-                                                    <p className="text-xs text-neutral-600 truncate">
-                                                        {agenda.subtitle}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                            <ChevronRight className="w-4 h-4 text-neutral-400 group-hover:text-neutral-900 shrink-0" />
-                                        </Link>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="pt-3 border-t border-neutral-100 flex items-center justify-between gap-2 flex-wrap text-xs">
-                            <Link
-                                href="/schedule"
-                                className="font-semibold text-neutral-700 hover:text-[#D6001C] transition-colors"
-                            >
-                                Lihat Jadwal KBM
-                            </Link>
-                            <div className="flex items-center gap-3">
-                                <Link
-                                    href="/gallery"
-                                    className="font-semibold text-neutral-700 hover:text-[#D6001C] transition-colors"
-                                >
-                                    Galeri Karya
-                                </Link>
-                                <Link
-                                    href="/prestasi"
-                                    className="font-semibold text-[#D6001C] hover:text-[#B50018] inline-flex items-center gap-0.5 transition-colors"
-                                >
-                                    <span>Rekap Prestasi ({prestasiList.length})</span>
-                                    <ChevronRight className="w-3.5 h-3.5" />
-                                </Link>
-                            </div>
-                        </div>
-                    </div>
+                    <AdminProgramTimeline
+                        materials={scopedMaterials}
+                        journals={scopedJournals}
+                        competitions={competitions}
+                        payrolls={scopedPayrolls}
+                        prestasiList={prestasiList}
+                        projects={projects}
+                        announcements={announcements}
+                        todayIso={todayIso}
+                    />
                 </div>
 
-                <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xs overflow-hidden">
+                <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white rounded-none md:rounded-2xl border-x-0 border-t-0 border-b md:border border-neutral-200 shadow-none md:shadow-2xs overflow-hidden">
                     <div className="p-4 sm:p-5 border-b border-neutral-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                         <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
@@ -982,9 +943,6 @@ export const AdminDashboard: React.FC = () => {
                                                         <div className="font-bold text-neutral-900 text-sm">
                                                             {row.name}
                                                         </div>
-                                                        <span className="inline-block whitespace-nowrap text-[11px] font-mono text-neutral-500">
-                                                            {row.code}
-                                                        </span>
                                                     </td>
                                                     <td className="px-3.5 py-3.5">
                                                         <span
@@ -1060,14 +1018,9 @@ export const AdminDashboard: React.FC = () => {
                                         >
                                             <div className="flex items-start justify-between gap-2">
                                                 <div className="min-w-0">
-                                                    <div className="flex items-center gap-1.5">
-                                                        <span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-700 shrink-0">
-                                                            {row.code}
-                                                        </span>
-                                                        <h3 className="text-sm font-bold text-neutral-900 truncate">
-                                                            {row.name}
-                                                        </h3>
-                                                    </div>
+                                                    <h3 className="text-sm font-bold text-neutral-900 truncate">
+                                                        {row.name}
+                                                    </h3>
                                                 </div>
                                                 <span
                                                     className={clsx(
@@ -1114,8 +1067,8 @@ export const AdminDashboard: React.FC = () => {
                     )}
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
-                    <div className="lg:col-span-6 bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3.5">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-0 md:gap-4 lg:gap-5 items-stretch">
+                    <div className="lg:col-span-6 -mx-3.5 sm:-mx-6 md:mx-0 bg-white rounded-none md:rounded-2xl border-x-0 border-t-0 border-b md:border border-neutral-200 p-4 sm:p-5 shadow-none md:shadow-2xs flex flex-col justify-between gap-3.5">
                         <div className="space-y-3.5">
                             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
                                     <h3 className="text-sm font-bold text-neutral-900">
@@ -1142,32 +1095,66 @@ export const AdminDashboard: React.FC = () => {
                                 )}
                             </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                                <div className="p-3 rounded-xl bg-white border border-emerald-300 flex items-center justify-between">
-                                    <span className="font-semibold text-emerald-800">Melampaui Target</span>
-                                    <span className="font-mono font-bold text-emerald-700">
-                                        {studentMapping.fast} ({fastPct}%)
-                                    </span>
-                                </div>
-                                <div className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 flex items-center justify-between">
-                                    <span className="font-semibold text-neutral-800">Sesuai Target</span>
-                                    <span className="font-mono font-bold text-neutral-900">
-                                        {studentMapping.middle} ({middlePct}%)
-                                    </span>
-                                </div>
-                                <div className="p-3 rounded-xl bg-white border border-red-300 flex items-center justify-between">
-                                    <span className="font-semibold text-[#D6001C]">Perlu Pendampingan</span>
-                                    <span className="font-mono font-bold text-[#D6001C]">
-                                        {studentMapping.slow} ({slowPct}%)
-                                    </span>
-                                </div>
-                                <div className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 flex items-center justify-between">
-                                    <span className="font-semibold text-neutral-600">Belum Dinilai</span>
-                                    <span className="font-mono font-bold text-neutral-700">
-                                        {studentMapping.unmapped}
-                                    </span>
-                                </div>
-                            </div>
+                            {(() => {
+                                const unmappedPct = studentMapping.total > 0 ? Math.round((studentMapping.unmapped / studentMapping.total) * 100) : 0;
+                                const readinessCards = [
+                                    {
+                                        key: 'fast',
+                                        label: 'Melampaui Target',
+                                        value: `${studentMapping.fast} (${fastPct}%)`,
+                                        pct: fastPct,
+                                        textColor: 'text-emerald-700',
+                                        barColor: 'bg-emerald-600',
+                                    },
+                                    {
+                                        key: 'middle',
+                                        label: 'Sesuai Target',
+                                        value: `${studentMapping.middle} (${middlePct}%)`,
+                                        pct: middlePct,
+                                        textColor: 'text-neutral-900',
+                                        barColor: 'bg-neutral-700',
+                                    },
+                                    {
+                                        key: 'slow',
+                                        label: 'Perlu Pendampingan',
+                                        value: `${studentMapping.slow} (${slowPct}%)`,
+                                        pct: slowPct,
+                                        textColor: 'text-[#D6001C]',
+                                        barColor: 'bg-[#D6001C]',
+                                    },
+                                    {
+                                        key: 'unmapped',
+                                        label: 'Belum Dinilai',
+                                        value: `${studentMapping.unmapped} (${unmappedPct}%)`,
+                                        pct: unmappedPct,
+                                        textColor: 'text-neutral-600',
+                                        barColor: 'bg-neutral-400',
+                                    },
+                                ];
+                                return (
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                                        {readinessCards.map((card) => (
+                                            <div
+                                                key={card.key}
+                                                className="p-3 rounded-xl bg-white border border-neutral-200/90 space-y-2"
+                                            >
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <span className="font-semibold text-neutral-800">{card.label}</span>
+                                                    <span className={clsx('font-mono font-bold', card.textColor)}>
+                                                        {card.value}
+                                                    </span>
+                                                </div>
+                                                <div className="w-full h-1.5 rounded-full bg-neutral-100 overflow-hidden">
+                                                    <div
+                                                        style={{ width: `${Math.min(100, Math.max(0, card.pct))}%` }}
+                                                        className={clsx('h-full rounded-full transition-all', card.barColor)}
+                                                    />
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                );
+                            })()}
                         </div>
 
                         <div className="pt-3 border-t border-neutral-100 flex items-center justify-between text-xs text-neutral-600">
@@ -1182,7 +1169,7 @@ export const AdminDashboard: React.FC = () => {
                         </div>
                     </div>
 
-                    <div className="lg:col-span-6 bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3.5">
+                    <div className="lg:col-span-6 -mx-3.5 sm:-mx-6 md:mx-0 bg-white rounded-none md:rounded-2xl border-x-0 border-t-0 border-b md:border border-neutral-200 p-4 sm:p-5 shadow-none md:shadow-2xs flex flex-col justify-between gap-3.5">
                         <div className="space-y-3.5">
                             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
                                 <h3 className="text-sm font-bold text-neutral-900">

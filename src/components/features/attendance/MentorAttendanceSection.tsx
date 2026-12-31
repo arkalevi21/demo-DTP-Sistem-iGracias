@@ -62,8 +62,8 @@ export function MentorAttendanceSection({
     };
 
     return (
-        <div className="!mt-0">
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-white py-2.5 sm:py-3.5 select-none">
+        <div>
+            <div className="px-3.5 sm:px-5 border-b border-neutral-200/80 bg-white py-2.5 sm:py-3.5 select-none">
                 <div className="grid grid-cols-4 divide-x divide-neutral-200 text-left">
                     <div className="px-1.5 sm:px-4 first:pl-0 min-w-0">
                         <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-neutral-700 block truncate">
@@ -104,7 +104,7 @@ export function MentorAttendanceSection({
                 </div>
             </div>
 
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-white py-2 sm:py-2.5 flex items-center justify-between gap-2">
+            <div className="px-3.5 sm:px-5 border-b border-neutral-200/80 bg-white py-2 sm:py-2.5 flex items-center justify-between gap-2">
                 <div className="min-w-0 flex-1 flex items-center">
                     <div className="inline-flex items-center p-0.5 bg-neutral-100 border border-neutral-200 rounded-lg max-w-full overflow-x-auto no-scrollbar">
                         {(
@@ -149,7 +149,7 @@ export function MentorAttendanceSection({
                 </div>
             </div>
 
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 border-b border-neutral-200/80 bg-white">
+            <div className="bg-white">
                 {visibleRows.length === 0 ? (
                     <div className="py-12 text-center text-xs text-neutral-500">
                         Belum ada data pengajar pada filter ini.
@@ -195,17 +195,17 @@ export function MentorAttendanceSection({
                             <table className="w-full min-w-[780px] text-left text-xs border-collapse">
                                 <thead>
                                     <tr className="border-b border-neutral-200 bg-neutral-50/40 text-[11px] uppercase font-semibold text-neutral-400 tracking-wider whitespace-nowrap">
-                                        <th className="py-3 pl-3.5 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3">Pengajar</th>
+                                        <th className="py-3 pl-3.5 sm:pl-5 pr-3">Pengajar</th>
                                         <th className="py-3 px-3">Bidang &amp; Jadwal</th>
                                         <th className="py-3 px-3 text-center">Jurnal Selesai</th>
                                         <th className="py-3 px-3 text-center">Kehadiran</th>
-                                        <th className="py-3 pr-3.5 sm:pr-6 lg:pr-7 2xl:pl-3 pl-3">Honor</th>
+                                        <th className="py-3 pr-3.5 sm:pr-5 pl-3">Honor</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-neutral-100">
                                     {visibleRows.map((row) => (
                                         <tr key={row.mentorId} className="hover:bg-neutral-50/60 transition-colors">
-                                            <td className="py-3 pl-3.5 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3">
+                                            <td className="py-3 pl-3.5 sm:pl-5 pr-3">
                                                 <p className="font-bold text-neutral-900">{row.mentorName}</p>
                                                 <p className="text-[11px] text-neutral-500">{row.roleLabel}</p>
                                             </td>
@@ -221,7 +221,7 @@ export function MentorAttendanceSection({
                                                     {row.hadirCount} Hadir
                                                 </span>
                                             </td>
-                                            <td className="py-3 pr-3.5 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3">
+                                            <td className="py-3 pr-3.5 sm:pr-5 pl-3">
                                                 {row.role === 'industry_mentor' ? (
                                                     <div className="flex items-center justify-between gap-2">
                                                         <div>

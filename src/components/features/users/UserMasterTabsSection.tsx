@@ -84,8 +84,8 @@ export function MappingTerpaduPanel({
     };
 
     return (
-        <div className="space-y-0 !mt-0">
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2 sm:py-2.5 border-b border-neutral-200/80 bg-white flex items-center justify-between gap-2">
+        <div className="space-y-0">
+            <div className="px-3.5 sm:px-5 py-2 sm:py-2.5 border-b border-neutral-200/80 bg-white flex items-center justify-between gap-2">
                 <div className="relative flex-1 min-w-0 sm:max-w-md flex items-center">
                     <Search className="h-3.5 w-3.5 text-neutral-400 shrink-0 pointer-events-none" />
                     <input
@@ -107,7 +107,7 @@ export function MappingTerpaduPanel({
                 </button>
             </div>
 
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 bg-white divide-y divide-neutral-200/80 border-b border-neutral-200/80">
+            <div className="bg-white divide-y divide-neutral-200/80">
                 {rowsByBidang.length === 0 ? (
                     <div className="py-12 text-center text-xs text-neutral-400">
                         Tidak ada bidang atau anggota yang cocok dengan pencarian.
@@ -119,15 +119,10 @@ export function MappingTerpaduPanel({
                         const hiddenCount = Math.max(0, students.length - visibleStudents.length);
 
                         return (
-                        <div key={subject.id} className="px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-3.5 sm:py-4 space-y-2.5">
+                        <div key={subject.id} className="px-3.5 sm:px-5 py-3.5 sm:py-4 space-y-2.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div className="flex items-center gap-2 min-w-0">
-                                    <span className="font-mono text-[11px] font-bold text-neutral-500 shrink-0">
-                                        {subject.code}
-                                    </span>
-                                    <h3 className="text-sm font-bold text-neutral-900 truncate">{subject.name}</h3>
-                                </div>
-                                <span className="text-xs font-mono font-semibold text-neutral-600 shrink-0">
+                                <h3 className="text-sm font-bold text-neutral-900 truncate min-w-0">{subject.name}</h3>
+                                <span className="text-xs font-mono font-semibold text-neutral-600 shrink-0 tabular-nums">
                                     {students.length}/{quota} Siswa
                                 </span>
                             </div>

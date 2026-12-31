@@ -191,41 +191,54 @@ function firstNonEmpty(assoc: Record<string, string>, keys: string[]): string {
 }
 
 export function parseCsvText(rawText: string): string[][] {
-    const cleanText = rawText.startsWith('\uFEFF') ? rawText.slice(1) : rawText;
-    const rawLines = cleanText.split(/\r\n|\n|\r/).filter((l) => l.trim().length > 0);
-    if (rawLines.length === 0) return [];
+    const cleanText = (rawText.startsWith('\uFEFF') ? rawText.slice(1) : rawText).replace(/\r\n|\r/g, '\n');
+    if (!cleanText.trim()) return [];
 
-    const candidates = [',', ';', '\t'];
-    let bestDelimiter = ',';
-    let bestScore = 0;
-
-    const splitLine = (line: string, delimiter: string): string[] => {
-        const out: string[] = [];
-        let current = '';
+    const parseWithDelimiter = (text: string, delimiter: string): string[][] => {
+        const rows: string[][] = [];
+        let currentRow: string[] = [];
+        let currentCell = '';
         let inQuotes = false;
-        for (let i = 0; i < line.length; i++) {
-            const ch = line[i];
+
+        for (let i = 0; i < text.length; i++) {
+            const ch = text[i];
             if (ch === '"') {
-                if (inQuotes && line[i + 1] === '"') {
-                    current += '"';
+                if (inQuotes && text[i + 1] === '"') {
+                    currentCell += '"';
                     i++;
                 } else {
                     inQuotes = !inQuotes;
                 }
             } else if (ch === delimiter && !inQuotes) {
-                out.push(current.trim());
-                current = '';
+                currentRow.push(currentCell.trim());
+                currentCell = '';
+            } else if (ch === '\n' && !inQuotes) {
+                currentRow.push(currentCell.trim());
+                if (currentRow.some((c) => c.length > 0)) {
+                    rows.push(currentRow);
+                }
+                currentRow = [];
+                currentCell = '';
             } else {
-                current += ch;
+                currentCell += ch;
             }
         }
-        out.push(current.trim());
-        return out;
+        currentRow.push(currentCell.trim());
+        if (currentRow.some((c) => c.length > 0)) {
+            rows.push(currentRow);
+        }
+        return rows;
     };
 
-    const sample = rawLines.slice(0, 10);
+    const candidates = [',', ';', '\t'];
+    let bestDelimiter = ',';
+    let bestScore = 0;
+    const sampleText = cleanText.split('\n').slice(0, 12).join('\n');
+
     for (const candidate of candidates) {
-        const counts = sample.map((l) => splitLine(l, candidate).length);
+        const sampleRows = parseWithDelimiter(sampleText, candidate);
+        if (sampleRows.length === 0) continue;
+        const counts = sampleRows.map((r) => r.length);
         const maxCols = Math.max(...counts);
         if (maxCols <= 1) continue;
         const consistent = counts.filter((c) => c === maxCols).length;
@@ -236,9 +249,7 @@ export function parseCsvText(rawText: string): string[][] {
         }
     }
 
-    return rawLines
-        .map((line) => splitLine(line, bestDelimiter))
-        .filter((row) => row.some((c) => c.length > 0));
+    return parseWithDelimiter(cleanText, bestDelimiter);
 }
 
 function cleanCell(raw: unknown): string {

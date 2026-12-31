@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { guardLocalApiRoute } from '@/lib/apiDemoGuard';
+import { guardLocalApiRoute, verifyDemoJwt } from '@/lib/apiDemoGuard';
 
 export async function GET(request: Request) {
   const blocked = guardLocalApiRoute(request);
@@ -27,38 +27,23 @@ export async function GET(request: Request) {
     return response;
   }
 
-  try {
-    const parts = rawToken.split('.');
-    if (parts.length >= 2 && parts[1]) {
-      const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString('utf-8'));
-      const now = Math.floor(Date.now() / 1000);
-      if (payload.exp && payload.exp < now) {
-        const response = NextResponse.json(
-          {
-            success: false,
-            code: 'AF1.4',
-            message: 'Sesi Anda telah habis, silakan login kembali',
-          },
-          { status: 401 }
-        );
-        response.cookies.delete('dtp_auth_token');
-        return response;
-      }
-
-      return NextResponse.json({
-        success: true,
-        message: 'Sesi valid',
-        user: payload,
-      });
-    }
-  } catch {
+  const verified = verifyDemoJwt(rawToken);
+  if (verified.valid) {
+    return NextResponse.json({
+      success: true,
+      message: 'Sesi valid',
+      user: verified.payload,
+    });
   }
 
   const invalidResponse = NextResponse.json(
     {
       success: false,
       code: 'AF1.4',
-      message: 'Sesi tidak valid, silakan login kembali',
+      message:
+        verified.reason === 'expired'
+          ? 'Sesi Anda telah habis, silakan login kembali'
+          : 'Sesi tidak valid, silakan login kembali',
     },
     { status: 401 }
   );

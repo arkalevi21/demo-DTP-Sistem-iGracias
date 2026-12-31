@@ -36,6 +36,12 @@ describe('fileValidation', () => {
         );
         assert.ok(exeErr?.includes('tidak didukung'));
 
+        const dotfileErr = validateUploadFile(
+            { name: '.png', size: 1024, type: 'image/png' },
+            { allowedExtensions: IMAGE_UPLOAD_EXTENSIONS, maxSizeMb: 5, label: 'Foto' }
+        );
+        assert.ok(dotfileErr?.includes('tidak didukung'));
+
         const validPdf = validateUploadFile(
             { name: 'surat-izin.PDF', size: 120 * 1024, type: 'application/pdf' },
             { allowedExtensions: PROOF_UPLOAD_EXTENSIONS, maxSizeMb: 5, label: 'Bukti' }

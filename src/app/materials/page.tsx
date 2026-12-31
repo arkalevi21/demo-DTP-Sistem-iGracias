@@ -384,7 +384,7 @@ export default function MaterialsPage() {
         setFormTitle('');
         setFormDescription('');
         setFormChallenge('');
-        setFormAttachments([createEmptyAttachmentDraft('file')]);
+        setFormAttachments([]);
         setIsDrawerOpen(true);
     };
 
@@ -426,10 +426,16 @@ export default function MaterialsPage() {
             return;
         }
 
-        const { error: attachmentError, attachments } = validateAttachmentDrafts(formAttachments, trimmedTitle);
+        const { error: attachmentError, attachments } = validateAttachmentDrafts(formAttachments, trimmedTitle, false);
         if (attachmentError) {
             setFormError(attachmentError);
             showToast(attachmentError, 'error');
+            return;
+        }
+        if (attachments.length === 0 && !formDescription.trim() && !formChallenge.trim()) {
+            const msg = 'Isi konten teks materi atau sertakan minimal 1 lampiran.';
+            setFormError(msg);
+            showToast(msg, 'error');
             return;
         }
 
@@ -464,16 +470,23 @@ export default function MaterialsPage() {
                 type: formTeachingType,
                 subject: subjectName,
                 attachments,
-                tipe_lampiran:
-                    primaryAtt?.mode === 'file'
-                        ? 'file_berkas'
-                        : primaryAtt?.mode === 'video'
-                        ? 'tautan_video'
-                        : 'url_eksternal',
-                nama_lampiran: primaryAtt?.nama_lampiran || trimmedTitle,
-                file: primaryAtt?.mode === 'file' ? primaryAtt.file : null,
-                url: primaryUrl || undefined,
-                contentUrl: primaryUrl,
+                ...(primaryAtt
+                    ? {
+                          tipe_lampiran:
+                              primaryAtt.mode === 'file'
+                                  ? 'file_berkas'
+                                  : primaryAtt.mode === 'video'
+                                  ? 'tautan_video'
+                                  : 'url_eksternal',
+                          nama_lampiran: primaryAtt.nama_lampiran || trimmedTitle,
+                          file: primaryAtt.mode === 'file' ? primaryAtt.file : null,
+                          url: primaryUrl || undefined,
+                          contentUrl: primaryUrl,
+                      }
+                    : {
+                          contentType: 'text' as const,
+                          contentUrl: '',
+                      }),
             });
 
             showToast('Materi pembelajaran berhasil disimpan', 'success');
@@ -714,10 +727,10 @@ export default function MaterialsPage() {
                 </FormNotice>
             )}
 
-            <div className="hidden md:flex items-center justify-between gap-4 pt-1">
+            <div className={`hidden md:flex items-center justify-between gap-4 pt-1 ${!isStudent ? 'lg:hidden' : (!teacherBidang && filteredMaterials.length === 0 ? 'lg:hidden' : '')}`}>
                 <div>
                     <div className="flex items-center gap-2.5 flex-wrap">
-                        <h1 className="text-2xl lg:text-3xl font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
+                        <h1 className="lg:hidden text-2xl lg:text-3xl font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
                             {isStudent ? 'Materi Pembelajaran DTP' : 'Kelola Materi Pembelajaran'}
                         </h1>
                         {isStudent && teacherBidang && (
@@ -741,15 +754,15 @@ export default function MaterialsPage() {
                 )}
             </div>
 
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pb-3 border-b border-neutral-200/80">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 pb-2.5 border-b border-neutral-200/80">
                 <div className="relative flex-1 min-w-0 md:max-w-sm">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 md:w-3.5 md:h-3.5 text-neutral-400 pointer-events-none" />
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-neutral-400 pointer-events-none" />
                     <input
                         type="text"
                         placeholder="Cari materi atau pengajar..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="w-full h-10 md:h-9 pl-10 md:pl-9 pr-8 text-base md:text-xs bg-white border border-neutral-200 rounded-xl text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-[#D6001C] transition-colors shadow-2xs"
+                        className="w-full h-9.5 md:h-9 pl-9 pr-8 text-sm md:text-xs bg-white border border-neutral-200 rounded-xl text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-[#D6001C] transition-colors shadow-2xs"
                     />
                     {searchQuery && (
                         <button
@@ -758,7 +771,7 @@ export default function MaterialsPage() {
                             className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 p-1.5 rounded-lg cursor-pointer"
                             title="Hapus pencarian"
                         >
-                            <X className="w-4 h-4 md:w-3.5 md:h-3.5" />
+                            <X className="w-3.5 h-3.5" />
                         </button>
                     )}
                 </div>
@@ -769,7 +782,7 @@ export default function MaterialsPage() {
                             value={selectedFilterSubject}
                             onChange={(e) => setSelectedFilterSubject(e.target.value)}
                             aria-label="Filter bidang materi"
-                            className="h-10 md:h-9 pl-3 pr-7 rounded-xl border border-neutral-200 bg-white font-semibold text-base md:text-xs text-neutral-900 focus:outline-none focus:border-[#D6001C] cursor-pointer max-w-[200px] sm:max-w-[220px] truncate shadow-2xs"
+                            className="w-full sm:w-auto h-9.5 md:h-9 pl-3 pr-7 rounded-xl border border-neutral-200 bg-white font-semibold text-xs text-neutral-900 focus:outline-none focus:border-[#D6001C] cursor-pointer sm:max-w-[220px] truncate shadow-2xs"
                         >
                             <option value="all">Semua Bidang ({materials.length})</option>
                             {subjects.map((sub) => {
@@ -787,13 +800,13 @@ export default function MaterialsPage() {
                         </select>
                     )}
 
-                    <div className="flex items-center gap-2.5">
-                        <div ref={monthPickerRef} className="relative inline-flex items-center">
-                            <div className="inline-flex items-center bg-white border border-neutral-200 rounded-xl p-0.5 shadow-2xs h-11 md:h-9">
+                    <div className="flex items-center gap-2 w-full md:w-auto">
+                        <div ref={monthPickerRef} className="relative flex-1 md:flex-initial">
+                            <div className="flex w-full md:w-auto items-center justify-between bg-white border border-neutral-200 rounded-xl p-0.5 shadow-2xs h-9.5 md:h-9">
                                 <button
                                     type="button"
                                     onClick={handlePrevMonth}
-                                    className="w-9 h-9 md:w-7 md:h-7 flex items-center justify-center text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer"
+                                    className="w-8 h-8 md:w-7 md:h-7 flex items-center justify-center text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer shrink-0"
                                     title="Bulan sebelumnya"
                                 >
                                     <ChevronLeft className="w-4 h-4" />
@@ -801,7 +814,7 @@ export default function MaterialsPage() {
                                 <button
                                     type="button"
                                     onClick={() => setIsMonthDropdownOpen((prev) => !prev)}
-                                    className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 min-w-[130px] h-8 md:h-7 rounded-lg text-xs font-semibold text-neutral-800 font-mono hover:bg-neutral-50 transition-colors cursor-pointer"
+                                    className="flex-1 md:flex-initial inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 md:min-w-[130px] h-8 md:h-7 rounded-lg text-xs font-semibold text-neutral-800 font-mono hover:bg-neutral-50 transition-colors cursor-pointer"
                                     title="Pilih bulan atau lihat semua"
                                 >
                                     <span className="truncate">
@@ -821,7 +834,7 @@ export default function MaterialsPage() {
                                 <button
                                     type="button"
                                     onClick={handleNextMonth}
-                                    className="w-9 h-9 md:w-7 md:h-7 flex items-center justify-center text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer"
+                                    className="w-8 h-8 md:w-7 md:h-7 flex items-center justify-center text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer shrink-0"
                                     title="Bulan berikutnya"
                                 >
                                     <ChevronRight className="w-4 h-4" />
@@ -898,7 +911,7 @@ export default function MaterialsPage() {
                             type="button"
                             onClick={() => setSelectedTeachingType(opt.key)}
                             className={clsx(
-                                'min-h-[38px] sm:min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer',
+                                'h-8 sm:h-8.5 px-3 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer',
                                 selectedTeachingType === opt.key
                                     ? 'bg-neutral-900 text-white'
                                     : 'bg-white border border-neutral-200 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50'

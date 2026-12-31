@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
     analyzeSpreadsheetRows,
     extractNameTokens,
+    parseCsvText,
     pickBestSheetIndex,
 } from '../userImportPreview.ts';
 
@@ -102,5 +103,14 @@ describe('userImportPreview', () => {
         assert.equal(analysis.allRows[2].duplicateReason, 'Nama sudah terdaftar');
         assert.equal(analysis.allRows[3].isDuplicate, false);
         assert.equal(analysis.allRows[3].username, 'siswa');
+    });
+
+    it('parses CSV with BOM, semicolons, and quoted multiline cells intact', () => {
+        const csv = '\uFEFFNama;Kelas;Catatan\n"Budi, S.";XI SIJA 1;"Baris 1\nBaris 2"\nSiti;XI SIJA 2;Aman';
+        const rows = parseCsvText(csv);
+        assert.equal(rows.length, 3);
+        assert.deepEqual(rows[0], ['Nama', 'Kelas', 'Catatan']);
+        assert.deepEqual(rows[1], ['Budi, S.', 'XI SIJA 1', 'Baris 1\nBaris 2']);
+        assert.deepEqual(rows[2], ['Siti', 'XI SIJA 2', 'Aman']);
     });
 });

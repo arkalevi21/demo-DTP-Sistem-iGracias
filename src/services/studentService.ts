@@ -35,7 +35,7 @@ async function fetchAggregationContext(bulan?: string): Promise<StudentAggregati
         apiClient.get<unknown>(`/presensi${monthQuery}`).catch(() => null),
         apiClient.get<unknown>(`/sesi-kelas/riwayat${monthQuery}`).catch(() => []),
         apiClient.get<unknown>('/portofolio').catch(() => apiClient.get<unknown>('/portofolio-karya').catch(() => [])),
-        apiClient.get<unknown>('/jurnal-asesmen').catch(() => null),
+        apiClient.get<unknown>('/logbook').catch(() => null),
     ]);
 
     const presensiList = extractArray(rekapRes);
@@ -68,7 +68,7 @@ function mapStudentWithContext(item: RawRecord, ctx: StudentAggregationContext, 
     const sId = str(item.id_user ?? item.id ?? fallbackId ?? '');
     const bidang = asRecord(item.bidang_kompetensi ?? item.bidang);
 
-    const pRec = ctx.presensiList.find((p) => str(p.id) === sId);
+    const pRec = ctx.presensiList.find((p) => str(p.id_user ?? p.siswa_id ?? p.id) === sId);
     let realAttendance: number | null = null;
     if (pRec && Number(pRec.total_sesi ?? 0) > 0 && pRec.percent !== null && pRec.percent !== undefined) {
         realAttendance = Number(pRec.percent);

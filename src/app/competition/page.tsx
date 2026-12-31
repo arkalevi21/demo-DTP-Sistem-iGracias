@@ -400,7 +400,7 @@ export default function CompetitionPage() {
     }
 
     return (
-        <div className="w-full max-w-[1680px] mx-auto pb-16">
+        <div className="w-full max-w-[1680px] mx-auto space-y-3 md:space-y-4 pb-16">
             <Toast
                 message={toast?.message ?? null}
                 variant={toast?.type}
@@ -426,34 +426,13 @@ export default function CompetitionPage() {
                 </FormNotice>
             )}
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pt-0.5 sm:pt-1 pb-1.5 sm:pb-3">
-                <div className="hidden md:block shrink-0">
-                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
-                        {isAdmin ? 'Kelola Info Lomba' : 'Info Kompetisi & Lomba'}
-                    </h1>
-                </div>
-                <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
-                    {isAdmin && (
-                        <button
-                            type="button"
-                            onClick={openCreateModal}
-                            className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-3 sm:px-3.5 bg-neutral-900 hover:bg-black active:scale-[0.98] rounded-xl text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
-                        >
-                            <Plus className="h-3.5 w-3.5 shrink-0" />
-                            <span>Tambah Info Lomba</span>
-                        </button>
-                    )}
-                    <Link
-                        href="/prestasi"
-                        className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-3 sm:px-3.5 bg-white border border-neutral-200 hover:border-neutral-900 active:scale-[0.98] rounded-xl text-neutral-800 hover:text-neutral-900 text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                        <Trophy className="h-3.5 w-3.5 text-neutral-500 shrink-0" />
-                        <span>Lihat Prestasi Siswa</span>
-                    </Link>
-                </div>
+            <div className="hidden md:flex lg:hidden items-center justify-between gap-4 pt-1">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
+                    {isAdmin ? 'Kelola Info Lomba' : 'Info Kompetisi & Lomba'}
+                </h1>
             </div>
 
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-2 sm:py-3.5 mt-1 sm:mt-1.5 !mb-0 select-none">
+            <div className="-mx-3.5 sm:-mx-6 md:mx-0 !-mt-3.5 sm:!-mt-6 md:!mt-0 px-3.5 sm:px-6 border-t-0 border-b md:border border-neutral-200/90 bg-white py-2.5 sm:py-3.5 md:py-4 md:rounded-2xl md:shadow-2xs select-none">
                 <div className="grid grid-cols-3 divide-x divide-neutral-200">
                     <div className="px-2 sm:px-4 first:pl-0">
                         <div className="flex items-center justify-between">
@@ -467,7 +446,7 @@ export default function CompetitionPage() {
                             <span className="text-base sm:text-2xl lg:text-3xl font-black font-mono text-neutral-900 tracking-tight">
                                 {challenges.length}
                             </span>
-                            <span className="text-[10px] sm:text-xs text-neutral-500 ml-1 sm:ml-1.5 font-medium">Lomba</span>
+                            <span className="hidden sm:inline text-xs text-neutral-500 ml-1.5 font-medium">Lomba</span>
                         </div>
                     </div>
 
@@ -483,7 +462,7 @@ export default function CompetitionPage() {
                             <span className="text-base sm:text-2xl lg:text-3xl font-black font-mono text-neutral-900 tracking-tight">
                                 {activeCount}
                             </span>
-                            <span className="text-[10px] sm:text-xs text-neutral-500 ml-1 sm:ml-1.5 font-medium">Lomba</span>
+                            <span className="hidden sm:inline text-xs text-neutral-500 ml-1.5 font-medium">Lomba</span>
                         </div>
                     </div>
 
@@ -499,18 +478,19 @@ export default function CompetitionPage() {
                             <span className="text-base sm:text-2xl lg:text-3xl font-black font-mono text-neutral-900 tracking-tight">
                                 {nationalCount}
                             </span>
-                            <span className="text-[10px] sm:text-xs text-neutral-500 ml-1 sm:ml-1.5 font-medium">Lomba</span>
+                            <span className="hidden sm:inline text-xs text-neutral-500 ml-1.5 font-medium">Lomba</span>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 border-b border-neutral-200/80 bg-white flex items-stretch justify-between !mt-0">
-                <div className="relative flex-1 min-w-0 flex items-center pl-3.5 sm:pl-6 lg:pl-7 2xl:pl-9 pr-2 sm:pr-3 py-2 sm:py-2.5">
+            <div className="-mx-3.5 sm:-mx-6 md:mx-0 !mt-0 md:!mt-4 bg-white border-t-0 border-b md:border border-neutral-200/90 md:rounded-2xl md:shadow-2xs overflow-hidden">
+            <div className="bg-white flex items-stretch justify-between">
+                <div className="relative flex-1 min-w-0 flex items-center pl-3.5 sm:pl-5 pr-2 sm:pr-3 py-2 sm:py-2.5">
                     <Search className="h-3.5 w-3.5 text-neutral-400 shrink-0 pointer-events-none" />
                     <input
                         type="text"
-                        placeholder="Cari info lomba, kompetisi, atau bidang..."
+                        placeholder="Cari info lomba..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         className="w-full h-8 pl-2.5 pr-2 text-xs bg-transparent border-0 focus:outline-none text-neutral-900 placeholder:text-neutral-400"
@@ -552,24 +532,93 @@ export default function CompetitionPage() {
                     })}
                 </div>
 
+                <div className="hidden lg:flex items-center gap-1.5 pr-4 py-2 border-l border-neutral-200/80 pl-3 shrink-0">
+                    {isAdmin && (
+                        <button
+                            type="button"
+                            onClick={openCreateModal}
+                            className="inline-flex items-center gap-1.5 h-8 px-3 bg-neutral-900 hover:bg-black active:scale-[0.98] rounded-xl text-white text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                            <Plus className="h-3.5 w-3.5 shrink-0" />
+                            <span>Tambah Info Lomba</span>
+                        </button>
+                    )}
+                    <Link
+                        href="/prestasi"
+                        className="inline-flex items-center gap-1.5 h-8 px-3 bg-white border border-neutral-200 hover:border-neutral-900 active:scale-[0.98] rounded-xl text-neutral-800 hover:text-neutral-900 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                        <Trophy className="h-3.5 w-3.5 text-neutral-500 shrink-0" />
+                        <span>Lihat Prestasi Siswa</span>
+                    </Link>
+                </div>
+
                 <div className="flex md:hidden items-center border-l border-neutral-200/80 px-2 shrink-0">
                     <select
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'closed')}
-                        className="h-8 px-2 text-xs font-semibold text-neutral-800 bg-transparent border-0 focus:outline-none cursor-pointer"
+                        aria-label="Filter status lomba"
+                        className="h-8 px-1.5 text-xs font-semibold text-neutral-800 bg-transparent border-0 focus:outline-none cursor-pointer"
                     >
-                        <option value="all">Semua Lomba</option>
-                        <option value="active">Pendaftaran Dibuka</option>
+                        <option value="all">Semua</option>
+                        <option value="active">Dibuka</option>
                         <option value="closed">Ditutup</option>
                     </select>
                 </div>
             </div>
 
-            {userBidang && (
-                <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2 border-b border-neutral-200/80 bg-neutral-50/70 flex items-center justify-between gap-2 !mt-0">
+            <div className="flex lg:hidden items-center justify-between gap-2 px-3.5 sm:px-5 py-2 border-t border-neutral-200/80 bg-neutral-50/70">
+                <div className="min-w-0 flex items-center gap-1.5">
+                    {isAdmin ? (
+                        <button
+                            type="button"
+                            onClick={openCreateModal}
+                            className="inline-flex items-center gap-1.5 h-8 px-3 bg-neutral-900 hover:bg-black rounded-lg text-white text-xs font-semibold transition-all cursor-pointer whitespace-nowrap"
+                        >
+                            <Plus className="h-3.5 w-3.5 shrink-0" />
+                            <span>Tambah Lomba</span>
+                        </button>
+                    ) : userBidang ? (
+                        <span className="text-[11px] text-neutral-600 truncate">
+                            <strong className="text-neutral-900 font-semibold">{userBidang.name}</strong>
+                        </span>
+                    ) : (
+                        <span className="text-[11px] font-medium text-neutral-500">Arsip capaian lomba</span>
+                    )}
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                    {userBidang && (relevantBidangCount > 0 || onlyRelevantBidang) && (
+                        <button
+                            type="button"
+                            onClick={() => setOnlyRelevantBidang((prev) => !prev)}
+                            className={clsx(
+                                'inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer shrink-0',
+                                onlyRelevantBidang
+                                    ? 'bg-neutral-900 text-white border-neutral-900'
+                                    : 'bg-white text-neutral-700 border-neutral-200 hover:border-neutral-400'
+                            )}
+                        >
+                            <span>Sesuai Bidang</span>
+                            <span className="font-mono text-[10px] font-bold opacity-80">
+                                ({relevantBidangCount})
+                            </span>
+                        </button>
+                    )}
+                    <Link
+                        href="/prestasi"
+                        className="inline-flex items-center gap-1 h-8 px-2.5 bg-white border border-neutral-200 hover:border-neutral-400 rounded-lg text-neutral-800 text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                        <Trophy className="h-3 w-3 text-neutral-500 shrink-0" />
+                        <span>Prestasi</span>
+                    </Link>
+                </div>
+            </div>
+
+            {userBidang && (relevantBidangCount > 0 || onlyRelevantBidang) && (
+                <div className="hidden lg:flex px-5 py-2.5 border-t border-neutral-200/80 bg-neutral-50/70 items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
-                        <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                        <span className="text-[11px] sm:text-xs text-neutral-600 truncate">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#D6001C] shrink-0" />
+                        <span className="text-xs text-neutral-600 truncate">
                             Bidang: <strong className="text-neutral-900 font-semibold">{userBidang.name}</strong>
                         </span>
                     </div>
@@ -579,8 +628,8 @@ export default function CompetitionPage() {
                         className={clsx(
                             'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer shrink-0',
                             onlyRelevantBidang
-                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
-                                : 'bg-white text-neutral-700 border-neutral-200 hover:border-emerald-400 hover:text-emerald-700'
+                                ? 'bg-neutral-900 text-white border-neutral-900 shadow-2xs'
+                                : 'bg-white text-neutral-700 border-neutral-200 hover:border-neutral-400'
                         )}
                     >
                         <span>Sesuai Bidang</span>
@@ -596,7 +645,9 @@ export default function CompetitionPage() {
                 </div>
             )}
 
-            <div className="pt-3 sm:pt-4">
+            </div>
+
+            <div className="pt-1 sm:pt-2">
                 {filteredChallenges.length === 0 ? (
                     <EmptyState
                         icon={Trophy}

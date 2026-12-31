@@ -15,6 +15,7 @@ import {
     Copy,
     Check,
     LogOut,
+    Trash2,
     X,
 } from 'lucide-react';
 import clsx from 'clsx';
@@ -48,8 +49,11 @@ export default function SettingsPage() {
     });
     const [selectedPhoto, setSelectedPhoto] = useState<File | null>(null);
     const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+    const [isRemovingPhoto, setIsRemovingPhoto] = useState(false);
     const [profileFormError, setProfileFormError] = useState<string | null>(null);
     const [isSavingProfile, setIsSavingProfile] = useState(false);
+
+    const isStudent = currentRole === 'student';
 
     const [passwordData, setPasswordData] = useState({ new: '', confirm: '' });
     const [passwordFormError, setPasswordFormError] = useState<string | null>(null);
@@ -196,13 +200,15 @@ export default function SettingsPage() {
             let updated: Awaited<ReturnType<typeof authService.updateProfile>> | null = null;
             if (selectedPhoto) {
                 const formData = new FormData();
-                formData.append('nama_lengkap', trimmedName);
+                if (!isStudent) {
+                    formData.append('nama_lengkap', trimmedName);
+                }
                 formData.append('username', trimmedUsername);
                 formData.append('foto_profil', selectedPhoto);
                 updated = await authService.updateProfile(formData);
             } else {
                 updated = await authService.updateProfile({
-                    nama_lengkap: trimmedName,
+                    ...(isStudent ? {} : { nama_lengkap: trimmedName }),
                     username: trimmedUsername,
                 });
             }
@@ -266,7 +272,7 @@ export default function SettingsPage() {
         setIsSavingPassword(true);
         try {
             await authService.updateProfile({
-                nama_lengkap: profileData.name || user?.nama_lengkap || user?.name || 'User',
+                ...(isStudent ? {} : { nama_lengkap: profileData.name || user?.nama_lengkap || user?.name || 'User' }),
                 username: profileData.username || user?.username || 'user',
                 password: passwordData.new,
                 password_confirmation: passwordData.confirm,
@@ -309,6 +315,35 @@ export default function SettingsPage() {
             : user?.nim || user?.nisn || user?.nip || user?.username || '-';
     const displaySubject = user?.subject || (currentRole === 'admin' ? 'Manajemen Sistem' : '-');
     const displayAvatar = photoPreview || getSafeAvatarUrl(user?.foto_profil || user?.avatar, displayName);
+    const hasCustomAvatar = Boolean(
+        user?.foto_profil &&
+        !String(user.foto_profil).includes('ui-avatars.com')
+    );
+
+    const handleRemovePhoto = async () => {
+        if (isRemovingPhoto || !hasCustomAvatar) return;
+        setIsRemovingPhoto(true);
+        setProfileFormError(null);
+        try {
+            await authService.updateProfile({
+                ...(isStudent ? {} : { nama_lengkap: profileData.name || user?.nama_lengkap || displayName }),
+                username: profileData.username || user?.username || 'user',
+                remove_foto_profil: true,
+            });
+            setUser((prev) => (prev ? { ...prev, foto_profil: null, avatar: '' } : prev));
+            setSelectedPhoto(null);
+            if (photoPreview) URL.revokeObjectURL(photoPreview);
+            setPhotoPreview(null);
+            if (fileInputRef.current) fileInputRef.current.value = '';
+            showToast('Foto profil berhasil dihapus', 'success');
+            await loadUserData();
+        } catch (err: unknown) {
+            const msg = (err instanceof Error ? err.message : '') || 'Gagal menghapus foto profil';
+            showToast(msg, 'error');
+        } finally {
+            setIsRemovingPhoto(false);
+        }
+    };
 
     const handleCopyIdentifier = () => {
         if (!displayIdentifier || displayIdentifier === '-') return;
@@ -334,7 +369,7 @@ export default function SettingsPage() {
 
     return (
         <div className="w-full max-w-[1680px] mx-auto space-y-5 sm:space-y-6 pb-20 pt-1">
-            <div className="hidden md:flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2 border-b border-neutral-200/80">
+            <div className="hidden md:flex lg:hidden flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2 border-b border-neutral-200/80">
                 <div>
                     <h1 className="text-xl sm:text-2xl font-extrabold text-neutral-900 tracking-tight">
                         Pengaturan Akun
@@ -462,6 +497,27 @@ export default function SettingsPage() {
                             </div>
                         </div>
 
+                        {hasCustomAvatar && !photoPreview && (
+                            <div className="pt-2 border-t border-neutral-100 flex items-center justify-between gap-2">
+                                <span className="text-[11px] text-neutral-500">
+                                    Foto profil kustom aktif
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={handleRemovePhoto}
+                                    disabled={isRemovingPhoto}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-neutral-200 bg-white hover:border-red-300 hover:text-[#D6001C] text-[11px] font-semibold text-neutral-700 transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                    {isRemovingPhoto ? (
+                                        <Loader2 className="w-3 h-3 animate-spin" />
+                                    ) : (
+                                        <Trash2 className="w-3 h-3" />
+                                    )}
+                                    <span>{isRemovingPhoto ? 'Menghapus...' : 'Hapus Foto'}</span>
+                                </button>
+                            </div>
+                        )}
+
                         {photoPreview && (
                             <div className="p-2.5 rounded-xl bg-neutral-100 text-neutral-800 text-[11px] flex items-center justify-between gap-2">
                                 <span>Foto baru dipilih. Simpan untuk menerapkan.</span>
@@ -480,38 +536,6 @@ export default function SettingsPage() {
                             </div>
                         )}
 
-                        <div className="pt-3 border-t border-neutral-100 space-y-2 text-xs">
-                            <div className="flex items-center justify-between gap-2">
-                                <span className="text-neutral-500 font-medium shrink-0">Nomor Induk:</span>
-                                <div className="flex items-center gap-1.5 font-mono font-bold text-neutral-800 min-w-0">
-                                    <span className="truncate">{displayIdentifier}</span>
-                                    {displayIdentifier !== '-' && (
-                                        <button
-                                            type="button"
-                                            onClick={handleCopyIdentifier}
-                                            className="p-1 text-neutral-400 hover:text-neutral-700 transition-colors cursor-pointer rounded"
-                                            title="Salin Nomor Induk"
-                                        >
-                                            {copiedIdentifier ? (
-                                                <Check className="w-3 h-3 text-emerald-600" />
-                                            ) : (
-                                                <Copy className="w-3 h-3" />
-                                            )}
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
-                            <div className="flex items-center justify-between gap-2">
-                                <span className="text-neutral-500 font-medium shrink-0">Bidang:</span>
-                                <span className="font-semibold text-neutral-800 text-right truncate max-w-[160px]">{displaySubject}</span>
-                            </div>
-                            {currentRole === 'student' && user?.class && (
-                                <div className="flex items-center justify-between">
-                                    <span className="text-neutral-500 font-medium">Kelas:</span>
-                                    <span className="font-mono font-bold text-neutral-800">{user.class}</span>
-                                </div>
-                            )}
-                        </div>
                     </div>
 
                     <div className="bg-white rounded-2xl border border-neutral-200/90 p-2 shadow-2xs">
@@ -572,27 +596,45 @@ export default function SettingsPage() {
                                     )}
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                         <div>
-                                            <label className="block text-xs font-bold text-neutral-700 mb-1.5">
-                                                Nama Lengkap <span className="text-[#D6001C]">*</span>
+                                            <label className="flex items-center justify-between gap-2 text-xs font-bold text-neutral-700 mb-1.5">
+                                                <span>
+                                                    Nama Lengkap {!isStudent && <span className="text-[#D6001C]">*</span>}
+                                                </span>
+                                                {isStudent && (
+                                                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-neutral-500 bg-neutral-100 px-1.5 py-0.5 rounded">
+                                                        <Lock className="w-2.5 h-2.5" />
+                                                        <span>Paten</span>
+                                                    </span>
+                                                )}
                                             </label>
                                             <div className="relative">
                                                 <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400 pointer-events-none" />
                                                 <input
                                                     type="text"
                                                     value={profileData.name}
+                                                    readOnly={isStudent}
+                                                    disabled={isStudent}
                                                     onChange={(e) => {
+                                                        if (isStudent) return;
                                                         setProfileData({ ...profileData, name: e.target.value });
                                                         if (profileFormError) setProfileFormError(null);
                                                     }}
                                                     placeholder="Nama Lengkap"
                                                     className={clsx(
-                                                        'w-full h-10 pl-10 pr-3.5 rounded-xl border bg-white text-base sm:text-sm font-semibold text-neutral-900 focus:outline-none transition-colors shadow-2xs',
-                                                        profileFormError && !profileData.name.trim()
-                                                            ? 'border-red-500 focus:border-red-600'
-                                                            : 'border-neutral-200 focus:border-[#D6001C]'
+                                                        'w-full h-10 pl-10 pr-3.5 rounded-xl border text-base sm:text-sm font-semibold focus:outline-none transition-colors shadow-2xs',
+                                                        isStudent
+                                                            ? 'border-neutral-200 bg-neutral-50 text-neutral-600 cursor-not-allowed'
+                                                            : profileFormError && !profileData.name.trim()
+                                                            ? 'bg-white text-neutral-900 border-red-500 focus:border-red-600'
+                                                            : 'bg-white text-neutral-900 border-neutral-200 focus:border-[#D6001C]'
                                                     )}
                                                 />
                                             </div>
+                                            {isStudent && (
+                                                <p className="text-[11px] text-neutral-500 mt-1">
+                                                    Nama lengkap dan NIS/NIM bersifat paten. Hubungi Admin jika ada perbaikan data.
+                                                </p>
+                                            )}
                                         </div>
 
                                         <div>
@@ -642,7 +684,9 @@ export default function SettingsPage() {
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                                     <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200/70 space-y-1">
-                                        <span className="text-neutral-500 text-[11px] font-medium block">Nomor Induk / NISN</span>
+                                        <span className="text-neutral-500 text-[11px] font-medium block">
+                                            {currentRole === 'student' ? 'NIS / NISN' : 'NIP / Nomor Induk'}
+                                        </span>
                                         <div className="flex items-center justify-between">
                                             <span className="font-mono font-bold text-neutral-900 text-sm">{displayIdentifier}</span>
                                             {displayIdentifier !== '-' && (
@@ -651,6 +695,7 @@ export default function SettingsPage() {
                                                     onClick={handleCopyIdentifier}
                                                     className="p-1 text-neutral-400 hover:text-neutral-700 transition-colors cursor-pointer rounded"
                                                     title="Salin Nomor Induk"
+                                                    aria-label="Salin Nomor Induk"
                                                 >
                                                     {copiedIdentifier ? (
                                                         <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -662,10 +707,12 @@ export default function SettingsPage() {
                                         </div>
                                     </div>
 
-                                    <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200/70 space-y-1">
-                                        <span className="text-neutral-500 text-[11px] font-medium block">Bidang Keahlian</span>
-                                        <span className="font-bold text-neutral-900 text-sm block truncate">{displaySubject}</span>
-                                    </div>
+                                    {currentRole !== 'admin' && (
+                                        <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200/70 space-y-1">
+                                            <span className="text-neutral-500 text-[11px] font-medium block">Bidang Keahlian</span>
+                                            <span className="font-bold text-neutral-900 text-sm block truncate">{displaySubject}</span>
+                                        </div>
+                                    )}
 
                                     <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200/70 space-y-1">
                                         <span className="text-neutral-500 text-[11px] font-medium block">Email Terdaftar</span>

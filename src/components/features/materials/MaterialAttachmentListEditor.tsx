@@ -78,15 +78,19 @@ export function mapMaterialToAttachmentDrafts(material: Material): AttachmentDra
         ];
     }
 
-    return [createEmptyAttachmentDraft('file')];
+    return [];
 }
 
 export function validateAttachmentDrafts(
     items: AttachmentDraftItem[],
-    fallbackTitle: string
+    fallbackTitle: string,
+    requireAtLeastOne = false
 ): { error: string | null; attachments: MaterialAttachmentInput[] } {
     if (items.length === 0) {
-        return { error: 'Minimal 1 lampiran materi pembelajaran wajib disertakan.', attachments: [] };
+        if (requireAtLeastOne) {
+            return { error: 'Minimal 1 lampiran materi pembelajaran wajib disertakan.', attachments: [] };
+        }
+        return { error: null, attachments: [] };
     }
 
     const normalized: MaterialAttachmentInput[] = [];
@@ -200,7 +204,6 @@ export function MaterialAttachmentListEditor({
     };
 
     const handleRemove = (key: string) => {
-        if (items.length <= 1) return;
         onError?.(null);
         onChange(items.filter((it) => it.key !== key));
     };
@@ -234,12 +237,23 @@ export function MaterialAttachmentListEditor({
         <div className="space-y-2.5 pt-2 border-t border-neutral-100">
             <div className="flex items-center justify-between gap-2">
                 <label className="block text-[13px] md:text-xs font-bold text-neutral-700">
-                    Lampiran Pembelajaran <span className="text-[#D6001C]">*</span>
+                    Lampiran Pembelajaran <span className="font-normal text-neutral-400">(Opsional)</span>
                 </label>
                 <span className="text-[11px] font-mono font-semibold text-neutral-500">
                     {items.length}/{maxItems} lampiran
                 </span>
             </div>
+
+            {items.length === 0 && (
+                <div className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50/60 px-3.5 py-3 text-center space-y-1">
+                    <p className="text-xs font-medium text-neutral-600">
+                        Belum ada lampiran berkas atau tautan.
+                    </p>
+                    <p className="text-[11px] text-neutral-500">
+                        Modul tetap dapat disimpan hanya dengan konten teks Markdown di atas.
+                    </p>
+                </div>
+            )}
 
             <div className="space-y-3">
                 {items.map((item, idx) => {
@@ -265,17 +279,15 @@ export function MaterialAttachmentListEditor({
                                     )}
                                 </div>
 
-                                {items.length > 1 && (
-                                    <button
-                                        type="button"
-                                        onClick={() => handleRemove(item.key)}
-                                        className="p-1.5 rounded-lg text-neutral-400 hover:text-[#D6001C] hover:bg-white transition-colors cursor-pointer shrink-0"
-                                        title={`Hapus Lampiran ${idx + 1}`}
-                                        aria-label={`Hapus Lampiran ${idx + 1}`}
-                                    >
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                )}
+                                <button
+                                    type="button"
+                                    onClick={() => handleRemove(item.key)}
+                                    className="p-1.5 rounded-lg text-neutral-400 hover:text-[#D6001C] hover:bg-white transition-colors cursor-pointer shrink-0"
+                                    title={`Hapus Lampiran ${idx + 1}`}
+                                    aria-label={`Hapus Lampiran ${idx + 1}`}
+                                >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                </button>
                             </div>
 
                             <div className="grid grid-cols-3 gap-1 p-1 bg-neutral-200/70 rounded-xl">
@@ -290,7 +302,12 @@ export function MaterialAttachmentListEditor({
                                         onClick={() =>
                                             updateItem(item.key, {
                                                 mode: opt.key,
-                                                ...(opt.key === 'file' ? { url: '' } : { file: null }),
+                                                ...(opt.key === 'file'
+                                                    ? { url: '', existingUrl: '' }
+                                                    : {
+                                                          file: null,
+                                                          ...(item.mode === 'file' ? { existingUrl: '' } : {}),
+                                                      }),
                                             })
                                         }
                                         className={clsx(

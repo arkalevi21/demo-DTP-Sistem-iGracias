@@ -273,9 +273,6 @@ export default function SubjectReportDetailPage() {
                                 <span>Laporan</span>
                             </Link>
                             <span className="hidden md:inline text-neutral-300 shrink-0">/</span>
-                            <span className="font-mono text-xs font-bold text-neutral-700 bg-neutral-100 px-2 sm:px-2.5 py-1 rounded border border-neutral-200 shrink-0 whitespace-nowrap">
-                                {subject.code || 'BD'}
-                            </span>
                             <h1 className="text-lg sm:text-2xl font-black text-neutral-900 tracking-tight truncate">
                                 {subject.name}
                             </h1>

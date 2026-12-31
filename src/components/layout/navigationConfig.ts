@@ -13,6 +13,7 @@ import {
     UserCog,
     History,
     Layers,
+    Megaphone,
     LucideIcon
 } from 'lucide-react';
 import { UserRole } from '@/types';
@@ -35,6 +36,7 @@ export const NAVIGATION_MENUS: Record<UserRole, MenuItem[]> = {
         { name: 'Riwayat Jurnal', href: '/jurnal/history', icon: History, section: 'Manajemen Sistem' },
         { name: 'Jadwal KBM', href: '/schedule', icon: ClipboardList, section: 'Manajemen Sistem' },
         { name: 'Presensi', href: '/attendance', icon: CheckSquare, section: 'Manajemen Sistem' },
+        { name: 'Pengumuman', href: '/announcements', icon: Megaphone, section: 'Manajemen Sistem' },
         { name: 'Pemetaan Siswa', href: '/students', icon: Users, section: 'Kesiswaan & Keuangan' },
         { name: 'Galeri Karya', href: '/gallery', icon: ImageIcon, section: 'Kesiswaan & Keuangan' },
         { name: 'Kelola Lomba', href: '/competition', icon: Award, section: 'Kesiswaan & Keuangan' },
@@ -93,6 +95,7 @@ const ROUTE_RULES: Array<{ match: (pathname: string) => boolean; roles: UserRole
     { match: (p) => p === '/' || p === '/settings' || p === '/notifications', roles: ALL_ROLES },
     { match: (p) => p.startsWith('/users'), roles: ['admin'] },
     { match: (p) => p.startsWith('/planner'), roles: ['admin'] },
+    { match: (p) => p.startsWith('/announcements'), roles: ['admin'] },
     { match: (p) => p.startsWith('/reports'), roles: ['admin'] },
     { match: (p) => p.startsWith('/payroll'), roles: ['admin', 'industry_mentor'] },
     { match: (p) => p.startsWith('/jurnal/history'), roles: ['admin', 'internal_mentor', 'industry_mentor'] },

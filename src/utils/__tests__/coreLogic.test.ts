@@ -90,7 +90,7 @@ describe('analyzeStudent', () => {
             makeStudent({
                 kategori_mapping: undefined,
                 attendance: 95,
-                journal: { green: 2, yellow: 2, red: 2 }, // 33.3% red
+                journal: { green: 2, yellow: 2, red: 2 },
             })
         );
         assert.equal(res.category, 'Slow');
@@ -104,7 +104,7 @@ describe('analyzeStudent', () => {
                 kategori_mapping: undefined,
                 attendance: 90,
                 avgScore: 86,
-                journal: { green: 4, yellow: 1, red: 0 }, // 80% green
+                journal: { green: 4, yellow: 1, red: 0 },
                 projectCount: 1,
             })
         );
@@ -119,8 +119,8 @@ describe('analyzeStudent', () => {
                 kategori_mapping: undefined,
                 attendance: 80,
                 avgScore: 80,
-                journal: { green: 3, yellow: 3, red: 0 }, // 50% green
-                projectCount: 10, // capped at 5 -> 20 pts
+                journal: { green: 3, yellow: 3, red: 0 },
+                projectCount: 10,
             })
         );
         assert.equal(res.category, 'Middle');
@@ -138,7 +138,7 @@ describe('API role mappers', () => {
         assert.equal(toBackendRole('pengajar_industri'), 'pengajar_industri');
         assert.equal(toBackendRole('student'), 'siswa');
         assert.equal(toBackendRole('siswa'), 'siswa');
-        assert.equal(toBackendRole('unknown_role'), 'admin');
+        assert.equal(toBackendRole('unknown_role'), 'siswa');
     });
 
     it('maps backend and frontend role aliases to canonical frontend roles', () => {
@@ -149,7 +149,7 @@ describe('API role mappers', () => {
         assert.equal(toFrontendRole('industry_mentor'), 'industry_mentor');
         assert.equal(toFrontendRole('siswa'), 'student');
         assert.equal(toFrontendRole('student'), 'student');
-        assert.equal(toFrontendRole('other'), 'admin');
+        assert.equal(toFrontendRole('other'), 'student');
     });
 });
 
@@ -195,17 +195,17 @@ describe('apiHelpers', () => {
 describe('dateHelpers', () => {
     it('computes Indonesian academic semester labels accurately', () => {
         assert.equal(
-            getCurrentSemesterLabel(new Date(2026, 10, 15)), // November 2026
+            getCurrentSemesterLabel(new Date(2026, 10, 15)),
             'Semester Ganjil 2026/2027'
         );
         assert.equal(
-            getCurrentSemesterLabel(new Date(2026, 2, 10)), // March 2026
+            getCurrentSemesterLabel(new Date(2026, 2, 10)),
             'Semester Genap 2025/2026'
         );
     });
 
     it('generates expected month window and marks the reference month as current', () => {
-        const ref = new Date(2026, 10, 27); // November 2026
+        const ref = new Date(2026, 10, 27);
         const options = generateMonthOptions(2, 1, ref);
         assert.equal(options.length, 4);
         assert.deepEqual(
@@ -219,7 +219,7 @@ describe('dateHelpers', () => {
     });
 
     it('extracts up to 4 Thursday session slots in a month', () => {
-        const slots = getThursdayDatesInMonth(2026, 10); // November 2026 (has 4 Thursdays: 5, 12, 19, 26)
+        const slots = getThursdayDatesInMonth(2026, 10);
         assert.equal(slots.length, 4);
         assert.deepEqual(
             slots.map((s) => s.fullDate),

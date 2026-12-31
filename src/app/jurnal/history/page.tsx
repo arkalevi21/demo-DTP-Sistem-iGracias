@@ -323,17 +323,21 @@ export default function JurnalHistoryPage() {
         <div className="w-full max-w-[1680px] mx-auto pb-16">
             <div
                 className={clsx(
-                    'flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-0.5 md:pt-1',
-                    isAdmin || isMentor ? 'hidden md:flex md:mb-4' : 'mb-3 sm:mb-4'
+                    'flex flex-col sm:flex-row sm:items-center justify-between lg:justify-end gap-3 pt-0.5 md:pt-1',
+                    isAdmin
+                        ? 'hidden md:flex lg:hidden md:mb-4'
+                        : isMentor
+                        ? 'hidden md:flex md:mb-3'
+                        : 'mb-3 sm:mb-4'
                 )}
             >
-                <div className="min-w-0">
+                <div className="min-w-0 lg:hidden">
                     <h1 className="text-xl sm:text-2xl font-black text-neutral-900 tracking-tight whitespace-nowrap">
                         Riwayat Jurnal &amp; Sesi Mengajar
                     </h1>
-                    {!isAdmin && mentorBidangName && (
-                        <p className="text-xs text-neutral-500 mt-0.5">
-                            Bidang {mentorBidangName}
+                    {!isAdmin && (
+                        <p className="text-xs text-neutral-500 mt-0.5 font-medium">
+                            {mentorBidangName ? `Bidang ${mentorBidangName}` : 'Arsip sesi mengajar'}
                         </p>
                     )}
                 </div>
@@ -352,7 +356,7 @@ export default function JurnalHistoryPage() {
             <div className="space-y-3 sm:space-y-4">
                 <div
                     className={clsx(
-                        '-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 bg-white border-y border-neutral-200/90 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2.5 sm:py-4',
+                        '-mx-3.5 sm:-mx-6 md:mx-0 bg-white border-y md:border border-neutral-200/90 px-3.5 sm:px-6 py-2.5 sm:py-4 md:rounded-2xl md:shadow-2xs',
                         (isAdmin || isMentor) && '-mt-3.5 sm:-mt-6 md:mt-0 border-t-0 md:border-t'
                     )}
                 >
@@ -444,12 +448,12 @@ export default function JurnalHistoryPage() {
             />
 
             {isLoading ? (
-                <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 py-20 flex flex-col items-center justify-center gap-3 bg-white border-y border-neutral-200/80">
+                <div className="-mx-3.5 sm:-mx-6 md:mx-0 py-20 flex flex-col items-center justify-center gap-3 bg-white border-y md:border border-neutral-200/90 md:rounded-2xl md:shadow-2xs">
                     <Loader2 className="w-8 h-8 text-[#D6001C] animate-spin" />
                     <p className="text-xs font-medium text-neutral-500">Memuat riwayat jurnal mengajar...</p>
                 </div>
             ) : filteredEntries.length === 0 ? (
-                <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 bg-white border-y border-neutral-200/80 p-8 sm:p-12 text-center">
+                <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white border-y md:border border-neutral-200/90 md:rounded-2xl md:shadow-2xs p-8 sm:p-12 text-center">
                     <EmptyState
                         icon={BookOpen}
                         title="Belum Ada Riwayat Jurnal"
@@ -460,7 +464,7 @@ export default function JurnalHistoryPage() {
                 </div>
             ) : (
                 <div className="space-y-3">
-                    <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 bg-white border-y border-neutral-200/80 divide-y divide-neutral-100 overflow-hidden">
+                    <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white border-y md:border border-neutral-200/90 md:rounded-2xl md:shadow-2xs divide-y divide-neutral-100 overflow-hidden">
                         {visibleEntries.map((entry) => {
                             const attStats = entry.attendanceStats;
                             const presensiList = entry.presensi || [];

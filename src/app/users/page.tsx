@@ -19,6 +19,9 @@ import {
     Layers,
     MoreVertical,
     Check,
+    CheckSquare,
+    Ban,
+    Trash2,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { getSafeAvatarUrl } from '@/utils/imageHelper';
@@ -30,6 +33,7 @@ import {
     pickBestSheetIndex,
 } from '@/utils/userImportPreview';
 import { FormNotice, Toast } from '@/components/ui/Toast';
+import { Modal } from '@/components/ui/Modal';
 import {
     SPREADSHEET_UPLOAD_EXTENSIONS,
     isValidUsernameFormat,
@@ -43,7 +47,7 @@ import { MappingTerpaduPanel } from '@/components/features/users/UserMasterTabsS
 import { ROLE_LABELS, UserFormData } from '@/components/features/users/types';
 import { userService } from '@/services/userService';
 import { subjectService } from '@/services/subjectService';
-import { ApiValidationError } from '@/services/apiClient';
+import { ApiValidationError, authStorage } from '@/services/apiClient';
 import { AppUserDTO, BulkImportResult, UserRole, SubjectDTO } from '@/types/api';
 
 export default function UserManagementPage() {
@@ -55,7 +59,17 @@ export default function UserManagementPage() {
     const [roleFilter, setRoleFilter] = useState<'all' | UserRole>('all');
     const [isMobileActionOpen, setIsMobileActionOpen] = useState(false);
     const [mobileFilterSheet, setMobileFilterSheet] = useState<'role' | 'bidang' | 'class' | 'status' | 'mitra' | null>(null);
+    const [isSelectionMode, setIsSelectionMode] = useState(false);
+    const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+    const [bulkActionModal, setBulkActionModal] = useState<{
+        isOpen: boolean;
+        action: 'deactivate' | 'activate' | 'delete' | null;
+    }>({ isOpen: false, action: null });
+    const [isExecutingBulk, setIsExecutingBulk] = useState(false);
+    const [isResettingPhoto, setIsResettingPhoto] = useState(false);
     const mobileActionRef = useRef<HTMLDivElement>(null);
+
+    const currentActorId = String(authStorage.getUser()?.id_user || authStorage.getUser()?.id || '');
 
     const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
     const [mitraFilter, setMitraFilter] = useState<string>('all');
@@ -709,6 +723,87 @@ export default function UserManagementPage() {
         }
     };
 
+    const handleResetUserPhoto = async (target: AppUserDTO) => {
+        const targetId = String(target.id || target.id_user || '');
+        if (!targetId || isResettingPhoto) return;
+        setIsResettingPhoto(true);
+        try {
+            const updated = await userService.resetFotoProfil(targetId);
+            setUsers((prev) =>
+                prev.map((u) =>
+                    String(u.id) === targetId || String(u.id_user) === targetId
+                        ? (updated || { ...u, foto_profil: null, avatar: '' })
+                        : u
+                )
+            );
+            showToast('Foto profil pengguna direset ke inisial default.', 'success');
+        } catch (err: unknown) {
+            showToast((err instanceof Error ? err.message : '') || 'Gagal mereset foto profil pengguna.', 'error');
+        } finally {
+            setIsResettingPhoto(false);
+        }
+    };
+
+    const handleToggleSelectionMode = () => {
+        setIsSelectionMode((prev) => {
+            if (prev) setSelectedIds(new Set());
+            return !prev;
+        });
+    };
+
+    const handleToggleSelectUser = (userId: string) => {
+        setSelectedIds((prev) => {
+            const next = new Set(prev);
+            if (next.has(userId)) next.delete(userId);
+            else next.add(userId);
+            return next;
+        });
+    };
+
+    const handleSelectAllToggle = (selectableIds: string[]) => {
+        if (selectableIds.length === 0) return;
+        const allChecked = selectableIds.every((id) => selectedIds.has(id));
+        if (allChecked) {
+            setSelectedIds((prev) => {
+                const next = new Set(prev);
+                selectableIds.forEach((id) => next.delete(id));
+                return next;
+            });
+        } else {
+            setSelectedIds((prev) => {
+                const next = new Set(prev);
+                selectableIds.forEach((id) => next.add(id));
+                return next;
+            });
+        }
+    };
+
+    const handleExecuteBulkAction = async () => {
+        const action = bulkActionModal.action;
+        const ids = Array.from(selectedIds);
+        if (!action || ids.length === 0 || isExecutingBulk) return;
+
+        setIsExecutingBulk(true);
+        try {
+            if (action === 'delete') {
+                const res = await userService.bulkDelete(ids);
+                showToast(res.message, 'success');
+            } else {
+                const targetStatus = action === 'activate' ? 'active' : 'inactive';
+                const res = await userService.bulkStatus(ids, targetStatus);
+                showToast(res.message, 'success');
+            }
+            setBulkActionModal({ isOpen: false, action: null });
+            setSelectedIds(new Set());
+            setIsSelectionMode(false);
+            await loadInitialData();
+        } catch (err: unknown) {
+            showToast((err instanceof Error ? err.message : '') || 'Gagal memproses aksi massal pengguna.', 'error');
+        } finally {
+            setIsExecutingBulk(false);
+        }
+    };
+
     const handleCancelDelete = () => {
         if (isDeletingUser) return;
         setDeleteModal({ isOpen: false, userId: '', userName: '' });
@@ -1013,7 +1108,7 @@ export default function UserManagementPage() {
     }, [users]);
 
     return (
-        <div className="w-full space-y-3 sm:space-y-4 pb-12">
+        <div className="w-full max-w-[1680px] mx-auto space-y-3 md:space-y-4 pb-12">
             {toast && (
                 <Toast
                     message={toast.message}
@@ -1022,10 +1117,10 @@ export default function UserManagementPage() {
                 />
             )}
 
-            <div className="hidden md:flex flex-col xl:flex-row xl:items-center justify-between gap-3 pt-1">
+            <div className="hidden md:flex lg:hidden flex-col xl:flex-row xl:items-center justify-between gap-3 pt-0.5">
                 <div className="min-w-0 shrink-0">
                     <div className="flex items-center gap-2">
-                        <h1 className="text-2xl xl:text-[26px] font-extrabold text-neutral-900 tracking-tight leading-tight whitespace-nowrap">
+                        <h1 className="text-2xl font-extrabold text-neutral-900 tracking-tight leading-tight whitespace-nowrap">
                             Kelola Pengguna Sistem DTP
                         </h1>
                         <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-600 font-mono whitespace-nowrap shrink-0">
@@ -1083,6 +1178,21 @@ export default function UserManagementPage() {
 
                     <button
                         type="button"
+                        onClick={handleToggleSelectionMode}
+                        className={clsx(
+                            'inline-flex items-center justify-center gap-1.5 h-9 px-3 border font-semibold text-xs rounded-xl shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0',
+                            isSelectionMode
+                                ? 'bg-neutral-900 text-white border-neutral-900'
+                                : 'bg-white hover:bg-neutral-50 text-neutral-700 border-neutral-200/90'
+                        )}
+                        title="Pilih banyak pengguna sekaligus"
+                    >
+                        <CheckSquare className="h-3.5 w-3.5 shrink-0" />
+                        <span>{isSelectionMode ? 'Batal Pilih' : 'Pilih'}</span>
+                    </button>
+
+                    <button
+                        type="button"
                         onClick={handleOpenAdd}
                         className="inline-flex items-center justify-center gap-1.5 h-9 px-4 bg-[#D6001C] hover:bg-[#A30015] active:scale-[0.98] text-white font-semibold text-xs rounded-xl shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
                     >
@@ -1092,7 +1202,7 @@ export default function UserManagementPage() {
                 </div>
             </div>
 
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 -mt-3.5 sm:-mt-6 md:mt-2 border-t-0 md:border-t border-b border-neutral-200/80 bg-white py-2.5 sm:py-3.5 mb-0">
+            <div className="-mx-3.5 sm:-mx-6 md:mx-0 px-3.5 sm:px-6 -mt-3.5 sm:-mt-6 md:mt-0 border-t-0 md:border border-b border-neutral-200/90 bg-white py-2.5 sm:py-3.5 md:py-4 md:rounded-2xl md:shadow-2xs">
                 <div className="grid grid-cols-4 divide-x divide-neutral-200">
                     <div className="px-1.5 sm:px-3 lg:px-4 first:pl-0 min-w-0 select-none">
                         <div className="flex items-center justify-between gap-1.5">
@@ -1160,7 +1270,9 @@ export default function UserManagementPage() {
                 </div>
             </div>
 
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-white flex items-center gap-1 overflow-x-auto no-scrollbar !mt-0">
+            <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white border-y md:border border-neutral-200/90 md:rounded-2xl md:shadow-2xs overflow-hidden !mt-0 md:!mt-4">
+                <div className="pl-0 pr-3.5 sm:pr-5 border-b border-neutral-200/80 bg-white flex items-stretch justify-between gap-3 overflow-x-auto no-scrollbar">
+                    <div className="flex items-stretch shrink-0">
                 {(
                     [
                         { key: 'users' as const, label: 'Daftar Pengguna', icon: Users },
@@ -1175,7 +1287,7 @@ export default function UserManagementPage() {
                             type="button"
                             onClick={() => setActiveMasterTab(tab.key)}
                             className={clsx(
-                                'inline-flex items-center gap-1.5 px-3 py-3 text-xs font-semibold whitespace-nowrap relative cursor-pointer transition-colors shrink-0',
+                                'inline-flex items-center gap-1.5 px-4 sm:px-5 py-3 text-xs font-semibold whitespace-nowrap relative cursor-pointer transition-colors shrink-0',
                                 active
                                     ? 'text-neutral-900 after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#D6001C]'
                                     : 'text-neutral-500 hover:text-neutral-800'
@@ -1186,10 +1298,83 @@ export default function UserManagementPage() {
                         </button>
                     );
                 })}
-            </div>
+                    </div>
+
+                    <div className="hidden lg:flex items-center gap-1.5 py-2 shrink-0">
+                        <button
+                            type="button"
+                            onClick={loadInitialData}
+                            disabled={isLoading}
+                            className="inline-flex items-center justify-center h-8 px-2.5 bg-white hover:bg-neutral-50 text-neutral-600 border border-neutral-200/90 font-semibold text-xs rounded-xl transition-all cursor-pointer shrink-0 whitespace-nowrap disabled:opacity-50"
+                            title="Segarkan data dari backend"
+                            aria-label="Segarkan data pengguna"
+                        >
+                            <RotateCcw className={clsx('h-3.5 w-3.5 mr-1.5 shrink-0', isLoading && 'animate-spin')} />
+                            <span>Segarkan</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={handleExportUsersExcel}
+                            className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 bg-white hover:bg-neutral-50 hover:border-neutral-300 active:scale-[0.98] text-neutral-800 border border-neutral-200/90 font-semibold text-xs rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0"
+                            title="Ekspor daftar pengguna ke Excel (.xlsx)"
+                        >
+                            <Download className="h-3.5 w-3.5 text-neutral-700 shrink-0" />
+                            <span>.xlsx</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={handleExportUsersCsv}
+                            className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 bg-white hover:bg-neutral-50 hover:border-neutral-300 active:scale-[0.98] text-neutral-700 border border-neutral-200/90 font-semibold text-xs rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0"
+                            title="Ekspor daftar pengguna tersaring ke CSV"
+                        >
+                            <Download className="h-3.5 w-3.5 text-neutral-500 shrink-0" />
+                            <span>.csv</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setIsImportModalOpen(true);
+                                setImportError(null);
+                                setImportFile(null);
+                            }}
+                            className="inline-flex items-center justify-center gap-1.5 h-8 px-3 bg-white hover:bg-neutral-50 hover:border-neutral-300 active:scale-[0.98] text-neutral-700 border border-neutral-200/90 font-semibold text-xs rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0"
+                            title="Impor Pengguna dari Excel/CSV"
+                        >
+                            <FileSpreadsheet className="h-3.5 w-3.5 text-neutral-700 shrink-0" />
+                            <span>Impor</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={handleToggleSelectionMode}
+                            className={clsx(
+                                'inline-flex items-center justify-center gap-1.5 h-8 px-3 border font-semibold text-xs rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0',
+                                isSelectionMode
+                                    ? 'bg-neutral-900 text-white border-neutral-900'
+                                    : 'bg-white hover:bg-neutral-50 hover:border-neutral-300 text-neutral-700 border-neutral-200/90'
+                            )}
+                            title="Pilih banyak pengguna sekaligus"
+                        >
+                            <CheckSquare className="h-3.5 w-3.5 shrink-0" />
+                            <span>{isSelectionMode ? 'Batal Pilih' : 'Pilih'}</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={handleOpenAdd}
+                            className="inline-flex items-center justify-center gap-1.5 h-8 px-3.5 bg-[#D6001C] hover:bg-[#A30015] active:scale-[0.98] text-white font-semibold text-xs rounded-xl shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                            <Plus className="h-3.5 w-3.5 shrink-0" />
+                            <span>Tambah User</span>
+                        </button>
+                    </div>
+                </div>
 
             {authError && (
-                <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-3.5 border-b border-neutral-200 border-l-4 border-l-[#D6001C] bg-white !mt-0">
+                <div className="px-3.5 sm:px-5 py-3.5 border-b border-neutral-200 border-l-4 border-l-[#D6001C] bg-white">
                     <FormNotice
                         variant="error"
                         title={authError.title}
@@ -1223,7 +1408,7 @@ export default function UserManagementPage() {
 
             {activeMasterTab === 'users' && (
                 <>
-                    <div className="hidden md:flex items-stretch -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-neutral-50/70 overflow-x-auto no-scrollbar !mt-0">
+                    <div className="hidden md:flex items-stretch px-0 border-b border-neutral-200/80 bg-neutral-50/70 overflow-x-auto no-scrollbar">
                         {[
                             { key: 'all' as const, label: 'Semua' },
                             { key: 'admin' as const, label: 'Admin' },
@@ -1238,7 +1423,7 @@ export default function UserManagementPage() {
                                     type="button"
                                     onClick={() => handleSelectRole(tab.key)}
                                     className={clsx(
-                                        'px-3.5 lg:px-4 py-2.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer relative shrink-0 flex items-center gap-1.5 focus:outline-none',
+                                        'px-4 lg:px-5 py-2.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer relative shrink-0 flex items-center gap-1.5 focus:outline-none',
                                         isSelected
                                             ? 'text-neutral-900 bg-white after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#D6001C]'
                                             : 'text-neutral-500 hover:text-neutral-900 hover:bg-white/60'
@@ -1258,8 +1443,8 @@ export default function UserManagementPage() {
                         })}
                     </div>
 
-                    <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 border-b border-neutral-200/80 bg-white !mt-0">
-                        <div className="flex items-center md:flex-wrap lg:flex-nowrap justify-between gap-2 md:gap-2.5 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2 sm:py-2.5">
+                    <div className="border-b border-neutral-200/80 bg-white">
+                        <div className="flex items-center md:flex-wrap lg:flex-nowrap justify-between gap-2 md:gap-2.5 px-3.5 sm:px-5 py-2 sm:py-2.5">
                             <div className="relative flex-1 min-w-0 md:min-w-[200px] flex items-center">
                                 <Search className="h-3.5 w-3.5 text-neutral-400 shrink-0 pointer-events-none" />
                                 <input
@@ -1282,6 +1467,19 @@ export default function UserManagementPage() {
                             </div>
 
                             <div className="flex md:hidden items-center gap-1.5 shrink-0" ref={mobileActionRef}>
+                                <button
+                                    type="button"
+                                    onClick={handleToggleSelectionMode}
+                                    className={clsx(
+                                        'h-8 px-2.5 border font-semibold text-xs rounded-lg inline-flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap',
+                                        isSelectionMode
+                                            ? 'bg-neutral-900 text-white border-neutral-900'
+                                            : 'bg-white text-neutral-700 border-neutral-200/90 hover:bg-neutral-50'
+                                    )}
+                                >
+                                    <CheckSquare className="h-3.5 w-3.5 shrink-0" />
+                                    <span>{isSelectionMode ? 'Batal' : 'Pilih'}</span>
+                                </button>
                                 <button
                                     type="button"
                                     onClick={handleOpenAdd}
@@ -1430,7 +1628,7 @@ export default function UserManagementPage() {
                                                                 <span
                                                                     className={clsx(
                                                                         'text-[10px] font-mono px-1.5 py-0.2 rounded font-bold shrink-0',
-                                                                        isSelected ? 'bg-red-100 text-[#D6001C]' : 'bg-neutral-100 text-neutral-500'
+                                                                        isSelected ? 'bg-white text-[#D6001C] border border-red-300' : 'bg-neutral-100 text-neutral-500'
                                                                     )}
                                                                 >
                                                                     {count}
@@ -1513,7 +1711,7 @@ export default function UserManagementPage() {
                                                                     <span
                                                                         className={clsx(
                                                                             'text-[10px] font-mono px-1.5 py-0.2 rounded font-bold shrink-0',
-                                                                            isSelected ? 'bg-red-100 text-[#D6001C]' : 'bg-neutral-100 text-neutral-500'
+                                                                            isSelected ? 'bg-white text-[#D6001C] border border-red-300' : 'bg-neutral-100 text-neutral-500'
                                                                         )}
                                                                     >
                                                                         {count}
@@ -1820,7 +2018,7 @@ export default function UserManagementPage() {
                                         handleSelectRole('all');
                                         setStatusFilter('all');
                                     }}
-                                    className="h-7 px-2.5 rounded-full text-[11px] font-semibold text-[#D6001C] bg-red-50 hover:bg-red-100 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                                    className="h-7 px-2.5 rounded-full text-[11px] font-semibold text-[#D6001C] bg-white border border-red-300 hover:bg-neutral-50 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                                 >
                                     <X className="h-3 w-3" />
                                     <span>Reset</span>
@@ -1836,6 +2034,13 @@ export default function UserManagementPage() {
                 isLoading={isLoading}
                 authError={authError}
                 selectedUserId={drawerState.isOpen ? drawerState.userId : null}
+                isSelectionMode={isSelectionMode}
+                selectedIds={selectedIds}
+                currentActorId={currentActorId}
+                onToggleSelectUser={handleToggleSelectUser}
+                onSelectAllToggle={handleSelectAllToggle}
+                onExitSelectionMode={handleToggleSelectionMode}
+                onOpenBulkAction={(action) => setBulkActionModal({ isOpen: true, action })}
                 onRetry={loadInitialData}
                 onOpenAdd={handleOpenAdd}
                 onOpenImport={() => setIsImportModalOpen(true)}
@@ -1853,6 +2058,7 @@ export default function UserManagementPage() {
                     onOpenUserDetail={handleOpenDetail}
                 />
             )}
+            </div>
 
             <UserSlideOverDrawer
                 isOpen={drawerState.isOpen}
@@ -1876,6 +2082,8 @@ export default function UserManagementPage() {
                         u.name || u.nama_lengkap || u.username || 'Pengguna'
                     )
                 }
+                onResetPhoto={handleResetUserPhoto}
+                isResettingPhoto={isResettingPhoto}
                 onCancelEdit={handleCancelEdit}
                 onSelectRoleForAdd={handleSelectRoleForAdd}
                 onSave={handleSave}
@@ -1888,6 +2096,71 @@ export default function UserManagementPage() {
                 onCancel={handleCancelDelete}
                 onConfirm={handleConfirmDelete}
             />
+
+            <Modal
+                isOpen={bulkActionModal.isOpen}
+                onClose={isExecutingBulk ? () => {} : () => setBulkActionModal({ isOpen: false, action: null })}
+                title={
+                    bulkActionModal.action === 'delete'
+                        ? `Hapus ${selectedIds.size} Pengguna?`
+                        : bulkActionModal.action === 'activate'
+                        ? `Aktifkan ${selectedIds.size} Pengguna?`
+                        : `Nonaktifkan ${selectedIds.size} Pengguna?`
+                }
+                size="sm"
+                footer={
+                    <>
+                        <button
+                            type="button"
+                            disabled={isExecutingBulk}
+                            onClick={() => setBulkActionModal({ isOpen: false, action: null })}
+                            className="h-9 px-4 text-xs font-semibold text-neutral-700 bg-neutral-100 hover:bg-neutral-200 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                            Batal
+                        </button>
+                        <button
+                            type="button"
+                            disabled={isExecutingBulk}
+                            onClick={handleExecuteBulkAction}
+                            className={clsx(
+                                'h-9 px-4 text-xs font-bold text-white rounded-xl shadow-2xs transition-all cursor-pointer disabled:opacity-50',
+                                bulkActionModal.action === 'delete'
+                                    ? 'bg-[#D6001C] hover:bg-[#A30015]'
+                                    : bulkActionModal.action === 'activate'
+                                    ? 'bg-emerald-600 hover:bg-emerald-700'
+                                    : 'bg-neutral-900 hover:bg-black'
+                            )}
+                        >
+                            {isExecutingBulk
+                                ? 'Memproses...'
+                                : bulkActionModal.action === 'delete'
+                                ? 'Hapus Terpilih'
+                                : bulkActionModal.action === 'activate'
+                                ? 'Aktifkan Terpilih'
+                                : 'Nonaktifkan Terpilih'}
+                        </button>
+                    </>
+                }
+            >
+                <div className="flex items-start gap-3">
+                    <div className="h-9 w-9 rounded-xl bg-neutral-100 border border-neutral-200 text-[#D6001C] flex items-center justify-center shrink-0">
+                        {bulkActionModal.action === 'delete' ? (
+                            <Trash2 className="w-4 h-4" />
+                        ) : bulkActionModal.action === 'activate' ? (
+                            <UserCheck className="w-4 h-4 text-emerald-600" />
+                        ) : (
+                            <Ban className="w-4 h-4 text-neutral-700" />
+                        )}
+                    </div>
+                    <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed pt-0.5">
+                        {bulkActionModal.action === 'delete'
+                            ? `${selectedIds.size} akun pengguna terpilih akan dihapus. Akun Admin aktif Anda tetap dilindungi oleh sistem.`
+                            : bulkActionModal.action === 'activate'
+                            ? `${selectedIds.size} akun pengguna terpilih akan diaktifkan kembali sehingga dapat masuk ke sistem.`
+                            : `${selectedIds.size} akun pengguna terpilih akan dinonaktifkan dan sesi login mereka langsung dicabut.`}
+                    </p>
+                </div>
+            </Modal>
 
             <UserImportModal
                 isOpen={isImportModalOpen}
@@ -1959,7 +2232,7 @@ export default function UserManagementPage() {
                                             }}
                                             className={clsx(
                                                 'w-full px-4 py-3 text-left text-sm flex items-center justify-between cursor-pointer',
-                                                active ? 'bg-red-50/50 text-[#D6001C] font-semibold' : 'text-neutral-800'
+                                                active ? 'bg-neutral-100 text-[#D6001C] font-semibold' : 'text-neutral-800'
                                             )}
                                         >
                                             <span>{tab.label}</span>
@@ -1981,7 +2254,7 @@ export default function UserManagementPage() {
                                         }}
                                         className={clsx(
                                             'w-full px-4 py-3 text-left text-sm flex items-center justify-between cursor-pointer',
-                                            selectedBidang === 'all' ? 'bg-red-50/50 text-[#D6001C] font-semibold' : 'text-neutral-800'
+                                            selectedBidang === 'all' ? 'bg-neutral-100 text-[#D6001C] font-semibold' : 'text-neutral-800'
                                         )}
                                     >
                                         <span>Semua Bidang</span>
@@ -2029,7 +2302,7 @@ export default function UserManagementPage() {
                                         }}
                                         className={clsx(
                                             'w-full px-4 py-3 text-left text-sm flex items-center justify-between cursor-pointer',
-                                            selectedClass === 'all' ? 'bg-red-50/50 text-[#D6001C] font-semibold' : 'text-neutral-800'
+                                            selectedClass === 'all' ? 'bg-neutral-100 text-[#D6001C] font-semibold' : 'text-neutral-800'
                                         )}
                                     >
                                         <span>Semua Kelas</span>
@@ -2084,7 +2357,7 @@ export default function UserManagementPage() {
                                             }}
                                             className={clsx(
                                                 'w-full px-4 py-3 text-left text-sm flex items-center justify-between cursor-pointer',
-                                                active ? 'bg-red-50/50 text-[#D6001C] font-semibold' : 'text-neutral-800'
+                                                active ? 'bg-neutral-100 text-[#D6001C] font-semibold' : 'text-neutral-800'
                                             )}
                                         >
                                             <span>{opt.label}</span>
@@ -2106,7 +2379,7 @@ export default function UserManagementPage() {
                                         }}
                                         className={clsx(
                                             'w-full px-4 py-3 text-left text-sm flex items-center justify-between cursor-pointer',
-                                            mitraFilter === 'all' ? 'bg-red-50/50 text-[#D6001C] font-semibold' : 'text-neutral-800'
+                                            mitraFilter === 'all' ? 'bg-neutral-100 text-[#D6001C] font-semibold' : 'text-neutral-800'
                                         )}
                                     >
                                         <span>Semua Mitra</span>

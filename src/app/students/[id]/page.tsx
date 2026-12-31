@@ -113,8 +113,17 @@ export default function StudentDetailPage() {
     const [tindakLanjutPendampingan, setTindakLanjutPendampingan] = useState('');
     const [perkembanganHistory, setPerkembanganHistory] = useState<PerkembanganRiwayatItem[]>([]);
     const [showAllRiwayat, setShowAllRiwayat] = useState(false);
+    const [showExtraCatatanFields, setShowExtraCatatanFields] = useState(false);
     const [isSavingCatatan, setIsSavingCatatan] = useState(false);
     const [catatanMsg, setCatatanMsg] = useState<string | null>(null);
+
+    const hasExtraCatatanValues = Boolean(
+        kekuatanKompetensi.trim() ||
+        areaPenguatan.trim() ||
+        rekomendasiPengembangan.trim() ||
+        tindakLanjutPendampingan.trim()
+    );
+    const showAllCatatanFields = showExtraCatatanFields || hasExtraCatatanValues;
 
     useEffect(() => {
         if (!studentId) return;
@@ -470,10 +479,10 @@ export default function StudentDetailPage() {
                 </div>
             </div>
 
-            <div className="pt-0.5 sm:pt-1 pb-2 sm:pb-3">
+            <div className="-mx-3.5 sm:-mx-6 md:mx-0 !-mt-3.5 sm:!-mt-6 md:!mt-0 px-3.5 sm:px-6 md:px-0 pt-3.5 pb-3 md:pt-1 md:pb-2 bg-white md:bg-transparent border-b border-neutral-200/80 md:border-b-0">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
                     <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0">
-                        <div className="relative h-13 w-13 sm:h-16 sm:w-16 rounded-xl sm:rounded-2xl overflow-hidden bg-neutral-100 shrink-0 border border-neutral-200/90 shadow-2xs">
+                        <div className="relative h-12 w-12 sm:h-16 sm:w-16 rounded-xl sm:rounded-2xl overflow-hidden bg-neutral-100 shrink-0 border border-neutral-200/90 shadow-2xs">
                             <Image
                                 src={getSafeAvatarUrl(student.foto_profil || student.avatar, student.name)}
                                 alt={student.name}
@@ -503,9 +512,9 @@ export default function StudentDetailPage() {
                             <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs text-neutral-500 font-medium">
                                 <span className="font-semibold text-neutral-800">{student.class || 'XI DTP'}</span>
                                 <span className="text-neutral-300">•</span>
-                                <span className="text-neutral-700">{student.subject || 'Bidang Keahlian DTP'}</span>
-                                <span className="text-neutral-300">•</span>
-                                <span className="font-mono text-neutral-500">@{student.username || 'siswa'}</span>
+                                <span className="text-neutral-700 truncate">{student.subject || 'Bidang Keahlian DTP'}</span>
+                                <span className="hidden sm:inline text-neutral-300">•</span>
+                                <span className="hidden sm:inline font-mono text-neutral-500">@{student.username || 'siswa'}</span>
                             </div>
                         </div>
                     </div>
@@ -543,18 +552,16 @@ export default function StudentDetailPage() {
                     </div>
                 </div>
 
-                <div className="lg:hidden mt-2.5 px-3 py-2 rounded-lg bg-neutral-50 border border-neutral-200/70 text-[11px] sm:text-xs text-neutral-600 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-start gap-2 min-w-0">
-                        <span className="font-bold text-neutral-900 shrink-0">Status Pemetaan:</span>
-                        <span className="leading-relaxed line-clamp-2 sm:line-clamp-none">{analysis.reason}</span>
-                    </div>
-                    <span className="font-mono text-[11px] font-semibold text-neutral-700 shrink-0">
-                        {metCriteriaCount}/{criteriaList.length} indikator
+                <div className="lg:hidden mt-2.5 px-3 py-2 rounded-lg bg-neutral-50 border border-neutral-200/70 text-[11px] sm:text-xs text-neutral-600 flex items-center justify-between gap-2">
+                    <span className="truncate">{analysis.reason}</span>
+                    <span className="font-mono text-[11px] font-bold text-neutral-800 shrink-0">
+                        {metCriteriaCount}/{criteriaList.length} lolos
                     </span>
                 </div>
             </div>
 
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-2 sm:py-3 mt-2 sm:mt-3">
+            <div className="-mx-3.5 sm:-mx-6 md:mx-0 !mt-0 md:!mt-3 bg-white border-t-0 border-b md:border border-neutral-200/90 md:rounded-2xl md:shadow-2xs overflow-hidden">
+                <div className="px-3.5 sm:px-6 border-b border-neutral-200/80 bg-white py-2.5 sm:py-3.5">
                 <div className="grid grid-cols-4 divide-x divide-neutral-200/80 text-center">
                     <div className="px-1 sm:px-3 first:pl-0 min-w-0">
                         <span className="text-[10px] sm:text-[11px] font-bold text-neutral-500 uppercase tracking-wider block truncate">
@@ -589,6 +596,9 @@ export default function StudentDetailPage() {
                                 {assessmentStats.pendampingan}
                             </span>
                         </div>
+                        <p className="sm:hidden text-[9px] text-neutral-400 font-medium mt-0.5">
+                            T / Pr / Pd
+                        </p>
                     </div>
 
                     <div className="px-1 sm:px-3 min-w-0">
@@ -608,6 +618,9 @@ export default function StudentDetailPage() {
                                 {logbookStats.red}
                             </span>
                         </div>
+                        <p className="sm:hidden text-[9px] text-neutral-400 font-medium mt-0.5">
+                            H / K / M
+                        </p>
                     </div>
 
                     <div className="px-1 sm:px-3 last:pr-0 min-w-0">
@@ -627,13 +640,13 @@ export default function StudentDetailPage() {
                 </div>
             </div>
 
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-0 border-b border-neutral-200/80 bg-white overflow-x-auto no-scrollbar flex items-center !mt-0">
+            <div className="px-0 bg-white overflow-x-auto no-scrollbar flex items-center">
                 {tabs.map(tab => (
                     <button
                         key={tab.key}
                         onClick={() => setActiveTab(tab.key)}
                         className={clsx(
-                            "pb-2.5 pt-2 px-3.5 sm:px-4 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer relative shrink-0 flex items-center gap-1.5",
+                            "pb-2.5 pt-2.5 px-3 sm:px-5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer relative shrink-0 flex items-center gap-1.5",
                             activeTab === tab.key
                                 ? "text-neutral-900 after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#D6001C]"
                                 : "text-neutral-500 hover:text-neutral-900"
@@ -651,11 +664,12 @@ export default function StudentDetailPage() {
                     </button>
                 ))}
             </div>
+            </div>
 
             {activeTab === 'overview' && (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-1">
-                    <div className="lg:col-span-7 space-y-5">
-                        <div className="space-y-2.5">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 pt-0.5">
+                    <div className="lg:col-span-7 space-y-3 sm:space-y-5">
+                        <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white border-y md:border border-neutral-200/90 md:rounded-2xl md:shadow-2xs px-4 py-3.5 sm:px-6 md:p-5 space-y-2.5">
                             <div className="flex items-center justify-between">
                                 <h3 className="font-bold text-xs sm:text-sm text-neutral-900">
                                     Matriks Indikator Kesiapan Industri
@@ -673,7 +687,7 @@ export default function StudentDetailPage() {
 
                             <div className="divide-y divide-neutral-200/70 border-t border-neutral-200/70">
                                 {criteriaList.map((crit, idx) => (
-                                    <div key={idx} className="py-2.5 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3">
+                                    <div key={idx} className="py-2.5 sm:py-3 flex items-center justify-between gap-3">
                                         <div className="min-w-0 flex-1">
                                             <h4 className="text-xs sm:text-[13px] font-bold text-neutral-900 truncate">
                                                 {crit.title}
@@ -682,16 +696,17 @@ export default function StudentDetailPage() {
                                                 Target: <span className="font-semibold text-neutral-600">{crit.threshold}</span>
                                             </p>
                                         </div>
-                                        <div className="flex items-center gap-3 shrink-0">
+                                        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                                             <span className="font-mono text-xs sm:text-sm font-bold text-neutral-900">
                                                 {crit.current}
                                             </span>
                                             <span className={clsx(
-                                                "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold shadow-2xs",
+                                                "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold shadow-2xs",
                                                 crit.met ? "bg-emerald-600 text-white" : "bg-white border border-neutral-300 text-neutral-600"
                                             )}>
                                                 <span className={clsx("w-1.5 h-1.5 rounded-full", crit.met ? "bg-white/90" : "bg-neutral-400")} />
-                                                {crit.met ? 'Lolos' : 'Belum Memenuhi'}
+                                                <span className="sm:hidden">{crit.met ? 'Lolos' : 'Belum'}</span>
+                                                <span className="hidden sm:inline">{crit.met ? 'Lolos' : 'Belum Memenuhi'}</span>
                                             </span>
                                         </div>
                                     </div>
@@ -699,7 +714,7 @@ export default function StudentDetailPage() {
                             </div>
                         </div>
 
-                        <div className="space-y-2 pt-1">
+                        <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white border-y md:border border-neutral-200/90 md:rounded-2xl md:shadow-2xs px-4 py-3.5 sm:px-6 md:p-5 space-y-2.5">
                             <h3 className="font-bold text-xs sm:text-sm text-neutral-900">
                                 Data Akademik
                             </h3>
@@ -723,11 +738,11 @@ export default function StudentDetailPage() {
                             </div>
                         </div>
 
-                        <div className="space-y-2.5 pt-2">
+                        <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white border-y md:border border-neutral-200/90 md:rounded-2xl md:shadow-2xs px-4 py-3.5 sm:px-6 md:p-5 space-y-3">
                             <div className="flex items-center justify-between gap-2">
                                 <div>
                                     <h3 className="font-bold text-xs sm:text-sm text-neutral-900">
-                                        Catatan Perkembangan &amp; Tindak Lanjut Pendampingan
+                                        Catatan Perkembangan &amp; Tindak Lanjut
                                     </h3>
                                     {student.updated_by_mentor && (
                                         <p className="text-[10px] text-neutral-400">
@@ -738,35 +753,7 @@ export default function StudentDetailPage() {
                             </div>
 
                             {canEditCatatan ? (
-                                <form onSubmit={handleSaveCatatanPerkembangan} noValidate className="space-y-3 bg-white rounded-xl border border-neutral-200/90 p-3.5 sm:p-4">
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                        <div>
-                                            <label className="block text-[11px] font-semibold text-emerald-800 mb-1">
-                                                Kekuatan Kompetensi (Strength)
-                                            </label>
-                                            <textarea
-                                                rows={2}
-                                                maxLength={1000}
-                                                value={kekuatanKompetensi}
-                                                onChange={(e) => setKekuatanKompetensi(e.target.value)}
-                                                placeholder="Kelebihan atau kompetensi yang sudah menonjol..."
-                                                className="w-full p-2.5 rounded-lg border border-neutral-200 text-base sm:text-xs text-neutral-800 focus:outline-none focus:border-neutral-900 resize-none"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="block text-[11px] font-semibold text-amber-800 mb-1">
-                                                Kompetensi Perlu Diperkuat
-                                            </label>
-                                            <textarea
-                                                rows={2}
-                                                maxLength={1000}
-                                                value={areaPenguatan}
-                                                onChange={(e) => setAreaPenguatan(e.target.value)}
-                                                placeholder="Materi atau keterampilan yang perlu diperkuat..."
-                                                className="w-full p-2.5 rounded-lg border border-neutral-200 text-base sm:text-xs text-neutral-800 focus:outline-none focus:border-neutral-900 resize-none"
-                                            />
-                                        </div>
-                                    </div>
+                                <form onSubmit={handleSaveCatatanPerkembangan} noValidate className="space-y-3">
                                     <div>
                                         <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
                                             Catatan Perkembangan Kompetensi
@@ -777,34 +764,77 @@ export default function StudentDetailPage() {
                                             value={catatanPerkembangan}
                                             onChange={(e) => setCatatanPerkembangan(e.target.value)}
                                             placeholder="Ringkasan perkembangan siswa..."
-                                            className="w-full p-2.5 rounded-lg border border-neutral-200 text-base sm:text-xs text-neutral-800 focus:outline-none focus:border-neutral-900 resize-none"
+                                            className="w-full p-2.5 rounded-lg border border-neutral-200 text-sm sm:text-xs text-neutral-800 focus:outline-none focus:border-neutral-900 resize-none"
                                         />
                                     </div>
-                                    <div>
-                                        <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
-                                            Rekomendasi Pengembangan &amp; Peminatan
-                                        </label>
-                                        <textarea
-                                            rows={2}
-                                            maxLength={1000}
-                                            value={rekomendasiPengembangan}
-                                            onChange={(e) => setRekomendasiPengembangan(e.target.value)}
-                                            placeholder="Rekomendasi lomba atau fokus keahlian..."
-                                            className="w-full p-2.5 rounded-lg border border-neutral-200 text-base sm:text-xs text-neutral-800 focus:outline-none focus:border-neutral-900 resize-none"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
-                                            Rencana Tindak Lanjut Pendampingan
-                                        </label>
-                                        <textarea
-                                            rows={2}
-                                            maxLength={1000}
-                                            value={tindakLanjutPendampingan}
-                                            onChange={(e) => setTindakLanjutPendampingan(e.target.value)}
-                                            placeholder="Langkah pendampingan sesi berikutnya..."
-                                            className="w-full p-2.5 rounded-lg border border-neutral-200 text-base sm:text-xs text-neutral-800 focus:outline-none focus:border-neutral-900 resize-none"
-                                        />
+
+                                    {!showAllCatatanFields && (
+                                        <div className="md:hidden">
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowExtraCatatanFields(true)}
+                                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-600 hover:text-neutral-900 bg-neutral-50 hover:bg-neutral-100 border border-neutral-200/90 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+                                            >
+                                                <span>+ Tambah kekuatan, rekomendasi &amp; tindak lanjut</span>
+                                            </button>
+                                        </div>
+                                    )}
+
+                                    <div className={clsx('space-y-3', showAllCatatanFields ? 'block' : 'hidden md:block')}>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                            <div>
+                                                <label className="block text-[11px] font-semibold text-emerald-800 mb-1">
+                                                    Kekuatan Kompetensi (Strength)
+                                                </label>
+                                                <textarea
+                                                    rows={2}
+                                                    maxLength={1000}
+                                                    value={kekuatanKompetensi}
+                                                    onChange={(e) => setKekuatanKompetensi(e.target.value)}
+                                                    placeholder="Kelebihan atau kompetensi yang sudah menonjol..."
+                                                    className="w-full p-2.5 rounded-lg border border-neutral-200 text-sm sm:text-xs text-neutral-800 focus:outline-none focus:border-neutral-900 resize-none"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] font-semibold text-amber-800 mb-1">
+                                                    Kompetensi Perlu Diperkuat
+                                                </label>
+                                                <textarea
+                                                    rows={2}
+                                                    maxLength={1000}
+                                                    value={areaPenguatan}
+                                                    onChange={(e) => setAreaPenguatan(e.target.value)}
+                                                    placeholder="Materi atau keterampilan yang perlu diperkuat..."
+                                                    className="w-full p-2.5 rounded-lg border border-neutral-200 text-sm sm:text-xs text-neutral-800 focus:outline-none focus:border-neutral-900 resize-none"
+                                                />
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                                                Rekomendasi Pengembangan &amp; Peminatan
+                                            </label>
+                                            <textarea
+                                                rows={2}
+                                                maxLength={1000}
+                                                value={rekomendasiPengembangan}
+                                                onChange={(e) => setRekomendasiPengembangan(e.target.value)}
+                                                placeholder="Rekomendasi lomba atau fokus keahlian..."
+                                                className="w-full p-2.5 rounded-lg border border-neutral-200 text-sm sm:text-xs text-neutral-800 focus:outline-none focus:border-neutral-900 resize-none"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                                                Rencana Tindak Lanjut Pendampingan
+                                            </label>
+                                            <textarea
+                                                rows={2}
+                                                maxLength={1000}
+                                                value={tindakLanjutPendampingan}
+                                                onChange={(e) => setTindakLanjutPendampingan(e.target.value)}
+                                                placeholder="Langkah pendampingan sesi berikutnya..."
+                                                className="w-full p-2.5 rounded-lg border border-neutral-200 text-sm sm:text-xs text-neutral-800 focus:outline-none focus:border-neutral-900 resize-none"
+                                            />
+                                        </div>
                                     </div>
                                     {catatanMsg && (
                                         <FormNotice
@@ -818,7 +848,7 @@ export default function StudentDetailPage() {
                                         <button
                                             type="submit"
                                             disabled={isSavingCatatan}
-                                            className="h-8 px-3.5 rounded-lg bg-neutral-900 hover:bg-black text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                                            className="w-full sm:w-auto h-9 sm:h-8 px-4 rounded-lg bg-neutral-900 hover:bg-black text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                                         >
                                             {isSavingCatatan ? 'Menyimpan...' : 'Simpan Catatan'}
                                         </button>
@@ -917,7 +947,8 @@ export default function StudentDetailPage() {
                         </div>
                     </div>
 
-                    <div className="lg:col-span-5 space-y-5">
+                    <div className="lg:col-span-5 space-y-3 sm:space-y-5 order-first lg:order-none">
+                        <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white border-y md:border border-neutral-200/90 md:rounded-2xl md:shadow-2xs px-4 py-3.5 sm:px-6 md:p-5 space-y-4">
                         <div className="space-y-2.5">
                             <div className="flex items-center justify-between pb-0.5">
                                 <h3 className="font-bold text-xs sm:text-sm text-neutral-900">
@@ -1058,6 +1089,7 @@ export default function StudentDetailPage() {
                                 </span>
                             </div>
                         </div>
+                        </div>
                     </div>
                 </div>
             )}
@@ -1172,7 +1204,7 @@ export default function StudentDetailPage() {
 
                     {studentJournals.length > 0 ? (
                         <>
-                            <div className="block lg:hidden -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 divide-y divide-neutral-100 border-t border-b border-neutral-200/80 bg-white">
+                            <div className="block lg:hidden -mx-3.5 sm:-mx-6 px-3.5 sm:px-6 divide-y divide-neutral-100 border-t border-b border-neutral-200/80 bg-white">
                                 {studentJournals.map((log, index) => (
                                     <div key={index} className="py-3 space-y-1.5">
                                         <div className="flex items-center justify-between text-[11px]">
@@ -1243,22 +1275,22 @@ export default function StudentDetailPage() {
                                 ))}
                             </div>
 
-                            <div className="hidden lg:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-2">
+                            <div className="hidden lg:block overflow-x-auto rounded-2xl border border-neutral-200/90 bg-white shadow-2xs">
                                 <table className="w-full text-left border-collapse text-xs">
-                                    <thead className="bg-neutral-50/60 border-y border-neutral-200/80">
+                                    <thead className="bg-neutral-50/60 border-b border-neutral-200/80">
                                         <tr className="text-neutral-500 text-[11px] uppercase tracking-wider font-semibold">
-                                            <th className="py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 font-semibold text-neutral-600 whitespace-nowrap min-w-[110px]">Tanggal</th>
+                                            <th className="py-3 pl-4 sm:pl-5 pr-3 font-semibold text-neutral-600 whitespace-nowrap min-w-[110px]">Tanggal</th>
                                             <th className="py-3 px-3 font-semibold text-neutral-600 min-w-[200px]">Topik Sesi</th>
                                             <th className="py-3 px-3 font-semibold text-neutral-600 min-w-[140px]">Pengajar</th>
                                             <th className="py-3 px-3 text-center font-semibold text-neutral-600 min-w-[90px]">Kehadiran</th>
                                             <th className="py-3 px-3 text-center font-semibold text-neutral-600 min-w-[140px]">Pemahaman</th>
-                                            <th className="py-3 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 font-semibold text-neutral-600 min-w-[240px]">Catatan Pengajar</th>
+                                            <th className="py-3 pr-4 sm:pr-5 pl-3 font-semibold text-neutral-600 min-w-[240px]">Catatan Pengajar</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-neutral-100 bg-white">
                                         {studentJournals.map((log, index) => (
                                             <tr key={index} className="hover:bg-neutral-50/70 transition-colors">
-                                                <td className="py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 font-mono text-neutral-700 whitespace-nowrap">
+                                                <td className="py-3 pl-4 sm:pl-5 pr-3 font-mono text-neutral-700 whitespace-nowrap">
                                                     {log.date}
                                                 </td>
                                                 <td className="py-3 px-3">
@@ -1305,7 +1337,7 @@ export default function StudentDetailPage() {
                                                          log.understanding === 'yellow' ? 'Tinjau' : 'Kritis'}
                                                     </span>
                                                 </td>
-                                                <td className="py-3 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-neutral-600 max-w-sm">
+                                                <td className="py-3 pr-4 sm:pr-5 pl-3 text-neutral-600 max-w-sm">
                                                     <p className="truncate">{log.note || 'Tuntas mengikuti materi.'}</p>
                                                     {(log.isCandidate || log.needsRecovery) && (
                                                         <div className="flex flex-wrap items-center gap-1.5 mt-1">
@@ -1349,97 +1381,57 @@ export default function StudentDetailPage() {
 
                     {studentProjects.length > 0 ? (
                         <>
-                            <div className="block md:hidden -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 divide-y divide-neutral-100 border-t border-b border-neutral-200/80 bg-white">
-                                {studentProjects.map((project) => (
-                                    <div key={project.id} className="py-3 space-y-2">
-                                        <div className="flex items-start gap-3">
-                                            {getSafeImageUrl(project.image) ? (
+                            <div className="grid grid-cols-3 md:hidden -mx-3.5 sm:-mx-6 gap-0.5 bg-white border-y border-neutral-200/80">
+                                {studentProjects.map((project) => {
+                                    const imgUrl = getSafeImageUrl(project.image);
+                                    return (
+                                        <Link
+                                            key={project.id}
+                                            href={`/gallery?project=${project.id}`}
+                                            className="group relative aspect-square bg-neutral-100 overflow-hidden block"
+                                        >
+                                            {imgUrl ? (
                                                 <Image
-                                                    src={getSafeImageUrl(project.image)}
+                                                    src={imgUrl}
                                                     alt={project.title}
-                                                    width={48}
-                                                    height={48}
+                                                    fill
                                                     unoptimized
-                                                    className="w-12 h-12 rounded-lg object-cover border border-neutral-200 shrink-0"
+                                                    sizes="33vw"
+                                                    className="object-cover"
                                                 />
                                             ) : (
-                                                <div className="w-12 h-12 rounded-lg bg-white border border-neutral-200 flex items-center justify-center text-neutral-400 shrink-0">
+                                                <div className="w-full h-full flex flex-col items-center justify-center p-2 text-center bg-neutral-50 text-neutral-400 gap-1">
                                                     <Briefcase className="w-5 h-5" />
+                                                    <span className="text-[10px] font-semibold text-neutral-600 line-clamp-2">
+                                                        {project.title}
+                                                    </span>
                                                 </div>
                                             )}
-                                            <div className="min-w-0 flex-1">
-                                                <h4 className="text-xs font-bold text-neutral-900 truncate">
+                                            <div className="absolute inset-x-0 bottom-0 p-1.5 bg-gradient-to-t from-black/70 via-black/25 to-transparent">
+                                                <p className="text-[10px] font-bold text-white truncate">
                                                     {project.title}
-                                                </h4>
-                                                <p className="text-[11px] text-neutral-500 line-clamp-1 mt-0.5">
-                                                    {project.description}
                                                 </p>
-                                                {project.tags && project.tags.length > 0 && (
-                                                    <div className="flex flex-wrap gap-1 mt-1.5">
-                                                        {project.tags.slice(0, 3).map((tag, tIdx) => (
-                                                            <span
-                                                                key={tIdx}
-                                                                className="px-1.5 py-0.5 rounded text-[11px] font-mono bg-white border border-neutral-200 text-neutral-700"
-                                                            >
-                                                                {tag}
-                                                            </span>
-                                                        ))}
-                                                    </div>
-                                                )}
                                             </div>
-                                        </div>
-                                        <div className="flex items-center justify-between text-xs pt-1">
-                                            <div className="flex items-center gap-2">
-                                                {getSafeExternalUrl(project.links?.demo) && (
-                                                    <a
-                                                        href={getSafeExternalUrl(project.links?.demo)!}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="inline-flex items-center gap-1 text-[11px] text-[#D6001C] font-semibold bg-white px-2 py-0.5 rounded border border-neutral-200 shadow-2xs"
-                                                    >
-                                                        <span>Demo</span>
-                                                        <ExternalLink className="w-3 h-3" />
-                                                    </a>
-                                                )}
-                                                {getSafeExternalUrl(project.links?.github) && (
-                                                    <a
-                                                        href={getSafeExternalUrl(project.links?.github)!}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="inline-flex items-center gap-1 text-[11px] text-neutral-700 font-semibold bg-white px-2 py-0.5 rounded border border-neutral-200 shadow-2xs"
-                                                    >
-                                                        <Github className="w-3 h-3" />
-                                                        <span>Repo</span>
-                                                    </a>
-                                                )}
-                                            </div>
-                                            <Link
-                                                href={`/gallery?project=${project.id}`}
-                                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-800"
-                                            >
-                                                <span>Galeri</span>
-                                                <ChevronRight className="w-3.5 h-3.5 text-neutral-400" />
-                                            </Link>
-                                        </div>
-                                    </div>
-                                ))}
+                                        </Link>
+                                    );
+                                })}
                             </div>
 
-                            <div className="hidden md:block -mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-2">
+                            <div className="hidden md:block overflow-x-auto rounded-2xl border border-neutral-200/90 bg-white shadow-2xs">
                                 <table className="w-full text-left border-collapse text-xs">
-                                    <thead className="bg-neutral-50/60 border-y border-neutral-200/80">
+                                    <thead className="bg-neutral-50/60 border-b border-neutral-200/80">
                                         <tr className="text-neutral-500 text-[11px] uppercase tracking-wider font-semibold">
-                                            <th className="py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 font-semibold text-neutral-600 min-w-[260px]">Karya &amp; Proyek Siswa</th>
+                                            <th className="py-3 pl-4 sm:pl-5 pr-3 font-semibold text-neutral-600 min-w-[260px]">Karya &amp; Proyek Siswa</th>
                                             <th className="py-3 px-3 font-semibold text-neutral-600 min-w-[180px]">Kategori &amp; Teknologi</th>
                                             <th className="py-3 px-3 font-semibold text-neutral-600 min-w-[150px]">Tautan &amp; Repositori</th>
                                             <th className="py-3 px-3 text-center font-semibold text-neutral-600 min-w-[130px]">Apresiasi</th>
-                                            <th className="py-3 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-right font-semibold text-neutral-600 min-w-[90px]">Aksi</th>
+                                            <th className="py-3 pr-4 sm:pr-5 pl-3 text-right font-semibold text-neutral-600 min-w-[90px]">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-neutral-100 bg-white">
                                         {studentProjects.map((project) => (
                                             <tr key={project.id} className="hover:bg-neutral-50/70 transition-colors">
-                                                <td className="py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3">
+                                                <td className="py-3 pl-4 sm:pl-5 pr-3">
                                                     <div className="flex items-center gap-3">
                                                         {getSafeImageUrl(project.image) ? (
                                                             <Image
@@ -1518,7 +1510,7 @@ export default function StudentDetailPage() {
                                                         </span>
                                                     </div>
                                                 </td>
-                                                <td className="py-3 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-right whitespace-nowrap">
+                                                <td className="py-3 pr-4 sm:pr-5 pl-3 text-right whitespace-nowrap">
                                                     <Link
                                                         href={`/gallery?project=${project.id}`}
                                                         className="inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-700 hover:text-[#D6001C] transition-colors"
@@ -1552,7 +1544,7 @@ export default function StudentDetailPage() {
 
                     {studentPrestasi.length > 0 ? (
                         <>
-                            <div className="block md:hidden -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 divide-y divide-neutral-100 border-t border-b border-neutral-200/80 bg-white">
+                            <div className="block md:hidden -mx-3.5 sm:-mx-6 px-3.5 sm:px-6 divide-y divide-neutral-100 border-t border-b border-neutral-200/80 bg-white">
                                 {studentPrestasi.map((comp) => (
                                     <div key={comp.id_riwayat || comp.id} className="py-3 space-y-1.5">
                                         <div className="flex items-center justify-between gap-2">
@@ -1588,21 +1580,21 @@ export default function StudentDetailPage() {
                                 ))}
                             </div>
 
-                            <div className="hidden md:block -mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-2">
+                            <div className="hidden md:block overflow-x-auto rounded-2xl border border-neutral-200/90 bg-white shadow-2xs">
                                 <table className="w-full text-left border-collapse text-xs">
-                                    <thead className="bg-neutral-50/60 border-y border-neutral-200/80">
+                                    <thead className="bg-neutral-50/60 border-b border-neutral-200/80">
                                         <tr className="text-neutral-500 text-[11px] uppercase tracking-wider font-semibold">
-                                            <th className="py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 font-semibold text-neutral-600 min-w-[240px]">Kejuaraan &amp; Kompetisi</th>
+                                            <th className="py-3 pl-4 sm:pl-5 pr-3 font-semibold text-neutral-600 min-w-[240px]">Kejuaraan &amp; Kompetisi</th>
                                             <th className="py-3 px-3 font-semibold text-neutral-600 min-w-[130px]">Tingkat Lomba</th>
                                             <th className="py-3 px-3 text-center font-semibold text-neutral-600 min-w-[140px]">Capaian Prestasi</th>
                                             <th className="py-3 px-3 text-center font-semibold text-neutral-600 min-w-[130px]">Sumber Prestasi</th>
-                                            <th className="py-3 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-right font-semibold text-neutral-600 min-w-[140px]">Berkas Sertifikat</th>
+                                            <th className="py-3 pr-4 sm:pr-5 pl-3 text-right font-semibold text-neutral-600 min-w-[140px]">Berkas Sertifikat</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-neutral-100 bg-white">
                                         {studentPrestasi.map((comp) => (
                                             <tr key={comp.id_riwayat || comp.id} className="hover:bg-neutral-50/70 transition-colors">
-                                                <td className="py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3">
+                                                <td className="py-3 pl-4 sm:pl-5 pr-3">
                                                     <div className="flex items-center gap-3">
                                                         <div className="h-8 w-8 rounded-lg bg-white text-neutral-700 flex items-center justify-center shrink-0 border border-neutral-200 shadow-2xs">
                                                             <Trophy className="h-4 w-4" />
@@ -1629,7 +1621,7 @@ export default function StudentDetailPage() {
                                                         {comp.lomba_id ? 'Info Lomba DTP' : 'Tambah Mandiri'}
                                                     </span>
                                                 </td>
-                                                <td className="py-3 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-right whitespace-nowrap">
+                                                <td className="py-3 pr-4 sm:pr-5 pl-3 text-right whitespace-nowrap">
                                                     {getSafeExternalUrl(comp.file_sertifikat || comp.bukti_sertifikat) ? (
                                                         <a
                                                             href={getSafeExternalUrl(comp.file_sertifikat || comp.bukti_sertifikat)!}

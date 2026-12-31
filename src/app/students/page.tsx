@@ -168,8 +168,8 @@ export default function StudentMappingPage() {
     }
 
     return (
-        <div className="w-full space-y-3 sm:space-y-4 pb-12">
-            <div className={clsx('flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 pt-1', userRole !== 'student' && 'hidden md:flex')}>
+        <div className="w-full max-w-[1680px] mx-auto space-y-3 md:space-y-4 pb-12">
+            <div className={clsx('flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 pt-1 lg:hidden', userRole !== 'student' && 'hidden md:flex lg:hidden')}>
                 <div>
                     <div className="flex items-center gap-2">
                         <h1 className="text-xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
@@ -186,8 +186,8 @@ export default function StudentMappingPage() {
             </div>
 
             <div className={clsx(
-                '-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-white py-2.5 sm:py-3.5 mb-0 select-none',
-                userRole !== 'student' ? '-mt-3.5 sm:-mt-6 md:mt-2 border-t-0 md:border-t' : 'mt-1.5 sm:mt-2 border-t'
+                '-mx-3.5 sm:-mx-6 md:mx-0 px-3.5 sm:px-6 border-b md:border border-neutral-200/90 bg-white py-2.5 sm:py-3.5 md:py-4 md:rounded-2xl md:shadow-2xs select-none',
+                userRole !== 'student' ? '-mt-3.5 sm:-mt-6 md:mt-0 border-t-0 md:border-t' : 'mt-1.5 sm:mt-2 md:mt-0 border-t'
             )}>
                 <div className="grid grid-cols-4 divide-x divide-neutral-200">
                     <div className="px-1.5 sm:px-4 first:pl-0 text-left min-w-0">
@@ -255,7 +255,8 @@ export default function StudentMappingPage() {
                 </div>
             </div>
 
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-white py-2 sm:py-2.5 flex items-center justify-between gap-3 !mt-0">
+            <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white border-y md:border border-neutral-200/90 md:rounded-2xl md:shadow-2xs overflow-hidden !mt-0 md:!mt-4">
+                <div className="px-3.5 sm:px-5 border-b border-neutral-200/80 bg-white py-2 sm:py-2.5 flex items-center justify-between gap-3">
                 <div className="relative flex-1 flex items-center min-w-0">
                     <Search className="h-3.5 w-3.5 text-neutral-400 shrink-0 pointer-events-none" />
                     <input
@@ -356,26 +357,48 @@ export default function StudentMappingPage() {
                 </div>
             </div>
 
+            {counts.Slow > 0 && (
+                <div className="px-3.5 sm:px-5 py-2.5 border-b border-neutral-200/80 bg-neutral-50/70 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs text-neutral-900">
+                        <span className="w-2 h-2 rounded-full bg-[#D6001C] shrink-0" />
+                        <span className="font-bold">Perlu Tindakan</span>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setFilter((prev) => (prev === 'Slow' ? 'All' : 'Slow'))}
+                        className={clsx(
+                            'h-8 px-2.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer inline-flex items-center gap-1.5',
+                            filter === 'Slow'
+                                ? 'bg-[#D6001C] text-white border-[#D6001C]'
+                                : 'bg-white text-neutral-800 border-neutral-200 hover:bg-neutral-100'
+                        )}
+                    >
+                        <span>Perlu Pendampingan</span>
+                        <span
+                            className={clsx(
+                                'font-mono text-[11px] font-bold px-1.5 rounded',
+                                filter === 'Slow' ? 'bg-white/20 text-white' : 'bg-neutral-100 text-[#D6001C]'
+                            )}
+                        >
+                            {counts.Slow}
+                        </span>
+                    </button>
+                </div>
+            )}
+
             {filteredStudents.length === 0 ? (
-                <EmptyState
-                    icon={Users}
-                    title="Tidak Ada Data Siswa"
-                    description="Tidak ada siswa ditemukan."
-                />
+                <div className="py-10 px-4">
+                    <EmptyState
+                        icon={Users}
+                        title="Tidak Ada Data Siswa"
+                        description="Tidak ada siswa ditemukan."
+                    />
+                </div>
             ) : (
                 <>
-                    <div className="block lg:hidden divide-y divide-neutral-100 border-b border-neutral-200/80 bg-white -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 !mt-0">
+                    <div className="block lg:hidden divide-y divide-neutral-100 bg-white">
                         {visibleStudents.map((student) => {
                             const avatarSrc = getSafeAvatarUrl(student.foto_profil || student.avatar, student.name);
-                            const lbGreen = student.logbook?.green ?? student.journal?.green ?? 0;
-                            const lbYellow = student.logbook?.yellow ?? student.journal?.yellow ?? 0;
-                            const lbRed = student.logbook?.red ?? student.journal?.red ?? 0;
-                            const lbTotal = lbGreen + lbYellow + lbRed;
-
-                            const asmTercapai = student.assessment?.tercapai ?? 0;
-                            const asmProses = student.assessment?.proses ?? 0;
-                            const asmPendampingan = student.assessment?.pendampingan ?? 0;
-                            const asmTotal = asmTercapai + asmProses + asmPendampingan;
 
                             const categoryText =
                                 student.category === 'Fast'
@@ -383,7 +406,7 @@ export default function StudentMappingPage() {
                                     : student.category === 'Middle'
                                     ? { label: 'Sesuai', cls: 'text-neutral-700' }
                                     : student.category === 'Slow'
-                                    ? { label: 'Damping', cls: 'text-[#D6001C]' }
+                                    ? { label: 'Perlu Damping', cls: 'text-[#D6001C]' }
                                     : { label: 'Belum Dinilai', cls: 'text-neutral-400' };
 
                             const attendanceLabel =
@@ -395,9 +418,12 @@ export default function StudentMappingPage() {
                             <Link
                                 key={student.id}
                                 href={`/students/${student.id}`}
-                                className="block py-3 px-3.5 sm:px-6 hover:bg-neutral-50 active:bg-neutral-100/80 transition-colors"
+                                className={clsx(
+                                    'block py-3 px-3.5 sm:px-6 hover:bg-neutral-50 active:bg-neutral-100/80 transition-colors',
+                                    student.category === 'Slow' && 'border-l-3 border-l-[#D6001C]'
+                                )}
                             >
-                                <div className="flex items-start justify-between gap-2.5">
+                                <div className="flex items-center justify-between gap-2.5">
                                     <div className="flex items-center gap-3 min-w-0 flex-1">
                                         <Image
                                             src={avatarSrc}
@@ -414,18 +440,14 @@ export default function StudentMappingPage() {
                                                 {student.name}
                                             </p>
                                             <p className="text-[11px] text-neutral-500 truncate">
-                                                {student.class || 'XI DTP'} · {attendanceLabel} · {student.projectCount || 0} Karya
-                                            </p>
-                                            <p className="text-[11px] text-neutral-500 truncate">
-                                                Logbook <span className="font-semibold text-neutral-700">{lbTotal > 0 ? `${lbGreen}/${lbTotal} tuntas` : '—'}</span>
-                                                {' · '}
-                                                Asesmen <span className="font-semibold text-neutral-700">{asmTotal > 0 ? `${asmTercapai}/${asmTotal} tercapai` : '—'}</span>
+                                                {student.class || 'XI DTP'} &middot; {attendanceLabel}
+                                                {student.subject ? ` · ${student.subject}` : ''}
                                             </p>
                                         </div>
                                     </div>
 
-                                    <div className="flex items-center gap-1 shrink-0 pt-0.5">
-                                        <span className={clsx('text-[11px] font-semibold', categoryText.cls)}>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                        <span className={clsx('text-[11px] font-bold', categoryText.cls)}>
                                             {categoryText.label}
                                         </span>
                                         <ChevronRight className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
@@ -436,18 +458,18 @@ export default function StudentMappingPage() {
                         })}
                     </div>
 
-                    <div className="hidden lg:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
+                    <div className="hidden lg:block overflow-x-auto bg-white">
                         <table className="w-full min-w-[960px] text-left border-collapse text-xs">
                             <thead>
                                 <tr className="border-b border-neutral-200 text-neutral-500 text-[11px] uppercase tracking-wider font-bold bg-neutral-50/70 whitespace-nowrap">
-                                    <th className="py-3.5 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3.5 min-w-[210px] align-middle leading-none">Siswa</th>
+                                    <th className="py-3.5 pl-4 sm:pl-5 pr-3.5 min-w-[210px] align-middle leading-none">Siswa</th>
                                     <th className="py-3.5 px-3 lg:px-4 align-middle leading-none">Kategori Talenta</th>
                                     <th className="py-3.5 px-3 lg:px-4 text-center align-middle leading-none">Presensi</th>
                                     <th className="py-3.5 px-3 lg:px-4 text-center align-middle leading-none">Logbook</th>
                                     <th className="py-3.5 px-3 lg:px-4 text-center align-middle leading-none">Asesmen</th>
                                     <th className="py-3.5 px-3 lg:px-4 text-center align-middle leading-none">Project</th>
                                     <th className="py-3.5 px-3 lg:px-4 text-center align-middle leading-none">Kesiapan</th>
-                                    <th className="py-3.5 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3.5 text-right align-middle leading-none">Aksi</th>
+                                    <th className="py-3.5 pr-4 sm:pr-5 pl-3.5 text-right align-middle leading-none">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-neutral-200/70">
@@ -465,7 +487,7 @@ export default function StudentMappingPage() {
 
                                     return (
                                     <tr key={student.id} className="hover:bg-neutral-50/80 transition-colors">
-                                        <td className="py-3.5 lg:py-4.5 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3.5">
+                                        <td className="py-3.5 lg:py-4.5 pl-4 sm:pl-5 pr-3.5">
                                             <div className="flex items-center gap-3">
                                                 <Image
                                                     src={avatarSrc}
@@ -573,7 +595,7 @@ export default function StudentMappingPage() {
                                                 <span className="text-xs font-mono text-neutral-500 whitespace-nowrap">Dalam Proses</span>
                                             )}
                                         </td>
-                                        <td className="py-3.5 lg:py-4.5 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3.5 text-right whitespace-nowrap">
+                                        <td className="py-3.5 lg:py-4.5 pr-4 sm:pr-5 pl-3.5 text-right whitespace-nowrap">
                                             <Link
                                                 href={`/students/${student.id}`}
                                                 className="inline-flex items-center gap-1 text-xs lg:text-sm font-semibold text-neutral-600 hover:text-[#D6001C] transition-colors whitespace-nowrap"
@@ -589,7 +611,7 @@ export default function StudentMappingPage() {
                     </div>
 
                     {remainingStudents > 0 && (
-                        <div className="flex items-center justify-center pt-3">
+                        <div className="flex items-center justify-center py-3 px-4 border-t border-neutral-100 bg-neutral-50/40">
                             <button
                                 type="button"
                                 onClick={() =>
@@ -606,6 +628,7 @@ export default function StudentMappingPage() {
                     )}
                 </>
             )}
+            </div>
         </div>
     );
 }

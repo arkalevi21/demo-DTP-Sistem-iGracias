@@ -142,7 +142,7 @@ export default function PrestasiPage() {
 
     const bidangSummaries = useMemo(
         () => summarizePrestasiByBidang(prestasiList, (id, raw) => resolveBidangName(id, raw)),
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        /* eslint-disable-next-line react-hooks/exhaustive-deps */
         [prestasiList, bidangMap]
     );
 
@@ -167,7 +167,7 @@ export default function PrestasiPage() {
             }
             return true;
         });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        /* eslint-disable-next-line react-hooks/exhaustive-deps */
     }, [prestasiList, searchQuery, selectedTingkat, selectedBidang, bidangMap]);
 
     const totalClaims = prestasiList.length;
@@ -333,7 +333,7 @@ export default function PrestasiPage() {
     }
 
     return (
-        <div className="w-full max-w-[1680px] mx-auto pb-16">
+        <div className="w-full max-w-[1680px] mx-auto space-y-3 md:space-y-4 pb-16">
             <Toast
                 message={toast?.message ?? null}
                 variant={toast?.type}
@@ -359,57 +359,13 @@ export default function PrestasiPage() {
                 </FormNotice>
             )}
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pt-0.5 sm:pt-1 pb-1.5 sm:pb-3">
-                <div className="hidden md:block shrink-0">
-                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
-                        {isStudent ? 'Prestasi & Sertifikat Saya' : 'Arsip Prestasi Siswa'}
-                    </h1>
-                </div>
-                <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
-                    {isStudent && (
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setPrestasiForm(initialPrestasiForm);
-                                setFormError(null);
-                                setShowClaimModal(true);
-                            }}
-                            className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-3 sm:px-3.5 bg-neutral-900 hover:bg-black active:scale-[0.98] rounded-xl text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
-                        >
-                            <Plus className="h-3.5 w-3.5 shrink-0" />
-                            <span>Tambah Prestasi Baru</span>
-                        </button>
-                    )}
-                    <button
-                        type="button"
-                        onClick={handleExportExcel}
-                        disabled={filteredPrestasi.length === 0}
-                        className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-3 bg-white border border-neutral-200 hover:border-neutral-900 active:scale-[0.98] rounded-xl text-neutral-800 hover:text-neutral-900 text-xs font-semibold shadow-2xs transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
-                        title="Unduh Rekap Prestasi (.XLSX)"
-                    >
-                        <Download className="h-3.5 w-3.5 text-neutral-600 shrink-0" />
-                        <span>.xlsx</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={handleExportCSV}
-                        disabled={filteredPrestasi.length === 0}
-                        className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-2.5 bg-white border border-neutral-200 hover:border-neutral-900 active:scale-[0.98] rounded-xl text-neutral-600 hover:text-neutral-900 text-xs font-semibold shadow-2xs transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
-                        title="Unduh Rekap Prestasi (.CSV)"
-                    >
-                        <span>.csv</span>
-                    </button>
-                    <Link
-                        href="/competition"
-                        className="inline-flex items-center gap-1.5 h-8 sm:h-8.5 px-3 sm:px-3.5 bg-white border border-neutral-200 hover:border-neutral-900 active:scale-[0.98] rounded-xl text-neutral-800 hover:text-neutral-900 text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                        <Award className="h-3.5 w-3.5 text-neutral-500 shrink-0" />
-                        <span>Lihat Info Lomba</span>
-                    </Link>
-                </div>
+            <div className="hidden md:flex lg:hidden items-center justify-between gap-4 pt-1">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
+                    {isStudent ? 'Prestasi & Sertifikat Saya' : 'Arsip Prestasi Siswa'}
+                </h1>
             </div>
 
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-2 sm:py-3.5 mt-1 sm:mt-1.5 !mb-0 select-none">
+            <div className="-mx-3.5 sm:-mx-6 md:mx-0 !-mt-3.5 sm:!-mt-6 md:!mt-0 px-3.5 sm:px-6 border-t-0 border-b md:border border-neutral-200/90 bg-white py-2.5 sm:py-3.5 md:py-4 md:rounded-2xl md:shadow-2xs select-none">
                 <div className="grid grid-cols-3 divide-x divide-neutral-200">
                     <div className="px-2 sm:px-4 first:pl-0">
                         <div className="flex items-center justify-between">
@@ -423,9 +379,8 @@ export default function PrestasiPage() {
                             <span className="text-base sm:text-2xl lg:text-3xl font-black font-mono text-neutral-900 tracking-tight">
                                 {totalClaims}
                             </span>
-                            <span className="text-[10px] sm:text-xs text-neutral-500 ml-1 sm:ml-1.5 font-medium">
-                                <span className="sm:hidden">Sertifikat</span>
-                                <span className="hidden sm:inline">Sertifikat</span>
+                            <span className="hidden sm:inline text-xs text-neutral-500 ml-1.5 font-medium">
+                                Sertifikat
                             </span>
                         </div>
                     </div>
@@ -442,9 +397,8 @@ export default function PrestasiPage() {
                             <span className="text-base sm:text-2xl lg:text-3xl font-black font-mono text-neutral-900 tracking-tight">
                                 {juaraSatuCount}
                             </span>
-                            <span className="text-[10px] sm:text-xs text-neutral-500 ml-1 sm:ml-1.5 font-medium">
-                                <span className="sm:hidden">Juara 1</span>
-                                <span className="hidden sm:inline">Kejuaraan</span>
+                            <span className="hidden sm:inline text-xs text-neutral-500 ml-1.5 font-medium">
+                                Kejuaraan
                             </span>
                         </div>
                     </div>
@@ -461,17 +415,17 @@ export default function PrestasiPage() {
                             <span className="text-base sm:text-2xl lg:text-3xl font-black font-mono text-neutral-900 tracking-tight">
                                 {nationalGlobalCount}
                             </span>
-                            <span className="text-[10px] sm:text-xs text-neutral-500 ml-1 sm:ml-1.5 font-medium">
-                                <span className="sm:hidden">Capaian</span>
-                                <span className="hidden sm:inline">Prestasi</span>
+                            <span className="hidden sm:inline text-xs text-neutral-500 ml-1.5 font-medium">
+                                Prestasi
                             </span>
                         </div>
                     </div>
                 </div>
             </div>
 
+            <div className="-mx-3.5 sm:-mx-6 md:mx-0 !mt-0 md:!mt-4 bg-white border-t-0 border-b md:border border-neutral-200/90 md:rounded-2xl md:shadow-2xs overflow-hidden">
             {prestasiList.length > 0 && (levelSummaries.length > 0 || bidangSummaries.length > 0) && (
-                <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2 border-b border-neutral-200/80 bg-neutral-50/70 space-y-1.5 !mt-0">
+                <div className="px-3.5 sm:px-5 py-2.5 border-b border-neutral-200/80 bg-neutral-50/70 space-y-1.5">
                     {levelSummaries.length > 0 && (
                         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                             <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-wider shrink-0 pr-1">
@@ -542,19 +496,19 @@ export default function PrestasiPage() {
                 </div>
             )}
 
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 border-b border-neutral-200/80 bg-white flex items-stretch justify-between !mt-0">
-                <div className="relative flex-1 min-w-0 flex items-center pl-3.5 sm:pl-6 lg:pl-7 2xl:pl-9 pr-2 sm:pr-3 py-2 sm:py-2.5">
+            <div className="border-b border-neutral-200/80 bg-white flex items-stretch justify-between gap-2">
+                <div className="relative flex-1 min-w-0 flex items-center pl-3.5 sm:pl-5 pr-2 sm:pr-3 py-2 sm:py-2.5">
                     <Search className="h-3.5 w-3.5 text-neutral-400 shrink-0 pointer-events-none" />
                     <input
                         type="text"
                         placeholder={
                             isStudent
-                                ? 'Cari nama kejuaraan atau kompetisi...'
-                                : 'Cari nama siswa, kelas, atau nama kejuaraan...'
+                                ? 'Cari prestasi...'
+                                : 'Cari siswa atau kejuaraan...'
                         }
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="w-full h-9 sm:h-8 pl-2.5 pr-2 text-base sm:text-xs bg-transparent border-0 focus:outline-none text-neutral-900 placeholder:text-neutral-400"
+                        className="w-full h-9 sm:h-8 pl-2.5 pr-2 text-xs bg-transparent border-0 focus:outline-none text-neutral-900 placeholder:text-neutral-400"
                     />
                     {searchQuery && (
                         <button
@@ -568,39 +522,12 @@ export default function PrestasiPage() {
                     )}
                 </div>
 
-                <div className="hidden xl:flex items-stretch border-l border-neutral-200/80 shrink-0">
-                    {[
-                        { key: 'all', label: 'Semua Tingkat' },
-                        { key: 'sekolah', label: 'Sekolah' },
-                        { key: 'kabupaten_kota', label: 'Kota / Kab' },
-                        { key: 'provinsi', label: 'Provinsi' },
-                        { key: 'nasional', label: 'Nasional' },
-                        { key: 'internasional', label: 'Internasional' },
-                    ].map((tab) => {
-                        const isSelected = selectedTingkat === tab.key;
-                        return (
-                            <button
-                                key={tab.key}
-                                type="button"
-                                onClick={() => setSelectedTingkat(tab.key)}
-                                className={clsx(
-                                    'px-3.5 lg:px-4 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer relative shrink-0 flex items-center gap-1.5 focus:outline-none',
-                                    isSelected
-                                        ? 'text-neutral-900 bg-white after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#D6001C]'
-                                        : 'text-neutral-500 hover:text-neutral-900 hover:bg-neutral-50/70'
-                                )}
-                            >
-                                <span>{tab.label}</span>
-                            </button>
-                        );
-                    })}
-                </div>
-
-                <div className="flex xl:hidden items-center border-l border-neutral-200/80 px-2 shrink-0">
+                <div className="flex items-center border-l border-neutral-200/80 px-2 lg:px-3 shrink-0">
                     <select
                         value={selectedTingkat}
                         onChange={(e) => setSelectedTingkat(e.target.value)}
-                        className="h-9 sm:h-8 px-2 text-base sm:text-xs font-semibold text-neutral-800 bg-transparent border-0 focus:outline-none cursor-pointer"
+                        aria-label="Filter tingkat lomba"
+                        className="h-9 sm:h-8 px-1.5 text-xs font-semibold text-neutral-800 bg-transparent border-0 focus:outline-none cursor-pointer"
                     >
                         <option value="all">Semua Tingkat</option>
                         <option value="sekolah">Sekolah</option>
@@ -609,6 +536,102 @@ export default function PrestasiPage() {
                         <option value="nasional">Nasional</option>
                         <option value="internasional">Internasional</option>
                     </select>
+                </div>
+
+                <div className="hidden lg:flex items-center gap-1.5 pr-4 py-2 border-l border-neutral-200/80 pl-3 shrink-0">
+                    {isStudent && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setPrestasiForm(initialPrestasiForm);
+                                setFormError(null);
+                                setShowClaimModal(true);
+                            }}
+                            className="inline-flex items-center gap-1.5 h-8 px-3 bg-neutral-900 hover:bg-black active:scale-[0.98] rounded-xl text-white text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                            <Plus className="h-3.5 w-3.5 shrink-0" />
+                            <span>Tambah Prestasi</span>
+                        </button>
+                    )}
+                    {filteredPrestasi.length > 0 && (
+                        <>
+                            <button
+                                type="button"
+                                onClick={handleExportExcel}
+                                className="inline-flex items-center gap-1.5 h-8 px-2.5 bg-white border border-neutral-200 hover:border-neutral-900 active:scale-[0.98] rounded-xl text-neutral-800 hover:text-neutral-900 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0"
+                                title="Unduh Rekap Prestasi (.XLSX)"
+                            >
+                                <Download className="h-3.5 w-3.5 text-neutral-600 shrink-0" />
+                                <span>.xlsx</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleExportCSV}
+                                className="inline-flex items-center gap-1.5 h-8 px-2.5 bg-white border border-neutral-200 hover:border-neutral-900 active:scale-[0.98] rounded-xl text-neutral-600 hover:text-neutral-900 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0"
+                                title="Unduh Rekap Prestasi (.CSV)"
+                            >
+                                <span>.csv</span>
+                            </button>
+                        </>
+                    )}
+                    <Link
+                        href="/competition"
+                        className="inline-flex items-center gap-1.5 h-8 px-3 bg-white border border-neutral-200 hover:border-neutral-900 active:scale-[0.98] rounded-xl text-neutral-800 hover:text-neutral-900 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                        <Award className="h-3.5 w-3.5 text-neutral-500 shrink-0" />
+                        <span>Lihat Info Lomba</span>
+                    </Link>
+                </div>
+            </div>
+
+            <div className="flex lg:hidden items-center justify-between gap-2 px-3.5 sm:px-5 py-2 border-b border-neutral-200/80 bg-neutral-50/70">
+                <div className="flex items-center gap-1.5 min-w-0">
+                    {isStudent ? (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setPrestasiForm(initialPrestasiForm);
+                                setFormError(null);
+                                setShowClaimModal(true);
+                            }}
+                            className="inline-flex items-center gap-1.5 h-8 px-3 bg-neutral-900 hover:bg-black rounded-lg text-white text-xs font-semibold transition-all cursor-pointer whitespace-nowrap"
+                        >
+                            <Plus className="h-3.5 w-3.5 shrink-0" />
+                            <span>Tambah Prestasi</span>
+                        </button>
+                    ) : (
+                        <span className="text-[11px] font-medium text-neutral-500 truncate">
+                            {filteredPrestasi.length > 0 ? `${filteredPrestasi.length} capaian terdata` : 'Rekap capaian lomba'}
+                        </span>
+                    )}
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                    {filteredPrestasi.length > 0 && (
+                        <>
+                            <button
+                                type="button"
+                                onClick={handleExportExcel}
+                                className="inline-flex items-center gap-1 h-8 px-2.5 bg-white border border-neutral-200 hover:border-neutral-400 rounded-lg text-neutral-800 text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap"
+                            >
+                                <Download className="h-3 w-3 text-neutral-600 shrink-0" />
+                                <span>.xlsx</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleExportCSV}
+                                className="inline-flex items-center gap-1 h-8 px-2 bg-white border border-neutral-200 hover:border-neutral-400 rounded-lg text-neutral-700 text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap"
+                            >
+                                <span>.csv</span>
+                            </button>
+                        </>
+                    )}
+                    <Link
+                        href="/competition"
+                        className="inline-flex items-center gap-1 h-8 px-2.5 bg-white border border-neutral-200 hover:border-neutral-400 rounded-lg text-neutral-800 text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap"
+                    >
+                        <Award className="h-3 w-3 text-neutral-500 shrink-0" />
+                        <span>Info Lomba</span>
+                    </Link>
                 </div>
             </div>
 
@@ -626,18 +649,18 @@ export default function PrestasiPage() {
                 </div>
             ) : (
                 <>
-                    <div className="-mx-4 sm:-mx-6 lg:-mx-7 2xl:-mx-9 hidden md:block overflow-x-auto !mt-0">
+                    <div className="hidden md:block overflow-x-auto bg-white">
                         <table className="w-full min-w-[860px] text-left border-collapse">
                             <thead className="bg-neutral-50/70 border-b border-neutral-200/80 text-[11px] font-bold text-neutral-500 uppercase tracking-wider select-none">
                                 <tr className="whitespace-nowrap">
-                                    <th className="py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 font-bold min-w-[190px]">Siswa</th>
+                                    <th className="py-3 pl-4 sm:pl-5 pr-3 font-bold min-w-[190px]">Siswa</th>
                                     <th className="py-3 px-3 font-bold min-w-[200px]">Kompetisi / Kejuaraan</th>
                                     <th className="py-3 px-3 font-bold">Tingkat</th>
                                     <th className="py-3 px-3 font-bold">Capaian Prestasi</th>
                                     <th className="py-3 px-3 font-bold text-center">Bukti Sertifikat</th>
                                     <th className="py-3 px-3 font-bold">Tanggal</th>
                                     {(isAdmin || isStudent) && (
-                                        <th className="py-3 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 font-bold text-right">
+                                        <th className="py-3 pr-4 sm:pr-5 pl-3 font-bold text-right">
                                             Aksi
                                         </th>
                                     )}
@@ -652,7 +675,7 @@ export default function PrestasiPage() {
 
                                     return (
                                         <tr key={pr.id_riwayat || pr.id} className="hover:bg-neutral-50/60 transition-colors">
-                                            <td className="py-3.5 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 align-middle">
+                                            <td className="py-3.5 pl-4 sm:pl-5 pr-3 align-middle">
                                                 <div>
                                                     <p className="font-bold text-neutral-900 text-xs truncate">
                                                         {pr.siswa_name || 'Siswa DTP'}
@@ -747,7 +770,7 @@ export default function PrestasiPage() {
                                             </td>
 
                                             {(isAdmin || isStudent) && (
-                                                <td className="py-3.5 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 align-middle text-right whitespace-nowrap">
+                                                <td className="py-3.5 pr-4 sm:pr-5 pl-3 align-middle text-right whitespace-nowrap">
                                                     {(isAdmin || (isStudent && currentUserId && String(pr.siswa_id || '') === currentUserId)) && (
                                                         <button
                                                             type="button"
@@ -774,7 +797,7 @@ export default function PrestasiPage() {
                         </table>
                     </div>
 
-                    <div className="-mx-3.5 sm:-mx-6 block md:hidden divide-y divide-neutral-200/70 bg-white border-b border-neutral-200/80 !mt-0">
+                    <div className="block md:hidden divide-y divide-neutral-200/70 bg-white">
                         {filteredPrestasi.map((pr) => {
                             const isJuara1 =
                                 (pr.capaian_prestasi || pr.capaian || '').toLowerCase().includes('juara 1') ||
@@ -899,6 +922,7 @@ export default function PrestasiPage() {
                     </div>
                 </>
             )}
+            </div>
 
             {showClaimModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-3.5 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200 overflow-hidden">

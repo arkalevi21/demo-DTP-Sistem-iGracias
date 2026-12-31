@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { DEMO_USERS } from '@/lib/demoUsers';
-import { guardLocalApiRoute } from '@/lib/apiDemoGuard';
+import { guardLocalApiRoute, signDemoJwt } from '@/lib/apiDemoGuard';
 
 export async function POST(request: Request) {
   const blocked = guardLocalApiRoute(request);
@@ -57,11 +57,10 @@ export async function POST(request: Request) {
       name: user.name,
       role: user.role,
       desc: user.desc,
-      exp: Math.floor(Date.now() / 1000) + 3600, // Valid 1 jam
+      exp: Math.floor(Date.now() / 1000) + 3600,
       iat: Math.floor(Date.now() / 1000),
     };
-    const encodedPayload = Buffer.from(JSON.stringify(payload)).toString('base64');
-    const mockJwt = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${encodedPayload}.mock_dtp_signature`;
+    const mockJwt = signDemoJwt(payload);
 
     const response = NextResponse.json({
       success: true,

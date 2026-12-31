@@ -224,15 +224,15 @@ export default function ReportsPage() {
     }
 
     return (
-        <div className="w-full space-y-4 pb-12">
-            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pt-0.5 md:pt-1">
+        <div className="w-full max-w-[1680px] mx-auto space-y-3 md:space-y-4 pb-12">
+            <div className="flex lg:hidden flex-col xl:flex-row xl:items-center justify-between gap-3 pt-0.5 md:pt-1">
                 <div className="hidden md:block shrink-0">
-                    <h1 className="text-xl sm:text-2xl xl:text-[26px] font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
+                    <h1 className="text-xl sm:text-2xl font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
                         Laporan Bidang
                     </h1>
-                    <p className="text-xs text-neutral-500 mt-0.5 whitespace-nowrap">
+                    <p className="text-xs text-neutral-500 mt-0.5 font-medium whitespace-nowrap">
                         {selectedPeriod === 'all'
-                            ? `Akumulasi Semua Bulan • ${getCurrentSemesterLabel()}`
+                            ? `Akumulasi Semua Bulan · ${getCurrentSemesterLabel()}`
                             : `Periode: ${formatYearMonthLabel(selectedPeriod)}`}
                     </p>
                 </div>
@@ -293,7 +293,7 @@ export default function ReportsPage() {
                 </div>
             </div>
 
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-3.5 sm:py-4 !mb-0 select-none">
+            <div className="-mx-3.5 sm:-mx-6 md:mx-0 px-3.5 sm:px-6 border-t border-b md:border border-neutral-200/90 bg-white py-3.5 sm:py-4 md:rounded-2xl md:shadow-2xs select-none">
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 lg:gap-0 lg:divide-x lg:divide-neutral-200">
                     <div className="p-3 sm:p-3.5 lg:p-0 lg:pr-4 rounded-xl lg:rounded-none bg-neutral-50/70 lg:bg-transparent border border-neutral-200/80 lg:border-0 min-w-0">
                         <div className="flex items-center justify-between gap-2">
@@ -351,8 +351,69 @@ export default function ReportsPage() {
                 </div>
             </div>
 
+            <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white border-y md:border border-neutral-200/90 md:rounded-2xl md:shadow-2xs overflow-hidden">
+                <div className="hidden lg:flex items-center justify-between gap-3 px-5 py-2.5 border-b border-neutral-200/80 bg-white">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                        <select
+                            value={selectedPeriod}
+                            onChange={(e) => setSelectedPeriod(e.target.value)}
+                            aria-label="Pilih periode laporan"
+                            className="h-8.5 px-2.5 bg-neutral-50 border border-neutral-200/90 hover:border-neutral-400 rounded-xl text-xs font-semibold text-neutral-800 focus:outline-none focus:border-neutral-900 cursor-pointer shrink-0"
+                        >
+                            <option value="all">Semua Bulan</option>
+                            {periodOptions.map((opt) => (
+                                <option key={opt.code} value={opt.code}>
+                                    {opt.label}
+                                </option>
+                            ))}
+                        </select>
+                        <div className="relative w-64 min-w-[180px]">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400 pointer-events-none" />
+                            <input
+                                type="text"
+                                placeholder="Cari bidang..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="w-full h-8.5 pl-8.5 pr-3 bg-white border border-neutral-200/90 rounded-xl text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-neutral-900 transition-colors"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                        <button
+                            type="button"
+                            onClick={handleExportNilaiDocx}
+                            disabled={filteredSubjects.length === 0}
+                            className="inline-flex items-center gap-1.5 h-8.5 px-3 bg-white border border-neutral-300 hover:border-neutral-900 rounded-xl text-xs font-semibold text-neutral-900 transition-colors disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
+                            title="Unduh Daftar Nilai Lengkap Semua Bidang (.DOCX)"
+                        >
+                            <FileText className="h-3.5 w-3.5 text-[#D6001C] shrink-0" />
+                            <span>Daftar Nilai (.docx)</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleExportExcel}
+                            disabled={filteredSubjects.length === 0}
+                            className="inline-flex items-center gap-1.5 h-8.5 px-2.5 bg-white border border-neutral-200/90 hover:border-neutral-900 rounded-xl text-xs font-semibold text-neutral-800 transition-colors disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
+                            title="Unduh Rekap Laporan Bidang (.XLSX)"
+                        >
+                            <Download className="h-3.5 w-3.5 text-neutral-600 shrink-0" />
+                            <span>.xlsx</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleExportCSV}
+                            disabled={filteredSubjects.length === 0}
+                            className="inline-flex items-center gap-1.5 h-8.5 px-2.5 bg-white border border-neutral-200/90 hover:border-neutral-900 rounded-xl text-xs font-semibold text-neutral-600 transition-colors disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
+                            title="Unduh Rekap Laporan Bidang (.CSV)"
+                        >
+                            <span>.csv</span>
+                        </button>
+                    </div>
+                </div>
+
             {filteredSubjects.length === 0 ? (
-                <div className="bg-white rounded-2xl border border-neutral-200/90 p-8 text-center">
+                <div className="p-8 text-center">
                     <EmptyState
                         title="Bidang Tidak Ditemukan"
                         description="Tidak ada bidang yang cocok."
@@ -360,7 +421,7 @@ export default function ReportsPage() {
                 </div>
             ) : (
                 <>
-                    <div className="block lg:hidden divide-y divide-neutral-100 border-b border-neutral-200/80 bg-white -mx-3.5 sm:-mx-6 !mt-0">
+                    <div className="block lg:hidden divide-y divide-neutral-100 bg-white">
                         {filteredSubjects.map((sub) => {
                             const subStudents = getSubjectStudents(sub.id);
                             const subMaterials = getSubjectMaterials(sub.id);
@@ -384,30 +445,25 @@ export default function ReportsPage() {
                                     href={`/reports/${sub.id}`}
                                     className="flex items-center justify-between py-3.5 px-3.5 sm:px-6 hover:bg-neutral-50 active:bg-neutral-100/80 transition-colors gap-3"
                                 >
-                                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                                        <span className="font-mono text-xs font-bold text-neutral-700 bg-neutral-100 px-2 py-1 rounded border border-neutral-200 shrink-0">
-                                            {sub.code || 'BD'}
-                                        </span>
-                                        <div className="min-w-0">
-                                            <p className="font-bold text-neutral-900 text-sm truncate">
-                                                {sub.name}
-                                            </p>
-                                            <p className="text-xs text-neutral-600 font-mono truncate mt-0.5">
-                                                {subStudents.length} siswa • {subMaterials.length} modul • Hadir{' '}
-                                                <span className={clsx(
-                                                    "font-semibold",
-                                                    subAvgAtt !== null
-                                                        ? subAvgAtt >= 90
-                                                            ? "text-emerald-700"
-                                                            : subAvgAtt >= 75
-                                                            ? "text-neutral-700"
-                                                            : "text-red-700"
-                                                        : "text-neutral-500 font-normal"
-                                                )}>
-                                                    {subAvgAtt !== null ? `${subAvgAtt}%` : '—'}
-                                                </span>
-                                            </p>
-                                        </div>
+                                    <div className="min-w-0 flex-1">
+                                        <p className="font-bold text-neutral-900 text-sm truncate">
+                                            {sub.name}
+                                        </p>
+                                        <p className="text-xs text-neutral-600 font-mono truncate mt-0.5">
+                                            {subStudents.length} siswa • {subMaterials.length} modul • Hadir{' '}
+                                            <span className={clsx(
+                                                "font-semibold",
+                                                subAvgAtt !== null
+                                                    ? subAvgAtt >= 90
+                                                        ? "text-emerald-700"
+                                                        : subAvgAtt >= 75
+                                                        ? "text-neutral-700"
+                                                        : "text-red-700"
+                                                    : "text-neutral-500 font-normal"
+                                            )}>
+                                                {subAvgAtt !== null ? `${subAvgAtt}%` : '—'}
+                                            </span>
+                                        </p>
                                     </div>
 
                                     <div className="flex items-center gap-2.5 shrink-0">
@@ -451,16 +507,16 @@ export default function ReportsPage() {
                         })}
                     </div>
 
-                    <div className="hidden lg:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
+                    <div className="hidden lg:block overflow-x-auto bg-white">
                         <table className="w-full min-w-[820px] text-left border-collapse text-xs">
                             <thead>
                                 <tr className="border-b border-neutral-200 text-xs uppercase text-neutral-500 font-bold tracking-wider bg-neutral-50/70 whitespace-nowrap">
-                                    <th className="py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 min-w-[230px]">Bidang</th>
+                                    <th className="py-3 pl-4 sm:pl-5 pr-3 min-w-[230px]">Bidang</th>
                                     <th className="py-3 px-3 text-center">Siswa</th>
                                     <th className="py-3 px-3 text-center">Modul</th>
                                     <th className="py-3 px-3 text-center">Presensi</th>
                                     <th className="py-3 px-3 text-center">Komposisi</th>
-                                    <th className="py-3 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-right">Aksi</th>
+                                    <th className="py-3 pr-4 sm:pr-5 pl-3 text-right">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-neutral-200/70">
@@ -487,19 +543,14 @@ export default function ReportsPage() {
                                             onClick={() => handleNavigateDetail(sub.id)}
                                             className="hover:bg-neutral-50/80 transition-colors cursor-pointer group"
                                         >
-                                            <td className="py-3.5 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3">
-                                                <div className="flex items-center gap-2.5 min-w-0">
-                                                    <span className="inline-block whitespace-nowrap font-mono text-xs font-bold text-neutral-700 bg-neutral-100 px-2 py-0.5 rounded border border-neutral-200 shrink-0">
-                                                        {sub.code || 'BD'}
-                                                    </span>
-                                                    <div className="min-w-0">
-                                                        <p className="font-bold text-neutral-900 text-sm group-hover:text-[#D6001C] transition-colors truncate">
-                                                            {sub.name}
-                                                        </p>
-                                                        <p className="text-xs text-neutral-500 line-clamp-1">
-                                                            {sub.description || 'Bidang keahlian DTP'}
-                                                        </p>
-                                                    </div>
+                                            <td className="py-3.5 pl-4 sm:pl-5 pr-3">
+                                                <div className="min-w-0">
+                                                    <p className="font-bold text-neutral-900 text-sm group-hover:text-[#D6001C] transition-colors truncate">
+                                                        {sub.name}
+                                                    </p>
+                                                    <p className="text-xs text-neutral-500 line-clamp-1">
+                                                        {sub.description || 'Bidang keahlian DTP'}
+                                                    </p>
                                                 </div>
                                             </td>
 
@@ -565,7 +616,7 @@ export default function ReportsPage() {
                                                 )}
                                             </td>
 
-                                            <td className="py-3.5 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                                            <td className="py-3.5 pr-4 sm:pr-5 pl-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                                                 <Link href={`/reports/${sub.id}`}>
                                                     <Button
                                                         size="sm"
@@ -584,6 +635,7 @@ export default function ReportsPage() {
                     </div>
                 </>
             )}
+            </div>
         </div>
     );
 }

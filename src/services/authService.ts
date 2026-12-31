@@ -18,7 +18,8 @@ export interface UserProfileDTO {
     identifier?: string;
     class?: string;
     kelas?: string;
-    foto_profil?: string;
+    foto_profil?: string | null;
+    remove_foto_profil?: boolean;
     role: string;
     kategori_mapping?: string;
     tarif_per_sesi?: number;
@@ -411,6 +412,10 @@ export const authService = {
                 fallbackUser.nomor_induk ||
                 fallbackUser.identifier;
 
+            const hasFotoField = Object.prototype.hasOwnProperty.call(data, 'foto_profil');
+            const nextFoto = hasFotoField ? (optStr(data.foto_profil) || null) : fallbackUser.foto_profil;
+            const nextAvatar = hasFotoField ? (optStr(data.foto_profil) || '') : (fallbackUser.foto_profil || fallbackUser.avatar || '');
+
             const updatedUser: AppUserDTO = {
                 ...fallbackUser,
                 id: str(data.id_user ?? data.id ?? fallbackUser.id),
@@ -423,8 +428,8 @@ export const authService = {
                 class: optStr(data.kelas) || optStr(data.class) || fallbackUser.class || fallbackUser.kelas,
                 kelas: optStr(data.kelas) || optStr(data.class) || fallbackUser.class || fallbackUser.kelas,
                 role: toFrontendRole(optStr(data.role) || fallbackUser.role || 'student'),
-                foto_profil: data.foto_profil !== undefined ? optStr(data.foto_profil) || null : fallbackUser.foto_profil,
-                avatar: optStr(data.foto_profil) || fallbackUser.foto_profil || fallbackUser.avatar || '',
+                foto_profil: nextFoto,
+                avatar: nextAvatar,
                 tarif_per_sesi: data.tarif_per_sesi ? Number(data.tarif_per_sesi) : fallbackUser.tarif_per_sesi,
                 bidang_id: data.bidang_id !== undefined ? optStr(data.bidang_id) || null : fallbackUser.bidang_id,
                 bio: data.bio !== undefined ? (optStr(data.bio) ?? '') : fallbackUser.bio,

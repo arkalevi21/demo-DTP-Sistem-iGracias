@@ -14,8 +14,7 @@ import {
     Heart,
     UserCheck,
     Award,
-    Bell,
-    LayoutGrid
+    Bell
 } from 'lucide-react';
 import { authService } from '@/services/authService';
 import { authStorage } from '@/services/apiClient';
@@ -26,7 +25,7 @@ import { logbookService, LogbookSessionStatusDTO } from '@/services/logbookServi
 import { subjectService } from '@/services/subjectService';
 import { fetchRoleNotifications, NOTIFICATIONS_UPDATED_EVENT } from '@/services/notificationService';
 import { Project, Competition, AppUserDTO, Material, SubjectDTO } from '@/types';
-import { getSafeImageUrl, getSafeAvatarUrl } from '@/utils/imageHelper';
+import { getSafeImageUrl, getSafeAvatarUrl, shouldBypassImageOptimization } from '@/utils/imageHelper';
 import { prioritizeCompetitionsByBidang } from '@/utils/competitionHelpers';
 import { Modal } from '@/components/ui/Modal';
 import { useDemoSchedule } from '@/hooks/useDemoSchedule';
@@ -129,35 +128,12 @@ export const StudentDashboard: React.FC = () => {
         let isMounted = true;
         async function loadData() {
             try {
-                const rawUser = (await authService.getCurrentUser().catch(() => null)) || authStorage.getUser();
-                const currentUser = rawUser as StudentDashboardUser | null;
-                if (currentUser && isMounted) setUser(currentUser);
+                const cachedUser = authStorage.getUser() as StudentDashboardUser | null;
+                const cachedBidangId = cachedUser?.bidang_id || cachedUser?.bidang_kompetensi?.id_bidang;
 
-                const currentUserId = currentUser?.id || currentUser?.id_user;
-                const currentUserName = currentUser?.nama_lengkap || currentUser?.name;
-                const studentBidangId = currentUser?.bidang_id || currentUser?.bidang_kompetensi?.id_bidang;
-                const studentBidangName = currentUser?.bidang_kompetensi?.nama_bidang || currentUser?.subject;
-
-                let resolvedBidang: Partial<SubjectDTO> | null = currentUser?.bidang_kompetensi || null;
-                let teachersList: StudentTeacherInfo[] = currentUser?.bidang_kompetensi?.pengajar || [];
-
-                if (studentBidangId && (teachersList.length === 0 || !resolvedBidang?.target_kompetensi)) {
-                    try {
-                        const fetchedBidang = await subjectService.getById(studentBidangId);
-                        if (fetchedBidang) {
-                            resolvedBidang = fetchedBidang;
-                            teachersList = fetchedBidang.pengajar || [];
-                        }
-                    } catch {
-                    }
-                }
-
-                if (isMounted) {
-                    setBidang(resolvedBidang);
-                    setAssignedTeachers(teachersList);
-                }
-
-                const [galleryList, prestasiList, materials, compList, logbooks, winStatus, notifList] = await Promise.all([
+                const [fetchedUser, prefetchedBidang, galleryList, prestasiList, materials, compList, logbooks, winStatus, notifList] = await Promise.all([
+                    authService.getCurrentUser().catch(() => null),
+                    cachedBidangId ? subjectService.getById(cachedBidangId).catch(() => null) : Promise.resolve(null),
                     galleryService.getAll().catch(() => []),
                     competitionService.getPrestasiList().catch(() => [] as KlaimPrestasiDTO[]),
                     materialService.getAll().catch(() => []),
@@ -168,6 +144,31 @@ export const StudentDashboard: React.FC = () => {
                 ]);
 
                 if (!isMounted) return;
+                const currentUser = (fetchedUser || cachedUser) as StudentDashboardUser | null;
+                if (currentUser) setUser(currentUser);
+
+                const currentUserId = currentUser?.id || currentUser?.id_user;
+                const currentUserName = currentUser?.nama_lengkap || currentUser?.name;
+                const studentBidangId = currentUser?.bidang_id || currentUser?.bidang_kompetensi?.id_bidang;
+                const studentBidangName = currentUser?.bidang_kompetensi?.nama_bidang || currentUser?.subject;
+
+                let resolvedBidang: Partial<SubjectDTO> | null = prefetchedBidang || currentUser?.bidang_kompetensi || null;
+                let teachersList: StudentTeacherInfo[] = resolvedBidang?.pengajar || [];
+
+                if (!prefetchedBidang && studentBidangId && (teachersList.length === 0 || !resolvedBidang?.target_kompetensi)) {
+                    try {
+                        const fetchedBidang = await subjectService.getById(studentBidangId);
+                        if (fetchedBidang) {
+                            resolvedBidang = fetchedBidang;
+                            teachersList = fetchedBidang.pengajar || [];
+                        }
+                    } catch {
+                    }
+                }
+
+                if (!isMounted) return;
+                setBidang(resolvedBidang);
+                setAssignedTeachers(teachersList);
                 setUnreadNotificationsCount(notifList.filter((n) => !n.read).length);
                 setLogbookWindow(winStatus);
 
@@ -425,54 +426,34 @@ export const StudentDashboard: React.FC = () => {
 
     const mobileAppFeatures = [
         {
-            name: 'Logbook Harian',
-            href: '/logbook',
-            icon: BookOpen,
-        },
-        {
-            name: 'Materi Belajar',
-            href: '/materials',
-            icon: LayoutGrid,
-        },
-        {
-            name: 'Presensi Saya',
-            href: '/attendance',
-            icon: UserCheck,
-        },
-        {
-            name: 'Jadwal Saya',
-            href: '/schedule',
-            icon: Calendar,
-        },
-        {
-            name: 'Portofolio Saya',
+            name: 'Portofolio',
             href: '/portfolio',
             icon: ImageIcon,
         },
         {
-            name: 'Galeri Sekolah',
-            href: '/gallery',
-            icon: ImageIcon,
+            name: 'Jadwal',
+            href: '/schedule',
+            icon: Calendar,
+        },
+        {
+            name: 'Presensi',
+            href: '/attendance',
+            icon: UserCheck,
         },
         {
             name: 'Info Lomba',
             href: '/competition',
             icon: Trophy,
         },
-        {
-            name: 'Prestasi Saya',
-            href: '/prestasi',
-            icon: Award,
-        },
     ];
 
     return (
         <div className="w-full text-neutral-900 font-sans">
-            <div className="relative w-full bg-gradient-to-r from-[#D6001C] via-[#ED1C24] to-[#C00018] text-white rounded-b-[28px] sm:rounded-b-[36px] pt-4 sm:pt-6 pb-16 sm:pb-20 px-4 sm:px-8 shadow-sm overflow-hidden">
+            <div className="relative w-full bg-gradient-to-r from-[#D6001C] via-[#ED1C24] to-[#C00018] text-white rounded-b-[28px] sm:rounded-b-[36px] pt-3.5 sm:pt-6 pb-12 sm:pb-20 px-4 sm:px-8 shadow-sm overflow-hidden">
                 <div className="absolute -bottom-10 -right-10 w-44 h-44 rounded-full bg-white/10 blur-xl pointer-events-none" />
                 <div className="absolute top-0 right-1/4 w-32 h-32 rounded-full bg-black/5 blur-lg pointer-events-none" />
 
-                <div className="relative z-10 max-w-[1400px] mx-auto flex items-center justify-between gap-3">
+                <div className="relative z-10 max-w-[1680px] mx-auto flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                         <Link
                             href="/settings"
@@ -485,6 +466,8 @@ export const StudentDashboard: React.FC = () => {
                                     src={avatarSrc}
                                     alt={studentName}
                                     fill
+                                    sizes="52px"
+                                    unoptimized={shouldBypassImageOptimization(avatarSrc)}
                                     className="object-cover rounded-full"
                                 />
                             ) : (
@@ -526,9 +509,9 @@ export const StudentDashboard: React.FC = () => {
                 </div>
             </div>
 
-            <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 space-y-4 pb-24 md:pb-12">
-                <div className="relative z-20 -mt-10 sm:-mt-12">
-                    <div className="relative bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-lg transition-all hover:shadow-xl overflow-hidden">
+            <div className="w-full max-w-[1680px] mx-auto px-3.5 sm:px-6 lg:px-7 2xl:px-8 space-y-0 md:space-y-4 pb-24 md:pb-12">
+                <div className="relative z-20 -mt-8 sm:-mt-12">
+                    <div className="relative bg-white rounded-2xl border border-neutral-200/90 p-3.5 sm:p-6 shadow-sm overflow-hidden">
                         <div className="absolute -right-4 -bottom-3 pointer-events-none opacity-[0.06] select-none" aria-hidden="true">
                             <Image
                                 src="/DTP_Monogram.svg"
@@ -583,8 +566,8 @@ export const StudentDashboard: React.FC = () => {
                                         href="/logbook"
                                         className={
                                             isTodayLogbookFilled
-                                                ? 'h-8.5 px-3.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer active:scale-[0.98]'
-                                                : 'h-8.5 px-3.5 rounded-xl bg-[#D6001C] hover:bg-[#B50018] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition-all cursor-pointer active:scale-[0.98]'
+                                                ? 'h-8.5 px-3.5 rounded-xl bg-white hover:bg-neutral-50 text-emerald-700 border border-emerald-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer active:scale-[0.98]'
+                                                : 'h-8.5 px-3.5 rounded-xl bg-[#D6001C] hover:bg-[#B50018] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer active:scale-[0.98]'
                                         }
                                     >
                                         <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
@@ -654,24 +637,24 @@ export const StudentDashboard: React.FC = () => {
                     </div>
                 </div>
 
-                <div className="block md:hidden pt-2 space-y-3">
-                    <h3 className="text-base font-extrabold text-neutral-900 tracking-tight">
-                        Fitur Aplikasi
+                <div className="block md:hidden mt-3 -mx-3.5 sm:-mx-6 px-3.5 sm:px-6 py-3.5 bg-white border-y border-neutral-200/80 space-y-2.5">
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-neutral-700">
+                        Pintasan Cepat
                     </h3>
 
-                    <div className="grid grid-cols-4 gap-y-4 gap-x-2">
+                    <div className="grid grid-cols-4 gap-2">
                         {mobileAppFeatures.map((feat) => {
                             const IconComponent = feat.icon;
                             return (
                                 <Link
                                     key={feat.name}
                                     href={feat.href}
-                                    className="flex flex-col items-center gap-1.5 group cursor-pointer"
+                                    className="flex flex-col items-center gap-1.5 group cursor-pointer active:scale-95 transition-transform"
                                 >
-                                    <div className="relative w-14 h-14 rounded-2xl bg-white shadow-xs flex items-center justify-center text-[#D6001C] group-hover:shadow-sm group-hover:scale-105 transition-all">
-                                        <IconComponent className="w-6 h-6 stroke-[1.8]" aria-hidden="true" />
+                                    <div className="relative w-11 h-11 rounded-2xl bg-neutral-100/80 flex items-center justify-center text-[#D6001C] group-hover:bg-neutral-200/70 transition-colors">
+                                        <IconComponent className="w-5 h-5 stroke-[1.8]" aria-hidden="true" />
                                     </div>
-                                    <span className="text-[11px] font-medium text-neutral-800 text-center leading-tight line-clamp-2">
+                                    <span className="text-[11px] font-semibold text-neutral-800 text-center leading-tight line-clamp-1">
                                         {feat.name}
                                     </span>
                                 </Link>
@@ -680,10 +663,25 @@ export const StudentDashboard: React.FC = () => {
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 py-2">
+                <div className="md:hidden -mx-3.5 sm:-mx-6 bg-white border-b border-neutral-200/80 px-4 py-3.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-neutral-900">Progres Modul Kejuruan</span>
+                        <span className="font-mono font-bold text-[#D6001C]">
+                            {completedModulesCount}/{totalFieldModules} ({moduleProgressPct}%)
+                        </span>
+                    </div>
+                    <div className="w-full bg-neutral-100 rounded-full h-2 overflow-hidden">
+                        <div
+                            className="bg-gradient-to-r from-[#D6001C] via-[#ED1C24] to-rose-500 h-2 rounded-full transition-all duration-500"
+                            style={{ width: `${moduleProgressPct}%` }}
+                        />
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-0 md:gap-4 py-0 md:py-2">
                     <section
                         aria-label="Catatan Pengajar dan Status Capaian"
-                        className="lg:col-span-7 p-5 rounded-2xl bg-white shadow-sm hover:shadow-md transition-all space-y-3 flex flex-col justify-between"
+                        className="lg:col-span-7 -mx-3.5 sm:-mx-6 md:mx-0 p-4 sm:p-5 rounded-none md:rounded-2xl bg-white border-x-0 border-t-0 border-b md:border border-neutral-200/90 shadow-none md:shadow-2xs space-y-3 flex flex-col justify-between"
                     >
                         <div className="space-y-3">
                             <div className="flex items-center justify-between gap-2 border-b border-neutral-100 pb-2.5 flex-wrap">
@@ -763,7 +761,7 @@ export const StudentDashboard: React.FC = () => {
                                 </p>
                             </div>
                         )}
-                        <div className="pt-2 border-t border-neutral-100 space-y-1.5">
+                        <div className="hidden md:block pt-2 border-t border-neutral-100 space-y-1.5">
                             <div className="flex items-center justify-between text-[11px] font-mono">
                                 <span className="font-bold text-neutral-700">Progres Modul Kejuruan</span>
                                 <span className="font-bold text-[#D6001C]">{completedModulesCount} / {totalFieldModules} Modul ({moduleProgressPct}%)</span>
@@ -884,7 +882,7 @@ export const StudentDashboard: React.FC = () => {
                     </section>
 
                     <div className="lg:col-span-5">
-                        <div className="bg-white rounded-2xl shadow-sm hover:shadow-md transition-all divide-y divide-neutral-100 overflow-hidden">
+                        <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white rounded-none md:rounded-2xl border-x-0 border-t-0 border-b md:border border-neutral-200/90 shadow-none md:shadow-2xs divide-y divide-neutral-100 overflow-hidden">
                             <div className="p-4 flex items-center justify-between gap-3">
                                 <div className="flex items-center gap-3 min-w-0">
                                     <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-neutral-100 shrink-0 flex items-center justify-center">
@@ -893,6 +891,8 @@ export const StudentDashboard: React.FC = () => {
                                                 src={firstProjectImage}
                                                 alt="Portofolio"
                                                 fill
+                                                sizes="44px"
+                                                unoptimized={shouldBypassImageOptimization(firstProjectImage)}
                                                 className="object-cover"
                                             />
                                         ) : (

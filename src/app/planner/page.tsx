@@ -719,7 +719,7 @@ export default function PlannerPage() {
     const totalStudentQuota = subjects.reduce((acc, s) => acc + getSubjectQuota(s), 0);
 
     return (
-        <div className="w-full space-y-4 pb-12">
+        <div className="w-full max-w-[1680px] mx-auto space-y-3 md:space-y-4 pb-12">
             {toast && (
                 <Toast
                     message={toast.message}
@@ -728,10 +728,10 @@ export default function PlannerPage() {
                 />
             )}
 
-            <div className="hidden md:flex flex-col xl:flex-row xl:items-center justify-between gap-3 pt-1">
+            <div className="hidden md:flex lg:hidden flex-col xl:flex-row xl:items-center justify-between gap-3 pt-0.5">
                 <div className="min-w-0 shrink-0">
                     <div className="flex items-center gap-2">
-                        <h1 className="text-xl sm:text-2xl xl:text-[26px] font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
+                        <h1 className="text-xl sm:text-2xl font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
                             Kelola Bidang Keahlian DTP
                         </h1>
                         <span className="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600 font-mono whitespace-nowrap shrink-0">
@@ -784,7 +784,7 @@ export default function PlannerPage() {
                 )}
             </div>
 
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 -mt-3.5 sm:-mt-6 md:mt-2 border-t-0 md:border-t border-b border-neutral-200/80 bg-white py-2.5 sm:py-4 mb-0">
+            <div className="-mx-3.5 sm:-mx-6 md:mx-0 px-3.5 sm:px-6 -mt-3.5 sm:-mt-6 md:mt-0 border-t-0 md:border border-b border-neutral-200/90 bg-white py-2.5 sm:py-4 md:rounded-2xl md:shadow-2xs">
                 <div className="grid grid-cols-3 divide-x divide-neutral-200">
                     <div className="px-2 sm:px-4 first:pl-0">
                         <div className="flex items-center justify-between">
@@ -827,7 +827,8 @@ export default function PlannerPage() {
                 </div>
             </div>
 
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-white py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 !mt-0">
+            <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white border-y md:border border-neutral-200/90 md:rounded-2xl md:shadow-2xs overflow-hidden !mt-0 md:!mt-4">
+                <div className="px-3.5 sm:px-5 border-b border-neutral-200/80 bg-white py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="relative flex-1 min-w-[180px] sm:max-w-md flex items-center">
                     <Search className="h-3.5 w-3.5 text-neutral-400 shrink-0 pointer-events-none" />
                     <input
@@ -855,10 +856,16 @@ export default function PlannerPage() {
                             type="button"
                             disabled={isSeedingPresets}
                             onClick={handleSeedOfficialPresets}
-                            className="md:hidden inline-flex items-center justify-center gap-1 h-9 px-2.5 bg-white hover:bg-neutral-50 text-neutral-800 font-semibold text-[11px] rounded-lg border border-neutral-300 transition-all cursor-pointer shrink-0"
+                            className="inline-flex items-center justify-center gap-1.5 h-9 lg:h-8.5 px-2.5 lg:px-3 bg-white hover:bg-neutral-50 text-neutral-800 font-semibold text-[11px] lg:text-xs rounded-lg lg:rounded-xl border border-neutral-300 transition-all cursor-pointer active:scale-95 disabled:opacity-50 shrink-0 whitespace-nowrap"
+                            title="Tambahkan preset baku 9 bidang DTP yang belum terdaftar"
                         >
-                            <Sparkles className="h-3.5 w-3.5 text-[#D6001C]" />
-                            <span>9 Bidang ({missingOfficialPresets.length})</span>
+                            {isSeedingPresets ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#D6001C] shrink-0" />
+                            ) : (
+                                <Sparkles className="h-3.5 w-3.5 text-[#D6001C] shrink-0" />
+                            )}
+                            <span className="lg:hidden">9 Bidang ({missingOfficialPresets.length})</span>
+                            <span className="hidden lg:inline">Lengkapi 9 Bidang ({missingOfficialPresets.length})</span>
                         </button>
                     )}
 
@@ -866,30 +873,42 @@ export default function PlannerPage() {
                         <button
                             type="button"
                             onClick={handleOpenRestoreModal}
-                            className="md:hidden inline-flex items-center justify-center gap-1.5 h-9 px-2.5 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-semibold text-[11px] rounded-lg border border-neutral-200/90 transition-all cursor-pointer active:scale-95 shrink-0"
+                            className="inline-flex items-center justify-center gap-1.5 h-9 lg:h-8.5 px-2.5 lg:px-3 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-semibold text-[11px] lg:text-xs rounded-lg lg:rounded-xl border border-neutral-200/90 transition-all cursor-pointer active:scale-95 shrink-0 whitespace-nowrap"
                             title="Pulihkan Bidang Terhapus"
                         >
-                            <RotateCcw className="h-3.5 w-3.5 text-neutral-600" />
-                            <span>Pulihkan</span>
+                            <RotateCcw className="h-3.5 w-3.5 text-neutral-600 shrink-0" />
+                            <span className="lg:hidden">Pulihkan</span>
+                            <span className="hidden lg:inline">Pulihkan Bidang</span>
                             {trashedSubjects.length > 0 && (
-                                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold bg-[#A30015] text-white">
+                                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold bg-[#A30015] text-white shrink-0">
                                     {trashedSubjects.length}
                                 </span>
                             )}
                         </button>
                     )}
+
+                    {isAdmin && (
+                        <button
+                            type="button"
+                            onClick={handleOpenAdd}
+                            className="hidden lg:inline-flex items-center justify-center gap-1.5 h-8.5 px-3.5 bg-[#D6001C] hover:bg-[#B50018] active:scale-95 text-white font-bold text-xs rounded-xl shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                            <Plus className="h-3.5 w-3.5 shrink-0" />
+                            <span>Tambah Bidang Baru</span>
+                        </button>
+                    )}
                 </div>
             </div>
 
-            <div className="hidden lg:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
+            <div className="hidden lg:block overflow-x-auto bg-white">
                 <table className="w-full min-w-[900px] text-left border-collapse text-xs">
                     <thead>
                         <tr className="border-b border-neutral-200 text-xs font-bold text-neutral-500 uppercase tracking-wider bg-neutral-50/70">
-                            <th className="py-3.5 lg:py-4 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3.5 min-w-[115px] whitespace-nowrap">Kode</th>
+                            <th className="py-3.5 lg:py-4 pl-4 sm:pl-5 pr-3.5 min-w-[115px] whitespace-nowrap">Kode</th>
                             <th className="py-3.5 lg:py-4 px-3 lg:px-4 min-w-[240px]">Nama Bidang &amp; Deskripsi</th>
                             <th className="py-3.5 lg:py-4 px-3 lg:px-4 min-w-[220px] max-w-[280px]">Pengampu (Rabu &amp; Kamis)</th>
                             <th className="py-3.5 lg:py-4 px-3 lg:px-4 min-w-[195px] text-center whitespace-nowrap">Kuota Siswa &amp; Modul</th>
-                            <th className="py-3.5 lg:py-4 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3.5 w-28 text-right whitespace-nowrap">Aksi</th>
+                            <th className="py-3.5 lg:py-4 pr-4 sm:pr-5 pl-3.5 w-28 text-right whitespace-nowrap">Aksi</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-neutral-200/70">
@@ -955,7 +974,7 @@ export default function PlannerPage() {
                                                     : "hover:bg-neutral-50/80"
                                             )}
                                         >
-                                            <td className="py-3.5 lg:py-4.5 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3.5 align-middle whitespace-nowrap">
+                                            <td className="py-3.5 lg:py-4.5 pl-4 sm:pl-5 pr-3.5 align-middle whitespace-nowrap">
                                                 <span className="inline-block whitespace-nowrap font-mono text-xs lg:text-[13px] font-bold px-2.5 py-1 rounded bg-neutral-100 text-neutral-700 border border-neutral-200">
                                                     {subject.code}
                                                 </span>
@@ -1018,7 +1037,7 @@ export default function PlannerPage() {
                                                 </div>
                                             </td>
 
-                                            <td className="py-3.5 lg:py-4.5 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3.5 align-middle text-right" onClick={(e) => e.stopPropagation()}>
+                                            <td className="py-3.5 lg:py-4.5 pr-4 sm:pr-5 pl-3.5 align-middle text-right" onClick={(e) => e.stopPropagation()}>
                                                 <div className="flex items-center justify-end gap-1">
                                                     <button
                                                         type="button"
@@ -1058,7 +1077,7 @@ export default function PlannerPage() {
                     </table>
             </div>
 
-            <div className="lg:hidden bg-white border-b border-neutral-200/80 divide-y divide-neutral-100 -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 !mt-0">
+            <div className="lg:hidden bg-white divide-y divide-neutral-100 pb-20">
                 {isLoading ? (
                     <div className="p-6 text-center text-neutral-400 text-xs flex items-center justify-center gap-2">
                         <Loader2 className="h-4 w-4 animate-spin text-red-600" />
@@ -1104,76 +1123,82 @@ export default function PlannerPage() {
                                 key={subject.id}
                                 onClick={() => setProfileSubjectId(subject.id)}
                                 className={clsx(
-                                    "flex items-center justify-between gap-2.5 px-4 py-3 transition-colors cursor-pointer",
+                                    "px-4 py-3.5 space-y-2 transition-colors cursor-pointer",
                                     isSelected ? "bg-neutral-100" : "bg-white"
                                 )}
                             >
-                                <span className="font-mono text-[10px] font-bold text-neutral-700 bg-neutral-100 border border-neutral-200/80 px-2 py-1 rounded shrink-0 min-w-[44px] text-center">
-                                    {subject.code}
-                                </span>
-
-                                <div className="flex-1 min-w-0">
-                                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-1.5">
-                                        <h3 className="text-xs font-bold text-neutral-900 truncate">
-                                            {subject.name}
-                                        </h3>
-                                        <span className="font-mono text-[10px] font-medium text-neutral-600 shrink-0">
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                        <span className="font-mono text-[10px] font-bold text-neutral-700 bg-neutral-100 border border-neutral-200/80 px-2 py-0.5 rounded shrink-0">
+                                            {subject.code}
+                                        </span>
+                                        <span className="font-mono text-[11px] font-medium text-neutral-600 truncate">
                                             {studentCount}/{quota} siswa • {materialCount} modul
                                         </span>
                                     </div>
-                                    <p className="text-[11px] text-neutral-500 truncate mt-0.5">
-                                        {subject.description || 'Tidak ada kurikulum/deskripsi'}
-                                    </p>
-                                    {targetKompetensi && (
-                                        <p className="text-[10px] text-neutral-600 truncate mt-0.5">
-                                            Target: {targetKompetensi}
-                                        </p>
-                                    )}
-                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[10px] text-neutral-600">
-                                        <span className={internalMentors.length > 0 ? 'text-neutral-800 font-medium truncate max-w-[140px]' : 'text-neutral-400 italic'}>
-                                            Rabu: {internalMentors[0] || 'Belum diisi'}
-                                        </span>
-                                        <span className="text-neutral-300">•</span>
-                                        <span className={industryMentors.length > 0 ? 'text-[#A30015] font-medium truncate max-w-[140px]' : 'text-neutral-400 italic'}>
-                                            Kamis: {industryMentors[0] || 'Belum diisi'}
-                                        </span>
+
+                                    <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                                        <button
+                                            type="button"
+                                            onClick={() => setProfileSubjectId(subject.id)}
+                                            className="p-1.5 text-neutral-500 hover:text-neutral-900 rounded transition-colors cursor-pointer"
+                                            title="Profil Bidang"
+                                            aria-label={`Profil ${subject.name}`}
+                                        >
+                                            <Eye className="h-4 w-4" aria-hidden="true" />
+                                        </button>
+                                        {isAdmin && (
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => handleOpenEdit(subject, e)}
+                                                    className="p-1.5 text-neutral-500 hover:text-neutral-900 rounded transition-colors cursor-pointer"
+                                                    title="Edit Bidang"
+                                                    aria-label={`Edit ${subject.name}`}
+                                                >
+                                                    <Edit3 className="h-4 w-4" aria-hidden="true" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => handlePromptDelete(subject.id, subject.name, e)}
+                                                    className="p-1.5 text-neutral-500 hover:text-[#D6001C] rounded transition-colors cursor-pointer"
+                                                    title="Hapus Bidang"
+                                                    aria-label={`Hapus ${subject.name}`}
+                                                >
+                                                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                                </button>
+                                            </>
+                                        )}
                                     </div>
                                 </div>
 
-                                <div className="flex items-center gap-0.5 shrink-0 pl-1" onClick={(e) => e.stopPropagation()}>
-                                    <button
-                                        type="button"
-                                        onClick={() => setProfileSubjectId(subject.id)}
-                                        className="p-2 text-neutral-500 hover:text-neutral-900 rounded transition-colors cursor-pointer"
-                                        title="Profil Bidang"
-                                    >
-                                        <Eye className="h-4 w-4" />
-                                    </button>
-                                    {isAdmin && (
-                                        <>
-                                            <button
-                                                type="button"
-                                                onClick={(e) => handleOpenEdit(subject, e)}
-                                                className="p-2 text-neutral-500 hover:text-neutral-900 rounded transition-colors cursor-pointer"
-                                                title="Edit Bidang"
-                                            >
-                                                <Edit3 className="h-4 w-4" />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={(e) => handlePromptDelete(subject.id, subject.name, e)}
-                                                className="p-2 text-neutral-500 hover:text-[#D6001C] rounded transition-colors cursor-pointer"
-                                                title="Hapus Bidang"
-                                            >
-                                                <Trash2 className="h-4 w-4" />
-                                            </button>
-                                        </>
+                                <div className="min-w-0">
+                                    <h3 className="text-[13px] font-bold text-neutral-900 leading-snug">
+                                        {subject.name}
+                                    </h3>
+                                    <p className="text-[11px] text-neutral-500 line-clamp-1 mt-0.5">
+                                        {subject.description || 'Tidak ada kurikulum/deskripsi'}
+                                    </p>
+                                    {targetKompetensi && (
+                                        <p className="text-[11px] text-neutral-600 line-clamp-1 mt-0.5">
+                                            Target: {targetKompetensi}
+                                        </p>
                                     )}
+                                    <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-y-0.5 sm:gap-x-2 mt-1.5 text-[11px] text-neutral-600">
+                                        <span className={internalMentors.length > 0 ? 'text-neutral-800 font-medium truncate max-w-full' : 'text-neutral-400 italic'}>
+                                            Rabu: {internalMentors[0] || 'Belum diisi'}
+                                        </span>
+                                        <span className="hidden sm:inline text-neutral-300" aria-hidden="true">•</span>
+                                        <span className={industryMentors.length > 0 ? 'text-[#A30015] font-medium truncate max-w-full' : 'text-neutral-400 italic'}>
+                                            Kamis: {industryMentors[0] || 'Belum diisi'}
+                                        </span>
+                                    </div>
                                 </div>
                             </div>
                         );
                     })
                 )}
+            </div>
             </div>
 
             {drawerState.isOpen && createPortal(

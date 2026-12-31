@@ -24,6 +24,9 @@ describe('urlHelper', () => {
         assert.equal(getSafeExternalUrl('data:text/html,<script>alert(1)</script>'), null);
         assert.equal(getSafeExternalUrl('vbscript:msgbox(1)'), null);
         assert.equal(getSafeExternalUrl('//evil.example/phish'), null);
+        assert.equal(getSafeExternalUrl('/\\evil.example/phish'), null);
+        assert.equal(getSafeExternalUrl('user@evil.example'), null);
+        assert.equal(normalizeHttpUrlInput('user@evil.example'), null);
         assert.equal(getSafeExternalUrl(''), null);
         assert.equal(getSafeExternalUrl('#'), null);
     });

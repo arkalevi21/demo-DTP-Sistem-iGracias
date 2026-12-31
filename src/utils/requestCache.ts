@@ -13,6 +13,7 @@ export class RequestCache {
     private readonly maxEntries: number;
     private readonly cache = new Map<string, CacheEntry>();
     private readonly inflight = new Map<string, Promise<unknown>>();
+    private readonly keyVersions = new Map<string, number>();
     private generation = 0;
 
     constructor(options: RequestCacheOptions = {}) {
@@ -45,9 +46,16 @@ export class RequestCache {
         }
 
         const startGen = this.generation;
+        const startKeyVersion = this.keyVersions.get(key) ?? 0;
         const promise = loader()
             .then((result) => {
-                if (ttlMs > 0 && this.generation === startGen) {
+                const currentKeyVersion = this.keyVersions.get(key) ?? 0;
+                if (
+                    ttlMs > 0 &&
+                    this.maxEntries > 0 &&
+                    this.generation === startGen &&
+                    currentKeyVersion === startKeyVersion
+                ) {
                     if (this.cache.size >= this.maxEntries) {
                         const oldestKey = this.cache.keys().next().value;
                         if (oldestKey !== undefined) {
@@ -76,6 +84,7 @@ export class RequestCache {
             this.generation += 1;
             this.cache.clear();
             this.inflight.clear();
+            this.keyVersions.clear();
             return;
         }
 
@@ -85,11 +94,13 @@ export class RequestCache {
         for (const key of Array.from(this.cache.keys())) {
             if (list.some((prefix) => key.includes(prefix))) {
                 this.cache.delete(key);
+                this.keyVersions.set(key, (this.keyVersions.get(key) ?? 0) + 1);
             }
         }
         for (const key of Array.from(this.inflight.keys())) {
             if (list.some((prefix) => key.includes(prefix))) {
                 this.inflight.delete(key);
+                this.keyVersions.set(key, (this.keyVersions.get(key) ?? 0) + 1);
             }
         }
     }

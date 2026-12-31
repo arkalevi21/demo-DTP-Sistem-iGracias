@@ -223,8 +223,16 @@ export const userService = {
     async update(id: string, data: Partial<AppUserDTO>): Promise<AppUserDTO> {
         if (process.env.NEXT_PUBLIC_API_URL) {
             let existingUser: AppUserDTO | null = null;
-            if ((!data.name && !data.nama_lengkap) || !data.username || !data.role) {
+            const needsExistingLookup = (!data.name && !data.nama_lengkap) || !data.username || !data.role;
+            if (needsExistingLookup) {
                 existingUser = await userService.getById(id).catch(() => null);
+                if (!existingUser) {
+                    throw new ApiValidationError(
+                        'Data pengguna gagal dimuat sebelum pembaruan. Muat ulang halaman lalu coba lagi.',
+                        {},
+                        404
+                    );
+                }
             }
 
             const finalName = data.nama_lengkap || data.name || existingUser?.nama_lengkap || existingUser?.name || 'User';
@@ -335,6 +343,74 @@ export const userService = {
         const localData = getLocalUsers();
         const updatedList = localData.filter((u) => u.id !== id && u.id_user !== id);
         saveLocalUsers(updatedList);
+    },
+
+    async resetFotoProfil(id: string): Promise<AppUserDTO | null> {
+        if (process.env.NEXT_PUBLIC_API_URL) {
+            const res = await apiFetch<RawRecord>(`/users/${id}/reset-foto`, { method: 'POST' });
+            const raw = extractRecord(res);
+            return raw ? mapBackendUser(raw) : null;
+        }
+
+        const localData = getLocalUsers();
+        const updatedList = localData.map((u) =>
+            u.id === id || u.id_user === id ? { ...u, foto_profil: null, avatar: '' } : u
+        );
+        saveLocalUsers(updatedList);
+        return updatedList.find((u) => u.id === id || u.id_user === id) || null;
+    },
+
+    async bulkStatus(
+        ids: string[],
+        status: 'active' | 'inactive'
+    ): Promise<{ updatedCount: number; skippedCount: number; message: string }> {
+        if (process.env.NEXT_PUBLIC_API_URL) {
+            const res = await apiFetch<RawRecord>('/users/bulk-status', {
+                method: 'POST',
+                body: JSON.stringify({ ids, status }),
+            });
+            const raw = asRecord(res);
+            return {
+                updatedCount: Number(raw.updated_count ?? ids.length),
+                skippedCount: Number(raw.skipped_count ?? 0),
+                message: optStr(res.message) || `${ids.length} akun diperbarui.`,
+            };
+        }
+
+        const localData = getLocalUsers();
+        const idSet = new Set(ids);
+        let updatedCount = 0;
+        const nextList = localData.map((u) => {
+            if (idSet.has(String(u.id)) || idSet.has(String(u.id_user))) {
+                updatedCount += 1;
+                return { ...u, status };
+            }
+            return u;
+        });
+        saveLocalUsers(nextList);
+        return { updatedCount, skippedCount: 0, message: `${updatedCount} akun berhasil diperbarui.` };
+    },
+
+    async bulkDelete(ids: string[]): Promise<{ deletedCount: number; skippedCount: number; message: string }> {
+        if (process.env.NEXT_PUBLIC_API_URL) {
+            const res = await apiFetch<RawRecord>('/users/bulk-delete', {
+                method: 'POST',
+                body: JSON.stringify({ ids }),
+            });
+            const raw = asRecord(res);
+            return {
+                deletedCount: Number(raw.deleted_count ?? ids.length),
+                skippedCount: Number(raw.skipped_count ?? 0),
+                message: optStr(res.message) || `${ids.length} akun dihapus.`,
+            };
+        }
+
+        const localData = getLocalUsers();
+        const idSet = new Set(ids);
+        const filtered = localData.filter((u) => !idSet.has(String(u.id)) && !idSet.has(String(u.id_user)));
+        const deletedCount = localData.length - filtered.length;
+        saveLocalUsers(filtered);
+        return { deletedCount, skippedCount: 0, message: `${deletedCount} akun berhasil dihapus.` };
     },
 
     async bulkAssignBidang(

@@ -1,3 +1,13 @@
+export type PortfolioMediaType = 'image' | 'video';
+export type PortfolioModerationStatus = 'pending' | 'approved' | 'rejected';
+
+export interface PortfolioMediaItem {
+    type: PortfolioMediaType;
+    path?: string;
+    url: string;
+    mime?: string;
+}
+
 export interface DtpPortofolioShowcase {
     id_portofolio: string;
     id?: string;
@@ -5,12 +15,20 @@ export interface DtpPortofolioShowcase {
     judul_karya: string;
     deskripsi: string;
     gambar_thumbnail?: string | null;
+    media_items?: Array<{
+        type: PortfolioMediaType;
+        path: string;
+        mime?: string;
+    }> | null;
     link_karya?: string | null;
     teknologi_digunakan?: string | null;
     total_likes: number;
+    status?: PortfolioModerationStatus;
+    catatan_admin?: string | null;
     siswa?: {
         id_user?: string;
         nama_lengkap?: string;
+        username?: string;
         foto_profil?: string;
         kelas?: string;
         bidang_id?: string;
@@ -33,10 +51,12 @@ export interface DtpKomentarShowcase {
     id?: string;
     portofolio_id: string;
     user_id: string;
+    parent_id?: string | null;
     teks_komentar: string;
     user?: {
         id_user?: string;
         nama_lengkap?: string;
+        username?: string;
         foto_profil?: string;
         role?: string;
     };
@@ -57,7 +77,9 @@ export interface DtpLikeShowcase {
 export interface ProjectComment {
     id: string;
     id_komentar?: string;
+    parentId?: string | null;
     author: string;
+    authorUsername?: string;
     avatar: string;
     text: string;
     timestamp: string;
@@ -82,21 +104,25 @@ export interface Project {
     student: string;
     studentName?: string;
     studentId?: string;
+    studentUsername?: string;
     studentAvatar?: string;
     studentSkills?: string[];
     studentBidangId?: string;
     class: string;
-    subject?: string;
+    subject: string;
     category?: string;
     description: string;
     image: string;
     imageUrl?: string;
+    media?: PortfolioMediaItem[];
+    status?: PortfolioModerationStatus;
+    catatanAdmin?: string | null;
     tags: string[];
     links: ProjectLinks;
     likes: number;
     views: number;
     isLiked?: boolean;
     likedUserIds?: string[];
-    comments?: ProjectComment[];
+    comments: ProjectComment[];
     createdAt?: string;
 }

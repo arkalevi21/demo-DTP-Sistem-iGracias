@@ -60,7 +60,8 @@ function mapBackendMaterial(m: RawRecord): Material {
     const idStr = str(m.id_materi ?? m.id);
     const titleStr = optStr(m.judul_materi) || optStr(m.title) || 'Materi Pembelajaran';
     const descStr = optStr(m.deskripsi) || optStr(m.description) || '';
-    const contentType = (firstLampiran?.tipe_lampiran || optStr(m.contentType) || 'pdf') as MaterialContentType;
+    const hasMedia = mappedLampiran.length > 0 || Boolean(optStr(m.contentUrl));
+    const contentType = (firstLampiran?.tipe_lampiran || optStr(m.contentType) || (hasMedia ? 'pdf' : 'text')) as MaterialContentType;
 
     const rawProgres = Array.isArray(m.progres_siswas) ? m.progres_siswas : [];
     const completedStudents: MaterialCompletedStudent[] | undefined =
@@ -224,23 +225,25 @@ export const materialService = {
                 } else {
                     const hasFile = Boolean(payload.file);
                     const hasUrl = Boolean(payload.url || payload.contentUrl);
-                    const tipeLampiran = hasFile
-                        ? 'file_berkas'
-                        : payload.tipe_lampiran === 'tautan_video'
-                        ? 'tautan_video'
-                        : 'url_eksternal';
+                    if (hasFile || hasUrl) {
+                        const tipeLampiran = hasFile
+                            ? 'file_berkas'
+                            : payload.tipe_lampiran === 'tautan_video'
+                            ? 'tautan_video'
+                            : 'url_eksternal';
 
-                    formData.append('tipe_lampiran', tipeLampiran);
-                    formData.append(
-                        'nama_lampiran',
-                        payload.nama_lampiran || payload.judul_materi || payload.title || 'Lampiran Modul'
-                    );
+                        formData.append('tipe_lampiran', tipeLampiran);
+                        formData.append(
+                            'nama_lampiran',
+                            payload.nama_lampiran || payload.judul_materi || payload.title || 'Lampiran Modul'
+                        );
 
-                    if (hasFile && payload.file) {
-                        formData.append('file', payload.file);
-                    }
-                    if (hasUrl) {
-                        formData.append('url', payload.url || payload.contentUrl || '');
+                        if (hasFile && payload.file) {
+                            formData.append('file', payload.file);
+                        }
+                        if (hasUrl) {
+                            formData.append('url', payload.url || payload.contentUrl || '');
+                        }
                     }
                 }
                 body = formData;
@@ -260,7 +263,7 @@ export const materialService = {
                 dayOfWeek: !(payload instanceof FormData) && payload.dayOfWeek ? payload.dayOfWeek : mapped.dayOfWeek,
                 type: !(payload instanceof FormData) && payload.type ? payload.type : mapped.type,
                 contentUrl: mapped.contentUrl || (!(payload instanceof FormData) ? payload.contentUrl || '' : ''),
-                contentType: mapped.contentType || (!(payload instanceof FormData) ? (payload.contentType as MaterialContentType) || 'pdf' : 'pdf'),
+                contentType: mapped.contentType || (!(payload instanceof FormData) ? (payload.contentType as MaterialContentType) || 'text' : 'text'),
             };
         }
 
@@ -354,8 +357,8 @@ export const materialService = {
             } else {
                 const formData = new FormData();
                 formData.append('judul_materi', payload.judul_materi || payload.title || 'Materi');
-                if (payload.deskripsi || payload.description) {
-                    formData.append('deskripsi', payload.deskripsi || payload.description || '');
+                if (payload.deskripsi !== undefined || payload.description !== undefined) {
+                    formData.append('deskripsi', payload.deskripsi ?? payload.description ?? '');
                 }
                 if (payload.latihan_challenge !== undefined) {
                     formData.append('latihan_challenge', payload.latihan_challenge || '');
@@ -369,7 +372,9 @@ export const materialService = {
                         payload.attachments,
                         payload.judul_materi || payload.title || 'Lampiran'
                     );
-                } else if (payload.tipe_lampiran) {
+                } else if (payload.clear_lampiran || (payload.attachments && payload.attachments.length === 0)) {
+                    formData.append('clear_lampiran', '1');
+                } else if (payload.tipe_lampiran && (payload.file || payload.url)) {
                     formData.append('tipe_lampiran', payload.tipe_lampiran);
                     formData.append('nama_lampiran', payload.nama_lampiran || 'Lampiran');
                     if (payload.file) formData.append('file', payload.file);

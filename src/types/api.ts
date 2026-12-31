@@ -40,28 +40,28 @@ export type BackendUserRole = 'admin' | 'pengajar_internal' | 'pengajar_industri
 export type KategoriMapping = 'fast' | 'middle' | 'slow' | 'belum_dipetakan';
 
 export function toBackendRole(role: UserRole | string): BackendUserRole {
+    if (role === 'admin') return 'admin';
     if (role === 'internal_mentor' || role === 'pengajar_internal') return 'pengajar_internal';
     if (role === 'industry_mentor' || role === 'pengajar_industri') return 'pengajar_industri';
-    if (role === 'student' || role === 'siswa') return 'siswa';
-    return 'admin';
+    return 'siswa';
 }
 
 export function toFrontendRole(role: BackendUserRole | string): UserRole {
+    if (role === 'admin') return 'admin';
     if (role === 'pengajar_internal' || role === 'internal_mentor') return 'internal_mentor';
     if (role === 'pengajar_industri' || role === 'industry_mentor') return 'industry_mentor';
-    if (role === 'siswa' || role === 'student') return 'student';
-    return 'admin';
+    return 'student';
 }
 
 export interface SubjectDTO {
     id_bidang?: string;
-    id: string; // alias id_bidang
+    id: string;
     kode_bidang?: string;
-    code: string; // alias kode_bidang
+    code: string;
     nama_bidang?: string;
-    name: string; // alias nama_bidang
+    name: string;
     deskripsi?: string;
-    description: string; // alias deskripsi
+    description: string;
     target_kompetensi?: string;
     kuota_siswa?: number;
     mentorId?: string | null;
@@ -83,7 +83,7 @@ export interface SubjectDTO {
 
 export interface AppUserDTO {
     id_user?: string;
-    id: string; // alias id_user
+    id: string;
     bidang_id?: string | null;
     bidang?: {
         id_bidang?: string;
@@ -104,7 +104,7 @@ export interface AppUserDTO {
     teaching_day?: string;
     tipe_sesi?: string;
     nama_lengkap?: string;
-    name: string; // alias nama_lengkap
+    name: string;
     username: string;
     identifier?: string;
     nomor_induk?: string;
@@ -113,7 +113,7 @@ export interface AppUserDTO {
     nip?: string;
     email?: string;
     foto_profil?: string | null;
-    avatar: string; // alias foto_profil
+    avatar: string;
     role: UserRole;
     kategori_mapping?: KategoriMapping;
     tarif_per_sesi?: number;

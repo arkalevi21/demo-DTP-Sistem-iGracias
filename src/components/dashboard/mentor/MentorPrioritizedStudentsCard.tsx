@@ -36,7 +36,7 @@ export function MentorPrioritizedStudentsCard({
     const attentionPct = totalSummary > 0 ? Math.max(0, 100 - fastPct - middlePct) : 0;
 
     return (
-        <div className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs space-y-3">
+        <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white rounded-none md:rounded-2xl border-x-0 border-t-0 border-b md:border border-neutral-200 p-4 sm:p-5 shadow-none md:shadow-2xs space-y-3">
             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
                 <div className="min-w-0">
                     <h3 className="text-sm font-bold text-neutral-900 truncate">{title}</h3>

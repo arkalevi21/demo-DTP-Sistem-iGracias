@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
     BookOpen,
     Loader2,
@@ -30,7 +29,6 @@ import { JurnalAsesmenTab } from '@/components/features/jurnal/JurnalAsesmenTab'
 import { JurnalEndClassModal } from '@/components/features/jurnal/JurnalEndClassModal';
 
 export default function JurnalPage() {
-    const router = useRouter();
     const { userRole } = useSidebar();
     const [activeTab, setActiveTab] = useState<JurnalTab>('quick');
     const [loading, setLoading] = useState(true);
@@ -53,6 +51,7 @@ export default function JurnalPage() {
     const [studentLogbooks, setStudentLogbooks] = useState<LogbookEntryDTO[]>([]);
     const { simulatedDay, effectiveDateIso: demoTodayIso } = useDemoSchedule();
     const demoTodayIsoRef = useRef(demoTodayIso);
+    const hasExplicitUrlDateRef = useRef(false);
     useEffect(() => {
         demoTodayIsoRef.current = demoTodayIso;
     }, [demoTodayIso]);
@@ -201,9 +200,11 @@ export default function JurnalPage() {
                         ? new URLSearchParams(window.location.search)
                         : null;
                 const urlDateParam = urlParams?.get('date') || null;
+                const hasValidUrlDate = Boolean(urlDateParam && /^\d{4}-\d{2}-\d{2}$/.test(urlDateParam));
+                hasExplicitUrlDateRef.current = hasValidUrlDate;
 
                 const initialSessionDate =
-                    urlDateParam && /^\d{4}-\d{2}-\d{2}$/.test(urlDateParam)
+                    hasValidUrlDate && urlDateParam
                         ? urlDateParam
                         : sStatus.waktu_mulai
                         ? sStatus.waktu_mulai.split('T')[0]
@@ -369,7 +370,7 @@ export default function JurnalPage() {
             .then((sStatus) => {
                 if (!isMounted || !sStatus) return;
                 setSesiStatus(sStatus);
-                if (!sStatus.waktu_mulai) {
+                if (!sStatus.waktu_mulai && !hasExplicitUrlDateRef.current) {
                     setSessionDate(demoTodayIso);
                 }
             })
@@ -378,6 +379,24 @@ export default function JurnalPage() {
             isMounted = false;
         };
     }, [simulatedDay, demoTodayIso]);
+
+    const logbooksByStudent = useMemo(() => {
+        const grouped = studentLogbooks.reduce<Record<string, LogbookEntryDTO[]>>((acc, entry) => {
+            const sid = String(entry.siswa_id || '');
+            if (!sid) return acc;
+            if (!acc[sid]) acc[sid] = [];
+            acc[sid].push(entry);
+            return acc;
+        }, {});
+        Object.values(grouped).forEach((entries) => {
+            entries.sort((a, b) => {
+                const da = a.tanggal_kegiatan || a.tanggal || a.created_at || '';
+                const db = b.tanggal_kegiatan || b.tanggal || b.created_at || '';
+                return db.localeCompare(da);
+            });
+        });
+        return grouped;
+    }, [studentLogbooks]);
 
     const computeMappingCategory = useCallback((sid: string) => {
         const c = competency[sid];
@@ -1181,7 +1200,7 @@ export default function JurnalPage() {
 
     return (
         <div className="w-full max-w-[1680px] mx-auto pb-16">
-            <div className="hidden md:flex items-center justify-between gap-2 pt-1 mb-4">
+            <div className="hidden md:flex lg:hidden items-center justify-between gap-2 pt-0.5 mb-3">
                 <div className="min-w-0">
                     <h1 className="text-xl sm:text-2xl font-black text-neutral-900 tracking-tight whitespace-nowrap">
                         Jurnal Mengajar
@@ -1200,7 +1219,7 @@ export default function JurnalPage() {
             </div>
 
             <div className="space-y-4">
-            <div className="-mx-3.5 sm:-mx-6 md:mx-0 -mt-3.5 sm:-mt-6 md:mt-0 border-b border-t-0 md:border border-neutral-200 bg-white md:rounded-xl shadow-2xs overflow-hidden">
+            <div className="-mx-3.5 sm:-mx-6 md:mx-0 -mt-3.5 sm:-mt-6 md:mt-0 border-b border-t-0 md:border border-neutral-200/90 bg-white md:rounded-2xl shadow-2xs overflow-hidden">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center flex-1 min-w-0">
                         <button
@@ -1246,10 +1265,11 @@ export default function JurnalPage() {
 
                     <Link
                         href="/jurnal/history"
-                        className="md:hidden inline-flex items-center gap-1.5 min-h-[44px] px-3.5 text-xs font-semibold text-neutral-700 hover:text-neutral-900 border-l border-neutral-200/80 shrink-0"
+                        className="md:hidden lg:inline-flex inline-flex items-center gap-1.5 min-h-[44px] px-3.5 lg:px-5 text-xs font-semibold text-neutral-700 hover:text-neutral-900 border-l border-neutral-200/80 shrink-0"
                     >
                         <History className="w-3.5 h-3.5 text-neutral-500" />
-                        <span>Riwayat</span>
+                        <span className="lg:hidden">Riwayat</span>
+                        <span className="hidden lg:inline">Riwayat Sesi</span>
                     </Link>
                 </div>
             </div>
@@ -1377,18 +1397,7 @@ export default function JurnalPage() {
                     savedHistoryUrl={savedAsesmenHistoryUrl}
                     isSavingAsesmen={isSavingAsesmen}
                     studentSummariesById={studentSummariesById}
-                    logbooksByStudent={studentLogbooks.reduce<Record<string, LogbookEntryDTO[]>>((acc, entry) => {
-                        const sid = String(entry.siswa_id || '');
-                        if (!sid) return acc;
-                        if (!acc[sid]) acc[sid] = [];
-                        acc[sid].push(entry);
-                        acc[sid].sort((a, b) => {
-                            const da = a.tanggal_kegiatan || a.tanggal || a.created_at || '';
-                            const db = b.tanggal_kegiatan || b.tanggal || b.created_at || '';
-                            return db.localeCompare(da);
-                        });
-                        return acc;
-                    }, {})}
+                    logbooksByStudent={logbooksByStudent}
                     computeMappingCategory={computeMappingCategory}
                     onSaveAsesmen={handleSaveAsesmen}
                 />

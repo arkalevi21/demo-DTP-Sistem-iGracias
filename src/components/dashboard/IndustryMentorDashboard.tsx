@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import clsx from 'clsx';
@@ -81,17 +81,16 @@ export const IndustryMentorDashboard: React.FC = () => {
     const currentMonth = now.getMonth();
     const isThursday = effectiveDayOfWeek === 4;
 
+    const skipInitialSimFetchRef = useRef(true);
+
     useEffect(() => {
         let isMounted = true;
 
         async function loadDashboardData() {
             setLoading(true);
             try {
-                const currentUser =
-                    (await authService.getCurrentUser().catch(() => null)) || authStorage.getUser();
-                if (currentUser && isMounted) setUser(currentUser as MentorDashboardUser);
-
-                const [pList, mList, jList, sList, subList, projList, sStatus] = await Promise.all([
+                const [fetchedUser, pList, mList, jList, sList, subList, projList, sStatus] = await Promise.all([
+                    authService.getCurrentUser().catch(() => null),
                     payrollService.getPayrollList().catch(() => []),
                     materialService.getAll().catch(() => []),
                     journalService.getAll().catch(() => []),
@@ -106,6 +105,8 @@ export const IndustryMentorDashboard: React.FC = () => {
 
                 if (!isMounted) return;
 
+                const currentUser = fetchedUser || authStorage.getUser();
+                if (currentUser) setUser(currentUser as MentorDashboardUser);
                 setPayrolls(pList || []);
                 setMaterials(mList || []);
                 setJournals(jList || []);
@@ -125,6 +126,10 @@ export const IndustryMentorDashboard: React.FC = () => {
     }, []);
 
     useEffect(() => {
+        if (skipInitialSimFetchRef.current) {
+            skipInitialSimFetchRef.current = false;
+            return;
+        }
         let isMounted = true;
         sesiBelajarService
             .statusHariIni()
@@ -562,9 +567,9 @@ export const IndustryMentorDashboard: React.FC = () => {
                 </Link>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
-                <div className="lg:col-span-7 space-y-4">
-                    <div className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs space-y-3.5">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-0 md:gap-4 lg:gap-5 items-start">
+                <div className="lg:col-span-7 space-y-0 md:space-y-4">
+                    <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white rounded-none md:rounded-2xl border-x-0 border-t-0 border-b md:border border-neutral-200 p-4 sm:p-5 shadow-none md:shadow-2xs space-y-3.5">
                         <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
                             <h3 className="text-sm font-bold text-neutral-900">
                                 Catatan Sesi Terakhir
@@ -647,7 +652,7 @@ export const IndustryMentorDashboard: React.FC = () => {
                         )}
                     </div>
 
-                    <div className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs space-y-3">
+                    <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white rounded-none md:rounded-2xl border-x-0 border-t-0 border-b md:border border-neutral-200 p-4 sm:p-5 shadow-none md:shadow-2xs space-y-3">
                         <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
                             <h3 className="text-sm font-bold text-neutral-900">
                                 Modul Praktik ({industryMaterials.length})
@@ -675,7 +680,7 @@ export const IndustryMentorDashboard: React.FC = () => {
                                 </Link>
                             </div>
                         ) : (
-                            <div className="space-y-2">
+                            <div className="divide-y divide-neutral-100 md:divide-y-0 md:space-y-2">
                                 {industryMaterials.slice(0, 3).map((mat) => {
                                     const isVideo =
                                         mat.contentType === 'video' ||
@@ -685,7 +690,7 @@ export const IndustryMentorDashboard: React.FC = () => {
                                         <Link
                                             key={mat.id}
                                             href={`/materials/${mat.id}`}
-                                            className="p-3 rounded-xl border border-neutral-200 hover:border-neutral-400 hover:bg-neutral-50 transition-all flex items-center justify-between gap-3 group"
+                                            className="py-2.5 md:p-3 rounded-none md:rounded-xl border-0 md:border md:border-neutral-200 md:hover:border-neutral-400 md:hover:bg-neutral-50 transition-all flex items-center justify-between gap-3 group"
                                         >
                                             <div className="flex items-center gap-3 min-w-0">
                                                 {isVideo ? (
@@ -711,14 +716,14 @@ export const IndustryMentorDashboard: React.FC = () => {
                     </div>
                 </div>
 
-                <div className="lg:col-span-5 space-y-4 order-first lg:order-none">
+                <div className="lg:col-span-5 space-y-0 md:space-y-4 order-first lg:order-none">
                     <MentorPrioritizedStudentsCard
                         title="Prioritas Pendampingan"
                         subtitle={`${mentorStudents.length} siswa`}
                         items={prioritizedStudents}
                     />
 
-                    <div className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs space-y-3.5">
+                    <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white rounded-none md:rounded-2xl border-x-0 border-t-0 border-b md:border border-neutral-200 p-4 sm:p-5 shadow-none md:shadow-2xs space-y-3.5">
                         <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
                             <div>
                                 <h3 className="text-sm font-bold text-neutral-900">
@@ -775,7 +780,7 @@ export const IndustryMentorDashboard: React.FC = () => {
                         )}
                     </div>
 
-                    <div className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs space-y-3">
+                    <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white rounded-none md:rounded-2xl border-x-0 border-t-0 border-b md:border border-neutral-200 p-4 sm:p-5 shadow-none md:shadow-2xs space-y-3">
                         <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
                             <h3 className="text-sm font-bold text-neutral-900">
                                 Karya Siswa
@@ -797,14 +802,14 @@ export const IndustryMentorDashboard: React.FC = () => {
                                 </p>
                             </div>
                         ) : (
-                            <div className="space-y-2.5">
+                            <div className="divide-y divide-neutral-100 md:divide-y-0 md:space-y-2.5">
                                 {scopedProjects.map((project) => {
                                     const thumb = getSafeImageUrl(project.image);
                                     return (
                                         <Link
                                             key={project.id}
                                             href={`/gallery?project=${project.id}`}
-                                            className="p-2.5 rounded-xl border border-neutral-200 hover:border-neutral-400 hover:bg-neutral-50 transition-all flex items-center justify-between gap-3 group"
+                                            className="py-2.5 md:p-2.5 rounded-none md:rounded-xl border-0 md:border md:border-neutral-200 md:hover:border-neutral-400 md:hover:bg-neutral-50 transition-all flex items-center justify-between gap-3 group"
                                         >
                                             <div className="flex items-center gap-3 min-w-0">
                                                 <div className="w-12 h-12 rounded-lg bg-neutral-100 overflow-hidden relative shrink-0 border border-neutral-200">

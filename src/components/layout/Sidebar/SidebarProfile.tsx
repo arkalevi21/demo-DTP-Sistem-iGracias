@@ -98,16 +98,19 @@ export default function SidebarProfile({ user }: SidebarProfileProps) {
                         <Link
                             href="/settings"
                             title="Pengaturan Akun"
-                            className="w-7 h-7 rounded-lg flex items-center justify-center text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors"
+                            aria-label="Pengaturan Akun"
+                            className="w-7 h-7 rounded-lg flex items-center justify-center text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D6001C]/40"
                         >
-                            <Settings className="h-3.5 w-3.5" />
+                            <Settings className="h-3.5 w-3.5" aria-hidden="true" />
                         </Link>
                         <button
+                            type="button"
                             onClick={handleLogout}
                             title="Keluar dari Akun"
-                            className="w-7 h-7 rounded-lg flex items-center justify-center text-neutral-400 hover:text-[#D6001C] hover:bg-red-50 transition-colors cursor-pointer"
+                            aria-label="Keluar dari Akun"
+                            className="w-7 h-7 rounded-lg flex items-center justify-center text-neutral-400 hover:text-[#D6001C] hover:bg-neutral-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D6001C]/40"
                         >
-                            <LogOut className="h-3.5 w-3.5" />
+                            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
                     </div>
                 </div>

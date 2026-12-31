@@ -1,4 +1,10 @@
-import { Project, ProjectComment, DtpPortofolioShowcase } from '@/types';
+import {
+    PortfolioMediaItem,
+    PortfolioModerationStatus,
+    Project,
+    ProjectComment,
+    DtpPortofolioShowcase,
+} from '@/types';
 import { apiClient, apiFetch, authStorage, getStorageUrl } from './apiClient';
 import { asRecord, extractArray, extractRecord, optStr, RawRecord, str } from '@/utils/apiHelpers';
 
@@ -7,7 +13,9 @@ export interface KomentarDTO {
     id: number | string;
     portofolio_id?: number | string;
     user_id?: number | string;
+    parent_id?: string | null;
     author: string;
+    authorUsername?: string;
     avatar?: string;
     text: string;
     teks_komentar?: string;
@@ -38,7 +46,9 @@ function mapComment(raw: unknown, idx: number): ProjectComment {
     return {
         id: idStr,
         id_komentar: optStr(c.id_komentar) || optStr(c.id) || '',
+        parentId: optStr(c.parent_id) || optStr(c.parentId) || null,
         author: optStr(user.nama_lengkap) || optStr(c.author) || optStr(user.name) || 'Pengguna DTP',
+        authorUsername: optStr(user.username) || optStr(c.authorUsername) || '',
         avatar: optStr(user.foto_profil) || optStr(user.avatar) || optStr(c.avatar) || '',
         text: optStr(c.teks_komentar) || optStr(c.text) || optStr(c.komentar) || '',
         timestamp: optStr(c.created_at) || optStr(c.timestamp) || 'Baru saja',
@@ -131,6 +141,37 @@ function mapPortfolioProject(
     }
 
     const thumb = optStr(p.gambar_thumbnail);
+    const rawMediaItems = Array.isArray(p.media_items) ? p.media_items : [];
+    const mappedMedia: PortfolioMediaItem[] = rawMediaItems
+        .map((mItem) => {
+            const rec = asRecord(mItem);
+            const path = optStr(rec.path) || optStr(rec.url) || '';
+            if (!path) return null;
+            const mediaType = optStr(rec.type) === 'video' ? 'video' : 'image';
+            return {
+                type: mediaType,
+                path,
+                url: getStorageUrl(path),
+                mime: optStr(rec.mime),
+            } as PortfolioMediaItem;
+        })
+        .filter((x): x is PortfolioMediaItem => x !== null);
+
+    if (mappedMedia.length === 0 && (thumb || optStr(p.image))) {
+        const fallbackPath = thumb || optStr(p.image) || '';
+        const lower = fallbackPath.toLowerCase();
+        const isVid = lower.endsWith('.mp4') || lower.endsWith('.webm') || lower.endsWith('.mov');
+        mappedMedia.push({
+            type: isVid ? 'video' : 'image',
+            path: fallbackPath,
+            url: thumb ? getStorageUrl(thumb) : optStr(p.image) || '',
+        });
+    }
+
+    const rawStatus = optStr(p.status);
+    const status: PortfolioModerationStatus =
+        rawStatus === 'pending' || rawStatus === 'rejected' ? rawStatus : 'approved';
+
     const linkKarya = optStr(p.link_karya);
     const linkDemo = optStr(p.link_demo) || optStr(links.demo);
     const linkGithub = optStr(p.link_github) || optStr(links.github);
@@ -156,6 +197,7 @@ function mapPortfolioProject(
         title: optStr(p.judul_karya) || optStr(p.title) || 'Portofolio DTP',
         student: optStr(siswa.nama_lengkap) || optStr(siswa.name) || optStr(p.student) || optStr(user.nama_lengkap) || optStr(user.name) || 'Siswa DTP',
         studentId: str(p.siswa_id ?? p.user_id ?? siswa.id_user ?? siswa.id ?? user.id_user ?? user.id ?? p.studentId),
+        studentUsername: optStr(siswa.username) || optStr(user.username) || '',
         studentAvatar,
         studentSkills,
         studentBidangId,
@@ -168,6 +210,9 @@ function mapPortfolioProject(
             defaultSubject,
         description: optStr(p.deskripsi) || optStr(p.description) || '',
         image: thumb ? getStorageUrl(thumb) : optStr(p.image) || '',
+        media: mappedMedia,
+        status,
+        catatanAdmin: optStr(p.catatan_admin) || null,
         tags: tags.length > 0 ? tags : ['Portofolio'],
         links: {
             github: linkGithub || (isGithubPrimary ? linkKarya : ''),
@@ -185,17 +230,41 @@ function mapPortfolioProject(
 }
 
 export const galleryService = {
-    async getAll(tagFilter?: string, currentUserId?: string): Promise<Project[]> {
+    async getAll(
+        tagFilter?: string,
+        currentUserId?: string,
+        options?: { scope?: 'gallery' | 'all'; status?: string }
+    ): Promise<Project[]> {
         if (process.env.NEXT_PUBLIC_API_URL) {
             try {
-                const query = tagFilter && tagFilter !== 'Semua' ? `?tag=${encodeURIComponent(tagFilter)}` : '';
-                const res = await apiFetch<unknown>(`/portofolio${query}`);
+                const params = new URLSearchParams();
+                if (tagFilter && tagFilter !== 'Semua') params.set('tag', tagFilter);
+                if (options?.scope) params.set('scope', options.scope);
+                if (options?.status) params.set('status', options.status);
+                const qs = params.toString();
+                const res = await apiFetch<unknown>(`/portofolio${qs ? `?${qs}` : ''}`);
                 const list = extractArray(res);
                 return list.map((p) => mapPortfolioProject(p, 'Bidang Keahlian', currentUserId));
             } catch {
             }
         }
         return [];
+    },
+
+    async moderate(
+        id: number | string,
+        status: 'approved' | 'rejected',
+        catatanAdmin?: string
+    ): Promise<Project | null> {
+        if (process.env.NEXT_PUBLIC_API_URL) {
+            const res = await apiClient.post<unknown>(`/portofolio/${id}/moderate`, {
+                status,
+                ...(catatanAdmin ? { catatan_admin: catatanAdmin } : {}),
+            });
+            const rec = extractRecord(res);
+            return rec ? mapPortfolioProject(rec) : null;
+        }
+        return null;
     },
 
     async getById(id: number | string, currentUserId?: string): Promise<Project | null> {
@@ -259,12 +328,13 @@ export const galleryService = {
         return {};
     },
 
-    async addKomentar(id: number | string, text: string): Promise<KomentarDTO> {
+    async addKomentar(id: number | string, text: string, parentId?: string | null): Promise<KomentarDTO> {
         if (process.env.NEXT_PUBLIC_API_URL) {
             const payload = {
                 teks_komentar: text,
                 komentar: text,
                 text,
+                ...(parentId ? { parent_id: parentId } : {}),
             };
             const res = await apiClient.post<unknown>(`/portofolio/${id}/komentar`, payload);
             const data = extractRecord(res) || {};
@@ -275,7 +345,9 @@ export const galleryService = {
             return {
                 id: optStr(data.id_komentar) || optStr(data.id) || Date.now(),
                 id_komentar: optStr(data.id_komentar) || optStr(data.id),
+                parent_id: optStr(data.parent_id) || parentId || null,
                 author: optStr(user.nama_lengkap) || optStr(data.author) || 'User',
+                authorUsername: optStr(user.username) || '',
                 avatar: optStr(user.foto_profil) || optStr(data.avatar) || '',
                 text: optStr(data.teks_komentar) || optStr(data.text) || text,
                 teks_komentar: optStr(data.teks_komentar) || text,
@@ -288,6 +360,7 @@ export const galleryService = {
         }
         return {
             id: Date.now(),
+            parent_id: parentId || null,
             author: 'User',
             text,
             timestamp: 'Baru saja',

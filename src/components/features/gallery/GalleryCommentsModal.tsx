@@ -1,7 +1,6 @@
 'use client';
 
 import React, { RefObject, useEffect, useRef } from 'react';
-import Image from 'next/image';
 import clsx from 'clsx';
 import {
     CheckCircle2,
@@ -9,26 +8,27 @@ import {
     ChevronUp,
     CornerDownRight,
     ExternalLink,
-    Eye,
     Figma,
     FileText,
     Github,
     Heart,
-    Layers,
     Loader2,
     Maximize2,
     MessageCircle,
     Trash2,
     X,
 } from 'lucide-react';
-import { AppUserDTO, Project, ProjectComment } from '@/types';
-import { getSafeImageUrl, shouldBypassImageOptimization } from '@/utils/imageHelper';
+import { AppUserDTO, PortfolioMediaItem, Project, ProjectComment } from '@/types';
+import { formatRelativeUploadTime } from '@/utils/dateHelpers';
+import { getSafeImageUrl } from '@/utils/imageHelper';
 import { getSafeExternalUrl } from '@/utils/urlHelper';
 import { SafeAvatar } from '@/components/ui/SafeAvatar';
+import { MediaCarousel } from './MediaCarousel';
 
 export interface ReplyTarget {
     id: string;
     author: string;
+    username?: string;
 }
 
 function formatRelativeTime(dateString?: string): string {
@@ -61,24 +61,45 @@ function formatPublishDate(dateString?: string): string {
 
 function groupComments(list: ProjectComment[]) {
     const rootComments: { parent: ProjectComment; replies: ProjectComment[] }[] = [];
+    const rootMap = new Map<string, { parent: ProjectComment; replies: ProjectComment[] }>();
+    const idToRootKey = new Map<string, string>();
     const unparentedReplies: ProjectComment[] = [];
 
     for (const c of list) {
+        const cid = String(c.id_komentar || c.id);
+        const parentId = c.parentId ? String(c.parentId) : null;
+
+        if (parentId) {
+            const rootKey = idToRootKey.get(parentId) || parentId;
+            const targetBucket = rootMap.get(rootKey);
+            if (targetBucket) {
+                targetBucket.replies.push(c);
+                idToRootKey.set(cid, rootKey);
+                continue;
+            }
+        }
+
         if (c.text.startsWith('@')) {
             const afterAt = c.text.slice(1).toLowerCase();
             const exactMultiWordParent = rootComments.find((rc) => {
                 const fullAuthor = rc.parent.author.trim().toLowerCase();
-                if (fullAuthor && (afterAt === fullAuthor || afterAt.startsWith(`${fullAuthor} `))) {
+                const parentUname = (rc.parent.authorUsername || '').trim().toLowerCase();
+                if ((fullAuthor && (afterAt === fullAuthor || afterAt.startsWith(`${fullAuthor} `))) ||
+                    (parentUname && (afterAt === parentUname || afterAt.startsWith(`${parentUname} `)))) {
                     return true;
                 }
                 return rc.replies.some((r) => {
                     const replyAuthor = r.author.trim().toLowerCase();
-                    return replyAuthor && (afterAt === replyAuthor || afterAt.startsWith(`${replyAuthor} `));
+                    const replyUname = (r.authorUsername || '').trim().toLowerCase();
+                    return (replyAuthor && (afterAt === replyAuthor || afterAt.startsWith(`${replyAuthor} `))) ||
+                        (replyUname && (afterAt === replyUname || afterAt.startsWith(`${replyUname} `)));
                 });
             });
 
             if (exactMultiWordParent) {
                 exactMultiWordParent.replies.push(c);
+                const rKey = String(exactMultiWordParent.parent.id_komentar || exactMultiWordParent.parent.id);
+                idToRootKey.set(cid, rKey);
                 continue;
             }
 
@@ -87,21 +108,34 @@ function groupComments(list: ProjectComment[]) {
                 const mentionedName = mentionMatch[1].toLowerCase().replace(/[^a-z0-9]/g, '');
                 const parent = rootComments.find((rc) => {
                     const parentName = rc.parent.author.toLowerCase().replace(/[^a-z0-9]/g, '');
-                    const hasMatchingReply = rc.replies.some((r) =>
-                        r.author.toLowerCase().replace(/[^a-z0-9]/g, '').includes(mentionedName)
+                    const parentUname = (rc.parent.authorUsername || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+                    const hasMatchingReply = rc.replies.some((r) => {
+                        const rn = r.author.toLowerCase().replace(/[^a-z0-9]/g, '');
+                        const ru = (r.authorUsername || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+                        return rn.includes(mentionedName) || (ru && ru === mentionedName);
+                    });
+                    return (
+                        (parentName && (parentName.includes(mentionedName) || mentionedName.includes(parentName))) ||
+                        (parentUname && parentUname === mentionedName) ||
+                        hasMatchingReply
                     );
-                    return parentName.includes(mentionedName) || mentionedName.includes(parentName) || hasMatchingReply;
                 });
 
                 if (parent) {
                     parent.replies.push(c);
+                    const rKey = String(parent.parent.id_komentar || parent.parent.id);
+                    idToRootKey.set(cid, rKey);
                 } else {
                     unparentedReplies.push(c);
                 }
                 continue;
             }
         }
-        rootComments.push({ parent: c, replies: [] });
+
+        const bucket = { parent: c, replies: [] as ProjectComment[] };
+        rootComments.push(bucket);
+        rootMap.set(cid, bucket);
+        idToRootKey.set(cid, cid);
     }
 
     return { rootComments, unparentedReplies };
@@ -114,6 +148,8 @@ interface GalleryCommentsModalProps {
     isAdmin: boolean;
     isIndustryMentor: boolean;
     isInternalMentor: boolean;
+    moderatingId?: string | null;
+    onModerateProject?: (project: Project, decision: 'approved' | 'rejected') => void;
     projectComments: Record<string, ProjectComment[]>;
     likedProjects: Record<string, boolean>;
     projectLikes: Record<string, number>;
@@ -146,6 +182,8 @@ export function GalleryCommentsModal({
     isAdmin,
     isIndustryMentor,
     isInternalMentor,
+    moderatingId = null,
+    onModerateProject,
     projectComments,
     likedProjects,
     projectLikes,
@@ -257,10 +295,6 @@ export function GalleryCommentsModal({
             const vh = vv ? Math.round(vv.height) : window.innerHeight;
             const offsetTop = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
 
-            if (window.scrollY !== 0) {
-                window.scrollTo(0, 0);
-            }
-
             sheetCard.style.top = `${fixedTopPx}px`;
             sheetCard.style.height = `${fixedCardHeightPx}px`;
             if (!isEntering) {
@@ -295,7 +329,7 @@ export function GalleryCommentsModal({
             vv.removeEventListener('resize', syncViewport);
             vv.removeEventListener('scroll', syncViewport);
         };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
     }, [projectId]);
 
     useEffect(() => {
@@ -320,6 +354,13 @@ export function GalleryCommentsModal({
     const activeIsLiked = likedProjects[activeIdStr] || false;
     const activeLikesCount = projectLikes[activeIdStr] ?? project.likes ?? 0;
     const activeModalImgUrl = getSafeImageUrl(project.image);
+    const modalMediaItems: PortfolioMediaItem[] =
+        project.media && project.media.length > 0
+            ? project.media
+            : activeModalImgUrl
+            ? [{ type: 'image', url: activeModalImgUrl }]
+            : [];
+    const firstModalIsImage = modalMediaItems[0]?.type === 'image';
     const activeAuthorIsCreator = isOwner(project);
     const activeAuthorProfileHref = project.studentId
         ? activeAuthorIsCreator
@@ -457,10 +498,14 @@ export function GalleryCommentsModal({
                                 type="button"
                                 onClick={() => onDeleteComment(String(c.id_komentar || c.id))}
                                 disabled={deletingCommentId === String(c.id_komentar || c.id)}
-                                className="text-neutral-400 hover:text-[#D6001C] transition-colors cursor-pointer opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                                className={clsx(
+                                    'text-neutral-400 hover:text-[#D6001C] transition-colors cursor-pointer inline-flex items-center gap-1',
+                                    isAdmin && !isOwnComment ? 'opacity-100' : 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100'
+                                )}
                                 title="Hapus komentar"
                             >
                                 <Trash2 className="w-3.5 h-3.5" />
+                                {isAdmin && !isOwnComment && <span className="text-[11px] font-medium">Hapus</span>}
                             </button>
                         )}
                     </div>
@@ -528,7 +573,7 @@ export function GalleryCommentsModal({
     };
 
     const commentPlaceholder = replyingTo
-        ? `Tulis balasan untuk @${replyingTo.author}...`
+        ? `Tulis balasan untuk @${replyingTo.username || replyingTo.author}...`
         : isIndustryMentor
         ? 'Tulis evaluasi teknis industri...'
         : isInternalMentor
@@ -648,7 +693,7 @@ export function GalleryCommentsModal({
                             <div className="flex items-center justify-between bg-neutral-100 px-3 py-1.5 rounded-lg mb-2 text-xs text-neutral-600 animate-in fade-in duration-150">
                                 <div className="flex items-center gap-1.5 truncate">
                                     <CornerDownRight className="w-3.5 h-3.5 text-neutral-400" />
-                                    <span>Membalas <strong className="text-neutral-900">@{replyingTo.author}</strong></span>
+                                    <span>Membalas <strong className="text-neutral-900">@{replyingTo.username || replyingTo.author}</strong></span>
                                 </div>
                                 <button
                                     type="button"
@@ -705,90 +750,35 @@ export function GalleryCommentsModal({
                     onClick={(e) => e.stopPropagation()}
                 >
                     <div className="w-[58%] lg:w-[62%] bg-neutral-950 relative flex items-center justify-center overflow-hidden select-none group">
-                        {activeModalImgUrl ? (
-                            <div
-                                className="relative w-full h-full flex items-center justify-center cursor-pointer"
-                                onClick={() => onDoubleTapLike(project.id)}
-                            >
-                                <Image
-                                    src={activeModalImgUrl}
-                                    alt={project.title}
-                                    fill
-                                    unoptimized={shouldBypassImageOptimization(activeModalImgUrl)}
-                                    className="object-contain"
-                                    sizes="(max-width: 1200px) 60vw, 800px"
-                                />
-
-                                <button
-                                    type="button"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        onOpenLightbox({ url: activeModalImgUrl, title: project.title });
-                                    }}
-                                    className="absolute top-4 left-4 p-2 rounded-full bg-black/60 hover:bg-black/80 text-white backdrop-blur-xs border border-white/10 transition-transform active:scale-90 cursor-pointer z-20"
-                                    title="Perbesar gambar"
-                                >
-                                    <Maximize2 className="w-4 h-4" />
-                                </button>
-
-                                {heartPopId === activeIdStr && (
+                        <MediaCarousel
+                            items={modalMediaItems}
+                            title={project.title}
+                            aspectClass="w-full h-full"
+                            objectFit="contain"
+                            onDoubleTapLike={() => onDoubleTapLike(project.id)}
+                            overlayTopRight={
+                                firstModalIsImage && activeModalImgUrl ? (
+                                    <button
+                                        type="button"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            onOpenLightbox({ url: activeModalImgUrl, title: project.title });
+                                        }}
+                                        className="absolute top-3 right-3 z-20 p-2 rounded-full bg-black/60 hover:bg-black/80 text-white backdrop-blur-xs border border-white/10 transition-transform active:scale-90 cursor-pointer"
+                                        title="Perbesar gambar"
+                                    >
+                                        <Maximize2 className="w-4 h-4" />
+                                    </button>
+                                ) : null
+                            }
+                            overlayCenter={
+                                heartPopId === activeIdStr ? (
                                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-30 animate-in zoom-in-50 fade-in duration-200">
-                                        <div className="w-20 h-20 rounded-full bg-white/20 backdrop-blur-xs flex items-center justify-center shadow-xl">
-                                            <Heart className="w-12 h-12 text-white fill-white drop-shadow-md" />
-                                        </div>
+                                        <Heart className="w-16 h-16 text-[#D6001C] fill-[#D6001C] drop-shadow-md" />
                                     </div>
-                                )}
-                            </div>
-                        ) : (
-                            <div className="w-full h-full flex flex-col items-center justify-center text-neutral-500 gap-2 p-6 text-center">
-                                <Layers className="w-12 h-12 text-neutral-600" />
-                                <span className="text-xs font-mono text-neutral-400">Dokumentasi Karya Siswa</span>
-                            </div>
-                        )}
-
-                        <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent p-4 flex items-center justify-between gap-3 z-20">
-                            <div className="flex flex-wrap items-center gap-2">
-                                {getSafeExternalUrl(activePrimaryLink) && (
-                                    <a
-                                        href={getSafeExternalUrl(activePrimaryLink)!}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1.5 h-7 px-3 bg-[#D6001C] hover:bg-[#A30015] active:scale-95 text-white text-xs font-semibold rounded-full shadow-2xs transition-all"
-                                    >
-                                        {activeIsDriveOrDoc ? <FileText className="w-3.5 h-3.5" /> : <ExternalLink className="w-3.5 h-3.5" />}
-                                        <span>{activeIsDriveOrDoc ? 'Dokumen' : 'Live Demo'}</span>
-                                    </a>
-                                )}
-                                {getSafeExternalUrl(activeGithubLink) && (
-                                    <a
-                                        href={getSafeExternalUrl(activeGithubLink)!}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1.5 h-7 px-3 bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold rounded-full border border-neutral-700 transition-all"
-                                    >
-                                        <Github className="w-3.5 h-3.5" />
-                                        <span>GitHub</span>
-                                    </a>
-                                )}
-                                {getSafeExternalUrl(activeFigmaLink) && (
-                                    <a
-                                        href={getSafeExternalUrl(activeFigmaLink)!}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1.5 h-7 px-3 bg-white/90 hover:bg-white text-neutral-800 text-xs font-semibold rounded-full transition-all"
-                                    >
-                                        <Figma className="w-3.5 h-3.5" />
-                                        <span>Figma</span>
-                                    </a>
-                                )}
-                            </div>
-
-                            {project.subject && (
-                                <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-white/20 backdrop-blur-xs text-white border border-white/20">
-                                    {project.subject}
-                                </span>
-                            )}
-                        </div>
+                                ) : null
+                            }
+                        />
                     </div>
 
                     <div className="w-[42%] lg:w-[38%] bg-white flex flex-col h-full border-l border-neutral-200/90">
@@ -856,7 +846,67 @@ export function GalleryCommentsModal({
                             ref={desktopScrollRef}
                             className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-4"
                         >
+                            {isAdmin && project.status && (
+                                <div className="p-3 rounded-xl border border-neutral-200 bg-white space-y-2">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-900">
+                                            <span
+                                                className={clsx(
+                                                    'w-2 h-2 rounded-full shrink-0',
+                                                    project.status === 'approved'
+                                                        ? 'bg-emerald-600'
+                                                        : project.status === 'pending'
+                                                        ? 'bg-amber-500'
+                                                        : 'bg-[#D6001C]'
+                                                )}
+                                            />
+                                            <span>
+                                                {project.status === 'approved'
+                                                    ? 'Disetujui & Tayang'
+                                                    : project.status === 'pending'
+                                                    ? 'Menunggu Persetujuan Admin'
+                                                    : 'Ditolak Admin'}
+                                            </span>
+                                        </span>
+                                        {onModerateProject && (
+                                            <div className="flex items-center gap-1.5">
+                                                {project.status !== 'approved' && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={moderatingId === activeIdStr}
+                                                        onClick={() => onModerateProject(project, 'approved')}
+                                                        className="h-7 px-2.5 rounded-lg bg-neutral-900 hover:bg-black text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                                                    >
+                                                        Setujui
+                                                    </button>
+                                                )}
+                                                {project.status !== 'rejected' && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={moderatingId === activeIdStr}
+                                                        onClick={() => onModerateProject(project, 'rejected')}
+                                                        className="h-7 px-2.5 rounded-lg border border-neutral-300 bg-white hover:border-[#D6001C] text-[#D6001C] text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                                                    >
+                                                        Tolak
+                                                    </button>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                    {project.catatanAdmin && (
+                                        <p className="text-[11px] text-neutral-600 leading-snug">
+                                            Catatan: {project.catatanAdmin}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+
                             <div className="space-y-1.5 pb-3 border-b border-neutral-100">
+                                {project.subject && (
+                                    <span className="inline-block px-2 py-0.5 rounded-md bg-neutral-100 border border-neutral-200 text-[11px] font-semibold text-neutral-700">
+                                        {project.subject}
+                                    </span>
+                                )}
                                 <h3 className="font-bold text-neutral-900 text-base leading-snug">
                                     {project.title}
                                 </h3>
@@ -872,6 +922,43 @@ export function GalleryCommentsModal({
                                                 #{tag}
                                             </span>
                                         ))}
+                                    </div>
+                                )}
+                                {(getSafeExternalUrl(activePrimaryLink) || getSafeExternalUrl(activeGithubLink) || getSafeExternalUrl(activeFigmaLink)) && (
+                                    <div className="flex flex-wrap items-center gap-1.5 pt-2">
+                                        {getSafeExternalUrl(activePrimaryLink) && (
+                                            <a
+                                                href={getSafeExternalUrl(activePrimaryLink)!}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex items-center gap-1.5 h-7 px-3 bg-[#D6001C] hover:bg-[#A30015] active:scale-95 text-white text-xs font-semibold rounded-full shadow-2xs transition-all"
+                                            >
+                                                {activeIsDriveOrDoc ? <FileText className="w-3.5 h-3.5" /> : <ExternalLink className="w-3.5 h-3.5" />}
+                                                <span>{activeIsDriveOrDoc ? 'Dokumen' : 'Live Demo'}</span>
+                                            </a>
+                                        )}
+                                        {getSafeExternalUrl(activeGithubLink) && (
+                                            <a
+                                                href={getSafeExternalUrl(activeGithubLink)!}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex items-center gap-1.5 h-7 px-3 bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold rounded-full transition-all"
+                                            >
+                                                <Github className="w-3.5 h-3.5" />
+                                                <span>GitHub</span>
+                                            </a>
+                                        )}
+                                        {getSafeExternalUrl(activeFigmaLink) && (
+                                            <a
+                                                href={getSafeExternalUrl(activeFigmaLink)!}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex items-center gap-1.5 h-7 px-3 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-xs font-semibold rounded-full transition-all"
+                                            >
+                                                <Figma className="w-3.5 h-3.5" />
+                                                <span>Figma</span>
+                                            </a>
+                                        )}
                                     </div>
                                 )}
                             </div>
@@ -911,11 +998,6 @@ export function GalleryCommentsModal({
                                         )}
                                     </button>
                                 </div>
-
-                                <div className="inline-flex items-center gap-1 text-xs font-mono text-neutral-400">
-                                    <Eye className="w-3.5 h-3.5" />
-                                    <span>{project.views || 0} tayangan</span>
-                                </div>
                             </div>
 
                             <div className="space-y-0.5">
@@ -923,8 +1005,8 @@ export function GalleryCommentsModal({
                                     {activeLikesCount > 0 ? `${activeLikesCount} suka` : 'Belum ada suka'}
                                 </p>
                                 {project.createdAt && (
-                                    <p className="text-[11px] text-neutral-400 font-mono">
-                                        {formatPublishDate(project.createdAt)}
+                                    <p className="text-[11px] text-neutral-400">
+                                        {formatRelativeUploadTime(project.createdAt) || formatPublishDate(project.createdAt)}
                                     </p>
                                 )}
                             </div>

@@ -9,9 +9,9 @@ const SHORT_MONTHS_ID = [
 ];
 
 export interface DynamicMonthOption {
-    code: string; // YYYY-MM
-    label: string; // "November 2026"
-    name: string; // "November"
+    code: string;
+    label: string;
+    name: string;
     year: number;
     isCurrent?: boolean;
 }
@@ -22,7 +22,7 @@ export interface DynamicSessionSlot {
     title: string;
     weekLabel: string;
     shortDate: string;
-    fullDate: string; // YYYY-MM-DD (hari Kamis tiap pekan sebagai slot default mingguan)
+    fullDate: string;
 }
 
 export interface DynamicAcademicMonth extends DynamicMonthOption {
@@ -30,15 +30,75 @@ export interface DynamicAcademicMonth extends DynamicMonthOption {
 }
 
 export function getAcademicYearLabel(date: Date = new Date()): string {
-    const month = date.getMonth() + 1; // 1-12
+    const month = date.getMonth() + 1;
     const year = date.getFullYear();
     return month >= 7 ? `${year}/${year + 1}` : `${year - 1}/${year}`;
 }
 
 export function getCurrentSemesterLabel(date: Date = new Date()): string {
-    const month = date.getMonth() + 1; // 1-12
+    const month = date.getMonth() + 1;
     const academicYear = getAcademicYearLabel(date);
     return month >= 7 ? `Semester Ganjil ${academicYear}` : `Semester Genap ${academicYear}`;
+}
+
+export function formatIndoNotificationDate(rawDate?: string | null): {
+    dateGroup: string;
+    timeLabel: string;
+    timestampMs: number;
+} {
+    const now = new Date();
+    const todayIso = now.toLocaleDateString('sv-SE');
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    const yesterdayIso = yesterday.toLocaleDateString('sv-SE');
+
+    if (!rawDate) {
+        const fallbackStr = now.toLocaleDateString('id-ID', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+        });
+        return { dateGroup: 'Hari Ini', timeLabel: fallbackStr, timestampMs: now.getTime() };
+    }
+
+    const strVal = String(rawDate).trim();
+    const dateOnlyMatch = strVal.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    let dt: Date;
+    let hasClockTime = false;
+
+    if (dateOnlyMatch) {
+        dt = new Date(Number(dateOnlyMatch[1]), Number(dateOnlyMatch[2]) - 1, Number(dateOnlyMatch[3]), 12, 0, 0);
+    } else {
+        dt = new Date(strVal);
+        hasClockTime = /T\d{2}:\d{2}|\s\d{2}:\d{2}/.test(strVal);
+    }
+
+    if (Number.isNaN(dt.getTime())) {
+        return { dateGroup: 'Terbaru', timeLabel: strVal, timestampMs: 0 };
+    }
+
+    const isoDate = dt.toLocaleDateString('sv-SE');
+    const dateLabel = dt.toLocaleDateString('id-ID', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+    });
+
+    let timeLabel = dateLabel;
+    if (hasClockTime) {
+        const hh = String(dt.getHours()).padStart(2, '0');
+        const mm = String(dt.getMinutes()).padStart(2, '0');
+        timeLabel = `${dateLabel} · ${hh}:${mm}`;
+    }
+
+    let dateGroup = 'Sebelumnya';
+    if (isoDate === todayIso) dateGroup = 'Hari Ini';
+    else if (isoDate === yesterdayIso) dateGroup = 'Kemarin';
+    else if (isoDate > todayIso) dateGroup = 'Mendatang';
+
+    return { dateGroup, timeLabel, timestampMs: dt.getTime() };
 }
 
 function parseYearMonthFromRawDate(rawDate?: string): { year: number; month: number } | null {
@@ -192,8 +252,8 @@ export interface KaldikSemesterRange {
     academicYear: string;
     semester: 'ganjil' | 'genap';
     label: string;
-    startDate: string; // YYYY-MM-DD
-    endDate: string; // YYYY-MM-DD
+    startDate: string;
+    endDate: string;
 }
 
 export const KALDIK_SMK_JATIM_SEMESTERS: readonly KaldikSemesterRange[] = [
@@ -291,4 +351,26 @@ export function matchesYearMonth(rawDate: string | undefined, yearMonth: string)
     const ym = parseYearMonthFromRawDate(rawDate);
     if (!ym) return false;
     return `${ym.year}-${String(ym.month).padStart(2, '0')}` === yearMonth;
+}
+
+export function formatRelativeUploadTime(
+    dateString?: string,
+    referenceDate: Date = new Date()
+): string {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    if (Number.isNaN(date.getTime())) return '';
+
+    const diffSec = Math.max(0, Math.floor((referenceDate.getTime() - date.getTime()) / 1000));
+    if (diffSec < 60) return 'Baru saja';
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)} menit lalu`;
+    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} jam lalu`;
+    if (diffSec < 604800) return `${Math.floor(diffSec / 86400)} hari lalu`;
+
+    const sameYear = date.getFullYear() === referenceDate.getFullYear();
+    const day = date.getDate();
+    if (sameYear) {
+        return `${day} ${MONTH_NAMES_ID[date.getMonth()] || ''}`.trim();
+    }
+    return `${day} ${SHORT_MONTHS_ID[date.getMonth()] || ''} ${date.getFullYear()}`.trim();
 }

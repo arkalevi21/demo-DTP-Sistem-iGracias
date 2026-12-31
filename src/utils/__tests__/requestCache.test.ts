@@ -110,4 +110,37 @@ describe('RequestCache', () => {
         assert.equal(usersRes, 'users-1');
         assert.equal(usersCalls, 0);
     });
+
+    it('prevents stale in-flight response from poisoning cache after prefix invalidation', async () => {
+        const cache = new RequestCache({ defaultTtlMs: 10_000 });
+        let calls = 0;
+
+        let resolveSlow!: (v: string) => void;
+        const slowPromise = cache.run({
+            key: 'tok:/users?role=siswa',
+            loader: () =>
+                new Promise<string>((res) => {
+                    calls += 1;
+                    resolveSlow = res;
+                }),
+        });
+
+        cache.invalidate(['/users']);
+        resolveSlow('stale-users');
+        const slowResult = await slowPromise;
+
+        assert.equal(slowResult, 'stale-users');
+        assert.equal(cache.size(), 0);
+
+        const fresh = await cache.run({
+            key: 'tok:/users?role=siswa',
+            loader: async () => {
+                calls += 1;
+                return 'fresh-users';
+            },
+        });
+
+        assert.equal(fresh, 'fresh-users');
+        assert.equal(calls, 2);
+    });
 });

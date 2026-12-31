@@ -1,9 +1,66 @@
+import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 
-interface TokenPayload {
+export interface TokenPayload {
     sub?: string;
+    name?: string;
     role?: string;
+    desc?: string;
+    iat?: number;
     exp?: number;
+}
+
+function getDemoJwtSecret(): string {
+    return process.env.DEMO_JWT_SECRET || 'dtp-local-demo-hmac-secret-dev-only';
+}
+
+export function signDemoJwt(payload: TokenPayload): string {
+    const headerB64 = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+    const payloadB64 = Buffer.from(JSON.stringify(payload)).toString('base64url');
+    const signingInput = `${headerB64}.${payloadB64}`;
+    const signatureB64 = crypto
+        .createHmac('sha256', getDemoJwtSecret())
+        .update(signingInput)
+        .digest('base64url');
+    return `${signingInput}.${signatureB64}`;
+}
+
+export function verifyDemoJwt(token: string): { valid: true; payload: TokenPayload } | { valid: false; reason: 'invalid' | 'expired' } {
+    const parts = token.split('.');
+    if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) {
+        return { valid: false, reason: 'invalid' };
+    }
+
+    const signingInput = `${parts[0]}.${parts[1]}`;
+    const expectedSig = crypto
+        .createHmac('sha256', getDemoJwtSecret())
+        .update(signingInput)
+        .digest();
+
+    let providedSig: Buffer;
+    try {
+        providedSig = Buffer.from(parts[2], 'base64url');
+    } catch {
+        return { valid: false, reason: 'invalid' };
+    }
+
+    if (providedSig.length !== expectedSig.length || !crypto.timingSafeEqual(providedSig, expectedSig)) {
+        return { valid: false, reason: 'invalid' };
+    }
+
+    try {
+        const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf-8')) as TokenPayload;
+        if (!payload || typeof payload !== 'object' || typeof payload.exp !== 'number') {
+            return { valid: false, reason: 'invalid' };
+        }
+        const nowSec = Math.floor(Date.now() / 1000);
+        if (payload.exp < nowSec) {
+            return { valid: false, reason: 'expired' };
+        }
+        return { valid: true, payload };
+    } catch {
+        return { valid: false, reason: 'invalid' };
+    }
 }
 
 function extractTokenFromRequest(request: Request): string | null {
@@ -16,16 +73,6 @@ function extractTokenFromRequest(request: Request): string | null {
     const cookieHeader = request.headers.get('cookie') || '';
     const match = /(?:^|;\s*)dtp_auth_token=([^;]+)/.exec(cookieHeader);
     return match ? decodeURIComponent(match[1]) : null;
-}
-
-function parseTokenPayload(token: string): TokenPayload | null {
-    const parts = token.split('.');
-    if (parts.length < 2 || !parts[1]) return null;
-    try {
-        return JSON.parse(Buffer.from(parts[1], 'base64').toString('utf-8')) as TokenPayload;
-    } catch {
-        return null;
-    }
 }
 
 export function guardLocalApiRoute(
@@ -58,31 +105,22 @@ export function guardLocalApiRoute(
         );
     }
 
-    const payload = parseTokenPayload(token);
-    if (!payload) {
+    const verified = verifyDemoJwt(token);
+    if (!verified.valid) {
         return NextResponse.json(
             {
                 success: false,
                 code: 'AF1.4',
-                message: 'Token sesi tidak valid.',
+                message:
+                    verified.reason === 'expired'
+                        ? 'Sesi Anda telah habis, silakan login kembali.'
+                        : 'Token sesi tidak valid.',
             },
             { status: 401 }
         );
     }
 
-    const nowSec = Math.floor(Date.now() / 1000);
-    if (payload.exp && payload.exp < nowSec) {
-        return NextResponse.json(
-            {
-                success: false,
-                code: 'AF1.4',
-                message: 'Sesi Anda telah habis, silakan login kembali.',
-            },
-            { status: 401 }
-        );
-    }
-
-    if (options.requireAdmin && String(payload.role || '').toLowerCase() !== 'admin') {
+    if (options.requireAdmin && String(verified.payload.role || '').toLowerCase() !== 'admin') {
         return NextResponse.json(
             {
                 success: false,

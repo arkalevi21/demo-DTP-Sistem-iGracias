@@ -930,7 +930,7 @@ export default function AttendancePage() {
     }
 
     return (
-        <div className="w-full space-y-3 sm:space-y-4 pb-12">
+        <div className="w-full max-w-[1680px] mx-auto space-y-3 md:space-y-4 pb-12">
             <Toast
                 message={toast?.message ?? null}
                 variant={toast?.type}
@@ -954,14 +954,14 @@ export default function AttendancePage() {
                 </FormNotice>
             )}
 
-            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 xl:gap-4 pt-0 sm:pt-1">
-                <div className="hidden md:block shrink-0">
-                    <h1 className="text-xl sm:text-2xl xl:text-[26px] font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 xl:gap-4 pt-0 sm:pt-0.5">
+                <div className="hidden md:block lg:hidden shrink-0">
+                    <h1 className="text-xl sm:text-2xl font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
                         Rekap Presensi DTP
                     </h1>
                 </div>
 
-                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center xl:flex-nowrap xl:justify-end gap-2 w-full xl:w-auto">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center lg:justify-between gap-2 w-full">
                     <div className="flex items-center justify-between gap-2 w-full sm:w-auto shrink-0">
                         <div className="inline-flex items-center p-0.5 bg-neutral-100 border border-neutral-200 rounded-lg">
                             <button
@@ -1138,12 +1138,13 @@ export default function AttendancePage() {
                 </div>
             </div>
 
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-y border-neutral-200/80 bg-white flex items-center gap-1 overflow-x-auto no-scrollbar mt-1.5 sm:mt-2 mb-0">
+            <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white border-y md:border border-neutral-200/90 md:rounded-2xl md:shadow-2xs overflow-hidden mt-1.5 sm:mt-2 md:mt-0">
+                <div className="px-0 border-b border-neutral-200/80 bg-white flex items-center overflow-x-auto no-scrollbar">
                 <button
                     type="button"
                     onClick={() => setViewSection('siswa')}
                     className={clsx(
-                        'flex-1 sm:flex-initial min-h-[42px] px-3 sm:px-4 py-2.5 text-xs font-semibold relative transition-colors cursor-pointer whitespace-nowrap',
+                        'flex-1 sm:flex-initial min-h-[42px] px-4 sm:px-5 py-2.5 text-xs font-semibold relative transition-colors cursor-pointer whitespace-nowrap',
                         viewSection === 'siswa'
                             ? 'text-neutral-900 font-bold after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#D6001C]'
                             : 'text-neutral-500 hover:text-neutral-900'
@@ -1155,7 +1156,7 @@ export default function AttendancePage() {
                     type="button"
                     onClick={() => setViewSection('pengajar')}
                     className={clsx(
-                        'flex-1 sm:flex-initial min-h-[42px] px-3 sm:px-4 py-2.5 text-xs font-semibold relative transition-colors cursor-pointer whitespace-nowrap',
+                        'flex-1 sm:flex-initial min-h-[42px] px-4 sm:px-5 py-2.5 text-xs font-semibold relative transition-colors cursor-pointer whitespace-nowrap',
                         viewSection === 'pengajar'
                             ? 'text-neutral-900 font-bold after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#D6001C]'
                             : 'text-neutral-500 hover:text-neutral-900'
@@ -1172,7 +1173,7 @@ export default function AttendancePage() {
                 />
             ) : (
                 <>
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-white py-2 sm:py-3.5 !mt-0 mb-0 select-none">
+            <div className="px-3.5 sm:px-5 border-b border-neutral-200/80 bg-white py-2 sm:py-3.5 select-none">
                 <div className="grid grid-cols-4 divide-x divide-neutral-200 text-left">
                     <div className="px-1.5 sm:px-4 first:pl-0 min-w-0">
                         <span className="text-[10px] sm:text-[11px] font-bold text-neutral-700 uppercase tracking-wider block truncate">
@@ -1238,7 +1239,7 @@ export default function AttendancePage() {
                 </div>
             </div>
 
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-b border-neutral-200/80 bg-white py-2 sm:py-2.5 flex items-center justify-between gap-2 sm:gap-2.5 !mt-0">
+            <div className="px-3.5 sm:px-5 border-b border-neutral-200/80 bg-white py-2 sm:py-2.5 flex items-center justify-between gap-2 sm:gap-2.5">
                 <div className="relative flex-1 min-w-0 flex items-center">
                     <Search className="h-3.5 w-3.5 text-neutral-400 shrink-0 pointer-events-none" />
                     <input
@@ -1404,27 +1405,64 @@ export default function AttendancePage() {
                 </div>
             </div>
 
-            {pendingCorrectionItems.length > 0 && (
-                <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 border-b border-neutral-200/80 bg-neutral-50/60 !mt-0">
-                    <div className="px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2 flex flex-wrap items-center justify-between gap-2 text-xs border-b border-neutral-200/70">
-                        <div className="flex items-center gap-2 text-neutral-900">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#D6001C] shrink-0" />
-                            <span className="font-bold">
-                                Koreksi Kehadiran ({pendingCorrectionItems.length})
-                            </span>
-                        </div>
-                        <button
-                            type="button"
-                            onClick={() =>
-                                setStatusFilter((prev) => (prev === 'koreksi' ? 'all' : 'koreksi'))
-                            }
-                            className="text-[11px] font-semibold text-neutral-700 hover:text-neutral-950 hover:underline cursor-pointer"
-                        >
-                            {statusFilter === 'koreksi' ? 'Tampilkan Semua Siswa' : 'Saring di Tabel'}
-                        </button>
+            {(pendingCorrectionItems.length > 0 || criticalAttendanceCount > 0) && (
+                <div className="px-3.5 sm:px-5 py-2.5 border-b border-neutral-200/80 bg-neutral-50/70 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs text-neutral-900">
+                        <span className="w-2 h-2 rounded-full bg-[#D6001C] shrink-0" />
+                        <span className="font-bold">Perlu Tindakan</span>
                     </div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                        {pendingCorrectionItems.length > 0 && (
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setStatusFilter((prev) => (prev === 'koreksi' ? 'all' : 'koreksi'))
+                                }
+                                className={clsx(
+                                    'h-8 px-2.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer inline-flex items-center gap-1.5',
+                                    statusFilter === 'koreksi'
+                                        ? 'bg-neutral-900 text-white border-neutral-900'
+                                        : 'bg-white text-neutral-800 border-neutral-200 hover:bg-neutral-100'
+                                )}
+                            >
+                                <span>Ajuan Koreksi</span>
+                                <span className={clsx(
+                                    'font-mono text-[11px] font-bold px-1.5 rounded',
+                                    statusFilter === 'koreksi' ? 'bg-white/20 text-white' : 'bg-[#D6001C] text-white'
+                                )}>
+                                    {pendingCorrectionItems.length}
+                                </span>
+                            </button>
+                        )}
+                        {criticalAttendanceCount > 0 && (
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setStatusFilter((prev) => (prev === 'low' ? 'all' : 'low'))
+                                }
+                                className={clsx(
+                                    'h-8 px-2.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer inline-flex items-center gap-1.5',
+                                    statusFilter === 'low'
+                                        ? 'bg-[#D6001C] text-white border-[#D6001C]'
+                                        : 'bg-white text-neutral-800 border-neutral-200 hover:bg-neutral-100'
+                                )}
+                            >
+                                <span>Kehadiran &lt;75%</span>
+                                <span className={clsx(
+                                    'font-mono text-[11px] font-bold px-1.5 rounded',
+                                    statusFilter === 'low' ? 'bg-white/20 text-white' : 'bg-neutral-100 text-[#D6001C]'
+                                )}>
+                                    {criticalAttendanceCount}
+                                </span>
+                            </button>
+                        )}
+                    </div>
+                </div>
+            )}
 
-                    <div className="divide-y divide-neutral-200/70 max-h-64 overflow-y-auto bg-white">
+            {pendingCorrectionItems.length > 0 && (
+                <div className="border-b border-neutral-200/80 bg-white">
+                    <div className="divide-y divide-neutral-200/70 max-h-72 overflow-y-auto bg-white">
                         {pendingCorrectionItems.map(({ student, session }, idx) => {
                             const pId = session.id_presensi || '';
                             const currentStatusCfg = getStatusConfig(session.status);
@@ -1433,7 +1471,7 @@ export default function AttendancePage() {
                             return (
                                 <div
                                     key={pId || `${student.id}-${session.sesi_id}-${idx}`}
-                                    className="px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 text-xs"
+                                    className="px-3.5 sm:px-6 lg:px-7 2xl:px-9 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 text-xs"
                                 >
                                     <div className="min-w-0 space-y-0.5">
                                         <div className="flex items-center gap-2 flex-wrap">
@@ -1461,9 +1499,9 @@ export default function AttendancePage() {
                                         </p>
                                     </div>
 
-                                    <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0">
                                         {pId && (
-                                            <>
+                                            <div className="flex items-center gap-1.5 flex-wrap">
                                                 <div className="inline-flex items-center p-0.5 bg-neutral-100 border border-neutral-200 rounded-lg">
                                                     {(
                                                         [
@@ -1493,50 +1531,61 @@ export default function AttendancePage() {
                                                         </button>
                                                     ))}
                                                 </div>
-                                                <button
-                                                    type="button"
-                                                    disabled={isBusy}
-                                                    onClick={async () => {
-                                                        setQuickSubmittingId(pId);
-                                                        try {
-                                                            await handleRespondCorrection(pId, {
-                                                                status_koreksi: 'disetujui',
-                                                                status_kehadiran: chosenSt,
-                                                            });
-                                                        } finally {
-                                                            setQuickSubmittingId(null);
-                                                        }
-                                                    }}
-                                                    className="h-8 px-3 rounded-lg bg-neutral-900 hover:bg-black text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
-                                                >
-                                                    Setujui
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    disabled={isBusy}
-                                                    onClick={async () => {
-                                                        setQuickSubmittingId(pId);
-                                                        try {
-                                                            await handleRespondCorrection(pId, {
-                                                                status_koreksi: 'ditolak',
-                                                            });
-                                                        } finally {
-                                                            setQuickSubmittingId(null);
-                                                        }
-                                                    }}
-                                                    className="h-8 px-2.5 rounded-lg bg-white hover:bg-neutral-50 text-neutral-700 hover:text-[#D6001C] border border-neutral-200 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
-                                                >
-                                                    Tolak
-                                                </button>
-                                            </>
+                                                <div className="flex items-center gap-1.5 flex-1 sm:flex-initial">
+                                                    <button
+                                                        type="button"
+                                                        disabled={isBusy}
+                                                        onClick={async () => {
+                                                            setQuickSubmittingId(pId);
+                                                            try {
+                                                                await handleRespondCorrection(pId, {
+                                                                    status_koreksi: 'disetujui',
+                                                                    status_kehadiran: chosenSt,
+                                                                });
+                                                            } finally {
+                                                                setQuickSubmittingId(null);
+                                                            }
+                                                        }}
+                                                        className="flex-1 sm:flex-initial h-8 px-3 rounded-lg bg-neutral-900 hover:bg-black text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                                                    >
+                                                        Setujui
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        disabled={isBusy}
+                                                        onClick={async () => {
+                                                            setQuickSubmittingId(pId);
+                                                            try {
+                                                                await handleRespondCorrection(pId, {
+                                                                    status_koreksi: 'ditolak',
+                                                                });
+                                                            } finally {
+                                                                setQuickSubmittingId(null);
+                                                            }
+                                                        }}
+                                                        className="h-8 px-2.5 rounded-lg bg-white hover:bg-neutral-50 text-neutral-700 hover:text-[#D6001C] border border-neutral-200 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                                                    >
+                                                        Tolak
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setSelectedStudentDetail(student)}
+                                                        className="h-8 px-2.5 rounded-lg bg-white hover:bg-neutral-100 text-neutral-700 border border-neutral-200 text-xs font-semibold transition-colors cursor-pointer"
+                                                    >
+                                                        Detail
+                                                    </button>
+                                                </div>
+                                            </div>
                                         )}
-                                        <button
-                                            type="button"
-                                            onClick={() => setSelectedStudentDetail(student)}
-                                            className="h-8 px-2.5 rounded-lg bg-white hover:bg-neutral-100 text-neutral-700 border border-neutral-200 text-xs font-semibold transition-colors cursor-pointer"
-                                        >
-                                            Detail
-                                        </button>
+                                        {!pId && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedStudentDetail(student)}
+                                                className="h-8 px-2.5 rounded-lg bg-white hover:bg-neutral-100 text-neutral-700 border border-neutral-200 text-xs font-semibold transition-colors cursor-pointer self-start"
+                                            >
+                                                Detail
+                                            </button>
+                                        )}
                                     </div>
                                 </div>
                             );
@@ -1553,6 +1602,9 @@ export default function AttendancePage() {
                 periodMode={rekapPeriod}
                 onSelectStudent={setSelectedStudentDetail}
             />
+                </>
+            )}
+            </div>
 
             <AttendanceDetailDrawer
                 student={selectedStudentDetail}
@@ -1562,8 +1614,6 @@ export default function AttendancePage() {
                 onRespondCorrection={handleRespondCorrection}
                 onClose={() => setSelectedStudentDetail(null)}
             />
-                </>
-            )}
         </div>
     );
 }

@@ -153,13 +153,19 @@ export function LogbookActiveSession({
     submitting,
     handleSubmit,
     nextSessionInfo,
-    scheduleDay,
     upcomingMaterialForTrack,
     onOpenPreviewMaterial,
     onOpenPreviewPhoto,
     onOpenResetConfirm,
 }: LogbookActiveSessionProps) {
     const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
+    const [showOptionalNotes, setShowOptionalNotes] = useState(false);
+
+    const hasOptionalNoteContent = Boolean(
+        kendalaPraktik.trim() || solusiPraktik.trim() || refleksiPraktik.trim()
+    );
+    const shouldShowReflectionFields =
+        showOptionalNotes || statusCapaian !== 'hijau' || hasOptionalNoteContent;
 
     const handleFormPaste = (e: React.ClipboardEvent) => {
         const items = e.clipboardData?.items;
@@ -624,52 +630,81 @@ export function LogbookActiveSession({
                                         )}
                                     </div>
 
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                        <div className="space-y-1.5">
-                                            <label htmlFor="kendala" className="text-[13px] md:text-xs font-bold text-neutral-800 block">
-                                                Kendala (Opsional)
-                                            </label>
-                                            <input
-                                                id="kendala"
-                                                type="text"
-                                                maxLength={500}
-                                                value={kendalaPraktik}
-                                                onChange={(e) => setKendalaPraktik(e.target.value)}
-                                                placeholder="Hambatan saat praktik..."
-                                                className="w-full h-11 md:h-9.5 rounded-xl border border-neutral-200 px-3 text-base md:text-sm text-neutral-900 placeholder:text-neutral-400 shadow-2xs focus:border-[#D6001C] focus:outline-hidden"
-                                            />
+                                    {!shouldShowReflectionFields ? (
+                                        <div>
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowOptionalNotes(true)}
+                                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-600 hover:text-neutral-900 bg-neutral-50 hover:bg-neutral-100 border border-neutral-200/90 px-3 py-1.5 rounded-xl transition-colors cursor-pointer"
+                                            >
+                                                <span>+ Tambah kendala, solusi &amp; refleksi (opsional)</span>
+                                            </button>
                                         </div>
+                                    ) : (
+                                        <div className="space-y-3 rounded-2xl border border-neutral-200/80 bg-neutral-50/40 p-3.5">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                                                    Catatan Tambahan
+                                                </span>
+                                                {statusCapaian === 'hijau' && !hasOptionalNoteContent && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setShowOptionalNotes(false)}
+                                                        className="text-[11px] font-semibold text-neutral-500 hover:text-neutral-800 cursor-pointer"
+                                                    >
+                                                        Sembunyikan
+                                                    </button>
+                                                )}
+                                            </div>
 
-                                        <div className="space-y-1.5">
-                                            <label htmlFor="solusi" className="text-[13px] md:text-xs font-bold text-neutral-800 block">
-                                                Solusi yang Dilakukan (Opsional)
-                                            </label>
-                                            <input
-                                                id="solusi"
-                                                type="text"
-                                                maxLength={500}
-                                                value={solusiPraktik}
-                                                onChange={(e) => setSolusiPraktik(e.target.value)}
-                                                placeholder="Cara mengatasi kendala..."
-                                                className="w-full h-11 md:h-9.5 rounded-xl border border-neutral-200 px-3 text-base md:text-sm text-neutral-900 placeholder:text-neutral-400 shadow-2xs focus:border-[#D6001C] focus:outline-hidden"
-                                            />
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                <div className="space-y-1.5">
+                                                    <label htmlFor="kendala" className="text-[13px] md:text-xs font-bold text-neutral-800 block">
+                                                        Kendala {statusCapaian !== 'hijau' ? '' : '(Opsional)'}
+                                                    </label>
+                                                    <input
+                                                        id="kendala"
+                                                        type="text"
+                                                        maxLength={500}
+                                                        value={kendalaPraktik}
+                                                        onChange={(e) => setKendalaPraktik(e.target.value)}
+                                                        placeholder="Hambatan saat praktik..."
+                                                        className="w-full h-11 md:h-9.5 rounded-xl border border-neutral-200 bg-white px-3 text-base md:text-sm text-neutral-900 placeholder:text-neutral-400 shadow-2xs focus:border-[#D6001C] focus:outline-hidden"
+                                                    />
+                                                </div>
+
+                                                <div className="space-y-1.5">
+                                                    <label htmlFor="solusi" className="text-[13px] md:text-xs font-bold text-neutral-800 block">
+                                                        Solusi yang Dilakukan (Opsional)
+                                                    </label>
+                                                    <input
+                                                        id="solusi"
+                                                        type="text"
+                                                        maxLength={500}
+                                                        value={solusiPraktik}
+                                                        onChange={(e) => setSolusiPraktik(e.target.value)}
+                                                        placeholder="Cara mengatasi kendala..."
+                                                        className="w-full h-11 md:h-9.5 rounded-xl border border-neutral-200 bg-white px-3 text-base md:text-sm text-neutral-900 placeholder:text-neutral-400 shadow-2xs focus:border-[#D6001C] focus:outline-hidden"
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <div className="space-y-1.5">
+                                                <label htmlFor="refleksi" className="text-[13px] md:text-xs font-bold text-neutral-800 block">
+                                                    Refleksi Pembelajaran (Opsional)
+                                                </label>
+                                                <input
+                                                    id="refleksi"
+                                                    type="text"
+                                                    maxLength={500}
+                                                    value={refleksiPraktik}
+                                                    onChange={(e) => setRefleksiPraktik(e.target.value)}
+                                                    placeholder="Poin penting yang dipahami hari ini..."
+                                                    className="w-full h-11 md:h-9.5 rounded-xl border border-neutral-200 bg-white px-3 text-base md:text-sm text-neutral-900 placeholder:text-neutral-400 shadow-2xs focus:border-[#D6001C] focus:outline-hidden"
+                                                />
+                                            </div>
                                         </div>
-                                    </div>
-
-                                    <div className="space-y-1.5">
-                                        <label htmlFor="refleksi" className="text-[13px] md:text-xs font-bold text-neutral-800 block">
-                                            Refleksi Pembelajaran (Opsional)
-                                        </label>
-                                        <input
-                                            id="refleksi"
-                                            type="text"
-                                            maxLength={500}
-                                            value={refleksiPraktik}
-                                            onChange={(e) => setRefleksiPraktik(e.target.value)}
-                                            placeholder="Poin penting yang dipahami hari ini..."
-                                            className="w-full h-11 md:h-9.5 rounded-xl border border-neutral-200 px-3 text-base md:text-sm text-neutral-900 placeholder:text-neutral-400 shadow-2xs focus:border-[#D6001C] focus:outline-hidden"
-                                        />
-                                    </div>
+                                    )}
 
                                     <div className="space-y-2.5 md:space-y-2">
                                         <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -948,14 +983,14 @@ export function LogbookActiveSession({
                                     {sessionWindowMeta?.reasonCode === 'WINDOW_EXPIRED' && sessionWindowMeta.deadlineLabel
                                         ? `Sesi terakhir${sessionWindowMeta.teacherName ? ` (${sessionWindowMeta.teacherName})` : ''} ditutup pada ${sessionWindowMeta.deadlineLabel}. `
                                         : 'Logbook otomatis terbuka selama 24 jam sejak Guru Internal (Rabu) atau Mentor Industri (Kamis) memulai kelas. '}
-                                    Sesi berikutnya: <span className="font-semibold text-neutral-800">{nextSessionInfo.label} ({nextSessionInfo.formatted})</span> • 13:00 - 15:30 WIB
+                                    Sesi berikutnya: <span className="font-semibold text-neutral-800">{nextSessionInfo.formatted} ({nextSessionInfo.label})</span> • 13:00 - 15:30 WIB
                                 </p>
                             </div>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
                             <span className="text-xs font-mono font-semibold px-3 py-1.5 rounded-lg bg-neutral-100 md:bg-neutral-50 border-0 md:border md:border-neutral-200 text-neutral-700 whitespace-nowrap shrink-0">
-                                Jadwal: Setiap {scheduleDay}
+                                Jadwal: Rabu &amp; Kamis
                             </span>
                         </div>
                     </div>

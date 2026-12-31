@@ -89,7 +89,12 @@ export const authStorage = {
     },
     setUser(user: AppUserDTO, remember?: boolean): void {
         if (typeof window === 'undefined') return;
-        apiRequestCache.invalidate();
+        const prevUser = this.getUser();
+        const prevId = prevUser ? String(prevUser.id_user || prevUser.id || '') : '';
+        const nextId = String(user.id_user || user.id || '');
+        if (!prevUser || prevId !== nextId || prevUser.role !== user.role) {
+            apiRequestCache.invalidate();
+        }
         const usePersistent =
             remember !== undefined
                 ? remember
@@ -165,7 +170,7 @@ function resolveInvalidationPrefixes(endpoint: string): string[] | undefined {
         return ['/users', '/bidang-kompetensi', '/presensi', '/sesi-kelas/daftar-siswa'];
     }
     if (clean.startsWith('/sesi-kelas')) {
-        return ['/sesi-kelas', '/presensi', '/payroll', '/users', '/logbook/status-sesi'];
+        return ['/sesi-kelas', '/presensi', '/payroll', '/users', '/logbook/status-sesi', '/jurnal-asesmen'];
     }
     if (clean.startsWith('/presensi')) {
         return ['/presensi', '/sesi-kelas'];
@@ -205,19 +210,25 @@ export async function apiFetch<T = unknown>(
         url.toLowerCase().includes('/login');
 
     const executeFetch = async (): Promise<ApiResponse<T>> => {
-        const headers: Record<string, string> = {
-            'Accept': 'application/json',
-            ...(options.headers as Record<string, string>),
-        };
-
-        if (options.body !== undefined && !(options.body instanceof FormData) && !headers['Content-Type']) {
-            headers['Content-Type'] = 'application/json';
+        const mergedHeaders = new Headers(options.headers);
+        if (!mergedHeaders.has('Accept')) {
+            mergedHeaders.set('Accept', 'application/json');
         }
 
+        if (options.body !== undefined && !(options.body instanceof FormData) && !mergedHeaders.has('Content-Type')) {
+            mergedHeaders.set('Content-Type', 'application/json');
+        }
+
+        const isInternalApiRequest = !isFullUrl || url.startsWith(apiBase);
         const token = authStorage.getToken();
-        if (token && !headers['Authorization']) {
-            headers['Authorization'] = `Bearer ${token}`;
+        if (token && isInternalApiRequest && !mergedHeaders.has('Authorization')) {
+            mergedHeaders.set('Authorization', `Bearer ${token}`);
         }
+
+        const headers: Record<string, string> = {};
+        mergedHeaders.forEach((value, key) => {
+            headers[key] = value;
+        });
 
         const controller =
             typeof AbortController !== 'undefined' && !options.signal ? new AbortController() : null;

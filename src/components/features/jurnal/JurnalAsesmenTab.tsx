@@ -145,7 +145,11 @@ export function JurnalAsesmenTab({
                     </div>
                 )}
 
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+                <div className="space-y-1.5">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+                        Ringkasan Penilaian Sesi Ini
+                    </p>
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
                     <div className="p-3 rounded-xl border border-neutral-200 bg-neutral-50/70">
                         <span className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider block">
                             Melampaui Target
@@ -185,6 +189,7 @@ export function JurnalAsesmenTab({
                         <span className="font-mono font-black text-base sm:text-lg text-neutral-900 mt-0.5 block">
                             {mappingStats.recovery} <span className="text-xs font-normal text-neutral-500">Siswa</span>
                         </span>
+                    </div>
                     </div>
                 </div>
 
@@ -226,15 +231,15 @@ export function JurnalAsesmenTab({
             </div>
 
             <div className="hidden md:block overflow-x-auto border border-neutral-200/90 rounded-xl bg-white shadow-2xs">
-                <table className="w-full text-left border-collapse text-xs whitespace-nowrap">
+                <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                        <tr className="border-b border-neutral-200 bg-neutral-50/75 text-[11px] uppercase font-bold text-neutral-500 tracking-wider">
-                            <th className="py-2.5 px-3 min-w-[200px]">Siswa</th>
-                            <th className="py-2.5 px-2 text-center w-52">Capaian Kompetensi</th>
-                            <th className="py-2.5 px-2 text-center w-48">Status Portofolio</th>
-                            <th className="py-2.5 px-2 text-center w-32">Kategori Siswa</th>
-                            <th className="py-2.5 px-2 text-center w-24">Rekomendasi</th>
-                            <th className="py-2.5 px-3 min-w-[240px]">Komentar / Masukan Evaluasi</th>
+                        <tr className="border-b border-neutral-200 bg-neutral-50/75 text-[11px] uppercase font-bold text-neutral-500 tracking-wider whitespace-nowrap">
+                            <th className="py-2.5 px-2.5 min-w-[160px] max-w-[210px]">Siswa</th>
+                            <th className="py-2.5 px-2 text-center">Capaian Kompetensi</th>
+                            <th className="py-2.5 px-2 text-center">Status Portofolio</th>
+                            <th className="py-2.5 px-2 text-center">Kategori</th>
+                            <th className="py-2.5 px-2 text-center">Rekomendasi</th>
+                            <th className="py-2.5 px-2.5 min-w-[145px]">Komentar / Masukan</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-neutral-200/70">
@@ -263,8 +268,8 @@ export function JurnalAsesmenTab({
                                             rowError ? 'bg-neutral-50/80 ring-1 ring-inset ring-[#D6001C]/40' : 'hover:bg-neutral-50/60'
                                         )}
                                     >
-                                        <td className="py-2.5 px-3 align-middle">
-                                            <div className="flex items-center gap-2.5">
+                                        <td className="py-2.5 px-2.5 align-middle max-w-[210px]">
+                                            <div className="flex items-center gap-2">
                                                 <div className="w-7 h-7 rounded-full bg-neutral-100 border border-neutral-200 overflow-hidden shrink-0">
                                                     <Image
                                                         src={getSafeAvatarUrl(undefined, s.name || s.nama_lengkap)}
@@ -275,7 +280,7 @@ export function JurnalAsesmenTab({
                                                         className="w-full h-full object-cover"
                                                     />
                                                 </div>
-                                                <div className="min-w-0">
+                                                <div className="min-w-0 flex-1">
                                                     <div className="flex items-center gap-1.5">
                                                         <p className="font-bold text-neutral-900 truncate">
                                                             {s.name || s.nama_lengkap}
@@ -328,7 +333,7 @@ export function JurnalAsesmenTab({
                                                             clearRowError(sid);
                                                         }}
                                                         className={clsx(
-                                                            'px-2 py-1 rounded text-[11px] font-medium transition-all cursor-pointer',
+                                                            'px-1.5 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap',
                                                             currentComp === opt.key
                                                                 ? 'bg-neutral-900 text-white font-bold shadow-2xs'
                                                                 : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60'
@@ -360,7 +365,7 @@ export function JurnalAsesmenTab({
                                                             clearRowError(sid);
                                                         }}
                                                         className={clsx(
-                                                            'px-2 py-1 rounded text-[11px] font-medium transition-all cursor-pointer',
+                                                            'px-1.5 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap',
                                                             currentPorto === opt.key
                                                                 ? 'bg-neutral-900 text-white font-bold shadow-2xs'
                                                                 : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60'
@@ -372,7 +377,7 @@ export function JurnalAsesmenTab({
                                             </div>
                                         </td>
 
-                                        <td className="py-2.5 px-2 align-middle text-center font-mono">
+                                        <td className="py-2.5 px-2 align-middle text-center font-mono whitespace-nowrap">
                                             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-neutral-200 bg-neutral-50 text-[11px] font-bold text-neutral-800">
                                                 <span className={clsx('w-1.5 h-1.5 rounded-full shrink-0', mapping.dotClass)} />
                                                 <span>{mapping.label}</span>
@@ -411,7 +416,7 @@ export function JurnalAsesmenTab({
                                             </div>
                                         </td>
 
-                                        <td className="py-2.5 px-3 align-middle">
+                                        <td className="py-2.5 px-2.5 align-middle">
                                             <input
                                                 type="text"
                                                 placeholder="Masukan evaluasi..."

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Image from 'next/image';
 import clsx from 'clsx';
 import { ChevronRight, Eye, UserCheck } from 'lucide-react';
@@ -23,6 +23,8 @@ interface AttendanceRekapTableProps {
     onSelectStudent: (student: FormattedStudentAttendance) => void;
 }
 
+const REKAP_PAGE_SIZE = 25;
+
 export function AttendanceRekapTable({
     filtered,
     activeMonth,
@@ -31,6 +33,20 @@ export function AttendanceRekapTable({
     periodMode = 'monthly',
     onSelectStudent,
 }: AttendanceRekapTableProps) {
+    const [pagination, setPagination] = useState<{ count: number; firstId: string; limit: number }>({
+        count: filtered.length,
+        firstId: filtered[0]?.id || '',
+        limit: REKAP_PAGE_SIZE,
+    });
+
+    const currentFirstId = filtered[0]?.id || '';
+    const visibleLimit =
+        pagination.count === filtered.length && pagination.firstId === currentFirstId
+            ? pagination.limit
+            : REKAP_PAGE_SIZE;
+    const visibleRows = filtered.slice(0, visibleLimit);
+    const remainingCount = Math.max(0, filtered.length - visibleRows.length);
+
     if (filtered.length === 0) {
         return (
             <EmptyState
@@ -43,8 +59,8 @@ export function AttendanceRekapTable({
 
     return (
         <>
-            <div className="block lg:hidden divide-y divide-neutral-100 border-b border-neutral-200/80 bg-white -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 !mt-0">
-                {filtered.map((student) => {
+            <div className="block lg:hidden divide-y divide-neutral-100 bg-white">
+                {visibleRows.map((student) => {
                     const isLowAttendance = student.percent !== null && student.percent < 75;
                     const pendingSessions = (student.rawSessions || []).filter((r) =>
                         isPendingCorrectionSession(r.status_koreksi)
@@ -74,25 +90,19 @@ export function AttendanceRekapTable({
                                     <p className="font-bold text-neutral-900 text-[13px] sm:text-xs truncate">
                                         {student.name}
                                     </p>
-                                    {pendingCount > 0 && (
+                                    {pendingCount > 0 ? (
                                         <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-neutral-900 text-white shrink-0">
                                             Koreksi ({pendingCount})
                                         </span>
-                                    )}
-                                    {isLowAttendance && (
+                                    ) : isLowAttendance ? (
                                         <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white border border-red-300 text-[#D6001C] shrink-0">
                                             &lt;75%
                                         </span>
-                                    )}
+                                    ) : null}
                                 </div>
                                 <p className="text-xs text-neutral-500 font-mono truncate mt-0.5">
-                                    {student.class} • <span className="text-neutral-700">{student.subject}</span>
+                                    {student.class} &bull; <span className="text-neutral-700">{student.subject}</span>
                                 </p>
-                                {pendingCount > 0 && pendingSessions[0] && (
-                                    <p className="text-[11px] text-neutral-700 truncate mt-0.5">
-                                        Ajuan {pendingSessions[0].tanggal}: &ldquo;{pendingSessions[0].alasan_koreksi || 'Koreksi kehadiran'}&rdquo;
-                                    </p>
-                                )}
                             </div>
                         </div>
 
@@ -115,11 +125,11 @@ export function AttendanceRekapTable({
                 })}
             </div>
 
-            <div className="hidden lg:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
+            <div className="hidden lg:block overflow-x-auto bg-white">
                 <table className="w-full text-left border-collapse text-xs">
                     <thead>
                         <tr className="border-b border-neutral-200 text-neutral-400 text-[11px] uppercase tracking-wider font-semibold bg-neutral-50/40">
-                            <th className="py-3 pl-3.5 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 min-w-[220px]">Siswa</th>
+                            <th className="py-3 pl-3.5 sm:pl-5 pr-3 min-w-[220px]">Siswa</th>
                             <th className="py-3 px-3 min-w-[160px]">Bidang Keahlian</th>
                             {periodMode === 'semester' ? (
                                 <>
@@ -138,11 +148,11 @@ export function AttendanceRekapTable({
                             )}
                             <th className="text-center py-3 px-3 min-w-[80px]">{periodMode === 'semester' ? 'Total' : 'Hadir'}</th>
                             <th className="text-left py-3 px-3 min-w-[120px]">Disiplin</th>
-                            <th className="text-center py-3 pr-3.5 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 min-w-[50px]">Aksi</th>
+                            <th className="text-center py-3 pr-3.5 sm:pr-5 pl-3 min-w-[50px]">Aksi</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-neutral-100">
-                        {filtered.map((student) => {
+                        {visibleRows.map((student) => {
                             const currentList = student.monthlyStatuses[activeMonth.key] || [null, null, null, null];
                             const isLowAttendance = student.percent !== null && student.percent < 75;
                             const rawSessions = student.rawSessions || [];
@@ -158,7 +168,7 @@ export function AttendanceRekapTable({
                                         (pendingCount > 0 || isLowAttendance) && 'border-l-2 border-l-[#D6001C]'
                                     )}
                                 >
-                                    <td className="py-3 pl-3.5 sm:pl-6 lg:pl-7 2xl:pl-9 pr-3 align-middle">
+                                    <td className="py-3 pl-3.5 sm:pl-5 pr-3 align-middle">
                                         <div className="flex items-center gap-2.5">
                                             <Image
                                                 src={getSafeAvatarUrl(student.avatar, student.name)}
@@ -278,7 +288,7 @@ export function AttendanceRekapTable({
                                         )}
                                     </td>
 
-                                    <td className="py-3 pr-3.5 sm:pr-6 lg:pr-7 2xl:pr-9 pl-3 text-center align-middle">
+                                    <td className="py-3 pr-3.5 sm:pr-5 pl-3 text-center align-middle">
                                         {pendingCount > 0 ? (
                                             <button
                                                 type="button"
@@ -294,8 +304,9 @@ export function AttendanceRekapTable({
                                                 onClick={() => onSelectStudent(student)}
                                                 className="p-1.5 rounded hover:bg-neutral-100 text-neutral-400 hover:text-neutral-900 transition-colors cursor-pointer"
                                                 title="Lihat Rincian Presensi Siswa"
+                                                aria-label={`Lihat rincian presensi ${student.name}`}
                                             >
-                                                <Eye className="w-4 h-4" />
+                                                <Eye className="w-4 h-4" aria-hidden="true" />
                                             </button>
                                         )}
                                     </td>
@@ -305,6 +316,27 @@ export function AttendanceRekapTable({
                     </tbody>
                 </table>
             </div>
+
+            {remainingCount > 0 && (
+                <div className="flex items-center justify-between gap-3 py-3 px-3.5 sm:px-5 border-t border-neutral-100 bg-neutral-50/40 text-xs text-neutral-500">
+                    <span className="font-mono">
+                        Menampilkan {visibleRows.length} dari {filtered.length} siswa
+                    </span>
+                    <button
+                        type="button"
+                        onClick={() =>
+                            setPagination({
+                                count: filtered.length,
+                                firstId: currentFirstId,
+                                limit: visibleLimit + REKAP_PAGE_SIZE,
+                            })
+                        }
+                        className="h-8 px-3.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-semibold text-neutral-800 cursor-pointer transition-colors"
+                    >
+                        Tampilkan {Math.min(REKAP_PAGE_SIZE, remainingCount)} lagi
+                    </button>
+                </div>
+            )}
         </>
     );
 }

@@ -10,6 +10,7 @@ import {
     FileText,
     X,
     Loader2,
+    Calendar,
     Coins,
     Upload,
     RotateCcw,
@@ -476,6 +477,11 @@ export default function PayrollPage() {
 
     const totalSessions = payrollList.reduce((acc, curr) => acc + curr.sessions, 0);
 
+    const pendingSanggahanItems = useMemo(
+        () => payrollList.filter((item) => !isZeroPayrollItem(item) && item.status_sanggahan === 'diajukan'),
+        [payrollList]
+    );
+
     const handleExportCSV = () => {
         setIsExporting(true);
         const headers = ['ID Payroll', 'Nama Mentor', 'Role', 'Jumlah Sesi', 'Tarif Dasar / Sesi', 'Total Honor', 'Status Pembayaran', 'Bukti Transfer URL', 'Bank', 'No Rekening'];
@@ -506,21 +512,114 @@ export default function PayrollPage() {
                 />
             )}
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 pt-0.5 sm:pt-1">
-                <div className="hidden md:block shrink-0">
-                    <h1 className="text-xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
-                        {isAdmin ? 'Honor Mentor Industri' : 'Honorarium Saya'}
-                    </h1>
+            <div className="hidden md:flex lg:hidden items-center justify-between gap-4 pt-1">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-neutral-900 tracking-tight whitespace-nowrap">
+                    {isAdmin ? 'Honor Mentor Industri' : 'Honorarium Saya'}
+                </h1>
+            </div>
+
+            <div className="-mx-3.5 sm:-mx-6 md:mx-0 !-mt-3.5 sm:!-mt-6 md:!mt-0 px-3.5 sm:px-6 md:px-0 py-2.5 md:py-0 bg-white md:bg-transparent border-b md:border-b-0 border-neutral-200/80 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2 flex-1 sm:flex-initial min-w-0">
+                    <div className="flex items-center justify-between gap-1.5 bg-white px-2.5 h-9.5 sm:h-9 rounded-lg border border-neutral-200/90 shadow-2xs flex-1 sm:flex-initial sm:min-w-[260px] min-w-0 relative" ref={monthDropdownRef}>
+                        <button
+                            type="button"
+                            onClick={() => setSelectedMonthIndex(prev => Math.max(0, prev - 1))}
+                            disabled={selectedMonthIndex === 0}
+                            className="p-1.5 hover:bg-neutral-100 rounded text-neutral-500 hover:text-neutral-900 transition-colors disabled:opacity-30 cursor-pointer shrink-0"
+                            title="Bulan sebelumnya"
+                        >
+                            <ChevronLeft className="h-4 w-4" />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setIsMonthDropdownOpen(prev => !prev)}
+                            className="flex-1 min-w-0 text-center font-bold text-xs text-neutral-900 flex items-center justify-center gap-1.5 hover:text-black transition-colors cursor-pointer"
+                        >
+                            <Calendar className="h-3.5 w-3.5 text-neutral-600 shrink-0" aria-hidden="true" />
+                            <span className="truncate">Periode {selectedMonth}</span>
+                            <ChevronDown className={clsx('w-3.5 h-3.5 text-neutral-400 transition-transform duration-150 shrink-0', isMonthDropdownOpen && 'rotate-180')} />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setSelectedMonthIndex(prev => Math.min(AVAILABLE_MONTHS.length - 1, prev + 1))}
+                            disabled={selectedMonthIndex === AVAILABLE_MONTHS.length - 1}
+                            className="p-1.5 hover:bg-neutral-100 rounded text-neutral-500 hover:text-neutral-900 transition-colors disabled:opacity-30 cursor-pointer shrink-0"
+                            title="Bulan berikutnya"
+                        >
+                            <ChevronRight className="h-4 w-4" />
+                        </button>
+
+                        {isMonthDropdownOpen && (
+                            <div className="absolute left-0 sm:left-auto right-0 top-full mt-1.5 w-full sm:w-56 max-h-72 overflow-y-auto bg-white border border-neutral-200 rounded-lg shadow-lg py-1 z-40">
+                                <div className="px-3 py-1.5 text-[11px] font-semibold text-neutral-500 uppercase tracking-wider border-b border-neutral-100">
+                                    Pilih Periode Payroll
+                                </div>
+                                {AVAILABLE_MONTHS.map((m, idx) => {
+                                    const isSelected = selectedMonthIndex === idx;
+                                    return (
+                                        <button
+                                            key={m.code}
+                                            type="button"
+                                            onClick={() => {
+                                                setSelectedMonthIndex(idx);
+                                                setIsMonthDropdownOpen(false);
+                                            }}
+                                            className={clsx(
+                                                'w-full px-3 py-2 text-left text-xs flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer',
+                                                isSelected ? 'text-neutral-900 font-bold bg-neutral-100' : 'text-neutral-700'
+                                            )}
+                                        >
+                                            <div className="flex items-center gap-2">
+                                                <span>{m.label}</span>
+                                                {m.isCurrent && (
+                                                    <span className="text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded bg-neutral-200/70 text-neutral-700">
+                                                        Bulan Ini
+                                                    </span>
+                                                )}
+                                            </div>
+                                            {isSelected && <Check className="w-3.5 h-3.5 text-neutral-900 shrink-0" />}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+
+                    {payrollList.length > 0 && (
+                        <button
+                            type="button"
+                            onClick={handleExportCSV}
+                            disabled={isExporting}
+                            className="lg:hidden inline-flex items-center gap-1.5 h-9.5 sm:h-9 px-3 bg-white border border-neutral-200/90 hover:bg-neutral-50 hover:border-neutral-300 active:scale-[0.98] text-neutral-700 rounded-lg text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
+                            title="Unduh Rekap Payroll (.CSV)"
+                        >
+                            <Download className="h-3.5 w-3.5 text-neutral-500" />
+                            <span>CSV</span>
+                        </button>
+                    )}
                 </div>
-                <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+
+                <div className={clsx(isAdmin ? 'grid grid-cols-2 sm:flex' : 'hidden lg:flex', 'items-center gap-2 w-full sm:w-auto shrink-0')}>
                     {isAdmin && (
                         <button
                             type="button"
                             onClick={() => setShowConfig(true)}
-                            className="inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 bg-neutral-900 hover:bg-black active:scale-[0.98] text-white rounded-lg text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
+                            className="inline-flex items-center justify-center gap-1.5 h-9 px-3 bg-neutral-900 hover:bg-black active:scale-[0.98] text-white rounded-lg text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap"
                         >
                             <Calculator className="h-3.5 w-3.5 shrink-0" />
                             <span>Atur Tarif</span>
+                        </button>
+                    )}
+                    {isAdmin && (
+                        <button
+                            type="button"
+                            onClick={handleGeneratePayroll}
+                            disabled={isGenerating}
+                            className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 bg-[#D6001C] hover:bg-[#A30015] text-white rounded-lg text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-50 whitespace-nowrap active:scale-[0.98]"
+                            title={`Generate dan sinkronisasi honor sesi periode ${selectedMonth}`}
+                        >
+                            {isGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Calculator className="h-3.5 w-3.5" />}
+                            <span>Buat Rekap Sesi</span>
                         </button>
                     )}
                     {payrollList.length > 0 && (
@@ -528,97 +627,16 @@ export default function PayrollPage() {
                             type="button"
                             onClick={handleExportCSV}
                             disabled={isExporting}
-                            className="inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 bg-white border border-neutral-200/90 hover:bg-neutral-50 hover:border-neutral-300 active:scale-[0.98] text-neutral-700 rounded-lg text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
+                            className="hidden lg:inline-flex items-center gap-1.5 h-9 px-3 bg-white border border-neutral-200/90 hover:bg-neutral-50 hover:border-neutral-300 active:scale-[0.98] text-neutral-700 rounded-lg text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
                         >
                             <Download className="h-3.5 w-3.5 text-neutral-500" />
-                            <span className="hidden sm:inline">{isExporting ? 'Mengekspor...' : 'Export (.CSV)'}</span>
-                            <span className="sm:hidden">CSV</span>
+                            <span>{isExporting ? 'Mengekspor...' : 'Export (.CSV)'}</span>
                         </button>
                     )}
                 </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between sm:justify-center gap-2">
-                <div className="flex items-center justify-between gap-1.5 bg-white px-2.5 h-10 sm:h-9 rounded-lg border border-neutral-200/90 shadow-2xs flex-1 sm:flex-initial sm:min-w-[260px] min-w-0 relative" ref={monthDropdownRef}>
-                    <button
-                        type="button"
-                        onClick={() => setSelectedMonthIndex(prev => Math.max(0, prev - 1))}
-                        disabled={selectedMonthIndex === 0}
-                        className="p-1.5 hover:bg-neutral-100 rounded text-neutral-500 hover:text-neutral-900 transition-colors disabled:opacity-30 cursor-pointer shrink-0"
-                        title="Bulan sebelumnya"
-                    >
-                        <ChevronLeft className="h-4 w-4" />
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setIsMonthDropdownOpen(prev => !prev)}
-                        className="flex-1 min-w-0 text-center font-bold text-[13px] sm:text-xs text-neutral-900 flex items-center justify-center gap-1.5 hover:text-black transition-colors cursor-pointer"
-                    >
-                        <Coins className="h-3.5 w-3.5 text-neutral-700 shrink-0" />
-                        <span className="truncate">Periode {selectedMonth}</span>
-                        <ChevronDown className={clsx('w-3.5 h-3.5 text-neutral-400 transition-transform duration-150 shrink-0', isMonthDropdownOpen && 'rotate-180')} />
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setSelectedMonthIndex(prev => Math.min(AVAILABLE_MONTHS.length - 1, prev + 1))}
-                        disabled={selectedMonthIndex === AVAILABLE_MONTHS.length - 1}
-                        className="p-1.5 hover:bg-neutral-100 rounded text-neutral-500 hover:text-neutral-900 transition-colors disabled:opacity-30 cursor-pointer shrink-0"
-                        title="Bulan berikutnya"
-                    >
-                        <ChevronRight className="h-4 w-4" />
-                    </button>
-
-                    {isMonthDropdownOpen && (
-                        <div className="absolute left-0 sm:left-auto right-0 top-full mt-1.5 w-full sm:w-56 max-h-72 overflow-y-auto bg-white border border-neutral-200 rounded-lg shadow-lg py-1 z-40">
-                            <div className="px-3 py-1.5 text-[11px] font-semibold text-neutral-500 uppercase tracking-wider border-b border-neutral-100">
-                                Pilih Periode Payroll
-                            </div>
-                            {AVAILABLE_MONTHS.map((m, idx) => {
-                                const isSelected = selectedMonthIndex === idx;
-                                return (
-                                    <button
-                                        key={m.code}
-                                        type="button"
-                                        onClick={() => {
-                                            setSelectedMonthIndex(idx);
-                                            setIsMonthDropdownOpen(false);
-                                        }}
-                                        className={clsx(
-                                            'w-full px-3 py-2 text-left text-xs flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer',
-                                            isSelected ? 'text-neutral-900 font-bold bg-neutral-100' : 'text-neutral-700'
-                                        )}
-                                    >
-                                        <div className="flex items-center gap-2">
-                                            <span>{m.label}</span>
-                                            {m.isCurrent && (
-                                                <span className="text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded bg-neutral-200/70 text-neutral-700">
-                                                    Bulan Ini
-                                                </span>
-                                            )}
-                                        </div>
-                                        {isSelected && <Check className="w-3.5 h-3.5 text-neutral-900 shrink-0" />}
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    )}
-                </div>
-
-                {isAdmin && (
-                    <button
-                        type="button"
-                        onClick={handleGeneratePayroll}
-                        disabled={isGenerating}
-                        className="inline-flex items-center gap-1.5 h-10 sm:h-9 px-3.5 bg-[#D6001C] hover:bg-[#A30015] text-white rounded-lg text-[13px] sm:text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap active:scale-[0.98]"
-                        title={`Generate dan sinkronisasi honor sesi periode ${selectedMonth}`}
-                    >
-                        {isGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Calculator className="h-3.5 w-3.5" />}
-                        <span>Buat Rekap Sesi</span>
-                    </button>
-                )}
-            </div>
-
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-3.5 sm:px-6 lg:px-7 2xl:px-9 border-t border-b border-neutral-200/80 bg-white py-3 mt-1.5 sm:mt-2 !mb-0 select-none">
+            <div className="-mx-3.5 sm:-mx-6 md:mx-0 !mt-0 md:!mt-4 px-3.5 sm:px-6 border-t-0 border-b md:border border-neutral-200/90 bg-white py-3 md:py-4 md:rounded-2xl md:shadow-2xs select-none">
                 <div className="grid grid-cols-3 divide-x divide-neutral-200 text-left">
                     <div className="px-2 sm:px-4 first:pl-0 min-w-0">
                         <span className="text-[11px] font-bold text-neutral-700 uppercase tracking-wider block truncate">
@@ -645,7 +663,17 @@ export default function PayrollPage() {
 
                     <div className="px-2 sm:px-4 last:pr-0 min-w-0">
                         <span className="text-[11px] font-bold text-neutral-700 uppercase tracking-wider block truncate">
-                            {isAdmin ? 'Pengajar Aktif' : 'Total Sesi Mengajar'}
+                            {isAdmin ? (
+                                <>
+                                    <span className="sm:hidden">Pengajar</span>
+                                    <span className="hidden sm:inline">Pengajar Aktif</span>
+                                </>
+                            ) : (
+                                <>
+                                    <span className="sm:hidden">Total Sesi</span>
+                                    <span className="hidden sm:inline">Total Sesi Mengajar</span>
+                                </>
+                            )}
                         </span>
                         <div className="flex items-baseline gap-1 sm:gap-2 mt-0.5">
                             <span className="text-base sm:text-xl md:text-2xl font-black font-mono text-neutral-900 tracking-tight">
@@ -661,7 +689,36 @@ export default function PayrollPage() {
                 </div>
             </div>
 
-            <div className="-mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 px-0 border-b border-neutral-200/80 bg-white overflow-x-auto no-scrollbar flex items-center !mt-0">
+            {isAdmin && pendingSanggahanItems.length > 0 && (
+                <div className="-mx-3.5 sm:-mx-6 md:mx-0 !mt-0 md:!mt-4 px-3.5 sm:px-5 py-3 bg-white border-t-0 border-b md:border border-neutral-200/90 md:rounded-2xl md:shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="w-2 h-2 rounded-full bg-[#D6001C] shrink-0" />
+                        <div className="min-w-0">
+                            <p className="text-xs font-bold text-neutral-900 truncate">
+                                Perlu Tindakan: {pendingSanggahanItems.length} Sanggahan Honor Menunggu Tinjauan
+                            </p>
+                            <p className="text-[11px] text-neutral-500 truncate">
+                                Ketuk nama pengajar untuk memeriksa catatan dan bukti sesi.
+                            </p>
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                        {pendingSanggahanItems.slice(0, 3).map((item) => (
+                            <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => handleOpenAdminSanggahan(item)}
+                                className="h-8 px-3 rounded-lg bg-[#D6001C] hover:bg-[#A30015] text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                            >
+                                <span className="truncate max-w-[140px]">{item.mentor}</span>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            <div className="-mx-3.5 sm:-mx-6 md:mx-0 !mt-0 md:!mt-4 bg-white border-t-0 border-b md:border border-neutral-200/90 md:rounded-2xl md:shadow-2xs overflow-hidden">
+                <div className="px-0 border-b border-neutral-200/80 bg-white overflow-x-auto no-scrollbar flex items-center">
                 <div className="flex items-center shrink-0">
                     {[
                         { key: 'all' as const, label: 'Semua', count: statusCounts.all, dot: null },
@@ -674,7 +731,7 @@ export default function PayrollPage() {
                             type="button"
                             onClick={() => setStatusFilter(tab.key)}
                             className={clsx(
-                                "py-3 px-4 text-[13px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer relative shrink-0 flex items-center gap-1.5",
+                                "py-3 px-3 sm:px-5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer relative shrink-0 flex items-center gap-1.5",
                                 statusFilter === tab.key
                                     ? "text-neutral-900 after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#D6001C]"
                                     : "text-neutral-500 hover:text-neutral-900"
@@ -701,7 +758,7 @@ export default function PayrollPage() {
                     <p className="text-xs text-neutral-500 font-medium">Memuat data honorarium...</p>
                 </div>
             ) : filteredPayrollList.length === 0 ? (
-                <div className="bg-white rounded-2xl border border-neutral-200/90 p-8 text-center space-y-4 shadow-2xs">
+                <div className="p-8 text-center space-y-4">
                     <EmptyState
                         icon={Coins}
                         title="Belum Ada Data Payroll"
@@ -720,7 +777,7 @@ export default function PayrollPage() {
                 </div>
             ) : (
                 <>
-                    <div className="block lg:hidden divide-y divide-neutral-100 border-b border-neutral-200/80 bg-white -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 !mt-0">
+                    <div className="block lg:hidden divide-y divide-neutral-200/80 bg-white">
                         {filteredPayrollList.map((item) => {
                             const total = getPayrollRowTotal(item);
                             const isZero = isZeroPayrollItem(item);
@@ -729,9 +786,10 @@ export default function PayrollPage() {
                             const isValidated = !isZero && (rawStatus === 'validated' || rawStatus === 'diverifikasi' || rawStatus === 'approved');
                             const isPending = !isZero && !isPaid && !isValidated;
                             const hasProof = !isZero && !!item.bukti_transfer_url;
+                            const currentStage = isPaid ? 3 : isValidated ? 2 : isPending ? 1 : 0;
 
                             return (
-                                <div key={item.id} className="p-3.5 hover:bg-neutral-50/70 transition-colors space-y-2.5">
+                                <div key={item.id} className="p-3.5 hover:bg-neutral-50/70 transition-colors space-y-3">
                                     <div className="flex items-start justify-between gap-2.5">
                                         <div className="flex items-center gap-2.5 min-w-0">
                                             <div className="relative w-9 h-9 rounded-full overflow-hidden bg-neutral-100 shrink-0 border border-neutral-200">
@@ -748,43 +806,8 @@ export default function PayrollPage() {
                                                     {item.mentor}
                                                 </h3>
                                                 <p className="text-xs text-neutral-500 font-mono truncate mt-0.5">
-                                                    {item.sessions} Sesi • {item.bank || 'BCA'} {item.rekening ? `(${item.rekening})` : ''}
+                                                    {item.sessions} Sesi &bull; {item.bank || 'BCA'} {item.rekening ? `(${item.rekening})` : ''}
                                                 </p>
-                                                {!isZero && item.status_sanggahan === 'diajukan' && (
-                                                    <div className="mt-1.5">
-                                                        {isAdmin ? (
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handleOpenAdminSanggahan(item)}
-                                                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-white border border-amber-300 px-2.5 py-0.5 rounded-lg cursor-pointer hover:bg-neutral-50"
-                                                            >
-                                                                <AlertCircle className="w-3 h-3 text-amber-600" />
-                                                                <span>Ada Sanggahan (Tinjau)</span>
-                                                            </button>
-                                                        ) : (
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handleOpenSanggahan(item)}
-                                                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-white border border-amber-300 px-2.5 py-0.5 rounded-lg cursor-pointer hover:bg-neutral-50"
-                                                            >
-                                                                <Clock className="w-3 h-3 text-amber-600" />
-                                                                <span>Sanggahan Diajukan</span>
-                                                            </button>
-                                                        )}
-                                                    </div>
-                                                )}
-                                                {!isZero && item.status_sanggahan === 'disetujui' && (
-                                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-white border border-emerald-300 px-2.5 py-0.5 rounded-lg mt-1.5">
-                                                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                                                        <span>Sanggahan Disetujui</span>
-                                                    </span>
-                                                )}
-                                                {!isZero && item.status_sanggahan === 'ditolak' && (
-                                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#D6001C] bg-white border border-red-300 px-2.5 py-0.5 rounded-lg mt-1.5">
-                                                        <X className="w-3 h-3 text-[#D6001C]" />
-                                                        <span>Sanggahan Ditolak</span>
-                                                    </span>
-                                                )}
                                             </div>
                                         </div>
 
@@ -792,160 +815,192 @@ export default function PayrollPage() {
                                             <span className="font-mono font-black text-sm text-neutral-900 block">
                                                 Rp {total.toLocaleString('id-ID')}
                                             </span>
-                                            <div className="mt-0.5">
-                                                {isZero ? (
-                                                    <span className="inline-flex items-center gap-1 text-xs font-medium text-neutral-400">
-                                                        <span>Belum Ada Sesi</span>
-                                                    </span>
-                                                ) : isPaid ? (
-                                                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-800">
-                                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                                                        <span>Dibayar</span>
-                                                    </span>
-                                                ) : isValidated ? (
-                                                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-800">
-                                                        <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
-                                                        <span>Siap Bayar</span>
-                                                    </span>
-                                                ) : (
-                                                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-800">
-                                                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-                                                        <span>Menunggu</span>
-                                                    </span>
-                                                )}
-                                            </div>
+                                            <span className="text-[11px] text-neutral-500 font-mono">
+                                                Rp {(item.nominal_tarif_dasar || 0).toLocaleString('id-ID')}/sesi
+                                            </span>
                                         </div>
                                     </div>
 
-                                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-neutral-100">
-                                        <span className="text-xs text-neutral-500 font-mono truncate">
-                                            Tarif: Rp {(item.nominal_tarif_dasar || 0).toLocaleString('id-ID')}/sesi
-                                        </span>
-                                        <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
-                                            {isZero ? (
-                                                <span className="text-xs text-neutral-400 font-mono">—</span>
-                                            ) : isAdmin ? (
-                                                <>
-                                                    {isPending && (
-                                                        <>
-                                                            <button
-                                                                type="button"
-                                                                disabled={actioningPayrollId === item.id}
-                                                                onClick={() => handleValidateStatus(item.id)}
-                                                                className="h-8 px-3 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs disabled:opacity-50"
-                                                            >
-                                                                <Check className="w-3.5 h-3.5" />
-                                                                <span>Validasi</span>
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => openPayModal(item)}
-                                                                className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
-                                                            >
-                                                                <Upload className="w-3.5 h-3.5" />
-                                                                <span>Bayar</span>
-                                                            </button>
-                                                        </>
-                                                    )}
-
-                                                    {isValidated && (
-                                                        <>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => openPayModal(item)}
-                                                                className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
-                                                            >
-                                                                <Upload className="w-3.5 h-3.5" />
-                                                                <span>Bayar &amp; Bukti</span>
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                disabled={actioningPayrollId === item.id}
-                                                                onClick={() => handleRejectToPending(item.id)}
-                                                                className="h-8 px-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-600 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1 disabled:opacity-50"
-                                                            >
-                                                                <RotateCcw className="w-3 h-3" />
-                                                                <span>Tolak</span>
-                                                            </button>
-                                                        </>
-                                                    )}
-
-                                                    {isPaid && (
-                                                        <>
-                                                            {hasProof ? (
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => setPreviewProofModal({ isOpen: true, item })}
-                                                                    className="h-8 px-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
-                                                                >
-                                                                    <FileCheck className="w-3.5 h-3.5 text-emerald-600" />
-                                                                    <span>Bukti</span>
-                                                                </button>
-                                                            ) : (
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => openPayModal(item)}
-                                                                    className="h-8 px-2.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
-                                                                >
-                                                                    <Upload className="w-3.5 h-3.5" />
-                                                                    <span>Unggah Bukti</span>
-                                                                </button>
+                                    {!isZero ? (
+                                        <div className="grid grid-cols-3 gap-1.5 bg-neutral-50 rounded-xl p-2 border border-neutral-200/70">
+                                            {[
+                                                { step: 1, label: '1. Menunggu' },
+                                                { step: 2, label: '2. Siap Bayar' },
+                                                { step: 3, label: '3. Dibayar' },
+                                            ].map((st) => {
+                                                const completed = currentStage > st.step || (currentStage === 3 && st.step === 3);
+                                                const active = currentStage === st.step && currentStage < 3;
+                                                return (
+                                                    <div key={st.step} className="space-y-1">
+                                                        <div
+                                                            className={clsx(
+                                                                'h-1.5 rounded-full transition-colors',
+                                                                completed
+                                                                    ? 'bg-emerald-600'
+                                                                    : active
+                                                                    ? 'bg-neutral-900'
+                                                                    : 'bg-neutral-200'
                                                             )}
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => openPayModal(item)}
-                                                                className="h-8 px-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-600 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1"
-                                                                title="Unggah Ulang Bukti"
-                                                            >
-                                                                <Upload className="w-3 h-3 text-neutral-500" />
-                                                                <span>Ganti</span>
-                                                            </button>
-                                                        </>
-                                                    )}
+                                                        />
+                                                        <span
+                                                            className={clsx(
+                                                                'block text-[10px] font-semibold truncate',
+                                                                completed
+                                                                    ? 'text-emerald-700'
+                                                                    : active
+                                                                    ? 'text-neutral-900 font-bold'
+                                                                    : 'text-neutral-400'
+                                                            )}
+                                                        >
+                                                            {st.label}
+                                                        </span>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    ) : (
+                                        <p className="text-xs text-neutral-400 font-medium">
+                                            Belum ada sesi tercatat pada periode ini.
+                                        </p>
+                                    )}
 
+                                    {!isZero && item.status_sanggahan && (
+                                        <div>
+                                            {item.status_sanggahan === 'diajukan' ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => isAdmin ? handleOpenAdminSanggahan(item) : handleOpenSanggahan(item)}
+                                                    className="w-full h-9 px-3 rounded-lg border border-neutral-300 bg-neutral-50 hover:bg-neutral-100 text-neutral-900 text-xs font-semibold flex items-center justify-between gap-2 cursor-pointer"
+                                                >
+                                                    <span className="inline-flex items-center gap-1.5">
+                                                        <AlertCircle className="w-3.5 h-3.5 text-[#D6001C]" />
+                                                        <span>{isAdmin ? 'Sanggahan Menunggu Tinjauan' : 'Sanggahan Diajukan'}</span>
+                                                    </span>
+                                                    <span className="text-[11px] font-bold text-[#D6001C]">
+                                                        {isAdmin ? 'Tinjau' : 'Detail'}
+                                                    </span>
+                                                </button>
+                                            ) : item.status_sanggahan === 'disetujui' ? (
+                                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                                                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                                    <span>Sanggahan Disetujui</span>
+                                                </span>
+                                            ) : item.status_sanggahan === 'ditolak' ? (
+                                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#D6001C]">
+                                                    <X className="w-3.5 h-3.5 text-[#D6001C]" />
+                                                    <span>Sanggahan Ditolak</span>
+                                                </span>
+                                            ) : null}
+                                        </div>
+                                    )}
+
+                                    {!isZero && (
+                                        <div className="flex items-center justify-between gap-2 pt-1">
+                                            <div className="flex items-center gap-1.5">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setActiveSlip(item)}
+                                                    className="h-9 px-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1"
+                                                    title="Cetak Slip Gaji"
+                                                >
+                                                    <FileText className="w-3.5 h-3.5 text-neutral-500" />
+                                                    <span>Slip</span>
+                                                </button>
+                                                {isAdmin && isValidated && (
                                                     <button
                                                         type="button"
-                                                        onClick={() => setActiveSlip(item)}
-                                                        className="h-8 px-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
-                                                        title="Cetak Slip Gaji"
+                                                        disabled={actioningPayrollId === item.id}
+                                                        onClick={() => handleRejectToPending(item.id)}
+                                                        className="h-9 px-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-600 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1 disabled:opacity-50"
                                                     >
-                                                        <FileText className="w-3 h-3 text-neutral-500" />
-                                                        <span>Slip</span>
+                                                        <RotateCcw className="w-3.5 h-3.5" />
+                                                        <span>Tolak</span>
                                                     </button>
-                                                </>
-                                            ) : (
-                                                <>
+                                                )}
+                                                {isAdmin && isPaid && hasProof && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openPayModal(item)}
+                                                        className="h-9 px-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-600 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1"
+                                                    >
+                                                        <Upload className="w-3.5 h-3.5 text-neutral-500" />
+                                                        <span>Ganti</span>
+                                                    </button>
+                                                )}
+                                                {!isAdmin && (
                                                     <button
                                                         type="button"
                                                         onClick={() => handleOpenSanggahan(item)}
-                                                        className="h-8 px-3 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
-                                                        title="Ajukan Sanggahan Sesi KBM"
+                                                        className="h-9 px-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1"
                                                     >
-                                                        <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
-                                                        <span>Sanggahan</span>
+                                                        <AlertCircle className="w-3.5 h-3.5 text-neutral-500" />
+                                                        <span>Sanggah</span>
                                                     </button>
-                                                    {hasProof && (
+                                                )}
+                                            </div>
+
+                                            <div className="shrink-0">
+                                                {isAdmin ? (
+                                                    isPending ? (
+                                                        <button
+                                                            type="button"
+                                                            disabled={actioningPayrollId === item.id}
+                                                            onClick={() => handleValidateStatus(item.id)}
+                                                            className="h-9 px-3.5 rounded-lg bg-neutral-900 hover:bg-black text-white text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs disabled:opacity-50"
+                                                        >
+                                                            <Check className="w-3.5 h-3.5" />
+                                                            <span>Validasi Honor</span>
+                                                        </button>
+                                                    ) : isValidated ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openPayModal(item)}
+                                                            className="h-9 px-3.5 rounded-lg bg-[#D6001C] hover:bg-[#A30015] text-white text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
+                                                        >
+                                                            <Upload className="w-3.5 h-3.5" />
+                                                            <span>Bayar &amp; Bukti</span>
+                                                        </button>
+                                                    ) : hasProof ? (
                                                         <button
                                                             type="button"
                                                             onClick={() => setPreviewProofModal({ isOpen: true, item })}
-                                                            className="h-8 px-3 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
+                                                            className="h-9 px-3.5 rounded-lg bg-neutral-900 hover:bg-black text-white text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
                                                         >
-                                                            <FileCheck className="w-3.5 h-3.5 text-emerald-600" />
-                                                            <span>Bukti</span>
+                                                            <FileCheck className="w-3.5 h-3.5 text-emerald-400" />
+                                                            <span>Lihat Bukti</span>
                                                         </button>
-                                                    )}
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openPayModal(item)}
+                                                            className="h-9 px-3.5 rounded-lg bg-neutral-900 hover:bg-black text-white text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
+                                                        >
+                                                            <Upload className="w-3.5 h-3.5" />
+                                                            <span>Unggah Bukti</span>
+                                                        </button>
+                                                    )
+                                                ) : hasProof ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setPreviewProofModal({ isOpen: true, item })}
+                                                        className="h-9 px-3.5 rounded-lg bg-neutral-900 hover:bg-black text-white text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
+                                                    >
+                                                        <FileCheck className="w-3.5 h-3.5 text-emerald-400" />
+                                                        <span>Bukti Transfer</span>
+                                                    </button>
+                                                ) : (
                                                     <button
                                                         type="button"
                                                         onClick={() => setActiveSlip(item)}
-                                                        className="h-8 px-3 rounded-lg bg-neutral-900 hover:bg-black text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
+                                                        className="h-9 px-3.5 rounded-lg bg-neutral-900 hover:bg-black text-white text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
                                                     >
                                                         <FileText className="w-3.5 h-3.5" />
-                                                        <span>Slip</span>
+                                                        <span>Lihat Slip</span>
                                                     </button>
-                                                </>
-                                            )}
+                                                )}
+                                            </div>
                                         </div>
-                                    </div>
+                                    )}
                                 </div>
                             );
                         })}
@@ -960,17 +1015,17 @@ export default function PayrollPage() {
                         </div>
                     </div>
 
-                    <div className="hidden lg:block -mx-3.5 sm:-mx-6 lg:-mx-7 2xl:-mx-9 overflow-x-auto border-b border-neutral-200/80 bg-white !mt-0">
+                    <div className="hidden lg:block overflow-x-auto bg-white">
                         <table className="w-full text-left text-xs whitespace-nowrap border-collapse">
                             <thead className="border-b border-neutral-200 text-neutral-500 uppercase text-[11px] tracking-wider font-bold bg-neutral-50/75">
                                 <tr>
-                                    <th className="py-2.5 sm:py-3 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-2">Mentor Industri</th>
+                                    <th className="py-2.5 sm:py-3 pl-4 sm:pl-5 pr-2">Mentor Industri</th>
                                     <th className="py-2.5 sm:py-3 px-2 text-center">Sesi</th>
                                     <th className="py-2.5 sm:py-3 px-2 text-right">Tarif / Sesi</th>
                                     <th className="py-2.5 sm:py-3 px-2 text-right">Total Netto</th>
                                     <th className="py-2.5 sm:py-3 px-2 text-center">Status</th>
                                     <th className="py-2.5 sm:py-3 px-2 text-center">Bukti</th>
-                                    <th className="py-2.5 sm:py-3 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-2 text-right">Aksi</th>
+                                    <th className="py-2.5 sm:py-3 pr-4 sm:pr-5 pl-2 text-right">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-neutral-200/70 text-neutral-800">
@@ -986,7 +1041,7 @@ export default function PayrollPage() {
 
                                     return (
                                         <tr key={item.id} className="hover:bg-neutral-50/80 transition-colors">
-                                            <td className="py-2 sm:py-2.5 pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-2">
+                                            <td className="py-2 sm:py-2.5 pl-4 sm:pl-5 pr-2">
                                                 <div className="flex items-center gap-2">
                                                     <div className="relative w-7 h-7 rounded-full overflow-hidden bg-neutral-100 shrink-0 border border-neutral-200">
                                                         <Image
@@ -1094,7 +1149,7 @@ export default function PayrollPage() {
                                                     <span className="text-xs text-neutral-300 font-mono">-</span>
                                                 )}
                                             </td>
-                                            <td className="py-2 sm:py-2.5 pr-4 sm:pr-6 lg:pr-7 2xl:pr-9 pl-2 text-right">
+                                            <td className="py-2 sm:py-2.5 pr-4 sm:pr-5 pl-2 text-right">
                                                 <div className="flex items-center justify-end gap-1.5">
                                                     {isZero ? (
                                                         <span className="text-xs text-neutral-400 font-mono">—</span>
@@ -1200,7 +1255,7 @@ export default function PayrollPage() {
                             </tbody>
                             <tfoot className="bg-neutral-50/90 border-t border-neutral-200 text-neutral-900">
                                 <tr>
-                                    <td className="pl-4 sm:pl-6 lg:pl-7 2xl:pl-9 pr-2 py-2.5 font-bold text-xs uppercase tracking-wider text-neutral-600" colSpan={3}>
+                                    <td className="pl-4 sm:pl-5 pr-2 py-2.5 font-bold text-xs uppercase tracking-wider text-neutral-600" colSpan={3}>
                                         Total Keseluruhan Honorarium ({filteredPayrollList.length} Pengajar)
                                     </td>
                                     <td className="px-2 py-2.5 text-right font-bold text-xs sm:text-sm font-mono text-neutral-900">
@@ -1213,6 +1268,7 @@ export default function PayrollPage() {
                     </div>
                 </>
             )}
+            </div>
 
             <PayrollPayModal
                 payModal={payModal}

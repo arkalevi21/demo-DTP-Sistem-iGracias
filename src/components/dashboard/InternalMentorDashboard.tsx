@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
     AlertCircle,
@@ -25,6 +25,7 @@ import { logbookService, LogbookEntryDTO } from '@/services/logbookService';
 import { sesiBelajarService, SesiKelasStatus } from '@/services/sesiBelajarService';
 import { AppUserDTO, JournalEntry, Material, Student, SubjectDTO } from '@/types';
 import { useDemoSchedule } from '@/hooks/useDemoSchedule';
+import { analyzeStudent } from '@/utils/studentLogic';
 import {
     MONTH_NAMES_ID,
     buildMentorTodoItems,
@@ -75,17 +76,16 @@ export const InternalMentorDashboard: React.FC = () => {
     const currentMonth = now.getMonth();
     const isWednesday = effectiveDayOfWeek === 3;
 
+    const skipInitialSimFetchRef = useRef(true);
+
     useEffect(() => {
         let isMounted = true;
 
         async function loadDashboardData() {
             setLoading(true);
             try {
-                const currentUser =
-                    (await authService.getCurrentUser().catch(() => null)) || authStorage.getUser();
-                if (currentUser && isMounted) setUser(currentUser as InternalDashboardUser);
-
-                const [mList, jList, sList, subList, lbList, sStatus] = await Promise.all([
+                const [fetchedUser, mList, jList, sList, subList, lbList, sStatus] = await Promise.all([
+                    authService.getCurrentUser().catch(() => null),
                     materialService.getAll().catch(() => []),
                     journalService.getAll().catch(() => []),
                     studentService.getAll().catch(() => []),
@@ -99,6 +99,8 @@ export const InternalMentorDashboard: React.FC = () => {
 
                 if (!isMounted) return;
 
+                const currentUser = fetchedUser || authStorage.getUser();
+                if (currentUser) setUser(currentUser as InternalDashboardUser);
                 setMaterials(mList || []);
                 setJournals(jList || []);
                 setStudents(sList || []);
@@ -117,6 +119,10 @@ export const InternalMentorDashboard: React.FC = () => {
     }, []);
 
     useEffect(() => {
+        if (skipInitialSimFetchRef.current) {
+            skipInitialSimFetchRef.current = false;
+            return;
+        }
         let isMounted = true;
         sesiBelajarService
             .statusHariIni()
@@ -217,18 +223,18 @@ export const InternalMentorDashboard: React.FC = () => {
         [mentorStudents]
     );
 
-    const attentionCount = useMemo(
-        () => prioritizedStudents.filter((i) => i.priority === 'attention').length,
-        [prioritizedStudents]
-    );
-    const fastCount = useMemo(
-        () => prioritizedStudents.filter((i) => i.priority === 'fast').length,
-        [prioritizedStudents]
-    );
-    const middleCount = useMemo(
-        () => prioritizedStudents.filter((i) => i.priority === 'middle').length,
-        [prioritizedStudents]
-    );
+    const { fastCount, middleCount, attentionCount } = useMemo(() => {
+        let fast = 0;
+        let middle = 0;
+        let attention = 0;
+        mentorStudents.forEach((student) => {
+            const cat = analyzeStudent(student).category;
+            if (cat === 'Fast') fast += 1;
+            else if (cat === 'Slow') attention += 1;
+            else middle += 1;
+        });
+        return { fastCount: fast, middleCount: middle, attentionCount: attention };
+    }, [mentorStudents]);
 
     const internalMaterials = useMemo(() => {
         return materials.filter((m) => {
@@ -553,9 +559,9 @@ export const InternalMentorDashboard: React.FC = () => {
                 </Link>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
-                <div className="lg:col-span-7 space-y-4">
-                    <div className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs space-y-3.5">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-0 md:gap-4 lg:gap-5 items-start">
+                <div className="lg:col-span-7 space-y-0 md:space-y-4">
+                    <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white rounded-none md:rounded-2xl border-x-0 border-t-0 border-b md:border border-neutral-200 p-4 sm:p-5 shadow-none md:shadow-2xs space-y-3.5">
                         <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
                             <h3 className="text-sm font-bold text-neutral-900">
                                 Catatan Pertemuan Terakhir
@@ -632,7 +638,7 @@ export const InternalMentorDashboard: React.FC = () => {
                         )}
                     </div>
 
-                    <div className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs space-y-3">
+                    <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white rounded-none md:rounded-2xl border-x-0 border-t-0 border-b md:border border-neutral-200 p-4 sm:p-5 shadow-none md:shadow-2xs space-y-3">
                         <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
                             <h3 className="text-sm font-bold text-neutral-900">
                                 Materi Ajar ({internalMaterials.length})
@@ -660,7 +666,7 @@ export const InternalMentorDashboard: React.FC = () => {
                                 </Link>
                             </div>
                         ) : (
-                            <div className="space-y-2">
+                            <div className="divide-y divide-neutral-100 md:divide-y-0 md:space-y-2">
                                 {internalMaterials.slice(0, 3).map((mat) => {
                                     const isVideo =
                                         mat.contentType === 'video' ||
@@ -670,7 +676,7 @@ export const InternalMentorDashboard: React.FC = () => {
                                         <Link
                                             key={mat.id}
                                             href={`/materials/${mat.id}`}
-                                            className="p-3 rounded-xl border border-neutral-200 hover:border-neutral-400 hover:bg-neutral-50 transition-all flex items-center justify-between gap-3 group"
+                                            className="py-2.5 md:p-3 rounded-none md:rounded-xl border-0 md:border md:border-neutral-200 md:hover:border-neutral-400 md:hover:bg-neutral-50 transition-all flex items-center justify-between gap-3 group"
                                         >
                                             <div className="flex items-center gap-3 min-w-0">
                                                 {isVideo ? (
@@ -696,7 +702,7 @@ export const InternalMentorDashboard: React.FC = () => {
                     </div>
                 </div>
 
-                <div className="lg:col-span-5 space-y-4 order-first lg:order-none">
+                <div className="lg:col-span-5 space-y-0 md:space-y-4 order-first lg:order-none">
                     <MentorPrioritizedStudentsCard
                         title="Prioritas Pendampingan"
                         subtitle={`${mentorStudents.length} siswa`}
@@ -704,7 +710,7 @@ export const InternalMentorDashboard: React.FC = () => {
                         summaryBar={{ fastCount, middleCount, attentionCount }}
                     />
 
-                    <div className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs space-y-3.5">
+                    <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white rounded-none md:rounded-2xl border-x-0 border-t-0 border-b md:border border-neutral-200 p-4 sm:p-5 shadow-none md:shadow-2xs space-y-3.5">
                         <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
                             <div>
                                 <h3 className="text-sm font-bold text-neutral-900">
@@ -761,7 +767,7 @@ export const InternalMentorDashboard: React.FC = () => {
                         )}
                     </div>
 
-                    <div className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 shadow-2xs space-y-3">
+                    <div className="-mx-3.5 sm:-mx-6 md:mx-0 bg-white rounded-none md:rounded-2xl border-x-0 border-t-0 border-b md:border border-neutral-200 p-4 sm:p-5 shadow-none md:shadow-2xs space-y-3">
                         <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
                             <h3 className="text-sm font-bold text-neutral-900">
                                 Kendala Belajar Siswa
@@ -774,12 +780,12 @@ export const InternalMentorDashboard: React.FC = () => {
                                 Belum ada kendala siswa.
                             </p>
                         ) : (
-                            <div className="space-y-2">
+                            <div className="divide-y divide-neutral-100 md:divide-y-0 md:space-y-2">
                                 {attentionLogbookStudents.map(({ student, note }) => (
                                     <Link
                                         key={student.id}
                                         href={`/students/${student.id}`}
-                                        className="p-3 rounded-xl bg-white border border-neutral-200 hover:border-red-300 transition-colors flex items-start gap-2.5"
+                                        className="py-2.5 md:p-3 rounded-none md:rounded-xl bg-white border-0 md:border md:border-neutral-200 md:hover:border-red-300 transition-colors flex items-start gap-2.5"
                                     >
                                         <AlertCircle className="w-4 h-4 text-[#D6001C] shrink-0 mt-0.5" />
                                         <div className="min-w-0">

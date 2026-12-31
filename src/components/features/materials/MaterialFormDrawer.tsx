@@ -8,6 +8,7 @@ import {
     AttachmentDraftItem,
     MaterialAttachmentListEditor,
 } from './MaterialAttachmentListEditor';
+import { MarkdownEditor } from './MarkdownEditor';
 
 export interface SessionDateOption {
     value: string;
@@ -124,7 +125,7 @@ export function MaterialFormDrawer({
                                 <option value="">-- Pilih Bidang Keahlian --</option>
                                 {subjects.map((s) => (
                                     <option key={s.id} value={s.id}>
-                                        {s.name} ({s.code || 'DTP'})
+                                        {s.name}
                                     </option>
                                 ))}
                             </select>
@@ -213,19 +214,19 @@ export function MaterialFormDrawer({
                         />
                     </div>
 
-                    <div>
-                        <label className="block text-[13px] md:text-xs font-bold text-neutral-700 mb-1.5">
-                            Silabus / Ringkasan Materi
-                        </label>
-                        <textarea
-                            rows={3}
-                            maxLength={1000}
-                            placeholder="Ringkasan materi..."
-                            value={formDescription}
-                            onChange={(e) => setFormDescription(e.target.value)}
-                            className="w-full p-3.5 md:p-3 rounded-xl border border-neutral-200 bg-white text-base md:text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-[#D6001C] transition-colors resize-none"
-                        />
-                    </div>
+                    <MarkdownEditor
+                        label="Konten / Silabus Materi (Markdown)"
+                        value={formDescription}
+                        onChange={(val) => {
+                            setFormDescription(val);
+                            if (formError?.includes('konten') || formError?.includes('lampiran')) {
+                                setFormError(null);
+                            }
+                        }}
+                        placeholder={'Tulis materi pembelajaran dalam format Markdown...\nContoh:\n## Tujuan Sesi\n- Memahami konsep dasar\n\n**Catatan:** Lampiran file bersifat opsional.'}
+                        rows={7}
+                        hasError={Boolean(formError?.includes('konten'))}
+                    />
 
                     <div>
                         <label className="block text-[13px] md:text-xs font-bold text-neutral-700 mb-1.5">

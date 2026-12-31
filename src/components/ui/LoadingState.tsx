@@ -9,7 +9,7 @@ export interface LoadingStateProps {
 }
 
 export const LoadingState: React.FC<LoadingStateProps> = ({
-    message = 'Memuat data...',
+    message = 'Memuat data…',
     description,
     className,
 }) => {
@@ -22,7 +22,7 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
             role="status"
             aria-live="polite"
         >
-            <Loader2 className="h-8 w-8 text-brand-red animate-spin mb-3" />
+            <Loader2 className="h-8 w-8 text-brand-red animate-spin mb-3" aria-hidden="true" />
             <p className="text-sm font-semibold text-neutral-800">{message}</p>
             {description && <p className="text-xs text-neutral-400 mt-1 max-w-sm">{description}</p>}
         </div>

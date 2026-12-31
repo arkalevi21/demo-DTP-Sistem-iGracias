@@ -32,7 +32,7 @@ export function JurnalEndClassModal({
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-[420px] p-4 sm:p-5 border border-neutral-200 space-y-3.5">
                 <div className="flex items-start justify-between gap-2.5">
                     <div className="flex items-start gap-2.5 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
+                        <div className="w-9 h-9 rounded-xl bg-white border border-emerald-300 flex items-center justify-center shrink-0">
                             <CheckCircle2 className="w-5 h-5 text-emerald-600" />
                         </div>
                         <div className="min-w-0 space-y-0.5">

@@ -43,13 +43,17 @@ export function validateUploadFile(
         return `${label} "${fileName}" kosong (0 byte). Silakan pilih berkas lain.`;
     }
 
+    if (!Number.isFinite(options.maxSizeMb) || options.maxSizeMb <= 0) {
+        return `Konfigurasi batas ukuran ${label.toLowerCase()} tidak valid.`;
+    }
+
     const maxBytes = options.maxSizeMb * 1024 * 1024;
     if (file.size > maxBytes) {
         return `Ukuran ${label.toLowerCase()} "${fileName}" melebihi batas maksimal ${options.maxSizeMb} MB.`;
     }
 
     const dotIndex = fileName.lastIndexOf('.');
-    const ext = dotIndex >= 0 ? fileName.slice(dotIndex + 1).toLowerCase() : '';
+    const ext = dotIndex > 0 ? fileName.slice(dotIndex + 1).toLowerCase() : '';
     const allowedSet = new Set(options.allowedExtensions.map((e) => e.toLowerCase()));
 
     if (!ext || !allowedSet.has(ext)) {

@@ -26,6 +26,8 @@ import {
     mapMaterialToAttachmentDrafts,
     validateAttachmentDrafts,
 } from '@/components/features/materials/MaterialAttachmentListEditor';
+import { MarkdownContent } from '@/components/ui/MarkdownContent';
+import { MarkdownEditor } from '@/components/features/materials/MarkdownEditor';
 
 function getHumanContentTypeLabel(rawType?: string | null): string {
     const lower = (rawType || '').toLowerCase();
@@ -241,10 +243,15 @@ export default function MaterialDetailPage() {
 
         const { error: attachmentError, attachments } = validateAttachmentDrafts(
             editAttachments,
-            editTitle.trim()
+            editTitle.trim(),
+            false
         );
         if (attachmentError) {
             setErrorMessage(attachmentError);
+            return;
+        }
+        if (attachments.length === 0 && !editDescription.trim() && !editChallenge.trim()) {
+            setErrorMessage('Isi konten teks materi atau sertakan minimal 1 lampiran.');
             return;
         }
 
@@ -261,15 +268,20 @@ export default function MaterialDetailPage() {
                 latihan_challenge: editChallenge.trim(),
                 is_visible: 1,
                 attachments,
-                tipe_lampiran:
-                    primaryAtt?.mode === 'file'
-                        ? 'file_berkas'
-                        : primaryAtt?.mode === 'video'
-                        ? 'tautan_video'
-                        : 'url_eksternal',
-                nama_lampiran: primaryAtt?.nama_lampiran || editTitle.trim(),
-                file: primaryAtt?.mode === 'file' ? primaryAtt.file : null,
-                url: primaryAtt?.mode !== 'file' ? primaryAtt?.url : undefined,
+                clear_lampiran: attachments.length === 0,
+                ...(primaryAtt
+                    ? {
+                          tipe_lampiran:
+                              primaryAtt.mode === 'file'
+                                  ? 'file_berkas'
+                                  : primaryAtt.mode === 'video'
+                                  ? 'tautan_video'
+                                  : 'url_eksternal',
+                          nama_lampiran: primaryAtt.nama_lampiran || editTitle.trim(),
+                          file: primaryAtt.mode === 'file' ? primaryAtt.file : null,
+                          url: primaryAtt.mode !== 'file' ? primaryAtt.url : undefined,
+                      }
+                    : {}),
             });
 
             const freshData = await materialService.getById(material.id);
@@ -325,7 +337,9 @@ export default function MaterialDetailPage() {
     }
 
     const typeLabel =
-        attachmentItems.length > 1
+        attachmentItems.length === 0
+            ? 'Modul Teks'
+            : attachmentItems.length > 1
             ? `${attachmentItems.length} Lampiran`
             : getHumanContentTypeLabel(activeAttachmentType);
 
@@ -337,6 +351,8 @@ export default function MaterialDetailPage() {
                         src={getSafeAvatarUrl(undefined, material.teacherName)}
                         alt={material.teacherName || 'Pengajar'}
                         fill
+                        sizes="44px"
+                        unoptimized
                         className="object-cover"
                     />
                 </div>
@@ -664,9 +680,9 @@ export default function MaterialDetailPage() {
                                 </h1>
 
                                 {material.description && (
-                                    <p className="text-sm sm:text-[15px] text-neutral-700 leading-relaxed">
-                                        {material.description}
-                                    </p>
+                                    <div className="pt-1">
+                                        <MarkdownContent content={material.description} />
+                                    </div>
                                 )}
 
                                 {material.latihan_challenge && (
@@ -685,103 +701,111 @@ export default function MaterialDetailPage() {
                                 {renderTeacherSessionInfo()}
                             </div>
 
-                            <div className="space-y-3">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5 min-w-0">
-                                        <FileText className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
-                                        <span className="truncate">Media Pembelajaran{attachmentItems.length > 1 ? ` (${attachmentItems.length})` : ''}</span>
-                                    </h2>
-                                    <div className="flex items-center gap-2 min-w-0">
-                                        {activeAttachment?.nama_lampiran && (
-                                            <span className="hidden md:inline text-xs text-neutral-500 font-mono truncate max-w-xs">
-                                                {activeAttachment.nama_lampiran}
-                                            </span>
-                                        )}
-                                        {isStudent && renderStudentProgressButton('inline-flex md:hidden')}
+                            {attachmentItems.length > 0 ? (
+                                <div className="space-y-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5 min-w-0">
+                                            <FileText className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                                            <span className="truncate">Media Pembelajaran{attachmentItems.length > 1 ? ` (${attachmentItems.length})` : ''}</span>
+                                        </h2>
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            {activeAttachment?.nama_lampiran && (
+                                                <span className="hidden md:inline text-xs text-neutral-500 font-mono truncate max-w-xs">
+                                                    {activeAttachment.nama_lampiran}
+                                                </span>
+                                            )}
+                                            {isStudent && renderStudentProgressButton('inline-flex md:hidden')}
+                                        </div>
                                     </div>
-                                </div>
 
-                                {attachmentItems.length > 1 && (
-                                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                                        {attachmentItems.map((att, idx) => {
-                                            const isActive = idx === safeAttachmentIdx;
-                                            const isVideo = att.tipe_lampiran === 'tautan_video' || att.tipe_lampiran === 'video';
-                                            const isLink = att.tipe_lampiran === 'url_eksternal' || att.tipe_lampiran === 'link';
-                                            return (
-                                                <button
-                                                    key={att.id_lampiran || `${idx}-${att.nama_lampiran}`}
-                                                    type="button"
-                                                    onClick={() => setSelectedAttachmentIdx(idx)}
-                                                    className={clsx(
-                                                        'inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0',
-                                                        isActive
-                                                            ? 'bg-neutral-900 text-white border-neutral-900'
-                                                            : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-50'
-                                                    )}
-                                                >
-                                                    {isVideo ? (
-                                                        <Video className="w-3.5 h-3.5 shrink-0" />
-                                                    ) : isLink ? (
-                                                        <LinkIcon className="w-3.5 h-3.5 shrink-0" />
-                                                    ) : (
-                                                        <FileText className="w-3.5 h-3.5 shrink-0" />
-                                                    )}
-                                                    <span className="max-w-[180px] truncate">{att.nama_lampiran || `Lampiran ${idx + 1}`}</span>
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-                                )}
-
-                                {renderPreview()}
-
-                                {attachmentItems.length > 1 && (
-                                    <div className="border border-neutral-200/80 rounded-xl divide-y divide-neutral-100 bg-white overflow-hidden">
-                                        {attachmentItems.map((att, idx) => {
-                                            const url = att.file_path_url ? getStorageUrl(att.file_path_url) : '';
-                                            const isActive = idx === safeAttachmentIdx;
-                                            return (
-                                                <div
-                                                    key={att.id_lampiran || `row-${idx}`}
-                                                    className={clsx(
-                                                        'px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs',
-                                                        isActive ? 'bg-neutral-50/90' : 'bg-white'
-                                                    )}
-                                                >
+                                    {attachmentItems.length > 1 && (
+                                        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                                            {attachmentItems.map((att, idx) => {
+                                                const isActive = idx === safeAttachmentIdx;
+                                                const isVideo = att.tipe_lampiran === 'tautan_video' || att.tipe_lampiran === 'video';
+                                                const isLink = att.tipe_lampiran === 'url_eksternal' || att.tipe_lampiran === 'link';
+                                                return (
                                                     <button
+                                                        key={att.id_lampiran || `${idx}-${att.nama_lampiran}`}
                                                         type="button"
                                                         onClick={() => setSelectedAttachmentIdx(idx)}
-                                                        className="min-w-0 flex-1 text-left flex items-center gap-2.5 cursor-pointer group"
+                                                        className={clsx(
+                                                            'inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0',
+                                                            isActive
+                                                                ? 'bg-neutral-900 text-white border-neutral-900'
+                                                                : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-50'
+                                                        )}
                                                     >
-                                                        <span className="w-5 h-5 rounded-md bg-neutral-100 border border-neutral-200 font-mono text-[11px] font-bold text-neutral-700 flex items-center justify-center shrink-0">
-                                                            {idx + 1}
-                                                        </span>
-                                                        <div className="min-w-0">
-                                                            <p className="font-semibold text-neutral-900 group-hover:text-[#D6001C] truncate">
-                                                                {att.nama_lampiran || `Lampiran ${idx + 1}`}
-                                                            </p>
-                                                            <p className="text-[11px] text-neutral-500">
-                                                                {getHumanContentTypeLabel(att.tipe_lampiran)}
-                                                            </p>
-                                                        </div>
+                                                        {isVideo ? (
+                                                            <Video className="w-3.5 h-3.5 shrink-0" />
+                                                        ) : isLink ? (
+                                                            <LinkIcon className="w-3.5 h-3.5 shrink-0" />
+                                                        ) : (
+                                                            <FileText className="w-3.5 h-3.5 shrink-0" />
+                                                        )}
+                                                        <span className="max-w-[180px] truncate">{att.nama_lampiran || `Lampiran ${idx + 1}`}</span>
                                                     </button>
-                                                    {url && (
-                                                        <a
-                                                            href={url}
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
-                                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-semibold text-neutral-800 shrink-0"
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+
+                                    {renderPreview()}
+
+                                    {attachmentItems.length > 1 && (
+                                        <div className="border border-neutral-200/80 rounded-xl divide-y divide-neutral-100 bg-white overflow-hidden">
+                                            {attachmentItems.map((att, idx) => {
+                                                const url = att.file_path_url ? getStorageUrl(att.file_path_url) : '';
+                                                const isActive = idx === safeAttachmentIdx;
+                                                return (
+                                                    <div
+                                                        key={att.id_lampiran || `row-${idx}`}
+                                                        className={clsx(
+                                                            'px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs',
+                                                            isActive ? 'bg-neutral-50/90' : 'bg-white'
+                                                        )}
+                                                    >
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setSelectedAttachmentIdx(idx)}
+                                                            className="min-w-0 flex-1 text-left flex items-center gap-2.5 cursor-pointer group"
                                                         >
-                                                            <span>Buka</span>
-                                                            <ExternalLink className="w-3 h-3" />
-                                                        </a>
-                                                    )}
-                                                </div>
-                                            );
-                                        })}
+                                                            <span className="w-5 h-5 rounded-md bg-neutral-100 border border-neutral-200 font-mono text-[11px] font-bold text-neutral-700 flex items-center justify-center shrink-0">
+                                                                {idx + 1}
+                                                            </span>
+                                                            <div className="min-w-0">
+                                                                <p className="font-semibold text-neutral-900 group-hover:text-[#D6001C] truncate">
+                                                                    {att.nama_lampiran || `Lampiran ${idx + 1}`}
+                                                                </p>
+                                                                <p className="text-[11px] text-neutral-500">
+                                                                    {getHumanContentTypeLabel(att.tipe_lampiran)}
+                                                                </p>
+                                                            </div>
+                                                        </button>
+                                                        {url && (
+                                                            <a
+                                                                href={url}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-semibold text-neutral-800 shrink-0"
+                                                            >
+                                                                <span>Buka</span>
+                                                                <ExternalLink className="w-3 h-3" />
+                                                            </a>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+                                </div>
+                            ) : (
+                                isStudent && (
+                                    <div className="pt-1 flex justify-end md:hidden">
+                                        {renderStudentProgressButton('inline-flex')}
                                     </div>
-                                )}
-                            </div>
+                                )
+                            )}
 
                             {isTeacher && (bidangStudents.length > 0 || (material.completedStudents && material.completedStudents.length > 0)) && (
                                 <div className="pt-4 border-t border-neutral-200/80 space-y-3">
@@ -808,6 +832,12 @@ export default function MaterialDetailPage() {
                                                 }}
                                             />
                                         </div>
+                                    )}
+
+                                    {bidangStudents.length > 0 && (!material.completedStudents || material.completedStudents.length === 0) && (material.progres_siswas_count ?? 0) > 0 && (
+                                        <p className="text-[11px] text-neutral-500">
+                                            {material.progres_siswas_count} siswa tercatat telah menyelesaikan materi ini.
+                                        </p>
                                     )}
 
                                     <div className="divide-y divide-neutral-100 border-y border-neutral-200/80">
@@ -898,18 +928,19 @@ export default function MaterialDetailPage() {
                                     </p>
                                 </div>
 
-                                <div className="space-y-1.5">
-                                    <label className="text-xs font-bold uppercase tracking-wider text-neutral-600 block">
-                                        Deskripsi / Capaian Pembelajaran Sesi
-                                    </label>
-                                    <textarea
-                                        rows={3}
-                                        value={editDescription}
-                                        onChange={e => setEditDescription(e.target.value)}
-                                        placeholder="Ringkasan materi atau capaian belajar..."
-                                        className="w-full text-base sm:text-sm text-neutral-800 border border-neutral-300 rounded-xl p-3.5 sm:p-3 focus:outline-none focus:border-[#D6001C] bg-white transition-colors leading-relaxed"
-                                    />
-                                </div>
+                                <MarkdownEditor
+                                    label="Konten / Silabus Materi (Markdown)"
+                                    value={editDescription}
+                                    onChange={(val) => {
+                                        setEditDescription(val);
+                                        if (errorMessage?.includes('konten') || errorMessage?.includes('lampiran')) {
+                                            setErrorMessage(null);
+                                        }
+                                    }}
+                                    placeholder="Tulis materi pembelajaran dalam format Markdown..."
+                                    rows={8}
+                                    hasError={Boolean(errorMessage?.includes('konten'))}
+                                />
 
                                 <div className="space-y-1.5">
                                     <label className="text-xs font-bold uppercase tracking-wider text-neutral-600 block">

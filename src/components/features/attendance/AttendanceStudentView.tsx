@@ -347,6 +347,14 @@ export function AttendanceStudentView({
                     )}
                 </div>
 
+                <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+                    <span>
+                        {periodMode === 'monthly'
+                            ? `Rincian Status • ${activeMonth.label}`
+                            : 'Rincian Status • Kumulatif Semester'}
+                    </span>
+                </div>
+
                 <div className="border-y border-neutral-200/80 py-3.5 sm:py-4 grid grid-cols-4 divide-x divide-neutral-200 text-center select-none bg-neutral-50/40 rounded-xl sm:rounded-none">
                     <div>
                         <span className="text-xl sm:text-2xl font-bold font-mono text-neutral-900 block">{displayedStats.hadir}</span>

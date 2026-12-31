@@ -10,7 +10,6 @@ const nextConfig: NextConfig = {
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
-          { key: 'X-XSS-Protection', value: '1; mode=block' },
         ],
       },
     ];
@@ -33,11 +32,20 @@ const nextConfig: NextConfig = {
     unoptimized: false,
     dangerouslyAllowSVG: false,
     dangerouslyAllowLocalIP: true,
+    qualities: [75, 90],
     formats: ['image/avif', 'image/webp'],
     remotePatterns: [
       {
         protocol: 'https',
-        hostname: '**',
+        hostname: 'dtpsmktelkom.peztaria.xyz',
+      },
+      {
+        protocol: 'https',
+        hostname: 'ui-avatars.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'placehold.co',
       },
       {
         protocol: 'http',

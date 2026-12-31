@@ -4,7 +4,7 @@ export function getSafeExternalUrl(rawUrl?: string | null): string | null {
     const stripped = rawUrl.replace(/[\u0000-\u001F\u007F]+/g, '').trim();
     if (!stripped || stripped === '#') return null;
 
-    if (stripped.startsWith('//')) return null;
+    if (stripped.startsWith('//') || stripped.startsWith('/\\')) return null;
 
     if (stripped.startsWith('/')) {
         return stripped;
@@ -18,6 +18,7 @@ export function getSafeExternalUrl(rawUrl?: string | null): string | null {
         }
         try {
             const parsed = new URL(stripped);
+            if (parsed.username || parsed.password) return null;
             return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : null;
         } catch {
             return null;
@@ -27,6 +28,7 @@ export function getSafeExternalUrl(rawUrl?: string | null): string | null {
     try {
         const candidate = `https://${stripped}`;
         const parsed = new URL(candidate);
+        if (parsed.username || parsed.password) return null;
         if (!parsed.hostname || !parsed.hostname.includes('.')) return null;
         return parsed.toString();
     } catch {
@@ -38,7 +40,7 @@ export function normalizeHttpUrlInput(rawUrl?: string | null): string | null {
     if (!rawUrl || typeof rawUrl !== 'string') return null;
     const stripped = rawUrl.replace(/[\u0000-\u001F\u007F]+/g, '').trim();
     if (!stripped || /\s/.test(stripped)) return null;
-    if (stripped.startsWith('/') || stripped.startsWith('//')) return null;
+    if (stripped.startsWith('/') || stripped.startsWith('//') || stripped.startsWith('/\\')) return null;
 
     const hasExplicitHttp = /^https?:\/\//i.test(stripped);
     const hasOtherScheme = !hasExplicitHttp && /^([a-zA-Z][a-zA-Z0-9+.-]*):/.test(stripped);
@@ -49,6 +51,8 @@ export function normalizeHttpUrlInput(rawUrl?: string | null): string | null {
         const parsed = new URL(candidate);
         if (
             (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
+            parsed.username ||
+            parsed.password ||
             !parsed.hostname ||
             !parsed.hostname.includes('.')
         ) {

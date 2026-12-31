@@ -1,4 +1,4 @@
-export type MaterialContentType = 'pdf' | 'video' | 'document' | 'link' | 'file_berkas' | 'tautan_video' | 'url_eksternal';
+export type MaterialContentType = 'pdf' | 'video' | 'document' | 'link' | 'text' | 'file_berkas' | 'tautan_video' | 'url_eksternal';
 export type MaterialAttachmentMode = 'file' | 'video' | 'link';
 export type TeachingDay = 'Rabu' | 'Kamis';
 export type LearnerPace = 'Fast Learner' | 'Moderate' | 'Needs Attention';
@@ -31,15 +31,15 @@ export interface MaterialCompletedStudent {
 
 export interface Material {
     id_materi?: string;
-    id: string; // alias id_materi
+    id: string;
     bidang_id?: string;
     pembuat_id?: string;
     tanggal_sesi?: string;
-    date: string; // alias tanggal_sesi
+    date: string;
     judul_materi?: string;
-    title: string; // alias judul_materi
+    title: string;
     deskripsi?: string;
-    description: string; // alias deskripsi
+    description: string;
     latihan_challenge?: string;
     progres_siswas_count?: number;
     completedStudents?: MaterialCompletedStudent[];
@@ -68,7 +68,7 @@ export interface ComprehensionScore {
     studentId: string;
     studentName: string;
     studentClass: string;
-    score: number; // 1-5
+    score: number;
     submittedAt: string;
 }
 
@@ -91,6 +91,7 @@ export interface CreateMaterialPayload {
     file?: File | Blob | null;
     url?: string;
     attachments?: MaterialAttachmentInput[];
+    clear_lampiran?: boolean;
     isAdmin?: boolean;
     is_visible?: boolean | number;
 }

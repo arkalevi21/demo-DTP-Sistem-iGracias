@@ -12,6 +12,7 @@ import {
     EyeOff,
     KeyRound,
     Loader2,
+    RotateCcw,
     Trash2,
     X,
 } from 'lucide-react';
@@ -37,6 +38,8 @@ interface UserSlideOverDrawerProps {
     onClose: () => void;
     onSwitchToEdit: () => void;
     onDelete?: (user: AppUserDTO) => void;
+    onResetPhoto?: (user: AppUserDTO) => void;
+    isResettingPhoto?: boolean;
     onCancelEdit: () => void;
     onSelectRoleForAdd: (role: UserRole) => void;
     onSave: (e: React.FormEvent) => void;
@@ -59,6 +62,8 @@ export function UserSlideOverDrawer({
     onClose,
     onSwitchToEdit,
     onDelete,
+    onResetPhoto,
+    isResettingPhoto = false,
     onCancelEdit,
     onSelectRoleForAdd,
     onSave,
@@ -66,6 +71,11 @@ export function UserSlideOverDrawer({
     const [showInitialPassword, setShowInitialPassword] = useState(false);
 
     if (!isOpen) return null;
+
+    const hasCustomPhoto = Boolean(
+        activeUser?.foto_profil &&
+        !String(activeUser.foto_profil).includes('ui-avatars.com')
+    );
 
     const handleGenerateRandomPassword = () => {
         const charset = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$';
@@ -132,19 +142,6 @@ export function UserSlideOverDrawer({
                                     />
                                 </div>
                                 <div className="min-w-0">
-                                    <div className="flex items-center gap-1.5 mb-0.5">
-                                        <button
-                                            type="button"
-                                            onClick={onCancelEdit}
-                                            className="p-0.5 -ml-1 text-neutral-400 hover:text-neutral-700 rounded transition-colors cursor-pointer"
-                                            title="Kembali ke Detail"
-                                        >
-                                            <ArrowLeft className="h-3.5 w-3.5" />
-                                        </button>
-                                        <span className="text-[10px] font-bold text-neutral-600 bg-neutral-100 px-1.5 py-0.2 rounded font-mono">
-                                            Mode Edit
-                                        </span>
-                                    </div>
                                     <h2 className="text-base sm:text-lg font-bold text-neutral-900 tracking-tight truncate">
                                         {formData.name || activeUser.name}
                                     </h2>
@@ -218,7 +215,9 @@ export function UserSlideOverDrawer({
                                             </p>
                                         </div>
                                         <div>
-                                            <span className="text-[11px] text-neutral-400 font-medium block">Nomor Induk / NIM</span>
+                                            <span className="text-[11px] text-neutral-400 font-medium block">
+                                                {activeUser.role === 'student' ? 'NIS / NISN' : 'NIP / Nomor Induk'}
+                                            </span>
                                             <p className="text-xs sm:text-sm font-semibold font-mono text-neutral-900 mt-0.5 break-all">
                                                 {activeUser.identifier}
                                             </p>
@@ -300,6 +299,27 @@ export function UserSlideOverDrawer({
                                             </span>
                                         </div>
                                     </div>
+                                    {hasCustomPhoto && onResetPhoto && (
+                                        <div className="pt-2 border-t border-neutral-100 flex items-center justify-between gap-2">
+                                            <div>
+                                                <span className="text-[11px] text-neutral-400 font-medium block">Foto Profil</span>
+                                                <span className="text-xs text-neutral-600">Foto kustom terpasang</span>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                disabled={isResettingPhoto}
+                                                onClick={() => onResetPhoto(activeUser)}
+                                                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-neutral-200 bg-white hover:border-red-300 hover:text-[#D6001C] text-xs font-semibold text-neutral-700 transition-colors cursor-pointer disabled:opacity-50"
+                                            >
+                                                {isResettingPhoto ? (
+                                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                ) : (
+                                                    <RotateCcw className="w-3.5 h-3.5" />
+                                                )}
+                                                <span>{isResettingPhoto ? 'Mereset...' : 'Reset Foto'}</span>
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         </div>
@@ -309,7 +329,7 @@ export function UserSlideOverDrawer({
                                 <button
                                     type="button"
                                     onClick={() => onDelete(activeUser)}
-                                    className="h-9 px-3.5 text-xs font-semibold text-[#D6001C] bg-red-50 hover:bg-red-100 rounded-xl inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                                    className="h-9 px-3.5 text-xs font-semibold text-[#D6001C] bg-white border border-red-300 hover:bg-neutral-50 rounded-xl inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                                 >
                                     <Trash2 className="w-3.5 h-3.5" />
                                     <span>Hapus</span>
@@ -430,7 +450,7 @@ export function UserSlideOverDrawer({
 
                                 <div>
                                     <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                                        Nomor Induk / NIM / NIP / NISN <span className="text-[#D6001C]">*</span>
+                                        NIS / NIP / Nomor Induk <span className="text-[#D6001C]">*</span>
                                     </label>
                                     <input
                                         type="text"
@@ -477,7 +497,7 @@ export function UserSlideOverDrawer({
                                                 setFormData((prev) => ({
                                                     ...prev,
                                                     role: newRole,
-                                                    class: newRole === 'student' ? prev.class : prev.class,
+                                                    class: newRole === 'student' ? prev.class : '',
                                                     bidang_id: newRole === 'student' ? (prev.bidang_id || subjects[0]?.id || '') : prev.bidang_id,
                                                     tarif_per_sesi: newRole === 'industry_mentor' ? prev.tarif_per_sesi : '',
                                                 }));
@@ -585,7 +605,7 @@ export function UserSlideOverDrawer({
 
                                         <div>
                                             <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                                                {formData.role === 'student' ? 'Bidang Keahlian Siswa (1 Siswa = 1 Bidang)' : 'Bidang Kompetensi yang Diajar'}{' '}
+                                                {formData.role === 'student' ? 'Bidang Keahlian Siswa' : 'Bidang Kompetensi'}{' '}
                                                 {formData.role === 'student' ? (
                                                     <span className="text-[#D6001C]">*</span>
                                                 ) : (
@@ -602,7 +622,7 @@ export function UserSlideOverDrawer({
                                                 </option>
                                                 {subjects.map((subj) => (
                                                     <option key={subj.id} value={subj.id}>
-                                                        {subj.name} {subj.code ? `(${subj.code})` : ''}
+                                                        {subj.name}
                                                     </option>
                                                 ))}
                                             </select>

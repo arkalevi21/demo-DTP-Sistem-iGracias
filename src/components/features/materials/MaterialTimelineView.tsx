@@ -16,6 +16,7 @@ import {
 import { Material } from '@/types';
 import { getStorageUrl } from '@/services/apiClient';
 import { useDemoSchedule } from '@/hooks/useDemoSchedule';
+import { stripMarkdownToPlainText } from '@/components/ui/MarkdownContent';
 
 export interface MaterialSessionSlot {
     num: number;
@@ -126,6 +127,7 @@ function formatContentTypeLabel(rawType?: string | null, url?: string): string |
     if (cleanUrl.endsWith('.mp4') || cleanUrl.endsWith('.webm')) return 'Video';
     if (!rawType) return null;
     const lower = rawType.toLowerCase();
+    if (lower.includes('text')) return 'Teks';
     if (lower.includes('video')) return 'Video';
     if (lower.includes('pdf')) return 'PDF';
     if (lower.includes('url') || lower === 'link') return 'Tautan';
@@ -135,6 +137,10 @@ function formatContentTypeLabel(rawType?: string | null, url?: string): string |
 
 function summarizeMaterialAttachments(mat: Material): string | null {
     const list = mat.lampiran && mat.lampiran.length > 0 ? mat.lampiran : [];
+    const hasLink = Boolean(mat.contentUrl && mat.contentUrl !== '#');
+    if (list.length === 0 && !hasLink) {
+        return mat.description ? 'Teks' : null;
+    }
     if (list.length > 1) {
         const labels = Array.from(
             new Set(
@@ -189,7 +195,7 @@ function MaterialItemContent({
 
                 {mat.description && (
                     <p className="text-[13px] sm:text-sm text-neutral-600 leading-snug line-clamp-2 sm:line-clamp-1">
-                        {mat.description}
+                        {stripMarkdownToPlainText(mat.description)}
                     </p>
                 )}
 

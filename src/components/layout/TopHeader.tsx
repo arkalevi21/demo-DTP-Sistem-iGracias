@@ -4,11 +4,11 @@ import { useState, useMemo, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { ArrowLeft, Bell, Menu, X, Check } from 'lucide-react';
+import { ArrowLeft, Bell, Menu, X, Check, ChevronRight } from 'lucide-react';
 import clsx from 'clsx';
 import { useSidebar } from '@/components/SidebarContext';
 import { authStorage } from '@/services/apiClient';
-import { isOwnPortfolioPath } from '@/components/layout/navigationConfig';
+import { NAVIGATION_MENUS, isOwnPortfolioPath } from '@/components/layout/navigationConfig';
 import { getCurrentSemesterLabel } from '@/utils/dateHelpers';
 import { useDemoSchedule } from '@/hooks/useDemoSchedule';
 import {
@@ -71,16 +71,99 @@ export default function TopHeader({
         if (pathname.startsWith('/payroll')) return { href: '/', title: userRole === 'admin' ? 'Honor Pengajar' : 'Honor Saya' };
         if (pathname.startsWith('/settings')) return { href: '/', title: 'Pengaturan Akun' };
         if (pathname.startsWith('/notifications')) return { href: '/', title: 'Notifikasi' };
+        if (pathname.startsWith('/announcements')) return { href: '/', title: 'Pengumuman' };
         if (pathname.startsWith('/gallery')) return { href: '/', title: isStudent ? 'Galeri Sekolah' : 'Galeri Karya' };
         if (pathname.startsWith('/schedule')) return { href: '/', title: isStudent ? 'Jadwal Saya' : userRole === 'admin' ? 'Jadwal KBM' : 'Jadwal Mengajar' };
         return { href: '/', title: userRole === 'admin' ? 'Menu Admin' : isStudent ? 'Menu Siswa' : 'Menu Pengajar' };
     }, [pathname, userRole]);
     const [notifications, setNotifications] = useState<DtpNotificationItem[]>([]);
-    const [filterTab, setFilterTab] = useState<'all' | 'unread'>('all');
+    const [filterTab, setFilterTab] = useState<'all' | 'penting' | 'interaksi' | 'unread'>('all');
     const semesterLabel = useMemo(() => getCurrentSemesterLabel(), []);
     const { formattedDateLong: todayLabel } = useDemoSchedule();
 
     const currentRole = userRole || 'admin';
+
+    const desktopHeaderMeta = useMemo(() => {
+        const isStudent = userRole === 'student';
+        const menuList = NAVIGATION_MENUS[currentRole] || [];
+
+        if (pathname.startsWith('/materials/')) {
+            return {
+                parentHref: '/materials',
+                parentLabel: userRole === 'admin' ? 'Kelola Materi' : isStudent ? 'Materi Belajar' : 'Materi Pembelajaran',
+                title: 'Detail Materi',
+            };
+        }
+        if (pathname.startsWith('/jurnal/history/')) {
+            return {
+                parentHref: '/jurnal/history',
+                parentLabel: 'Riwayat Jurnal',
+                title: 'Detail Sesi Jurnal',
+            };
+        }
+        if (pathname.startsWith('/students/')) {
+            return {
+                parentHref: '/students',
+                parentLabel: userRole === 'admin' ? 'Pemetaan Siswa' : 'Pantauan Siswa',
+                title: 'Detail Siswa',
+            };
+        }
+        if (pathname.startsWith('/competition/')) {
+            return {
+                parentHref: '/competition',
+                parentLabel: userRole === 'admin' ? 'Kelola Lomba' : 'Info Lomba',
+                title: 'Detail Lomba',
+            };
+        }
+        if (pathname.startsWith('/reports/')) {
+            return {
+                parentHref: '/reports',
+                parentLabel: 'Laporan Bidang',
+                title: 'Detail Laporan Bidang',
+            };
+        }
+        if (pathname.startsWith('/gallery/')) {
+            return {
+                parentHref: '/gallery',
+                parentLabel: isStudent ? 'Galeri Sekolah' : 'Galeri Karya',
+                title: 'Detail Karya',
+            };
+        }
+        if (pathname.startsWith('/portfolio/')) {
+            const uid = String(authStorage.getUser()?.id_user || authStorage.getUser()?.id || '');
+            if (isOwnPortfolioPath(pathname, uid)) {
+                return { section: 'Karya & Prestasi', title: 'Portofolio Saya' };
+            }
+            return {
+                parentHref: '/gallery',
+                parentLabel: isStudent ? 'Galeri Sekolah' : 'Galeri Karya',
+                title: 'Portofolio Siswa',
+            };
+        }
+        if (pathname.startsWith('/settings')) {
+            return { section: 'Akun', title: 'Pengaturan Akun' };
+        }
+        if (pathname.startsWith('/notifications')) {
+            return { section: 'Sistem', title: 'Notifikasi' };
+        }
+        if (pathname.startsWith('/announcements')) {
+            return { section: 'Manajemen Sistem', title: 'Pengumuman' };
+        }
+
+        const matchedMenu = menuList.find((item) =>
+            item.href === '/' ? pathname === '/' : pathname === item.href || pathname.startsWith(`${item.href}/`)
+        );
+        if (matchedMenu) {
+            return {
+                section: matchedMenu.section,
+                title: matchedMenu.name,
+            };
+        }
+
+        return {
+            title: mobileBackTarget.title,
+        };
+    }, [pathname, userRole, currentRole, mobileBackTarget.title]);
 
     const syncNotifications = useCallback(async () => {
         const list = await fetchRoleNotifications(currentRole);
@@ -115,12 +198,18 @@ export default function TopHeader({
     };
 
     const filteredNotifications =
-        filterTab === 'unread' ? notifications.filter((n) => !n.read) : notifications;
+        filterTab === 'unread'
+            ? notifications.filter((n) => !n.read)
+            : filterTab === 'penting'
+            ? notifications.filter((n) => n.group === 'penting')
+            : filterTab === 'interaksi'
+            ? notifications.filter((n) => n.group === 'interaksi')
+            : notifications;
 
     return (
         <header
             className={clsx(
-                'sticky top-0 z-30 h-14 sm:h-16 w-full items-center justify-between border-b border-neutral-200/80 bg-white px-3.5 sm:px-6 2xl:px-8 shadow-2xs',
+                'sticky top-0 z-30 h-14 sm:h-16 w-full items-center border-b border-neutral-200/80 bg-white px-3.5 sm:px-6 lg:px-7 2xl:px-9 shadow-2xs',
                 hideOnMobile && hideOnDesktop
                     ? 'hidden md:flex lg:hidden'
                     : hideOnMobile
@@ -131,6 +220,7 @@ export default function TopHeader({
                 className
             )}
         >
+            <div className="w-full max-w-[1680px] mx-auto flex items-center justify-between gap-4">
             <div className={clsx('flex items-center lg:hidden min-w-0', useBackOnMobile && 'flex-1 md:flex-initial')}>
                 {useBackOnMobile ? (
                     <>
@@ -180,7 +270,26 @@ export default function TopHeader({
                 />
             </div>
 
-            <div className="hidden lg:block" />
+            <div className="hidden lg:flex items-center gap-2 min-w-0">
+                {desktopHeaderMeta.parentHref && desktopHeaderMeta.parentLabel ? (
+                    <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0">
+                        <Link
+                            href={desktopHeaderMeta.parentHref}
+                            className="text-xs font-semibold text-neutral-500 hover:text-neutral-900 transition-colors whitespace-nowrap"
+                        >
+                            {desktopHeaderMeta.parentLabel}
+                        </Link>
+                        <ChevronRight className="w-3.5 h-3.5 text-neutral-400 shrink-0" aria-hidden="true" />
+                        <span className="text-[15px] xl:text-base font-extrabold text-neutral-900 tracking-tight truncate">
+                            {desktopHeaderMeta.title}
+                        </span>
+                    </nav>
+                ) : (
+                    <span className="text-[15px] xl:text-[17px] font-extrabold text-neutral-900 tracking-tight truncate">
+                        {desktopHeaderMeta.title}
+                    </span>
+                )}
+            </div>
 
             <div className={clsx('items-center gap-2 sm:gap-4', useBackOnMobile ? 'hidden md:flex' : 'flex')}>
                 <div className="hidden sm:flex flex-col items-end text-right leading-tight select-none">
@@ -252,27 +361,27 @@ export default function TopHeader({
                                     </div>
                                 </div>
 
-                                <div className="px-4 py-2 border-b border-neutral-100 flex items-center gap-2 bg-neutral-50/30">
-                                    <button
-                                        onClick={() => setFilterTab('all')}
-                                        className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                                            filterTab === 'all'
-                                                ? 'bg-neutral-900 text-white'
-                                                : 'text-neutral-500 hover:bg-neutral-200/60'
-                                        }`}
-                                    >
-                                        Semua
-                                    </button>
-                                    <button
-                                        onClick={() => setFilterTab('unread')}
-                                        className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                                            filterTab === 'unread'
-                                                ? 'bg-neutral-900 text-white'
-                                                : 'text-neutral-500 hover:bg-neutral-200/60'
-                                        }`}
-                                    >
-                                        Belum Dibaca ({unreadCount})
-                                    </button>
+                                <div className="px-4 py-2 border-b border-neutral-100 flex items-center gap-1.5 bg-neutral-50/30 overflow-x-auto no-scrollbar">
+                                    {(
+                                        [
+                                            { key: 'all' as const, label: 'Semua' },
+                                            { key: 'penting' as const, label: 'Penting' },
+                                            { key: 'interaksi' as const, label: 'Interaksi' },
+                                            { key: 'unread' as const, label: `Belum (${unreadCount})` },
+                                        ] as const
+                                    ).map((tab) => (
+                                        <button
+                                            key={tab.key}
+                                            onClick={() => setFilterTab(tab.key)}
+                                            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                                filterTab === tab.key
+                                                    ? 'bg-neutral-900 text-white'
+                                                    : 'text-neutral-500 hover:bg-neutral-200/60'
+                                            }`}
+                                        >
+                                            {tab.label}
+                                        </button>
+                                    ))}
                                 </div>
 
                                 <div className="divide-y divide-neutral-100 max-h-72 overflow-y-auto">
@@ -290,7 +399,7 @@ export default function TopHeader({
                                                     setShowNotifications(false);
                                                 }}
                                                 className={`block p-3.5 hover:bg-neutral-50 cursor-pointer transition-colors ${
-                                                    !n.read ? 'bg-red-50/30' : ''
+                                                    !n.read ? 'bg-neutral-50/70 border-l-2 border-l-[#D6001C]' : ''
                                                 }`}
                                             >
                                                 <div className="flex items-start gap-2.5">
@@ -329,6 +438,7 @@ export default function TopHeader({
                         </>
                     )}
                 </div>
+            </div>
             </div>
         </header>
     );
