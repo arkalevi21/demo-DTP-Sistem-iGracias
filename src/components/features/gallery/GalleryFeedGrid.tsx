@@ -184,7 +184,7 @@ export function GalleryFeedGrid({
                                     title={project.title}
                                     aspectClass="aspect-[4/3] w-full bg-neutral-100"
                                     objectFit="cover"
-                                    onDoubleTapLike={() => onDoubleTapLike(project.id)}
+                                    onDoubleTapLike={!project.status || project.status === 'approved' ? () => onDoubleTapLike(project.id) : undefined}
                                     overlayTopRight={
                                         firstIsImage && imgUrl ? (
                                             <button
@@ -255,35 +255,45 @@ export function GalleryFeedGrid({
                                 )}
 
                                 <div className="px-3.5 pt-2.5 pb-1.5 flex items-center justify-between gap-2">
-                                    <div className="flex items-center gap-3.5">
-                                        <button
-                                            type="button"
-                                            onClick={() => onToggleLike(project.id)}
-                                            className="text-neutral-900 hover:text-[#D6001C] transition-transform active:scale-75 cursor-pointer flex items-center gap-1"
-                                            title="Sukai karya"
-                                        >
-                                            <Heart
-                                                className={clsx(
-                                                    'w-6 h-6 transition-colors',
-                                                    isLiked ? 'fill-[#D6001C] text-[#D6001C]' : 'text-neutral-900'
-                                                )}
-                                            />
-                                        </button>
+                                    {(!project.status || project.status === 'approved') ? (
+                                        <div className="flex items-center gap-3.5">
+                                            <button
+                                                type="button"
+                                                onClick={() => onToggleLike(project.id)}
+                                                className="text-neutral-900 hover:text-[#D6001C] transition-transform active:scale-75 cursor-pointer flex items-center gap-1"
+                                                title="Sukai karya"
+                                            >
+                                                <Heart
+                                                    className={clsx(
+                                                        'w-6 h-6 transition-colors',
+                                                        isLiked ? 'fill-[#D6001C] text-[#D6001C]' : 'text-neutral-900'
+                                                    )}
+                                                />
+                                            </button>
 
+                                            <button
+                                                type="button"
+                                                onClick={() => onOpenCommentsModal(project)}
+                                                className="text-neutral-900 hover:text-neutral-700 transition-transform active:scale-75 cursor-pointer flex items-center gap-1.5"
+                                                title="Komentar karya"
+                                            >
+                                                <MessageCircle className="w-6 h-6" />
+                                                {commentsList.length > 0 && (
+                                                    <span className="text-[13px] font-semibold text-neutral-800">
+                                                        {commentsList.length}
+                                                    </span>
+                                                )}
+                                            </button>
+                                        </div>
+                                    ) : (
                                         <button
                                             type="button"
                                             onClick={() => onOpenCommentsModal(project)}
-                                            className="text-neutral-900 hover:text-neutral-700 transition-transform active:scale-75 cursor-pointer flex items-center gap-1.5"
-                                            title="Komentar karya"
+                                            className="text-xs font-semibold text-neutral-600 hover:text-neutral-900 cursor-pointer"
                                         >
-                                            <MessageCircle className="w-6 h-6" />
-                                            {commentsList.length > 0 && (
-                                                <span className="text-[13px] font-semibold text-neutral-800">
-                                                    {commentsList.length}
-                                                </span>
-                                            )}
+                                            Lihat detail karya
                                         </button>
-                                    </div>
+                                    )}
 
                                     <div className="flex items-center gap-1.5 shrink-0">
                                         {getSafeExternalUrl(primaryLink) && (

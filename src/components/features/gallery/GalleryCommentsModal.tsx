@@ -617,7 +617,7 @@ export function GalleryCommentsModal({
                     <div
                         ref={mobileScrollRef}
                         className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-contain overscroll-x-none p-4 space-y-3"
-                        style={{ paddingBottom: '80px' }}
+                        style={{ paddingBottom: !project.status || project.status === 'approved' ? '80px' : '24px' }}
                     >
                         <div className="pb-3 border-b border-neutral-100 space-y-1.5">
                             {activeAuthorProfileHref ? (
@@ -679,64 +679,66 @@ export function GalleryCommentsModal({
                     </div>
                 </div>
 
-                <div
-                    ref={mobileInputOverlayRef}
-                    className="fixed inset-x-0 top-0 z-20 flex flex-col justify-end pointer-events-none"
-                    style={{ height: '100dvh' }}
-                >
+                {(!project.status || project.status === 'approved') && (
                     <div
-                        ref={mobileInputBarRef}
-                        className="pointer-events-auto border-t border-neutral-200/80 bg-white px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(0,0,0,0.06)]"
-                        onClick={(e) => e.stopPropagation()}
+                        ref={mobileInputOverlayRef}
+                        className="fixed inset-x-0 top-0 z-20 flex flex-col justify-end pointer-events-none"
+                        style={{ height: '100dvh' }}
                     >
-                        {replyingTo && (
-                            <div className="flex items-center justify-between bg-neutral-100 px-3 py-1.5 rounded-lg mb-2 text-xs text-neutral-600 animate-in fade-in duration-150">
-                                <div className="flex items-center gap-1.5 truncate">
-                                    <CornerDownRight className="w-3.5 h-3.5 text-neutral-400" />
-                                    <span>Membalas <strong className="text-neutral-900">@{replyingTo.username || replyingTo.author}</strong></span>
+                        <div
+                            ref={mobileInputBarRef}
+                            className="pointer-events-auto border-t border-neutral-200/80 bg-white px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(0,0,0,0.06)]"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            {replyingTo && (
+                                <div className="flex items-center justify-between bg-neutral-100 px-3 py-1.5 rounded-lg mb-2 text-xs text-neutral-600 animate-in fade-in duration-150">
+                                    <div className="flex items-center gap-1.5 truncate">
+                                        <CornerDownRight className="w-3.5 h-3.5 text-neutral-400" />
+                                        <span>Membalas <strong className="text-neutral-900">@{replyingTo.username || replyingTo.author}</strong></span>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={onCancelReply}
+                                        className="text-neutral-400 hover:text-neutral-800 transition-colors p-0.5 cursor-pointer"
+                                        title="Batal membalas"
+                                    >
+                                        <X className="w-3.5 h-3.5" />
+                                    </button>
                                 </div>
+                            )}
+
+                            <form onSubmit={onAddComment} noValidate className="flex items-center gap-2">
+                                <div className="w-8 h-8 rounded-full overflow-hidden bg-neutral-200 relative shrink-0">
+                                    <SafeAvatar src={currentUserAvatarSrc} name={currentUserAvatarName} alt="Profil" sizes="32px" />
+                                </div>
+
+                                <input
+                                    ref={mobileInputRef}
+                                    type="text"
+                                    maxLength={500}
+                                    placeholder={commentPlaceholder}
+                                    value={newComment}
+                                    onFocus={pumpViewportSync}
+                                    onBlur={pumpViewportSync}
+                                    onChange={(e) => setNewComment(e.target.value)}
+                                    className="flex-1 bg-white border border-neutral-200 rounded-full px-3.5 py-2 text-base text-neutral-900 placeholder-neutral-400 focus:outline-none focus:border-[#D6001C] transition-colors"
+                                />
+
                                 <button
-                                    type="button"
-                                    onClick={onCancelReply}
-                                    className="text-neutral-400 hover:text-neutral-800 transition-colors p-0.5 cursor-pointer"
-                                    title="Batal membalas"
+                                    type="submit"
+                                    disabled={isSubmittingComment || !newComment.trim()}
+                                    className="text-[13px] font-bold text-[#D6001C] hover:text-[#A30015] disabled:opacity-30 disabled:hover:text-[#D6001C] transition-colors px-2.5 py-1.5 cursor-pointer shrink-0"
                                 >
-                                    <X className="w-3.5 h-3.5" />
+                                    {isSubmittingComment ? (
+                                        <Loader2 className="w-4 h-4 animate-spin" />
+                                    ) : (
+                                        'Kirim'
+                                    )}
                                 </button>
-                            </div>
-                        )}
-
-                        <form onSubmit={onAddComment} noValidate className="flex items-center gap-2">
-                            <div className="w-8 h-8 rounded-full overflow-hidden bg-neutral-200 relative shrink-0">
-                                <SafeAvatar src={currentUserAvatarSrc} name={currentUserAvatarName} alt="Profil" sizes="32px" />
-                            </div>
-
-                            <input
-                                ref={mobileInputRef}
-                                type="text"
-                                maxLength={500}
-                                placeholder={commentPlaceholder}
-                                value={newComment}
-                                onFocus={pumpViewportSync}
-                                onBlur={pumpViewportSync}
-                                onChange={(e) => setNewComment(e.target.value)}
-                                className="flex-1 bg-white border border-neutral-200 rounded-full px-3.5 py-2 text-base text-neutral-900 placeholder-neutral-400 focus:outline-none focus:border-[#D6001C] transition-colors"
-                            />
-
-                            <button
-                                type="submit"
-                                disabled={isSubmittingComment || !newComment.trim()}
-                                className="text-[13px] font-bold text-[#D6001C] hover:text-[#A30015] disabled:opacity-30 disabled:hover:text-[#D6001C] transition-colors px-2.5 py-1.5 cursor-pointer shrink-0"
-                            >
-                                {isSubmittingComment ? (
-                                    <Loader2 className="w-4 h-4 animate-spin" />
-                                ) : (
-                                    'Kirim'
-                                )}
-                            </button>
-                        </form>
+                            </form>
+                        </div>
                     </div>
-                </div>
+                )}
             </div>
 
             <div className="hidden sm:flex fixed inset-0 z-50 items-center justify-center p-4 lg:p-6 animate-in fade-in duration-200">
@@ -755,7 +757,7 @@ export function GalleryCommentsModal({
                             title={project.title}
                             aspectClass="w-full h-full"
                             objectFit="contain"
-                            onDoubleTapLike={() => onDoubleTapLike(project.id)}
+                            onDoubleTapLike={!project.status || project.status === 'approved' ? () => onDoubleTapLike(project.id) : undefined}
                             overlayTopRight={
                                 firstModalIsImage && activeModalImgUrl ? (
                                     <button
@@ -967,92 +969,100 @@ export function GalleryCommentsModal({
                         </div>
 
                         <div className="p-3.5 border-t border-neutral-100 bg-white shrink-0 space-y-2.5">
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-3">
-                                    <button
-                                        type="button"
-                                        onClick={() => onToggleLike(project.id)}
-                                        className="text-neutral-800 hover:text-[#D6001C] transition-transform active:scale-75 cursor-pointer"
-                                        title="Sukai karya"
-                                    >
-                                        <Heart
-                                            className={clsx(
-                                                'w-5 h-5 transition-colors',
-                                                activeIsLiked ? 'fill-[#D6001C] text-[#D6001C]' : 'text-neutral-800'
-                                            )}
-                                        />
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            desktopInputRef.current?.focus();
-                                        }}
-                                        className="text-neutral-800 hover:text-neutral-900 transition-transform active:scale-75 cursor-pointer flex items-center gap-1"
-                                        title="Beri komentar"
-                                    >
-                                        <MessageCircle className="w-5 h-5" />
-                                        {activeCommentsList.length > 0 && (
-                                            <span className="text-xs font-mono font-semibold text-neutral-700">
-                                                {activeCommentsList.length}
-                                            </span>
-                                        )}
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div className="space-y-0.5">
-                                <p className="text-[13px] font-bold text-neutral-900">
-                                    {activeLikesCount > 0 ? `${activeLikesCount} suka` : 'Belum ada suka'}
-                                </p>
-                                {project.createdAt && (
-                                    <p className="text-[11px] text-neutral-400">
-                                        {formatRelativeUploadTime(project.createdAt) || formatPublishDate(project.createdAt)}
-                                    </p>
-                                )}
-                            </div>
-
-                            {replyingTo && (
-                                <div className="flex items-center justify-between bg-neutral-100 px-3 py-1.5 rounded-lg text-xs text-neutral-600 animate-in fade-in duration-150">
-                                    <div className="flex items-center gap-1.5 truncate">
-                                        <CornerDownRight className="w-3.5 h-3.5 text-neutral-400" />
-                                        <span>Membalas <strong className="text-neutral-900">@{replyingTo.author}</strong></span>
+                            {(!project.status || project.status === 'approved') ? (
+                                <>
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex items-center gap-3">
+                                            <button
+                                                type="button"
+                                                onClick={() => onToggleLike(project.id)}
+                                                className="text-neutral-800 hover:text-[#D6001C] transition-transform active:scale-75 cursor-pointer"
+                                                title="Sukai karya"
+                                            >
+                                                <Heart
+                                                    className={clsx(
+                                                        'w-5 h-5 transition-colors',
+                                                        activeIsLiked ? 'fill-[#D6001C] text-[#D6001C]' : 'text-neutral-800'
+                                                    )}
+                                                />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    desktopInputRef.current?.focus();
+                                                }}
+                                                className="text-neutral-800 hover:text-neutral-900 transition-transform active:scale-75 cursor-pointer flex items-center gap-1"
+                                                title="Beri komentar"
+                                            >
+                                                <MessageCircle className="w-5 h-5" />
+                                                {activeCommentsList.length > 0 && (
+                                                    <span className="text-xs font-mono font-semibold text-neutral-700">
+                                                        {activeCommentsList.length}
+                                                    </span>
+                                                )}
+                                            </button>
+                                        </div>
                                     </div>
-                                    <button
-                                        type="button"
-                                        onClick={onCancelReply}
-                                        className="text-neutral-400 hover:text-neutral-800 transition-colors p-0.5 cursor-pointer"
-                                        title="Batal membalas"
-                                    >
-                                        <X className="w-3.5 h-3.5" />
-                                    </button>
-                                </div>
-                            )}
 
-                            <form onSubmit={onAddComment} noValidate className="flex items-center gap-2 pt-1 border-t border-neutral-100">
-                                <div className="w-7 h-7 rounded-full overflow-hidden bg-neutral-200 relative shrink-0">
-                                    <SafeAvatar src={currentUserAvatarSrc} name={currentUserAvatarName} alt="Profil" sizes="28px" />
-                                </div>
-                                <input
-                                    ref={desktopInputRef}
-                                    type="text"
-                                    maxLength={500}
-                                    placeholder={commentPlaceholder}
-                                    value={newComment}
-                                    onChange={(e) => setNewComment(e.target.value)}
-                                    className="flex-1 bg-white border border-neutral-200 rounded-full px-3.5 py-2 text-[13px] text-neutral-900 placeholder-neutral-400 focus:outline-none focus:border-[#D6001C] transition-colors"
-                                />
-                                <button
-                                    type="submit"
-                                    disabled={isSubmittingComment || !newComment.trim()}
-                                    className="text-[13px] font-bold text-[#D6001C] hover:text-[#A30015] disabled:opacity-30 disabled:hover:text-[#D6001C] transition-colors px-2.5 py-1 cursor-pointer shrink-0"
-                                >
-                                    {isSubmittingComment ? (
-                                        <Loader2 className="w-4 h-4 animate-spin" />
-                                    ) : (
-                                        'Kirim'
+                                    <div className="space-y-0.5">
+                                        <p className="text-[13px] font-bold text-neutral-900">
+                                            {activeLikesCount > 0 ? `${activeLikesCount} suka` : 'Belum ada suka'}
+                                        </p>
+                                        {project.createdAt && (
+                                            <p className="text-[11px] text-neutral-400">
+                                                {formatRelativeUploadTime(project.createdAt) || formatPublishDate(project.createdAt)}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    {replyingTo && (
+                                        <div className="flex items-center justify-between bg-neutral-100 px-3 py-1.5 rounded-lg text-xs text-neutral-600 animate-in fade-in duration-150">
+                                            <div className="flex items-center gap-1.5 truncate">
+                                                <CornerDownRight className="w-3.5 h-3.5 text-neutral-400" />
+                                                <span>Membalas <strong className="text-neutral-900">@{replyingTo.author}</strong></span>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={onCancelReply}
+                                                className="text-neutral-400 hover:text-neutral-800 transition-colors p-0.5 cursor-pointer"
+                                                title="Batal membalas"
+                                            >
+                                                <X className="w-3.5 h-3.5" />
+                                            </button>
+                                        </div>
                                     )}
-                                </button>
-                            </form>
+
+                                    <form onSubmit={onAddComment} noValidate className="flex items-center gap-2 pt-1 border-t border-neutral-100">
+                                        <div className="w-7 h-7 rounded-full overflow-hidden bg-neutral-200 relative shrink-0">
+                                            <SafeAvatar src={currentUserAvatarSrc} name={currentUserAvatarName} alt="Profil" sizes="28px" />
+                                        </div>
+                                        <input
+                                            ref={desktopInputRef}
+                                            type="text"
+                                            maxLength={500}
+                                            placeholder={commentPlaceholder}
+                                            value={newComment}
+                                            onChange={(e) => setNewComment(e.target.value)}
+                                            className="flex-1 bg-white border border-neutral-200 rounded-full px-3.5 py-2 text-[13px] text-neutral-900 placeholder-neutral-400 focus:outline-none focus:border-[#D6001C] transition-colors"
+                                        />
+                                        <button
+                                            type="submit"
+                                            disabled={isSubmittingComment || !newComment.trim()}
+                                            className="text-[13px] font-bold text-[#D6001C] hover:text-[#A30015] disabled:opacity-30 disabled:hover:text-[#D6001C] transition-colors px-2.5 py-1 cursor-pointer shrink-0"
+                                        >
+                                            {isSubmittingComment ? (
+                                                <Loader2 className="w-4 h-4 animate-spin" />
+                                            ) : (
+                                                'Kirim'
+                                            )}
+                                        </button>
+                                    </form>
+                                </>
+                            ) : (
+                                <p className="text-xs text-neutral-500">
+                                    Suka dan komentar aktif setelah karya disetujui Admin.
+                                </p>
+                            )}
                         </div>
                     </div>
                 </div>

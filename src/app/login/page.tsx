@@ -15,6 +15,7 @@ import { useSidebar, UserRole } from '@/components/SidebarContext';
 import { authService } from '@/services/authService';
 import { ApiValidationError } from '@/services/apiClient';
 import { FormNotice } from '@/components/ui/Toast';
+import { markPostLoginPushPromptPending } from '@/services/pushNotificationService';
 
 function LoginFormContent() {
     const router = useRouter();
@@ -79,6 +80,7 @@ function LoginFormContent() {
                 setUserRole(res.user.role as UserRole);
             }
 
+            markPostLoginPushPromptPending();
             router.push(safeRedirect);
         } catch (err) {
             if (err instanceof ApiValidationError) {

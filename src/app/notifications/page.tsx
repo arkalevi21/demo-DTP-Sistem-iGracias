@@ -23,6 +23,12 @@ import clsx from 'clsx';
 import { useSidebar } from '@/components/SidebarContext';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { LoadingState } from '@/components/ui/LoadingState';
+import { Toast } from '@/components/ui/Toast';
+import {
+    getNotificationPermissionState,
+    isPushSupported,
+    subscribeToPushNotifications,
+} from '@/services/pushNotificationService';
 import {
     DtpNotificationItem,
     NotificationCategory,
@@ -53,6 +59,9 @@ export default function NotificationsPage() {
     const [notifications, setNotifications] = useState<DtpNotificationItem[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [filter, setFilter] = useState<NotifFilterTab>('all');
+    const [canPromptPush, setCanPromptPush] = useState(false);
+    const [isEnablingPush, setIsEnablingPush] = useState(false);
+    const [pushToast, setPushToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
     const loadData = useCallback(async () => {
         const list = await fetchRoleNotifications(userRole || 'student');
@@ -71,6 +80,9 @@ export default function NotificationsPage() {
         };
         void runLoad();
         window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, runLoad);
+        if (process.env.NEXT_PUBLIC_API_URL && isPushSupported() && getNotificationPermissionState() === 'default') {
+            setCanPromptPush(true);
+        }
         return () => {
             isMounted = false;
             window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, runLoad);
@@ -95,6 +107,24 @@ export default function NotificationsPage() {
         void loadData();
     };
 
+    const handleEnablePush = async () => {
+        if (isEnablingPush) return;
+        setIsEnablingPush(true);
+        try {
+            const res = await subscribeToPushNotifications();
+            setCanPromptPush(getNotificationPermissionState() === 'default');
+            if (res.message) {
+                setPushToast({
+                    message: res.message,
+                    type: res.status === 'subscribed' ? 'success' : 'error',
+                });
+                window.setTimeout(() => setPushToast(null), 4000);
+            }
+        } finally {
+            setIsEnablingPush(false);
+        }
+    };
+
     const grouped = displayed.reduce((acc, notif) => {
         if (!acc[notif.dateGroup]) acc[notif.dateGroup] = [];
         acc[notif.dateGroup].push(notif);
@@ -111,23 +141,41 @@ export default function NotificationsPage() {
 
     return (
         <div className="w-full max-w-[1680px] mx-auto pb-20">
-            <div className={clsx('flex lg:hidden flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4', !unreadCount && 'hidden md:flex lg:hidden')}>
+            <Toast
+                message={pushToast?.message ?? null}
+                variant={pushToast?.type}
+                onClose={() => setPushToast(null)}
+            />
+            <div className={clsx('flex lg:hidden flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4', !unreadCount && !canPromptPush && 'hidden md:flex lg:hidden')}>
                 <div className="hidden md:block">
                     <h1 className="text-2xl font-bold text-neutral-900 flex items-center gap-2">
                         <Bell className="h-6 w-6 text-brand-red" />
                         Notifikasi
                     </h1>
                 </div>
-                {unreadCount > 0 && (
-                    <button
-                        type="button"
-                        onClick={handleMarkAllRead}
-                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-[#D6001C] bg-white border border-red-300 hover:bg-neutral-50 transition-colors cursor-pointer"
-                    >
-                        <CheckCircle2 className="h-4 w-4" />
-                        <span>Tandai Semua Dibaca</span>
-                    </button>
-                )}
+                <div className="flex items-center gap-2 flex-wrap">
+                    {canPromptPush && (
+                        <button
+                            type="button"
+                            disabled={isEnablingPush}
+                            onClick={handleEnablePush}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#D6001C] hover:bg-[#A30015] transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                            <Bell className="h-3.5 w-3.5" />
+                            <span>{isEnablingPush ? 'Mengaktifkan...' : 'Aktifkan Pop-up HP'}</span>
+                        </button>
+                    )}
+                    {unreadCount > 0 && (
+                        <button
+                            type="button"
+                            onClick={handleMarkAllRead}
+                            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-[#D6001C] bg-white border border-red-300 hover:bg-neutral-50 transition-colors cursor-pointer"
+                        >
+                            <CheckCircle2 className="h-4 w-4" />
+                            <span>Tandai Semua Dibaca</span>
+                        </button>
+                    )}
+                </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
@@ -155,16 +203,29 @@ export default function NotificationsPage() {
                         </button>
                     ))}
                 </div>
-                {unreadCount > 0 && (
-                    <button
-                        type="button"
-                        onClick={handleMarkAllRead}
-                        className="hidden lg:inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-[#D6001C] bg-white border border-red-300 hover:bg-neutral-50 transition-colors cursor-pointer"
-                    >
-                        <CheckCircle2 className="h-4 w-4" />
-                        Tandai Semua Dibaca
-                    </button>
-                )}
+                <div className="hidden lg:flex items-center gap-2">
+                    {canPromptPush && (
+                        <button
+                            type="button"
+                            disabled={isEnablingPush}
+                            onClick={handleEnablePush}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#D6001C] hover:bg-[#A30015] transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                            <Bell className="h-3.5 w-3.5" />
+                            <span>{isEnablingPush ? 'Mengaktifkan...' : 'Aktifkan Pop-up HP'}</span>
+                        </button>
+                    )}
+                    {unreadCount > 0 && (
+                        <button
+                            type="button"
+                            onClick={handleMarkAllRead}
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-[#D6001C] bg-white border border-red-300 hover:bg-neutral-50 transition-colors cursor-pointer"
+                        >
+                            <CheckCircle2 className="h-4 w-4" />
+                            Tandai Semua Dibaca
+                        </button>
+                    )}
+                </div>
             </div>
 
             {displayed.length === 0 ? (

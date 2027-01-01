@@ -8,13 +8,25 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
+  themeColor: "#D6001C",
 };
 
 export const metadata: Metadata = {
   title: "Sistem Manajemen Digital Talent Program (DTP)",
   description: "Platform digitalisasi administrasi DTP SMK Telkom Sidoarjo",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "DTP iGracias",
+  },
   icons: {
-    icon: "/DTP_Monogram.svg",
+    icon: [
+      { url: "/DTP_Monogram.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: "/apple-touch-icon.png",
   },
 };
 

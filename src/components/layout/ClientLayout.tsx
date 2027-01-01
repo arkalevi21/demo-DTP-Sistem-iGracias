@@ -6,6 +6,7 @@ import { Loader2 } from 'lucide-react';
 import Sidebar from './Sidebar/Sidebar';
 import TopHeader from './TopHeader';
 import DemoDayPresenterPopover from './DemoDayPresenterPopover';
+import PostLoginPushPrompt from './PostLoginPushPrompt';
 import { AdminMobileBottomDock } from '@/components/dashboard/admin/AdminMobileBottomDock';
 import { useSidebar } from '@/components/SidebarContext';
 import { AUTH_TOKEN_KEY, authStorage } from '@/services/apiClient';
@@ -181,6 +182,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 </main>
             </div>
             <AdminMobileBottomDock />
+            <PostLoginPushPrompt />
             <DemoDayPresenterPopover />
         </div>
     );

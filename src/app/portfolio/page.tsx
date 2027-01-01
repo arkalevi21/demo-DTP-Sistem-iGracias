@@ -448,6 +448,12 @@ export default function PortfolioManagerPage() {
                 showToast(msg, 'error');
                 return;
             }
+            if (parsedDemo.length > 1000) {
+                const msg = 'Tautan Demo / Berkas maksimal 1000 karakter.';
+                setProjectFormError(msg);
+                showToast(msg, 'error');
+                return;
+            }
             demoLink = parsedDemo;
         }
 
@@ -455,6 +461,12 @@ export default function PortfolioManagerPage() {
             const parsedGithub = normalizeHttpUrlInput(rawGithub);
             if (!parsedGithub) {
                 const msg = 'Tautan GitHub tidak valid. Gunakan URL lengkap (contoh: https://github.com/...).';
+                setProjectFormError(msg);
+                showToast(msg, 'error');
+                return;
+            }
+            if (parsedGithub.length > 1000) {
+                const msg = 'Tautan GitHub maksimal 1000 karakter.';
                 setProjectFormError(msg);
                 showToast(msg, 'error');
                 return;
@@ -506,7 +518,7 @@ export default function PortfolioManagerPage() {
         try {
             if (editingProject) {
                 await galleryService.update(editingProject.id, formData);
-                showToast('Karya portofolio berhasil diperbarui.', 'success');
+                showToast('Karya berhasil diperbarui dan menunggu persetujuan ulang Admin.', 'success');
             } else {
                 await galleryService.create(formData);
                 showToast('Karya diunggah dan menunggu persetujuan Admin sebelum tampil di Galeri.', 'success');
@@ -1315,6 +1327,13 @@ export default function PortfolioManagerPage() {
                             </button>
                         </div>
 
+                        {editingProject?.status === 'approved' && (
+                            <div className="mb-3.5 px-3.5 py-2.5 rounded-xl bg-white border border-neutral-200 border-l-4 border-l-amber-500 flex items-start gap-2 text-xs text-neutral-700">
+                                <Clock className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                                <span>Mengedit karya yang sudah tayang akan mengembalikan statusnya ke Menunggu Persetujuan Admin.</span>
+                            </div>
+                        )}
+
                         {projectFormError && (
                             <FormNotice
                                 variant="error"
@@ -1459,6 +1478,7 @@ export default function PortfolioManagerPage() {
                                     <input
                                         type="text"
                                         inputMode="url"
+                                        maxLength={1000}
                                         placeholder="https://drive.google.com/... atau tautan..."
                                         value={uploadLink}
                                         onChange={(e) => {
@@ -1480,6 +1500,7 @@ export default function PortfolioManagerPage() {
                                     <input
                                         type="text"
                                         inputMode="url"
+                                        maxLength={1000}
                                         placeholder="https://github.com/..."
                                         value={uploadGithub}
                                         onChange={(e) => {

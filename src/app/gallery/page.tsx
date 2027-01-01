@@ -379,6 +379,13 @@ function GalleryContent() {
 
     const toggleLike = async (projectId: string | number) => {
         const idStr = String(projectId);
+        const targetProject =
+            projects.find((p) => String(p.id) === idStr) ||
+            (activeCommentProject && String(activeCommentProject.id) === idStr ? activeCommentProject : null);
+        if (targetProject?.status && targetProject.status !== 'approved') {
+            showGalleryError('Karya harus disetujui Admin terlebih dahulu sebelum dapat disukai.');
+            return;
+        }
         if (likeInFlightRef.current.has(idStr)) return;
         likeInFlightRef.current.add(idStr);
 
@@ -437,6 +444,10 @@ function GalleryContent() {
 
     const handleDoubleTapLike = (projectId: string | number) => {
         const idStr = String(projectId);
+        const targetProject =
+            projects.find((p) => String(p.id) === idStr) ||
+            (activeCommentProject && String(activeCommentProject.id) === idStr ? activeCommentProject : null);
+        if (targetProject?.status && targetProject.status !== 'approved') return;
         const now = Date.now();
         const last = lastTapRef.current[idStr] || 0;
         if (now - last < 300) {
@@ -503,6 +514,10 @@ function GalleryContent() {
     const handleAddComment = async (e?: React.FormEvent) => {
         if (e) e.preventDefault();
         if (!activeCommentProject || isSubmittingComment) return;
+        if (activeCommentProject.status && activeCommentProject.status !== 'approved') {
+            showGalleryError('Karya harus disetujui Admin terlebih dahulu sebelum dapat dikomentari.');
+            return;
+        }
         const textToSubmit = newComment.trim();
         if (!textToSubmit) {
             showGalleryError('Tuliskan komentar terlebih dahulu sebelum mengirim.');

@@ -3,6 +3,7 @@ import { apiClient, authStorage, ApiValidationError, notifySessionExpired } from
 import { asRecord, extractRecord, optStr, RawRecord, str } from '@/utils/apiHelpers';
 import { DEMO_USERS } from '@/lib/demoUsers';
 import { setDemoModeFlag } from '@/utils/demoSchedule';
+import { unsubscribeFromPushNotifications } from './pushNotificationService';
 
 export { authStorage };
 
@@ -305,6 +306,7 @@ export const authService = {
     },
 
     async logout(): Promise<void> {
+        await unsubscribeFromPushNotifications().catch(() => {});
         if (process.env.NEXT_PUBLIC_API_URL) {
             try {
                 await apiClient.post('/logout');
