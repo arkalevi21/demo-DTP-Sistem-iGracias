@@ -213,33 +213,17 @@ export async function syncExistingPushSubscription(): Promise<void> {
 export async function fetchPushDeviceStatus(): Promise<PushDeviceStatus | null> {
     if (!process.env.NEXT_PUBLIC_API_URL) return null;
     try {
-        const res = await apiFetch<unknown>('/push/subscriptions', { cache: 'no-store' });
-        const rec = asRecord(asRecord(res).data ?? res);
+        const [subRes, vapid] = await Promise.all([
+            apiFetch<unknown>('/push/subscriptions', { cache: 'no-store' }),
+            fetchVapidPublicKey(true),
+        ]);
+        const rec = asRecord(asRecord(subRes).data ?? subRes);
         return {
             activeDevices: Number(rec.active_devices ?? 0),
-            vapidEnabled: rec.vapid_enabled !== undefined ? Boolean(rec.vapid_enabled) : true,
+            vapidEnabled: vapid.enabled,
         };
     } catch {
         return null;
-    }
-}
-
-export async function sendTestPushNotification(): Promise<{ success: boolean; message: string }> {
-    if (!process.env.NEXT_PUBLIC_API_URL) {
-        return { success: false, message: 'Backend API belum terkonfigurasi.' };
-    }
-    try {
-        const res = await apiClient.post<unknown>('/push/test', {});
-        const rec = asRecord(res);
-        return {
-            success: Boolean(rec.success ?? true),
-            message: optStr(rec.message) || 'Tes notifikasi terkirim ke perangkat Anda.',
-        };
-    } catch (err: unknown) {
-        return {
-            success: false,
-            message: (err instanceof Error ? err.message : '') || 'Gagal mengirim tes notifikasi.',
-        };
     }
 }
 

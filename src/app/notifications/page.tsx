@@ -18,8 +18,6 @@ import {
     CornerDownRight,
     Layers,
     Megaphone,
-    RefreshCw,
-    Send,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { useSidebar } from '@/components/SidebarContext';
@@ -43,7 +41,6 @@ import {
     isPushSupported,
     isStandaloneDisplayMode,
     preparePushPrerequisites,
-    sendTestPushNotification,
     subscribeToPushNotifications,
 } from '@/services/pushNotificationService';
 
@@ -73,7 +70,6 @@ export default function NotificationsPage() {
     const [needsIosInstall, setNeedsIosInstall] = useState(false);
     const [deviceStatus, setDeviceStatus] = useState<PushDeviceStatus | null>(null);
     const [isBusyPush, setIsBusyPush] = useState(false);
-    const [isTestingPush, setIsTestingPush] = useState(false);
     const [pushToast, setPushToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
     const showPushToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
@@ -153,21 +149,6 @@ export default function NotificationsPage() {
         } finally {
             setIsBusyPush(false);
         }
-    };
-
-    const handleTestPush = async () => {
-        if (isTestingPush) return;
-        setIsTestingPush(true);
-        showPushToast('Mengirim tes pop-up dalam 3 detik. Silakan kembali ke layar utama atau kunci layar HP.', 'success');
-        window.setTimeout(async () => {
-            try {
-                const res = await sendTestPushNotification();
-                await refreshPushStatus();
-                showPushToast(res.message, res.success ? 'success' : 'error');
-            } finally {
-                setIsTestingPush(false);
-            }
-        }, 3000);
     };
 
     const grouped = displayed.reduce((acc, notif) => {
@@ -262,32 +243,9 @@ export default function NotificationsPage() {
                                 onClick={() => handleEnableOrSyncPush(true)}
                                 className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#D6001C] hover:bg-[#A30015] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
                             >
-                                <RefreshCw className={clsx('w-3.5 h-3.5', isBusyPush && 'animate-spin')} />
+                                <Bell className="w-3.5 h-3.5" />
                                 <span>{isBusyPush ? 'Mendaftarkan...' : 'Daftarkan Perangkat'}</span>
                             </button>
-                        )}
-                        {permState === 'granted' && (deviceStatus?.activeDevices ?? 0) > 0 && (
-                            <>
-                                <button
-                                    type="button"
-                                    disabled={isBusyPush}
-                                    onClick={() => handleEnableOrSyncPush(true)}
-                                    className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
-                                    title="Perbarui token push perangkat ini"
-                                >
-                                    <RefreshCw className={clsx('w-3 h-3', isBusyPush && 'animate-spin')} />
-                                    <span>Sinkron Ulang</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    disabled={isTestingPush}
-                                    onClick={handleTestPush}
-                                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-neutral-900 hover:bg-black text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
-                                >
-                                    <Send className="w-3 h-3" />
-                                    <span>{isTestingPush ? 'Mengirim...' : 'Tes Pop-up'}</span>
-                                </button>
-                            </>
                         )}
                     </div>
                 </div>
