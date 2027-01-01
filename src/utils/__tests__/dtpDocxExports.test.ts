@@ -2,7 +2,6 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import * as XLSX from 'xlsx';
 import type { JournalEntry, Student } from '@/types';
 import {
     buildJurnalDocxWorkbookSheets,
@@ -10,7 +9,7 @@ import {
     groupBidangExportSections,
 } from '../dtpDocxExports.ts';
 import { buildJurnalDocxBuffer, buildNilaiDocxBuffer } from '../dtpWordExport.ts';
-import { buildMultiSheetExcelBuffer } from '../excelExport.ts';
+import { buildMultiSheetExcelBuffer, parseSpreadsheetWorkbook } from '../excelExport.ts';
 
 const sampleStudents: Student[] = [
     {
@@ -134,8 +133,8 @@ describe('dtpDocxExports', () => {
         assert.ok(String(jurnalRow1[4]).includes('Routing BGP Industri'));
 
         const buffer = await buildMultiSheetExcelBuffer(sheets);
-        const wb = XLSX.read(buffer, { type: 'array' });
-        assert.deepEqual(wb.SheetNames, ['Daftar Hadir', 'Jurnal DTP']);
+        const parsed = await parseSpreadsheetWorkbook(buffer);
+        assert.deepEqual(parsed.map((s) => s.name), ['Daftar Hadir', 'Jurnal DTP']);
     });
 
     it('builds NILAI.docx style workbook separating Internal, External, and 50:50 result', async () => {
@@ -157,8 +156,8 @@ describe('dtpDocxExports', () => {
         assert.equal(studentRow[15], 'Sesuai Target');
 
         const buffer = await buildMultiSheetExcelBuffer(sheets);
-        const wb = XLSX.read(buffer, { type: 'array' });
-        assert.deepEqual(wb.SheetNames, ['Daftar Nilai']);
+        const parsed = await parseSpreadsheetWorkbook(buffer);
+        assert.deepEqual(parsed.map((s) => s.name), ['Daftar Nilai']);
     });
 
     it('builds complete multi-bidang Word (.docx) files matching Jurnal.docx and NILAI.docx', async () => {

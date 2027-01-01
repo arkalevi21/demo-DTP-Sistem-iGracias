@@ -16,6 +16,7 @@ import { authService } from '@/services/authService';
 import { ApiValidationError } from '@/services/apiClient';
 import { FormNotice } from '@/components/ui/Toast';
 import { markPostLoginPushPromptPending } from '@/services/pushNotificationService';
+import { getSafeInternalRedirectPath } from '@/utils/urlHelper';
 
 function LoginFormContent() {
     const router = useRouter();
@@ -32,10 +33,7 @@ function LoginFormContent() {
     const [fieldErrors, setFieldErrors] = useState<{ username?: string | null; password?: string | null }>({});
 
     const redirectParam = searchParams.get('redirect');
-    const safeRedirect =
-        redirectParam && redirectParam.startsWith('/') && !redirectParam.startsWith('//') && !redirectParam.startsWith('/login')
-            ? redirectParam
-            : '/';
+    const safeRedirect = getSafeInternalRedirectPath(redirectParam, '/');
 
     const isSessionExpired = searchParams.get('error') === 'session_expired' && !dismissedSessionExpired;
     const errorMessage = customErrorMessage ?? (isSessionExpired ? 'Sesi Anda telah habis, silakan login kembali' : null);

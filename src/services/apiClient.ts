@@ -99,7 +99,16 @@ export const authStorage = {
             remember !== undefined
                 ? remember
                 : Boolean(localStorage.getItem(AUTH_TOKEN_KEY)) || !sessionStorage.getItem(AUTH_TOKEN_KEY);
-        const serialized = JSON.stringify(user);
+        const {
+            bank: _omitBank,
+            no_rekening: _omitNoRekening,
+            tarif_per_sesi: _omitTarif,
+            ...safeSessionUser
+        } = user;
+        void _omitBank;
+        void _omitNoRekening;
+        void _omitTarif;
+        const serialized = JSON.stringify(safeSessionUser);
         localStorage.removeItem(USER_SESSION_KEY);
         sessionStorage.removeItem(USER_SESSION_KEY);
         if (usePersistent) {

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
     getFileExtensionLabel,
     getSafeExternalUrl,
+    getSafeInternalRedirectPath,
     isInlineImageUrl,
     isInlinePdfUrl,
     normalizeHttpUrlInput,
@@ -57,5 +58,15 @@ describe('urlHelper', () => {
 
         assert.equal(getFileExtensionLabel('/storage/lampiran_materi/materi.pptx?t=123'), 'PPTX');
         assert.equal(getFileExtensionLabel('https://github.com/smk/repo'), '');
+    });
+
+    it('blocks open redirect variants in internal redirect path validation', () => {
+        assert.equal(getSafeInternalRedirectPath('/materials/123?tab=modul'), '/materials/123?tab=modul');
+        assert.equal(getSafeInternalRedirectPath('/'), '/');
+        assert.equal(getSafeInternalRedirectPath('//evil.example/phish'), '/');
+        assert.equal(getSafeInternalRedirectPath('/\\evil.example/phish'), '/');
+        assert.equal(getSafeInternalRedirectPath('/login?redirect=/users'), '/');
+        assert.equal(getSafeInternalRedirectPath('https://evil.example'), '/');
+        assert.equal(getSafeInternalRedirectPath(''), '/');
     });
 });

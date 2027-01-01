@@ -10,6 +10,7 @@ import PostLoginPushPrompt from './PostLoginPushPrompt';
 import { AdminMobileBottomDock } from '@/components/dashboard/admin/AdminMobileBottomDock';
 import { useSidebar } from '@/components/SidebarContext';
 import { AUTH_TOKEN_KEY, authStorage } from '@/services/apiClient';
+import { getSafeInternalRedirectPath } from '@/utils/urlHelper';
 import { canRoleAccessPath } from './navigationConfig';
 
 function subscribeNoop() {
@@ -37,10 +38,7 @@ function isTokenExpired(token: string | null): boolean {
 function getSafeRedirectTarget(): string {
     if (typeof window === 'undefined') return '/';
     const raw = new URLSearchParams(window.location.search).get('redirect');
-    if (raw && raw.startsWith('/') && !raw.startsWith('//') && !raw.startsWith('/login')) {
-        return raw;
-    }
-    return '/';
+    return getSafeInternalRedirectPath(raw, '/');
 }
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {

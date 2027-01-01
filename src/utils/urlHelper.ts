@@ -1,3 +1,18 @@
+export function getSafeInternalRedirectPath(rawPath?: string | null, fallback = '/'): string {
+    if (!rawPath || typeof rawPath !== 'string') return fallback;
+    const stripped = rawPath.replace(/[\u0000-\u001F\u007F]+/g, '').trim();
+    if (
+        !stripped ||
+        !stripped.startsWith('/') ||
+        stripped.startsWith('//') ||
+        stripped.startsWith('/\\') ||
+        stripped.startsWith('/login')
+    ) {
+        return fallback;
+    }
+    return stripped;
+}
+
 export function getSafeExternalUrl(rawUrl?: string | null): string | null {
     if (!rawUrl || typeof rawUrl !== 'string') return null;
 

@@ -1,3 +1,5 @@
+import type { Cell, CellObject, Row } from 'write-excel-file/universal-single-thread';
+
 const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
 const NUMERIC_LITERAL_RE = /^-?\d+(\.\d+)?$/;
 
@@ -26,33 +28,83 @@ function sanitizeSheetName(sheetName: string): string {
     return cleaned.slice(0, 31);
 }
 
+function toTypedCell(val: string | number | boolean): CellObject {
+    if (typeof val === 'number') {
+        return { type: Number, value: val };
+    }
+    if (typeof val === 'boolean') {
+        return { type: Boolean, value: val };
+    }
+    return { type: String, value: val };
+}
+
+function buildRowsWithMerges(
+    sanitizedRows: Array<Array<string | number | boolean>>,
+    merges?: Array<{ s: { r: number; c: number }; e: { r: number; c: number } }>
+): Row[] {
+    const rowCount = sanitizedRows.length;
+    const maxCols = sanitizedRows.reduce((m, r) => Math.max(m, r.length), 0);
+    const grid: Cell[][] = Array.from({ length: rowCount }, (_, rIdx) => {
+        const row = sanitizedRows[rIdx] || [];
+        return Array.from({ length: maxCols }, (_, cIdx) => {
+            const val = row[cIdx];
+            return val === undefined ? { type: String, value: '' } : toTypedCell(val);
+        });
+    });
+
+    if (merges && merges.length > 0) {
+        for (const m of merges) {
+            if (m.s.r < 0 || m.s.c < 0 || m.s.r >= rowCount || m.s.c >= maxCols) continue;
+            const span = Math.max(1, m.e.c - m.s.c + 1);
+            const rowSpan = Math.max(1, m.e.r - m.s.r + 1);
+            const baseCell = grid[m.s.r][m.s.c];
+            const cellObj: CellObject =
+                baseCell && typeof baseCell === 'object' && !(baseCell instanceof Date)
+                    ? { ...baseCell }
+                    : { type: String, value: baseCell == null ? '' : String(baseCell) };
+            if (span > 1) cellObj.columnSpan = span;
+            if (rowSpan > 1) cellObj.rowSpan = rowSpan;
+            grid[m.s.r][m.s.c] = cellObj;
+
+            for (let r = m.s.r; r <= Math.min(m.e.r, rowCount - 1); r++) {
+                for (let c = m.s.c; c <= Math.min(m.e.c, maxCols - 1); c++) {
+                    if (r === m.s.r && c === m.s.c) continue;
+                    grid[r][c] = null;
+                }
+            }
+        }
+    }
+
+    return grid;
+}
+
 export async function buildExcelWorkbookBuffer(
     headers: string[],
     rows: unknown[][],
     sheetName = 'Data'
 ): Promise<Uint8Array> {
-    const XLSX = await import('xlsx');
+    const { default: writeXlsxFile } = await import('write-excel-file/universal-single-thread');
     const sanitizedHeaders = headers.map((header) => sanitizeExcelCell(header));
     const sanitizedRows = rows.map((row) => row.map((cell) => sanitizeExcelCell(cell)));
     const aoa: Array<Array<string | number | boolean>> = [sanitizedHeaders, ...sanitizedRows];
 
-    const worksheet = XLSX.utils.aoa_to_sheet(aoa);
-    const colWidths = headers.map((header, colIdx) => {
+    const columns = headers.map((header, colIdx) => {
         let maxLen = String(header ?? '').length;
         for (const row of sanitizedRows) {
             const val = row[colIdx];
             const len = val === undefined || val === null ? 0 : String(val).length;
             if (len > maxLen) maxLen = len;
         }
-        return { wch: Math.min(44, Math.max(12, maxLen + 3)) };
+        return { width: Math.min(44, Math.max(12, maxLen + 3)) };
     });
-    worksheet['!cols'] = colWidths;
 
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, sanitizeSheetName(sheetName));
+    const data = buildRowsWithMerges(aoa);
+    const arrayBuffer = await writeXlsxFile(data, {
+        sheet: sanitizeSheetName(sheetName),
+        columns,
+    }).toArrayBuffer();
 
-    const out = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer | Uint8Array;
-    return out instanceof Uint8Array ? out : new Uint8Array(out);
+    return new Uint8Array(arrayBuffer);
 }
 
 export async function downloadExcel(
@@ -92,37 +144,35 @@ export interface MultiSheetExcelSpec {
 }
 
 export async function buildMultiSheetExcelBuffer(sheets: MultiSheetExcelSpec[]): Promise<Uint8Array> {
-    const XLSX = await import('xlsx');
-    const workbook = XLSX.utils.book_new();
+    const { default: writeXlsxFile } = await import('write-excel-file/universal-single-thread');
 
-    for (const sheet of sheets) {
+    const sheetConfigs = sheets.map((sheet) => {
         const sanitizedRows = sheet.rows.map((row) => row.map((cell) => sanitizeExcelCell(cell)));
-        const worksheet = XLSX.utils.aoa_to_sheet(sanitizedRows);
+        const columns =
+            sheet.colWidths && sheet.colWidths.length > 0
+                ? sheet.colWidths.map((width) => ({ width }))
+                : (() => {
+                      const maxCols = sanitizedRows.reduce((m, r) => Math.max(m, r.length), 0);
+                      return Array.from({ length: maxCols }, (_, colIdx) => {
+                          let maxLen = 8;
+                          for (const row of sanitizedRows) {
+                              const val = row[colIdx];
+                              const len = val === undefined || val === null ? 0 : String(val).length;
+                              if (len > maxLen) maxLen = len;
+                          }
+                          return { width: Math.min(48, Math.max(10, maxLen + 3)) };
+                      });
+                  })();
 
-        if (sheet.merges && sheet.merges.length > 0) {
-            worksheet['!merges'] = sheet.merges;
-        }
+        return {
+            sheet: sanitizeSheetName(sheet.name),
+            data: buildRowsWithMerges(sanitizedRows, sheet.merges),
+            columns,
+        };
+    });
 
-        if (sheet.colWidths && sheet.colWidths.length > 0) {
-            worksheet['!cols'] = sheet.colWidths.map((wch) => ({ wch }));
-        } else {
-            const maxCols = sanitizedRows.reduce((m, r) => Math.max(m, r.length), 0);
-            worksheet['!cols'] = Array.from({ length: maxCols }, (_, colIdx) => {
-                let maxLen = 8;
-                for (const row of sanitizedRows) {
-                    const val = row[colIdx];
-                    const len = val === undefined || val === null ? 0 : String(val).length;
-                    if (len > maxLen) maxLen = len;
-                }
-                return { wch: Math.min(48, Math.max(10, maxLen + 3)) };
-            });
-        }
-
-        XLSX.utils.book_append_sheet(workbook, worksheet, sanitizeSheetName(sheet.name));
-    }
-
-    const out = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer | Uint8Array;
-    return out instanceof Uint8Array ? out : new Uint8Array(out);
+    const arrayBuffer = await writeXlsxFile(sheetConfigs).toArrayBuffer();
+    return new Uint8Array(arrayBuffer);
 }
 
 export async function downloadMultiSheetExcel(
@@ -157,29 +207,86 @@ export interface SpreadsheetSheetData {
     rows: string[][];
 }
 
-function sheetToMatrix(XLSX: typeof import('xlsx'), worksheet: import('xlsx').WorkSheet): string[][] {
-    const matrix = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
-        header: 1,
-        defval: '',
-        blankrows: false,
-    });
+function isZipBuffer(data: ArrayBuffer | Uint8Array): boolean {
+    const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+    return bytes.byteLength >= 2 && bytes[0] === 0x50 && bytes[1] === 0x4b;
+}
 
-    return matrix
-        .map((row) => (Array.isArray(row) ? row.map((cell) => String(cell ?? '').trim()) : []))
-        .filter((row) => row.some((cell) => cell.length > 0));
+function parseDelimitedTextRows(text: string): string[][] {
+    const cleaned = text.replace(/^\uFEFF/, '');
+    const firstLine = cleaned.split(/\r?\n/)[0] || '';
+    const delimiter = (firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0) ? ';' : ',';
+
+    const rows: string[][] = [];
+    let currentRow: string[] = [];
+    let currentCell = '';
+    let inQuotes = false;
+
+    for (let i = 0; i < cleaned.length; i++) {
+        const ch = cleaned[i];
+        if (inQuotes) {
+            if (ch === '"') {
+                if (cleaned[i + 1] === '"') {
+                    currentCell += '"';
+                    i += 1;
+                } else {
+                    inQuotes = false;
+                }
+            } else {
+                currentCell += ch;
+            }
+        } else if (ch === '"') {
+            inQuotes = true;
+        } else if (ch === delimiter) {
+            currentRow.push(currentCell.trim());
+            currentCell = '';
+        } else if (ch === '\r' || ch === '\n') {
+            if (ch === '\r' && cleaned[i + 1] === '\n') i += 1;
+            currentRow.push(currentCell.trim());
+            if (currentRow.some((cell) => cell.length > 0)) {
+                rows.push(currentRow);
+            }
+            currentRow = [];
+            currentCell = '';
+        } else {
+            currentCell += ch;
+        }
+    }
+
+    if (currentCell.length > 0 || currentRow.length > 0) {
+        currentRow.push(currentCell.trim());
+        if (currentRow.some((cell) => cell.length > 0)) {
+            rows.push(currentRow);
+        }
+    }
+
+    return rows;
+}
+
+function cellValueToString(val: unknown): string {
+    if (val === null || val === undefined) return '';
+    if (val instanceof Date) return val.toISOString();
+    return String(val).trim();
 }
 
 export async function parseSpreadsheetWorkbook(data: ArrayBuffer | Uint8Array): Promise<SpreadsheetSheetData[]> {
-    const XLSX = await import('xlsx');
-    const workbook = XLSX.read(data, { type: 'array' });
+    if (!isZipBuffer(data)) {
+        const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+        const text = new TextDecoder('utf-8').decode(bytes);
+        const rows = parseDelimitedTextRows(text);
+        return rows.length > 0 ? [{ name: 'CSV', rows }] : [];
+    }
+
+    const { default: readXlsxFile } = await import('read-excel-file/universal-single-thread');
+    const parsedSheets = await readXlsxFile(data);
 
     const sheets: SpreadsheetSheetData[] = [];
-    for (const name of workbook.SheetNames) {
-        const worksheet = workbook.Sheets[name];
-        if (!worksheet) continue;
-        const rows = sheetToMatrix(XLSX, worksheet);
+    for (const s of parsedSheets) {
+        const rows = s.data
+            .map((row) => (Array.isArray(row) ? row.map(cellValueToString) : []))
+            .filter((row) => row.some((cell) => cell.length > 0));
         if (rows.length > 0) {
-            sheets.push({ name, rows });
+            sheets.push({ name: s.sheet, rows });
         }
     }
     return sheets;
