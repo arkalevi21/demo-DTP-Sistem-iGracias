@@ -10,6 +10,7 @@ import {
     isPostLoginPushPromptPending,
     isPushSupported,
     isStandaloneDisplayMode,
+    preparePushPrerequisites,
     subscribeToPushNotifications,
     syncExistingPushSubscription,
 } from '@/services/pushNotificationService';
@@ -40,6 +41,7 @@ export default function PostLoginPushPrompt() {
         }
 
         if (perm === 'default' && isPushSupported()) {
+            void preparePushPrerequisites();
             const timer = window.setTimeout(() => {
                 setPromptMode('request');
             }, 350);

@@ -10,6 +10,13 @@ export interface SubscribePushResult {
     message?: string;
 }
 
+export interface PushDeviceStatus {
+    activeDevices: number;
+    vapidEnabled: boolean;
+}
+
+let cachedVapidConfig: { enabled: boolean; publicKey: string } | null = null;
+
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
     const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
     const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -83,19 +90,32 @@ export async function registerPushServiceWorker(): Promise<ServiceWorkerRegistra
     }
 }
 
-async function fetchVapidPublicKey(): Promise<{ enabled: boolean; publicKey: string }> {
+async function fetchVapidPublicKey(forceFresh = false): Promise<{ enabled: boolean; publicKey: string }> {
     if (!process.env.NEXT_PUBLIC_API_URL) {
         return { enabled: false, publicKey: '' };
+    }
+    if (!forceFresh && cachedVapidConfig) {
+        return cachedVapidConfig;
     }
     try {
         const res = await apiFetch<unknown>('/push/vapid-public-key', { cache: 'no-store' });
         const rec = asRecord(asRecord(res).data ?? res);
         const publicKey = optStr(rec.public_key) ?? '';
         const enabled = Boolean(rec.enabled) && Boolean(publicKey);
-        return { enabled, publicKey };
+        cachedVapidConfig = { enabled, publicKey };
+        return cachedVapidConfig;
     } catch {
         return { enabled: false, publicKey: '' };
     }
+}
+
+export async function preparePushPrerequisites(): Promise<void> {
+    if (typeof window === 'undefined' || !process.env.NEXT_PUBLIC_API_URL) return;
+    if (!isPushSupported()) return;
+    await Promise.all([
+        registerPushServiceWorker(),
+        fetchVapidPublicKey(true),
+    ]);
 }
 
 async function sendSubscriptionToBackend(subscription: PushSubscription): Promise<void> {
@@ -114,7 +134,7 @@ async function sendSubscriptionToBackend(subscription: PushSubscription): Promis
     });
 }
 
-export async function subscribeToPushNotifications(): Promise<SubscribePushResult> {
+export async function subscribeToPushNotifications(forceResubscribe = false): Promise<SubscribePushResult> {
     if (!process.env.NEXT_PUBLIC_API_URL) {
         return { status: 'unconfigured', message: 'Koneksi backend belum tersedia untuk push notifikasi.' };
     }
@@ -139,13 +159,17 @@ export async function subscribeToPushNotifications(): Promise<SubscribePushResul
     }
 
     const readyReg = await navigator.serviceWorker.ready;
-    const vapid = await fetchVapidPublicKey();
+    const vapid = await fetchVapidPublicKey(forceResubscribe);
     if (!vapid.enabled || !vapid.publicKey) {
-        return { status: 'unconfigured', message: 'Konfigurasi server push notification belum aktif.' };
+        return { status: 'unconfigured', message: 'Konfigurasi VAPID di server backend belum aktif.' };
     }
 
     try {
         let subscription = await readyReg.pushManager.getSubscription();
+        if (subscription && forceResubscribe) {
+            await subscription.unsubscribe().catch(() => {});
+            subscription = null;
+        }
         if (!subscription) {
             subscription = await readyReg.pushManager.subscribe({
                 userVisibleOnly: true,
@@ -174,7 +198,7 @@ export async function syncExistingPushSubscription(): Promise<void> {
         const readyReg = await navigator.serviceWorker.ready;
         let subscription = await readyReg.pushManager.getSubscription();
         if (!subscription) {
-            const vapid = await fetchVapidPublicKey();
+            const vapid = await fetchVapidPublicKey(true);
             if (!vapid.enabled || !vapid.publicKey) return;
             subscription = await readyReg.pushManager.subscribe({
                 userVisibleOnly: true,
@@ -183,6 +207,39 @@ export async function syncExistingPushSubscription(): Promise<void> {
         }
         await sendSubscriptionToBackend(subscription);
     } catch {
+    }
+}
+
+export async function fetchPushDeviceStatus(): Promise<PushDeviceStatus | null> {
+    if (!process.env.NEXT_PUBLIC_API_URL) return null;
+    try {
+        const res = await apiFetch<unknown>('/push/subscriptions', { cache: 'no-store' });
+        const rec = asRecord(asRecord(res).data ?? res);
+        return {
+            activeDevices: Number(rec.active_devices ?? 0),
+            vapidEnabled: rec.vapid_enabled !== undefined ? Boolean(rec.vapid_enabled) : true,
+        };
+    } catch {
+        return null;
+    }
+}
+
+export async function sendTestPushNotification(): Promise<{ success: boolean; message: string }> {
+    if (!process.env.NEXT_PUBLIC_API_URL) {
+        return { success: false, message: 'Backend API belum terkonfigurasi.' };
+    }
+    try {
+        const res = await apiClient.post<unknown>('/push/test', {});
+        const rec = asRecord(res);
+        return {
+            success: Boolean(rec.success ?? true),
+            message: optStr(rec.message) || 'Tes notifikasi terkirim ke perangkat Anda.',
+        };
+    } catch (err: unknown) {
+        return {
+            success: false,
+            message: (err instanceof Error ? err.message : '') || 'Gagal mengirim tes notifikasi.',
+        };
     }
 }
 
